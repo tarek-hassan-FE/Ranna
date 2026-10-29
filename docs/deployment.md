@@ -1,0 +1,60 @@
+# Deployment preparation — Vercel and Supabase
+
+No deployment or repository setup is performed by these instructions. Use this folder as the repository root when you are ready to create one yourself. The `.github/workflows/ci.yml` file is a prepared verification workflow only.
+
+## Supabase
+
+1. Create separate development and production projects. Choose a suitable region for the first client and document backup/restore arrangements.
+2. Apply `supabase/migrations/202610290001_ranna.sql` once using the project's SQL editor or your normal migration runner. It creates only `ranna_*` objects; it is intended for a new project. Do not point it at the old Cloudflare D1 database.
+3. Set `NEXT_PUBLIC_SUPABASE_URL`, the publishable key and the server-only `SUPABASE_SECRET_KEY` (or legacy service-role key) in the application environment.
+4. Enable email/password auth and email confirmation. Set the Site URL to the exact application URL, and allow the corresponding `/auth/callback` and `/auth/confirm` URLs. Configure a production email provider before client onboarding; do not rely on default development email delivery limits.
+5. Recommended confirmation template: point the email confirmation link to `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=signup`. Recovery template: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery`. The token-hash route permits confirmation from another browser. The PKCE `/auth/callback` route is also supported for same-browser flows.
+6. Set `OWNER_EMAILS` to the operator-approved owner addresses. Verified users outside this list must have an active staff membership to access any business data. Direct signup through Supabase alone does not grant application access.
+7. Set appropriate Supabase authentication rate limits and monitor failed sign-ins. Add platform rate limits for public/authentication endpoints for the pilot's traffic profile.
+
+Never expose a server key in a browser variable, logs, source control or a customer ticket. Neither the service key nor private VAPID key is imported by client components.
+
+## Vercel
+
+- Import the code manually when ready, using Next.js as the framework and this folder as the root.
+- `vercel.json` supplies `npm ci` and `npm run build`. Node 24 is recommended. The build uses webpack; the local Turbopack build stalled, while the webpack build completed.
+- Set all values from `.env.example`. Use a stable HTTPS `NEXT_PUBLIC_SITE_URL`, independent production secrets and production Supabase credentials. Never point untrusted preview branches at production data.
+- Do not set a static-export mode. Authentication, data access, customer links, and pushes require server functions.
+- Customer QR links use the current browser origin. Test on the final production domain rather than issuing client tickets from preview URLs.
+- Preview deployment protection may prevent anonymous customer access; validate that signed-out users can open their own ticket on the production deployment.
+- Changing `TICKET_SIGNING_SECRET` invalidates all outstanding customer links. Keep it stable across routine deployments. The current release supports emergency all-link revocation by rotation, not individual link rotation.
+
+## Notifications and retries
+
+Set all three VAPID values; `npm run secrets:local` generates a keypair for development. Generate independent production values and store them in environment settings. `VAPID_SUBJECT` should be an operator-controlled `mailto:` or HTTPS contact.
+
+Ready/called transitions atomically create an outbox job. The mutation route attempts delivery immediately. For retries without further staff activity, configure a trusted scheduler to call:
+
+- `GET https://YOUR_DOMAIN/api/jobs`
+- Header `Authorization: Bearer YOUR_CRON_SECRET`
+- Every minute, with no overlapping runs beyond the job lease.
+
+No scheduler is enabled by the supplied configuration. If using Vercel Cron, confirm the current plan permits the required frequency before enabling it. Supabase Cron or another authenticated scheduler may also be used. A scheduler is a launch requirement for unattended retry processing.
+
+Jobs have a 60-second lease, a maximum of five attempts, and a five-minute relevance window. Closed or acknowledged tickets suppress pending alerts. Each subscription records its last accepted ready cycle to avoid repeating successful sends during a partial retry; delivery still has at-least-once semantics if a process fails after a provider accepts a send and before its receipt is saved. The service worker uses a cycle-specific notification tag and checks current status to suppress stale alerts.
+
+Subscriptions expire after 24 hours, are capped at five devices per ticket, and are removed at collection/cancellation/service/no-show. Expired subscription cleanup runs during enrollment. An owner changing a ticket does not guarantee notification delivery; the live ticket page is the fallback.
+
+Browser support, permission, device settings, network and OS policy affect delivery. Real Android/iPhone scanning, Home Screen installation, locked-phone alerts and vibration must be tested on the actual HTTPS deployment before promising them to a client.
+
+## Operations for the first client
+
+- Keep production and test Supabase data, ticket keys and VAPID keys separate.
+- Enable project backups appropriate to the pilot; test restoring into a separate project. Exports of the closed-ticket archive are not a complete database backup.
+- Agree retention for customer names/notes, closed-ticket archive, request ledger, completed push jobs and expired subscriptions. This release does not silently delete these audit records. Implement a retention job matching the agreed policy before sustained use.
+- Monitor failed API requests and overdue outbox jobs. Do not log ticket capability query strings, raw subscription endpoints, private notes, passwords or server keys.
+- Provide an operator contact and a fallback process if the internet or either provider is unavailable. Never hand over an item based solely on a push alert; staff confirm the physical handover.
+- One owner/workspace and one branch per account. 100 active tickets/queue entries is an enforced pilot limit. Do not promise high-volume or multi-branch behavior without additional load testing and schema work.
+- Loyalty is an optional, staff-managed name-based ledger. Customer identity/recovery, a self-service wallet, and consent records are not implemented. Leave it disabled for the first pilot unless an appropriate staff verification/consent procedure is agreed.
+
+## Reference documentation
+
+- [Supabase cookie-based server authentication](https://supabase.com/docs/guides/auth/server-side/creating-a-client)
+- [Supabase row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security)
+- [Vercel environment variables](https://vercel.com/docs/environment-variables)
+- [Vercel Git deployments](https://vercel.com/docs/git)

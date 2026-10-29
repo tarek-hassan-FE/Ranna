@@ -1,0 +1,222 @@
+/* Phone layouts are the baseline. Larger screens progressively add columns. */
+html { scroll-padding-top: 84px; }
+body { min-width: 0; }
+.app-shell, .customer-page, .display-page { font-family: Manrope, "Noto Sans Arabic", -apple-system, BlinkMacSystemFont, sans-serif; }
+.app-shell *, .customer-page *, .display-page * { min-width: 0; }
+.app-shell :is(h1,h2,h3,p,b,small), .customer-page :is(h1,h2,p) { overflow-wrap: anywhere; }
+.app-shell :is(input,textarea,select), .search-input, .loyalty-intro input { font-size: 16px; min-height: 48px; }
+.app-shell .btn, .customer-page .btn, .app-shell .btn.small { min-height: 48px; font-size: 14px; white-space: normal; line-height: 1.6; }
+.app-shell .icon-button, .customer-page .language-button, .app-shell .language-button, .app-shell .text-link, .display-page .icon-button { min-height: 44px; min-width: 44px; }
+.app-shell .text-link, .app-shell .text-link.small { font-size: 12px; }
+.app-shell .status { font-size: 12px; white-space: nowrap; }
+.app-shell .eyebrow { font-size: 11px; line-height: 1.8; }
+.app-shell :is(.page-heading p,.panel-heading p,.module-row small,.order-card>p,.form-info,.subtle-note,.settings-note p,.reset-section p,.loyalty-intro p,.customer-noted) { font-size: 13px; line-height: 1.8; color: #64715d; }
+.app-shell :is(.stat-card p,.panel-foot,.issued-ticket>small,.settings-fixed,.form-panel small,.activity-row small,.workspace-footer) { font-size: 12px; line-height: 1.8; color: #64715d; }
+.app-shell .form-panel label { font-size: 14px; }
+.app-shell .form-row, .app-shell .settings-grid .form-row { grid-template-columns: minmax(0,1fr); gap: 0; }
+.app-shell .app-main { margin-inline-start: 0; padding-bottom: calc(76px + env(safe-area-inset-bottom)); width: 100%; }
+.app-shell .topbar { position: sticky; top: 0; z-index: 25; min-height: 68px; height: auto; padding: 8px 12px; gap: 8px; }
+.app-shell .topbar-actions { gap: 4px; }
+.app-shell .topbar-actions>.connection, .app-shell .demo-badge { display: none; }
+.app-shell .topbar .language-button { padding: 8px; font-size: 12px; }
+.app-shell .breadcrumb { gap: 6px; font-size: 13px; }
+.app-shell .breadcrumb>span, .app-shell .breadcrumb>svg { display: none; }
+.app-shell .mobile-only { display: inline-flex; }
+.app-shell .workspace-content { padding: 26px 16px 32px; }
+.app-shell .page-heading { display: flex; flex-direction: column; align-items: stretch; gap: 16px; margin-bottom: 24px; }
+.app-shell .page-heading h1 { font-size: clamp(26px,7vw,32px); line-height: 1.25; }
+.app-shell .page-heading p { max-width: 580px; }
+.app-shell .heading-actions { width: 100%; flex-wrap: wrap; }
+.app-shell .heading-actions:empty { display: none; }
+.app-shell .heading-actions .btn, .app-shell .heading-actions input { width: 100%; }
+.app-shell .sidebar { width: min(304px,calc(100% - 48px)); padding: 24px 16px calc(24px + env(safe-area-inset-bottom)); transform: translateX(-105%); visibility: hidden; z-index: 60; overflow-y: auto; overscroll-behavior: contain; height: 100dvh; transition: transform .2s, visibility .2s; }
+[dir=rtl] .app-shell .sidebar { transform: translateX(105%); }
+.app-shell .sidebar.mobile-open { transform: translateX(0); visibility: visible; }
+.app-shell .sidebar-logo { align-items: center; margin-bottom: 22px; }
+.app-shell .sidebar-nav :is(button,a) { min-height: 48px; font-size: 14px; }
+.app-shell .sidebar-scrim { position: fixed; inset: 0; z-index: 50; background: #16352866; backdrop-filter: blur(3px); }
+.app-shell .sidebar-bottom { margin-top: 12px; }
+.mobile-workspace-nav { position: fixed; inset: auto 0 0; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); background: #fffef9f5; backdrop-filter: blur(14px); border-top: 1px solid #dfe6d7; padding: 7px max(8px,env(safe-area-inset-right)) calc(7px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)); z-index: 40; }
+.mobile-workspace-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 54px; border-radius: 10px; color: #697961; font-size: 11px; font-weight: 600; }
+.mobile-workspace-nav button[aria-current=page], .mobile-workspace-nav button.active { color: #244c3c; background: #eaf0e1; }
+.app-shell .stats-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.app-shell .stat-card { padding: 17px 14px; }
+.app-shell .stat-card>div { align-items: flex-start; gap: 7px; }
+.app-shell .stat-card>div>span { font-size: 12px; }
+.app-shell .stat-card strong { font-size: 36px; }
+.app-shell :is(.overview-grid,.bottom-grid,.cashier-grid,.settings-grid,.waitlist-grid,.loyalty-grid) { display: grid; grid-template-columns: minmax(0,1fr); gap: 20px; }
+.app-shell .journey-panel { display: none; }
+.app-shell .panel-heading { padding: 20px 18px; gap: 10px; flex-wrap: wrap; }
+.app-shell .panel-heading h2 { font-size: 17px; }
+.app-shell .live-orders .panel-heading .text-link { font-size: 12px; }
+.app-shell .desktop-queue { display: none; }
+.mobile-queue { display: grid; gap: 12px; padding: 0 16px 16px; }
+.mobile-queue-card { display: grid; gap: 11px; padding: 16px; background: #fafbf6; border: 1px solid #e5eadf; border-radius: 12px; }
+.mobile-queue-card>div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mobile-queue-card b { font-size: 22px; letter-spacing: -.04em; }
+.mobile-queue-card>span { font-size: 14px; }
+.mobile-queue-card small { display: block; color: #6d7a63; font-size: 12px; margin-top: 3px; }
+.mobile-queue-card footer { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: #6b795f; }
+.mobile-queue-card footer span { display: inline-flex; align-items: center; gap: 5px; }
+.app-shell .activity-list { padding-inline: 18px; }
+.app-shell .activity-row { font-size: 13px; gap: 10px; flex-wrap: wrap; }
+.app-shell .activity-row small { margin-inline-start: auto; }
+.app-shell .module-row { padding: 18px; gap: 12px; }
+.app-shell .module-row b { font-size: 14px; }
+.app-shell .module-row>div { flex: 1; }
+.app-shell .toggle { min-width: 48px; height: 44px; border-radius: 22px; }
+.app-shell .toggle span { top: 11px; }
+.app-shell .form-panel { padding: 24px 20px; }
+.app-shell .form-info { align-items: flex-start; }
+.app-shell .issued-ticket { width: 100%; max-width: 440px; padding: 28px 24px; scroll-margin-top: 90px; }
+.app-shell .issued-ticket .btn { margin-top: 12px; }
+.app-shell .issued-ticket>p { font-size: 14px; line-height: 1.7; }
+.app-shell .qr-image { width: 180px; height: 180px; max-width: 100%; }
+.app-shell .recent-tickets { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; padding: 0 16px 18px; }
+.app-shell .recent-tickets>button { width: 100%; min-width: 0; min-height: 110px; padding: 14px 10px; }
+.app-shell .recent-tickets>button>small { font-size: 12px; white-space: normal; }
+.mobile-counter-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; margin-bottom: 18px; padding: 5px; background: #eaf0e3; border-radius: 12px; }
+.mobile-counter-tabs button { min-height: 48px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 7px; font-size: 12px; border-radius: 8px; padding: 8px 4px; }
+.mobile-counter-tabs button[aria-pressed=true] { background: #fffef9; box-shadow: 0 2px 5px #183b3212; color: #244c3c; font-weight: 700; }
+.mobile-counter-tabs b { border-radius: 5px; background: #e1ead5; padding: 1px 6px; font-size: 11px; }
+.app-shell .counter-board { grid-template-columns: minmax(0,1fr); gap: 16px; }
+.app-shell .counter-column { display: none; padding: 12px; min-height: 180px; grid-column: auto; }
+.app-shell .counter-column.mobile-active { display: block; }
+.app-shell .counter-column.collected .order-cards { grid-template-columns: minmax(0,1fr); }
+.app-shell .order-card { padding: 20px; }
+.app-shell .order-card-top strong { font-size: 30px; }
+.app-shell .order-identity b { font-size: 15px; }
+.app-shell .order-identity span { font-size: 12px; }
+.app-shell .order-card-bottom { font-size: 12px; gap: 12px; margin-top: 12px; padding-top: 8px; }
+.app-shell .order-card-bottom :is(a,button) { min-height: 44px; display: inline-flex; align-items: center; }
+.app-shell .customer-noted { justify-content: flex-start; font-size: 12px; margin-bottom: 3px; }
+.app-shell .waitlist-summary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.app-shell .waitlist-summary>span { font-size: 12px; max-width: none; }
+.app-shell .waitlist-summary strong { font-size: 32px; }
+.app-shell .party-row { display: flex; flex-wrap: wrap; padding: 20px 16px; gap: 12px; }
+.app-shell .party-person { flex: 1; min-width: 120px; }
+.app-shell .party-person h3 { flex-wrap: wrap; font-size: 15px; }
+.app-shell .party-person p { font-size: 12px; flex-wrap: wrap; white-space: normal; }
+.app-shell .party-actions { width: 100%; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+.app-shell .party-actions .btn { flex: 1; }
+.app-shell .tab-switch button { min-height: 44px; font-size: 13px; }
+.app-shell .add-party form { display: block; }
+.app-shell .loyalty-intro { flex-direction: column; align-items: stretch; padding: 24px 20px; }
+.app-shell .loyalty-intro form { display: flex; flex-wrap: wrap; width: 100%; }
+.app-shell .loyalty-intro input, .app-shell .loyalty-intro form .btn { width: 100%; }
+.app-shell .loyalty-card { max-width: none; padding: 24px; }
+.app-shell .stamp-grid>span { max-width: 68px; }
+.app-shell .loyalty-card h3 small, .app-shell .stamp-progress { font-size: 12px; }
+.app-shell .stamp-progress { flex-wrap: wrap; gap: 8px; }
+.app-shell .settings-grid .module-row { padding-inline: 0; }
+.app-shell .settings-fixed { align-items: flex-start; }
+.app-shell .reset-section { flex-direction: column; align-items: stretch; gap: 16px; }
+.app-shell .reset-section .btn { align-self: flex-start; }
+.app-shell .module-disabled { flex-wrap: wrap; align-items: flex-start; padding: 20px; }
+.app-shell .module-disabled>div { flex: 1; }
+.app-shell .module-disabled .btn { width: 100%; margin-inline-start: 0; }
+.app-shell .workspace-footer { padding: 20px 16px; flex-wrap: wrap; gap: 10px; }
+.app-shell .workspace-footer button { min-height: 44px; }
+.app-shell .toast { bottom: calc(84px + env(safe-area-inset-bottom)); font-size: 13px; }
+.modal-backdrop { padding: 16px; }
+.modal { width: 100%; max-height: calc(100dvh - 32px); padding: 34px 24px 24px; }
+.modal p { font-size: 14px; }
+.modal .btn, .modal-close { min-height: 44px; min-width: 44px; }
+.modal-actions { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; }
+.offline-banner { padding: 14px 16px; font-size: 13px; align-items: flex-start; }
+.offline-banner button { min-height: 44px; }
+.customer-page { padding: max(20px,env(safe-area-inset-top)) 16px max(28px,env(safe-area-inset-bottom)); min-height: 100dvh; }
+.customer-page>header { margin-bottom: 20px; }
+.customer-page .customer-ticket { max-width: 460px; padding: 24px 20px; }
+.customer-page .customer-status-illustration { height: 62px; width: 62px; margin: 22px auto 16px; }
+.customer-page .customer-business p { font-size: 12px; color: #69795e; }
+.customer-page h1 { font-size: clamp(24px,6vw,29px); line-height: 1.3; }
+.customer-page .customer-description { font-size: 14px; color: #63745a; }
+.customer-page .customer-number strong { font-size: 64px; }
+.customer-page .customer-number .status { font-size: 13px; }
+.customer-page .customer-footnote, .customer-page .customer-live, .customer-page .customer-demo-note, .customer-page .customer-progress small { font-size: 12px; line-height: 1.8; color: #66775c; }
+.customer-page .customer-alerts { padding: 17px; margin-top: 22px; }
+.customer-page .alert-heading b { font-size: 15px; }
+.customer-page :is(.alert-heading p,.alert-detail,.alert-install p,.alert-error,.acknowledgement-saved p) { font-size: 13px; }
+.customer-page .customer-alerts>small, .customer-page .customer-acknowledgement>small { font-size: 12px; }
+.customer-page .alert-vibrate, .customer-page .alert-enabled button, .customer-page>.text-link { min-height: 44px; font-size: 12px; }
+.customer-page .customer-alerts .btn, .customer-page .customer-acknowledgement .btn { min-height: 50px; }
+.display-page>header { padding: 22px 20px; flex-wrap: wrap; gap: 16px; }
+.display-page .display-business { order: 3; width: 100%; font-size: 16px; }
+.display-page .display-business small { font-size: 13px; }
+.display-page>main { padding: 40px 20px; }
+.display-page h1 { font-size: clamp(40px,10vw,60px); }
+.display-page main>p { font-size: 15px; }
+.display-page .display-ready { gap: 16px; }
+.display-page .display-ready>div:not(.display-empty) { padding: 20px 24px; gap: 16px; }
+.display-page .display-ready>div>span { font-size: 46px; }
+.display-page>footer { flex-wrap: wrap; justify-content: center; padding: 24px 20px; font-size: 12px; }
+
+@media (min-width: 480px) {
+  .app-shell .workspace-content { padding-inline: 24px; }
+  .app-shell .recent-tickets { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .app-shell .loyalty-intro form { flex-wrap: nowrap; }
+  .app-shell .loyalty-intro form .btn { width: auto; }
+  .app-shell .form-row, .app-shell .settings-grid .form-row { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; }
+  .customer-page .customer-ticket { padding: 30px; }
+  .customer-page .customer-ticket .ticket-dash { margin-inline: -30px; }
+  .modal-actions { display: flex; flex-wrap: wrap; }
+}
+@media (min-width: 768px) {
+  .app-shell .workspace-content { padding: 32px 28px 42px; }
+  .app-shell .page-heading { flex-direction: row; align-items: center; justify-content: space-between; }
+  .app-shell .heading-actions { width: auto; flex-shrink: 0; }
+  .app-shell .heading-actions .btn { width: auto; }
+  .app-shell .heading-actions input { width: 220px; }
+  .app-shell .stats-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .app-shell .cashier-grid { grid-template-columns: minmax(0,1.3fr) minmax(280px,1fr); }
+  .app-shell .loyalty-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .app-shell .desktop-queue { display: block; }
+  .mobile-queue { display: none; }
+  .app-shell .live-orders td:nth-child(3), .app-shell .live-orders th:nth-child(3) { display: table-cell; }
+  .app-shell :is(td,th) { font-size: 13px; padding: 16px; }
+  .app-shell td small { font-size: 12px; }
+  .app-shell .live-orders td:last-child .icon-button { width: 44px; }
+  .app-shell .party-actions { width: auto; }
+  .app-shell .party-actions .btn { flex: initial; }
+  .app-shell .recent-tickets { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .display-page .display-business { order: initial; width: auto; }
+  .display-page>header { padding: 28px 36px; }
+  .display-page .display-ready>div>span { font-size: 64px; }
+}
+@media (min-width: 1024px) {
+  .app-shell .sidebar { width: 230px; padding: 28px 14px 0; transform: none; visibility: visible; height: 100dvh; }
+  [dir=rtl] .app-shell .sidebar { transform: none; }
+  .app-shell .sidebar-bottom { margin-top: auto; }
+  .app-shell .app-main { margin-inline-start: 230px; padding-bottom: 0; width: calc(100% - 230px); }
+  .app-shell .mobile-only, .mobile-workspace-nav, .mobile-counter-tabs { display: none; }
+  .app-shell .topbar { position: static; padding-inline: 28px; }
+  .app-shell .breadcrumb>span, .app-shell .breadcrumb>svg { display: inline; }
+  .app-shell .demo-badge { display: inline-flex; align-items: center; min-height: 44px; }
+  .app-shell .counter-board { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; }
+  .app-shell .counter-column { display: block; padding: 10px; }
+  .app-shell .order-card { padding: 15px; }
+  .app-shell .order-card-top { flex-wrap: wrap; gap: 5px; }
+  .app-shell .order-card-top strong { font-size: 26px; }
+  .app-shell .order-card .btn { font-size: 13px; }
+  .app-shell .settings-grid { grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); }
+  .app-shell .settings-grid .form-row { grid-template-columns: minmax(0,1fr); gap: 0; }
+  .app-shell .bottom-grid { grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); }
+  .app-shell .toast { bottom: 28px; }
+}
+@media (min-width: 1280px) {
+  .app-shell .workspace-content { padding: 38px 36px 44px; }
+  .app-shell .overview-grid { grid-template-columns: minmax(0,1.9fr) minmax(280px,1fr); }
+  .app-shell .journey-panel { display: block; }
+  .app-shell .waitlist-grid { grid-template-columns: minmax(0,1.7fr) minmax(280px,1fr); }
+  .app-shell .loyalty-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .app-shell .settings-grid .form-row { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; }
+  .app-shell .topbar-actions>.connection { display: inline-flex; }
+  .app-shell .order-card { padding: 22px; }
+  .app-shell .order-card-top strong { font-size: 30px; }
+  .app-shell .recent-tickets { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .app-shell *, .customer-page * { transition: none !important; }
+}

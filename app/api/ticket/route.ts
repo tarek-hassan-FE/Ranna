@@ -1,0 +1,19 @@
+import { z } from "zod";
+import { body,failure,json,publicContext,readCustomerSnapshot,HttpError } from "../../../lib/server";
+import { customerWorkspace,canCustomerCommand } from "../../../lib/access";
+import { mutate } from "../../../lib/mutations";
+import { commandSchema } from "../../../lib/model";
+export const dynamic="force-dynamic";
+export async function GET(request:Request) {
+  try {const {claims}=await publicContext(request);const s=await readCustomerSnapshot(claims); return json({...s,workspace:customerWorkspace(s.workspace,claims)});}
+  catch(e){return failure(e);}
+}
+export async function POST(request:Request) {
+  try {
+    const {claims}=await publicContext(request);
+    const {command,requestId}=z.object({command:commandSchema,requestId:z.string().uuid()}).parse(await body(request));
+    if(!canCustomerCommand(claims,command))throw new HttpError(403,"This ticket cannot perform that action.");
+    const s=await mutate(claims.workspace,command,requestId,"ticket:"+claims.id);
+    return json({...s,workspace:customerWorkspace(s.workspace,claims)});
+  }catch(e){return failure(e);}
+}
