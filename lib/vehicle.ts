@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "./validation.ts";
 import type { Workspace, Member } from "./model.ts";
 
 export const digits = (value: string) => value.replace(/[٠-٩۰-۹]/g, c => String(c.charCodeAt(0) - (c <= "٩" ? 1632 : 1776)));
@@ -14,17 +14,17 @@ export const vehicleFields = {
   carModel: z.string().trim().max(60).default(""),
   plate: z.string().trim().max(24).transform(digits).default(""),
 };
-export const joinSchema = z.object({ name: z.string().trim().max(50).default(""), phone: phoneSchema, carModel: vehicleFields.carModel, plate: vehicleFields.plate }).refine(v => Boolean(v.carModel || v.plate), "Enter a car model or license plate.");
-export const waitPolicySchema = z.object({ graceMinutes: z.number().int().min(1).max(60), mode: z.enum(["manual", "auto"]) });
+export const joinSchema = z.strictObject({ name: z.string().trim().max(50).default(""), phone: phoneSchema, carModel: vehicleFields.carModel, plate: vehicleFields.plate }).refine(v => Boolean(v.carModel || v.plate), "Enter a car model or license plate.");
+export const waitPolicySchema = z.strictObject({ graceMinutes: z.number().int().min(1).max(60), mode: z.enum(["manual", "auto"]) });
 export type WaitPolicy = z.infer<typeof waitPolicySchema>;
-export const programSchema = z.object({
+export const programSchema = z.strictObject({
   target: z.number().int().min(1).max(30),
-  milestones: z.array(z.object({ visit: z.number().int().min(1).max(30), note: z.string().trim().min(1).max(160) })).max(30),
+  milestones: z.array(z.strictObject({ visit: z.number().int().min(1).max(30), note: z.string().trim().min(1).max(160) })).max(30),
   startAt: z.number().int().nonnegative().nullable(), endAt: z.number().int().nonnegative().nullable(),
   validityDays: z.number().int().min(1).max(730).nullable(),
 }).refine(p => !p.startAt || !p.endAt || p.endAt > p.startAt, "Program end must follow its start.").refine(p => p.milestones.every(m => m.visit <= p.target) && new Set(p.milestones.map(m => m.visit)).size === p.milestones.length, "Use one note per visit within the program target.");
 export type Program = z.infer<typeof programSchema> & { version: number };
-export const promotionSchema = z.object({ enabled: z.boolean(), title: z.string().trim().max(80), description: z.string().trim().max(300), url: z.string().max(500).refine(v => { if (!v) return true; try { const u = new URL(v); return u.protocol === "https:" && !u.username && !u.password; } catch { return false; } }, "Use a valid HTTPS link."), startAt: z.number().int().nonnegative().nullable(), endAt: z.number().int().nonnegative().nullable() }).refine(p => !p.enabled || Boolean(p.title && p.description), "Add an offer title and description.").refine(p => !p.startAt || !p.endAt || p.endAt > p.startAt, "Offer end must follow its start.");
+export const promotionSchema = z.strictObject({ enabled: z.boolean(), title: z.string().trim().max(80), description: z.string().trim().max(300), url: z.string().max(500).refine(v => { if (!v) return true; try { const u = new URL(v); return u.protocol === "https:" && !u.username && !u.password; } catch { return false; } }, "Use a valid HTTPS link."), startAt: z.number().int().nonnegative().nullable(), endAt: z.number().int().nonnegative().nullable() }).refine(p => !p.enabled || Boolean(p.title && p.description), "Add an offer title and description.").refine(p => !p.startAt || !p.endAt || p.endAt > p.startAt, "Offer end must follow its start.");
 export type Promotion = z.infer<typeof promotionSchema>;
 export type Employee = { id: string; name: string; availability: "available" | "break" | "off_duty"; order: number };
 export const isVehicleBusiness = (s: Workspace) => s.business.type === "car_wash" || s.business.type === "car_detailing";

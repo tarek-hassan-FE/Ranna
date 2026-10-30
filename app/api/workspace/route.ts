@@ -1,4 +1,6 @@
-import { z } from "zod";
+import {query,emptyQuery} from "../../../lib/http-security";
+import {rateLimit} from "../../../lib/rate-limit";
+import { z } from "../../../lib/validation.ts";
 import { context, body, failure, json, ticketLinks, HttpError } from "../../../lib/server";
 import { commandSchema } from "../../../lib/model";
 import { canCommand, staffWorkspace } from "../../../lib/access";
@@ -9,16 +11,16 @@ import { ticketSecret } from "../../../lib/server";
 import { drainJobs } from "../../../lib/delivery";
 export const dynamic="force-dynamic";
 export const maxDuration=60;
-export async function GET() {let monitoringWorkspace:string|undefined;
-  try {
+export async function GET(request:Request) {let monitoringWorkspace:string|undefined;
+  try {query(request,emptyQuery);
     const ctx=await context();monitoringWorkspace=ctx.workspaceId; const result=await settleQueue(ctx.workspaceId);
     return json({...result,workspace:staffWorkspace(result.workspace,ctx.role),role:ctx.role,joinAccess:["owner","cashier","operator"].includes(ctx.role) ? signJoin(ctx.workspaceId,result.workspace.business.joinVersion ?? 0,ticketSecret()) : undefined,tokens:ctx.role==="display"?{}:ticketLinks(ctx.workspaceId,result.workspace)});
   } catch(e) { return failure(e,{workspaceId:monitoringWorkspace,route:"/api/workspace"}); }
 }
 export async function POST(request:Request) {let monitoringWorkspace:string|undefined;
   try {
-    const input=z.object({command:commandSchema,requestId:z.string().uuid()}).parse(await body(request, 24576));
-    const ctx=await context();monitoringWorkspace=ctx.workspaceId;
+    const input=z.strictObject({command:commandSchema,requestId:z.string().uuid()}).parse(await body(request, 24576));
+    const ctx=await context();monitoringWorkspace=ctx.workspaceId;await rateLimit(request,"staff-write",ctx.user.id,120);
     if(!canCommand(ctx.role,input.command)) throw new HttpError(403,"You do not have permission for this action. غير مسموح بهذا الإجراء.");
     if(input.command.action==="member.create") {const {readWorkspace}=await import("../../../lib/server");const snapshot=await readWorkspace(ctx.workspaceId);if(["car_wash","car_detailing"].includes(snapshot.workspace.business.type||""))throw new HttpError(403,"العميل لازم يعمل حساب ويشترك بنفسه في برنامج الولاء.");}
     const result=await mutate(ctx.workspaceId,input.command,input.requestId,ctx.user.id);

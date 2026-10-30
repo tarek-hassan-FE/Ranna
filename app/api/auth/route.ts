@@ -1,17 +1,23 @@
-import { z } from "zod";
+import {securityEvent} from "../../../lib/http-security";
+import {authRateLimit} from "../../../lib/rate-limit";
+import {requireRecovery,clearRecovery} from "../../../lib/recovery";
+import { z } from "../../../lib/validation.ts";
 import { admin,authClient } from "../../../lib/supabase";
 import { body,json,failure,ownerAllowed,HttpError } from "../../../lib/server";
 import { ownerBusinessTypeSchema } from "../../../lib/business";
 export const dynamic="force-dynamic";
 export async function POST(request:Request) {
   try {
-    const input=z.object({action:z.enum(["signin","signup","signout","recover","password"]),email:z.string().email().optional(),password:z.string().min(12).max(128).optional(),businessType:ownerBusinessTypeSchema.optional()}).parse(await body(request));
+    const input=z.strictObject({action:z.enum(["signin","signup","signout","recover","password"]),email:z.string().email().max(254).optional(),password:z.string().min(12).max(128).optional(),businessType:ownerBusinessTypeSchema.optional()}).parse(await body(request));
+    await authRateLimit(request,input.action,input.email);
     const auth=await authClient();
-    if(input.action==="signout"){await auth.auth.signOut();return json({ok:true});}
+    if(input.action==="signout"){const {error}=await auth.auth.signOut();if(error)throw new HttpError(503,"Could not sign out. Please retry. تعذّر تسجيل الخروج؛ حاول تاني.");await clearRecovery();return json({ok:true});}
     if(input.action==="password"){
       if(!input.password)throw new HttpError(400,"Enter a password with at least 12 characters.");
+      await requireRecovery(auth);
       const {error}=await auth.auth.updateUser({password:input.password});
       if(error)throw new HttpError(400,"Could not update password. Request a new recovery link.");
+      await clearRecovery();
       return json({ok:true});
     }
     if(!input.email)throw new HttpError(400,"Email is required.");
@@ -34,5 +40,5 @@ export async function POST(request:Request) {
     const {error}=await auth.auth.signInWithPassword({email,password:input.password});
     if(error)throw new HttpError(401,"Check your email, password, and email confirmation. راجع البريد وكلمة المرور وتأكيد الحساب.");
     return json({ok:true});
-  }catch(e){return failure(e);}
+  }catch(e){if(e instanceof HttpError&&e.status===401)securityEvent("auth_failed","/api/auth",401);return failure(e,{route:"/api/auth"});}
 }

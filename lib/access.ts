@@ -1,6 +1,6 @@
 import {estimatedWait} from "./operations.ts";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { z } from "zod";
+import { z } from "./validation.ts";
 import type { Command, Workspace } from "./model.ts";
 import { activePromotion, cardExpired, currentProgram, programOpen } from "./vehicle.ts";
 import { initialBusinessType } from "./business.ts";

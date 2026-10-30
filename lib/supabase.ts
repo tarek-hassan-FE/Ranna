@@ -18,8 +18,8 @@ export function admin() {
 export async function authClient() {
   const { url, key } = configuration();
   const jar = await cookies();
-  return createServerClient(url, key, { cookies: {
+  return createServerClient(url, key, { cookieOptions: { httpOnly:true, secure:process.env.NODE_ENV === "production", sameSite:"lax", path:"/" }, cookies: {
     getAll: () => jar.getAll(),
-    setAll: values => values.forEach(({ name, value, options }) => jar.set(name, value, options)),
+    setAll: values => values.forEach(({ name, value, options }) => jar.set(name, value, { ...options, httpOnly:true, secure:process.env.NODE_ENV === "production", sameSite:"lax", path:"/" })),
   } });
 }

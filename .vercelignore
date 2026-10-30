@@ -1,0 +1,14 @@
+.git/
+.vercel/
+.next/
+node_modules/
+.env*
+artifacts/
+coverage/
+supabase/.temp/
+*.log
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
