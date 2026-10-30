@@ -1,6 +1,6 @@
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
@@ -9,6 +9,31 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 <!-- END:nextjs-agent-rules -->
 
 # Ranna — generic production migration handoff
+
+## Branded QR and regular Chrome follow-up — 30 October 2026
+
+- Shared `app/ui/branded-qr.tsx` / `.css` now render pickup, generic waiting-list and vehicle entrance QRs in a rounded near-black/yellow Ranna card. `lib/qr.ts` keeps standard dark modules on yellow, four-module quiet zone, M correction and 720px source images; no overlay or illustration replaces the real QR. Labels/loading/errors are bilingual; links and signing are unchanged. Ticket card padding preserves code space on small screens. Temporary local preview route was removed.
+- Regular installed Chrome (Work profile, through CUA, not the in-app browser) confirmed the QR card at 390px without horizontal overflow. Screenshot: ignored `artifacts/qr-branding/mobile.jpg`, synthetic public demo URL only. Independent jsQR decoded short/long source images and a production-shaped synthetic signed ticket at 236/278/720px. This is software decoding, not physical phone-camera acceptance.
+- Walkthrough stage now spans full width on wide displays. Geometry remeasurement cancels stale anchor easing and preserves the current chapter/progress when switching pinned/natural layouts. Regular Chrome verified chapter 3 stays visible through 1512×828 → 390×600 resize. Viewport override restored.
+- Typecheck and final production build passed. No new dependencies, database changes, environment variables or deployment. Follow-up updates the existing PR #3 on `codex/scroll-motion-legal`; merge remains a separate user action.
+
+## Pinned illustrated walkthrough refinement — 30 October 2026
+
+- This follow-up updates the still-open **PR #3** on `codex/scroll-motion-legal`, preserving its footer/legal work. Do not open a duplicate PR containing the same unmerged changes.
+- Removed IntersectionObserver/WAAPI entry reveals: they could hide already-painted content and compete with hover transforms. Main copy and package cards now remain readable when they enter the viewport. Hero intro CSS remains finite; per-scroll motion has one rAF owner.
+- `JourneyScenes` replaces the old story list with three illustrated full-viewport chapters: guest QR/details, employee assignment, ready/handover. `journey-scenes.css` supplies code-native decorative phone/QR/roster/ticket art, opaque chapter backgrounds and clipped edge-to-edge transitions. No external assets or animation dependency; all mock records are illustrations.
+- The journey uses a tall native-scroll rail and a sticky stage. Cached geometry drives deterministic progress, holds each chapter while its illustration completes, and releases at the end; reverse scrolling retraces the same state. Chapter buttons and a skip link remain accessible. No wheel/touch locking. Inactive chapters are inert/aria-hidden only while pinned; short/oversized layouts, reduced motion and no-JS show all chapters normally.
+- ResizeObserver, viewport/media changes and font readiness recalculate fit/geometry; first paint is synchronized before presenting a pinned stack. Avoid reintroducing timed opacity entry effects or crossfading text over other text. Role/business illustrations also enrich previously text-heavy sections.
+- Focused coverage: `scripts/pinned-journey-browser-check.mjs` verifies stable pinning, transitions without text overlap, reverse/release, skip/chapter controls, mobile fit, reduced motion, language/resize and no-JS. The earlier landing/legal browser script now uses the new chapter selectors. Evidence: ignored `artifacts/pinned-journey/`. No business logic, database, environment or legal-policy changes in this refinement.
+
+## Scroll motion, expanded footer and legal notices — 30 October 2026
+
+- User confirmed Ranna is **not registered** and explicitly authorized publishing **tarekhassan3874@gmail.com** for support/privacy. `lib/legal.ts` contains only public operator-approved contact details and bilingual pilot notices. Do not invent a company, registered address, tax ID, DPO, compliance certification or completed transfer permit.
+- `/privacy` and `/terms` are server-rendered, Arabic-first; `?lang=en` selects English. Notices describe actual visit/account/loyalty data, cookies/device storage/push, providers/Frankfurt hosting, retention limitations and trial/billing behavior. The larger shared `SiteFooter` links notices, storage/rights anchors and contact. Auth/join/loyalty/pickup views expose policy links in separate tabs with `noopener noreferrer`, preserving private ticket links and entered forms.
+- These pages are not legal clearance. Read `docs/legal-launch-review.md`: legal operator/address, registration/licensing, business/provider DPAs and transfers, lawful bases/consent, retention/deletion and rights/breach processes still require assessment. There is no new general purge or acceptance/consent-version ledger. Existing loyalty consent remains unchanged.
+- `app/ui/landing-motion.ts` owns landing-only scroll effects: one passive rAF update drives hero drift, progress and a sticky three-step narrative; eased same-page anchors preserve hash/focus and cancel on Escape, navigation keys, touch or wheel. Ordinary scrolling remains native. Reduced motion keeps all story copy visible and disables motion. All frames/listeners/observers are cleaned up. Styling is in `landing-scroll.css`, `site-footer.css` and `legal.css`; avoid collisions with inherited global styles.
+- No database migration, new environment variable, cloud provisioning or payment integration is part of this follow-up. Use the usual branch/PR workflow; merge to `main` triggers Vercel. Browser checks live in `scripts/landing-legal-browser-check.mjs`; ignored evidence goes to `artifacts/landing-legal/`.
+- The new legal routes are explicitly included in `proxy.ts` so nonce CSP/no-store protection applies. Browser regression checks include all four Arabic/English policy variants, fresh per-response nonces and no-store headers.
 
 ## Pricing and trial follow-up — 30 October 2026
 
