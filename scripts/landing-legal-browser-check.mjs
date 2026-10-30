@@ -15,6 +15,13 @@ const settled=async()=>{
  await page.waitForFunction(()=>document.getAnimations().filter(animation=>animation.timeline===document.timeline).every(animation=>animation.playState!=='running'));
 };
 try{
+ const nonces=new Set();
+ for(const path of ['/privacy','/privacy?lang=en','/terms','/terms?lang=en']){
+  const response=await context.request.get(base+path);assert.equal(response.status(),200);
+  const headers=response.headers(),policy=headers['content-security-policy']||'';
+  assert.match(policy,/nonce-/);assert.match(headers['cache-control']||'',/no-store/);nonces.add(policy.match(/nonce-([^']+)/)[1]);
+ }
+ assert.equal(nonces.size,4);checks.push('Public bilingual legal routes have unique nonce CSP and no-store headers');
  await page.goto(base,{waitUntil:'networkidle'});
  assert.equal(await page.locator('.rnp-story-step').count(),3);await fit('Arabic scroll story and expanded footer at 320px');
  await page.locator('.rnp-site-footer').scrollIntoViewIfNeeded();

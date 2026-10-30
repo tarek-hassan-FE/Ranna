@@ -6,6 +6,8 @@ The notice was checked against current code: guest phone and vehicle details, st
 
 Policy links appear in business auth, public check-in, loyalty enrollment and pickup intake/ticket views. In forms they open separately with `noopener noreferrer` and contain no ticket capability. No new consent checkbox, versioned acceptance ledger, signup API behavior or database schema was introduced. Existing loyalty consent remains separate from marketing. Providing policy links is not evidence of explicit consent or a completed business data-processing agreement.
 
+The existing `proxy.ts` matcher includes both legal routes, preserving per-response nonce CSP and private/no-store HTML. Public-route smoke checks verify Arabic/English variants return 200, fresh nonces and no-store headers; browser checks cover mobile layouts, legal links and motion/focus/reduced-motion behavior.
+
 These pages **do not make the business legally cleared**. Egyptian counsel should assess the current pilot as well as commercial launch:
 
 - Confirm the individual/legal operator identity, a suitable contact address, registration/tax requirements and whether any licence, permit, DPO or representative is required. The published email is a contact, not evidence that these obligations are satisfied.

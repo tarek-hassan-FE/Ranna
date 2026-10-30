@@ -17,6 +17,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - These pages are not legal clearance. Read `docs/legal-launch-review.md`: legal operator/address, registration/licensing, business/provider DPAs and transfers, lawful bases/consent, retention/deletion and rights/breach processes still require assessment. There is no new general purge or acceptance/consent-version ledger. Existing loyalty consent remains unchanged.
 - `app/ui/landing-motion.ts` owns landing-only scroll effects: one passive rAF update drives hero drift, progress and a sticky three-step narrative; eased same-page anchors preserve hash/focus and cancel on Escape, navigation keys, touch or wheel. Ordinary scrolling remains native. Reduced motion keeps all story copy visible and disables motion. All frames/listeners/observers are cleaned up. Styling is in `landing-scroll.css`, `site-footer.css` and `legal.css`; avoid collisions with inherited global styles.
 - No database migration, new environment variable, cloud provisioning or payment integration is part of this follow-up. Use the usual branch/PR workflow; merge to `main` triggers Vercel. Browser checks live in `scripts/landing-legal-browser-check.mjs`; ignored evidence goes to `artifacts/landing-legal/`.
+- The new legal routes are explicitly included in `proxy.ts` so nonce CSP/no-store protection applies. Browser regression checks include all four Arabic/English policy variants, fresh per-response nonces and no-store headers.
 
 ## Pricing and trial follow-up — 30 October 2026
 
