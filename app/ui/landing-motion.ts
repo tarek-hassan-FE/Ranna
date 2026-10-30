@@ -12,7 +12,7 @@ export function useLandingMotion(root: RefObject<HTMLDivElement | null>) {
     const panels = [...page.querySelectorAll<HTMLElement>(".rnp-scene")];
     const chapterLinks = [...page.querySelectorAll<HTMLElement>("[data-scene-target]")];
     const tall = matchMedia("(min-height: 680px)");
-    let storyTop = 0, travel = 1, pinned = false, previous = -1, active = -1;
+    let storyTop = 0, travel = 1, pinned = false, previous = -1, active = -1, headerHeight = 0;
     const clamp = (value: number) => Math.max(0, Math.min(1, value));
     const smooth = (value: number) => { const n = clamp(value); return n * n * (3 - 2 * n); };
     const hero = page.querySelector<HTMLElement>(".rnp-hero-art");
@@ -49,8 +49,28 @@ export function useLandingMotion(root: RefObject<HTMLDivElement | null>) {
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(paint); };
     const measure = () => {
-      page.style.setProperty("--rnp-header-height", `${header?.offsetHeight || 0}px`);
-      const available = document.documentElement.clientHeight - (header?.offsetHeight || 0) - 120;
+      // A viewport change invalidates the destination of any in-flight anchor scroll.
+      cancelAnchor();
+      const wasPinned = pinned, oldProgress = previous, oldTop = storyTop, oldTravel = travel, oldHeader = headerHeight;
+      const wasReadingPin = wasPinned && oldProgress > 0 && oldProgress < 1;
+      let readingChapter = active;
+      // Capture the natural-flow chapter before pinning changes its document position.
+      if (!wasPinned && story) {
+        const bounds = story.getBoundingClientRect();
+        readingChapter = -1;
+        if (bounds.top < innerHeight * .6 && bounds.bottom > (header?.offsetHeight || 0)) {
+          let nearest = Infinity;
+          panels.forEach((panel, index) => {
+            const rect = panel.getBoundingClientRect();
+            if (rect.bottom <= (header?.offsetHeight || 0) || rect.top >= innerHeight) return;
+            const gap = Math.abs(rect.top + rect.height / 2 - innerHeight * .5);
+            if (gap < nearest) { nearest = gap; readingChapter = index; }
+          });
+        }
+      }
+      headerHeight = header?.offsetHeight || 0;
+      page.style.setProperty("--rnp-header-height", `${headerHeight}px`);
+      const available = document.documentElement.clientHeight - headerHeight - 120;
       const fits = panels.every(panel => (panel.querySelector<HTMLElement>(".rnp-scene-inner")?.scrollHeight || 0) <= available);
       pinned = Boolean(story && stage && tall.matches && !motion.matches && fits);
       if (story) {
@@ -61,6 +81,12 @@ export function useLandingMotion(root: RefObject<HTMLDivElement | null>) {
       if (!pinned) {
         panels.forEach(panel => { panel.style.removeProperty("opacity"); panel.style.removeProperty("transform"); panel.style.removeProperty("--scene-progress"); panel.removeAttribute("aria-hidden"); panel.inert = false; });
         chapterLinks.forEach(link => link.removeAttribute("aria-current"));
+      }
+      if (wasReadingPin && !pinned && panels[readingChapter]) {
+        window.scrollTo({ top: panels[readingChapter].getBoundingClientRect().top + scrollY - headerHeight - 24, behavior: "instant" });
+      } else if (pinned && ((!wasPinned && readingChapter >= 0) || (wasReadingPin && (Math.abs(oldTravel-travel) > 1 || Math.abs(oldTop-storyTop) > 1 || oldHeader !== headerHeight)))) {
+        const position = wasPinned ? oldProgress : (readingChapter + .35) / panels.length;
+        window.scrollTo({ top: storyTop - headerHeight + travel * position, behavior: "instant" });
       }
       previous = -1; active = -1; cancelAnimationFrame(frame); paint();
     };

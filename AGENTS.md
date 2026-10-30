@@ -10,6 +10,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Ranna — generic production migration handoff
 
+## Branded QR and regular Chrome follow-up — 30 October 2026
+
+- Shared `app/ui/branded-qr.tsx` / `.css` now render pickup, generic waiting-list and vehicle entrance QRs in a rounded near-black/yellow Ranna card. `lib/qr.ts` keeps standard dark modules on yellow, four-module quiet zone, M correction and 720px source images; no overlay or illustration replaces the real QR. Labels/loading/errors are bilingual; links and signing are unchanged. Ticket card padding preserves code space on small screens. Temporary local preview route was removed.
+- Regular installed Chrome (Work profile, through CUA, not the in-app browser) confirmed the QR card at 390px without horizontal overflow. Screenshot: ignored `artifacts/qr-branding/mobile.jpg`, synthetic public demo URL only. Independent jsQR decoded short/long source images and a production-shaped synthetic signed ticket at 236/278/720px. This is software decoding, not physical phone-camera acceptance.
+- Walkthrough stage now spans full width on wide displays. Geometry remeasurement cancels stale anchor easing and preserves the current chapter/progress when switching pinned/natural layouts. Regular Chrome verified chapter 3 stays visible through 1512×828 → 390×600 resize. Viewport override restored.
+- Typecheck and final production build passed. No new dependencies, database changes, environment variables or deployment. Follow-up updates the existing PR #3 on `codex/scroll-motion-legal`; merge remains a separate user action.
+
 ## Pinned illustrated walkthrough refinement — 30 October 2026
 
 - This follow-up updates the still-open **PR #3** on `codex/scroll-motion-legal`, preserving its footer/legal work. Do not open a duplicate PR containing the same unmerged changes.

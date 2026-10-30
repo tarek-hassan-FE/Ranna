@@ -1,6 +1,6 @@
 .rnp-journey{--journey-progress:0;--scene-progress:1;background:#f8ed52;position:relative}
 .rnp-hero-inner{min-height:calc(100svh - var(--rnp-header-height,100px))}.rnp-dark>.rnp-section,.rnp-demo-grid{min-height:calc(100svh - var(--rnp-header-height,100px))}
-.rnp-scene-stage{max-width:1440px;margin:auto}
+.rnp-scene-stage{width:100%;margin:auto}
 .rnp-scene-toolbar{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:20px 40px;border-bottom:1px solid #03071226;font-size:10px;font-weight:800;letter-spacing:1px}
 .rnp-scene-toolbar nav{display:flex;gap:8px}
 .rnp-scene-toolbar nav a{display:grid;place-items:center;width:34px;height:34px;border:1px solid #03071240;border-radius:50%;letter-spacing:0}
