@@ -1,4 +1,5 @@
 import "server-only";
+import {recordIncident} from "./monitoring";
 import { z } from "zod";
 import { admin, authClient } from "./supabase";
 import { emptyWorkspace, signTicket, verifyTicket, type Role } from "./access";
@@ -6,7 +7,8 @@ import type { Workspace } from "./model";
 
 export class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
 export const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "private, no-store", Vary: "Cookie", "Referrer-Policy": "no-referrer" } });
-export function failure(error: unknown) {
+export async function failure(error: unknown, monitoring?:{workspaceId?:string;route?:string}) {
+  if(!(error instanceof z.ZodError)&&!(error instanceof SyntaxError)&&(!(error instanceof HttpError)||error.status>=500))await recordIncident(monitoring?.workspaceId,"api_unavailable",monitoring?.route||"api");
   if (error instanceof HttpError) return json({ error: error.message }, error.status);
   if (error instanceof z.ZodError || error instanceof SyntaxError) return json({ error: "Please check your input. راجع البيانات." }, 400);
   return json({ error: "Service unavailable. Please retry. الخدمة غير متاحة مؤقتًا." }, 503);

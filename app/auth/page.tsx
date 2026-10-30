@@ -17,7 +17,7 @@ export default function AuthPage(){
     try{
       const res=await fetch("/api/auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:mode,email:mode==="password"?undefined:form.get("email"),password:mode==="recover"?undefined:form.get("password"),businessType:mode==="signup"&&registration==="owner"?form.get("businessType"):undefined})});
       const data=await res.json();if(!res.ok)throw new Error(data.error);
-      if(mode==="signin"||mode==="password"){location.assign("/?view=overview");return;}
+      if(mode==="signin"||mode==="password"){location.assign(new URLSearchParams(location.search).get("next")==="creator"?"/creator":"/?view=overview");return;}
       setMessage(data.message);
     }catch(e){setError(e instanceof Error?e.message:t("Unable to connect. Please retry.","تعذّر الاتصال. حاول تاني."));}finally{setBusy(false);}
   }

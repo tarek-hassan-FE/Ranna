@@ -1,0 +1,1 @@
+export function isCreator(user:{email?:string|null;email_confirmed_at?:string|null}|null,configured:string|undefined){return Boolean(configured?.trim()&&user?.email_confirmed_at&&user.email?.toLowerCase()===configured.trim().toLowerCase());}

@@ -1,4 +1,5 @@
 import "server-only";
+import {recordIncident} from "./monitoring";
 import { admin } from "./supabase";
 import { readWorkspace } from "./server";
 import { pushConfigured, readyEvent, deliverPush } from "./push";
@@ -28,9 +29,9 @@ export async function drainJobs(workspaceId?:string) {
           else { const {error}=await db.from("ranna_subscriptions").update({last_ready_at:event.readyAt}).eq("id",row.id); if(error)failed=true; }
         }catch{failed=true;}
       }
-      if(failed){failures++;return;}
+      if(failed){failures++;await recordIncident(job.workspace_id,"push_delivery_failed","push-worker");return;}
       await db.from("ranna_push_jobs").update({completed_at:new Date().toISOString()}).eq("id",job.id);
-    }catch{failures++;}
+    }catch{failures++;await recordIncident(job.workspace_id,"push_delivery_failed","push-worker");}
   }));
   return failures;
 }

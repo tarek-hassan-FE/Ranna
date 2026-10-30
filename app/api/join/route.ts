@@ -14,17 +14,17 @@ async function joinContext(request:Request) {
   if(claims.version!==(s.workspace.business.joinVersion ?? 0)||!s.workspace.business.joinEnabled||!s.workspace.business.waitlist||!s.workspace.business.configured||!isVehicleBusiness(s.workspace))throw new HttpError(404,"Online check-in is closed. Please ask reception. التسجيل مغلق؛ اسأل الاستقبال.");
   return claims;
 }
-export async function GET(request:Request) {
-  try {const claims=await joinContext(request);const s=await settleQueue(claims.workspace);return json({business:publicBusiness(s.workspace)});}catch(e){return failure(e);}
+export async function GET(request:Request) {let monitoringWorkspace:string|undefined;
+  try {const claims=await joinContext(request);monitoringWorkspace=claims.workspace;const s=await settleQueue(claims.workspace);return json({business:publicBusiness(s.workspace)});}catch(e){return failure(e,{workspaceId:monitoringWorkspace,route:"/api/join"});}
 }
-export async function POST(request:Request) {
+export async function POST(request:Request) {let monitoringWorkspace:string|undefined;
   try {
     const {requestId,details}=z.object({requestId:z.string().uuid(),details:joinSchema}).parse(await body(request));
-    const claims=await joinContext(request);
+    const claims=await joinContext(request);monitoringWorkspace=claims.workspace;
     const s=await mutate(claims.workspace,{action:"guest.join",id:requestId,...details},requestId,"join:"+claims.workspace+":"+claims.version,(await customerAccount())?.user.id);
     const guest=s.workspace.guests.find(g=>g.id===requestId);
     if(!guest)throw new HttpError(409,"Check-in unavailable. Please ask reception.");
     const access=signTicket({workspace:claims.workspace,id:guest.id,kind:"guest",exp:guest.createdAt+7*86400000},ticketSecret());
     return json({url:"/?view=guest&id="+encodeURIComponent(guest.id)+"&access="+encodeURIComponent(access)});
-  }catch(e){return failure(e);}
+  }catch(e){return failure(e,{workspaceId:monitoringWorkspace,route:"/api/join"});}
 }
