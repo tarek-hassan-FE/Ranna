@@ -1,4 +1,5 @@
-import {loadEnvConfig} from '@next/env';
+import nextEnv from '@next/env';
+const {loadEnvConfig}=nextEnv;
 loadEnvConfig(process.cwd());
 const required=['NEXT_PUBLIC_SITE_URL','NEXT_PUBLIC_SUPABASE_URL','NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY','SUPABASE_SECRET_KEY','OWNER_EMAILS','TICKET_SIGNING_SECRET','CRON_SECRET','VAPID_PUBLIC_KEY','VAPID_PRIVATE_KEY','VAPID_SUBJECT'];
 const issues=required.filter(k=>!process.env[k]||/YOUR_|example\.com/.test(process.env[k])).map(k=>k+' is missing or a placeholder');

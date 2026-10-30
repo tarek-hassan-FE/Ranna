@@ -1,0 +1,8 @@
+# Add these sections to config.toml only after configuring custom SMTP.
+[auth.email.template.confirmation]
+subject = "Confirm your Ranna account · أكّد حساب رنّة"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Reset your Ranna password · استرجع حساب رنّة"
+content_path = "./supabase/templates/recovery.html"

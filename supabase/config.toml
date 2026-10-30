@@ -1,0 +1,12 @@
+project_id = "ranna"
+
+[auth]
+site_url = "https://ranna-ashy.vercel.app"
+additional_redirect_urls = ["https://ranna-ashy.vercel.app/auth/callback", "https://ranna-ashy.vercel.app/auth/confirm", "https://ranna-ashy.vercel.app/auth/callback?next=/auth?reset=1"]
+minimum_password_length = 12
+enable_signup = true
+enable_anonymous_sign_ins = false
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
