@@ -13,7 +13,7 @@ export default function Pricing({ t, selected, cycle: initialCycle = "monthly", 
       <button type="button" aria-pressed={cycle === "monthly"} onClick={() => setCycle("monthly")}>{t("Monthly", "شهري")}</button>
       <button type="button" aria-pressed={cycle === "annual"} onClick={() => setCycle("annual")}>{t("Annual · save 10%", "سنوي · وفّر ١٠٪")}</button>
     </div>
-    <div className="pricing-grid">{plans.map(plan => {
+    <div className="rnp-plan-grid">{plans.map(plan => {
       const amount = cycle === "annual" ? annualPrice(plan.price) : plan.price;
       const features = [
         t(`${plan.staff} staff accounts`, `${format(plan.staff)} حسابات للفريق`),

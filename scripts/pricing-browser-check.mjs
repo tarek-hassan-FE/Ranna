@@ -19,6 +19,7 @@ try {
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).scrollBehavior),'smooth');
   checks.push('Native smooth scrolling enabled');
   await page.locator('#pricing').scrollIntoViewIfNeeded();
+  await page.waitForFunction(()=>[...document.querySelectorAll('.pricing-card')].filter(e=>e.getBoundingClientRect().top<innerHeight&&e.getBoundingClientRect().bottom>0).every(e=>getComputedStyle(e).opacity==='1'));
   await page.screenshot({path:'artifacts/pricing-browser/pricing-ar-320.png'});
   await page.locator('.pricing-switch button').nth(1).click();
   assert.ok((await page.locator('.pricing-card').nth(1).innerText()).includes('١٦٬١٨٩'));
@@ -40,7 +41,10 @@ try {
   assert.ok(!('plan' in signup));assert.ok(!('billingCycle' in signup));checks.push('Team signup does not start a separate business trial');
   await page.goto(base,{waitUntil:'networkidle'});await page.getByRole('button',{name:'English',exact:true}).click();
   await page.setViewportSize({width:1440,height:1000});await fit('English landing and pricing at 1440px');
-  await page.locator('#pricing').scrollIntoViewIfNeeded();await page.screenshot({path:'artifacts/pricing-browser/pricing-en-desktop.png'});
+  await page.locator('#pricing').scrollIntoViewIfNeeded();
+  assert.ok(await page.locator('.rnp-plan-grid').evaluate(e=>e.getBoundingClientRect().width>1000),'Desktop pricing must use the available section width');
+  await page.waitForFunction(()=>[...document.querySelectorAll('.pricing-card')].every(e=>getComputedStyle(e).opacity==='1'));
+  await page.screenshot({path:'artifacts/pricing-browser/pricing-en-desktop.png'});
   await page.emulateMedia({reducedMotion:'reduce'});
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).scrollBehavior),'auto');
   assert.equal(await page.locator('.rnp-paper').evaluate(element=>getComputedStyle(element).animationName),'none');checks.push('Reduced motion disables smooth scrolling and decorative animation');
