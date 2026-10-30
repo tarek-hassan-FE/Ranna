@@ -10,6 +10,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Ranna — generic production migration handoff
 
+## Pricing and trial follow-up — 30 October 2026
+
+- Packages are EGP 799 / 1,499 / 2,499 per location/month before applicable VAT; annual price is 10% lower, rounded to whole EGP. `lib/plans.ts` is the catalog. No SMS/WhatsApp package, checkout, card capture, charging or automatic renewal. Package selection saves a preference only; feature/usage limits await the paid-subscription implementation and capacity validation. Trials expose existing features and retain operational safety caps.
+- Migration `20261030154738_pricing_trials.sql` is applied to hosted Ranna. New owner workspaces get one DB-timed 168-hour trial on first verified provisioning, not on unconfirmed signup. Existing workspaces retain `pilot` access. Invite/owner allowlist is unchanged; staff/loyalty signup creates no extra trial. Repeated provisioning never resets it. `registrationPlan`/`registrationCycle` are transient validated RPC preferences stripped before snapshot storage.
+- Private `ranna_business_plans` has RLS and no browser grants. `/api/plan` verifies owner membership on each request; only validated package/cycle preferences are writable. The command-ledger trigger blocks new pickup/waiting/public-join intake after expiry atomically with CAS. Existing ticket completion, notifications and data access continue; selecting a plan cannot unlock access. No payment activation or automatic extension exists.
+- Landing now includes bilingual ticket-shaped package cards, monthly/annual selection, signup deep links, native smooth anchors, sticky nav, finite hero animation, progressive scroll decoration and one-time reveal motion. Reduced-motion preferences disable motion. `BusinessPlan` shows the owner status and package preferences on overview/settings. Read `docs/pricing-and-trials.md` before changing this flow.
+- 67 tests and production build passed; hosted trial verification used a rolled-back SQL probe. Targeted pricing browser checks cover Arabic 320px, English desktop, plan/cycle signup propagation, staff exclusion, reduced motion and expired-trial preference UI with explicit API fixtures. No new environment variables. Follow the branch/PR release workflow below.
+
 Last updated: **30 October 2026**. This records the deployed testing environment and remaining first-client acceptance gates.
 
 ## Start here: user intent and authorization
