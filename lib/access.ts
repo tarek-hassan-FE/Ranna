@@ -1,3 +1,4 @@
+import {estimatedWait} from "./operations.ts";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import type { Command, Workspace } from "./model.ts";
@@ -6,7 +7,7 @@ import { initialBusinessType } from "./business.ts";
 
 export type Role = "owner" | "cashier" | "counter" | "operator" | "display";
 export function canCommand(role: Role, command: Command): boolean {
-  if (["demo.reset","guest.join","queue.expire","ticket.details","member.enroll"].includes(command.action)) return false;
+  if (["demo.reset","guest.join","queue.expire","ticket.details","member.enroll","member.link"].includes(command.action)) return false;
   if (command.action === "alert.acknowledge") return false;
   if (role === "owner") return true;
   if(role === "operator") return canCommand("cashier",command) || canCommand("counter",command);
@@ -44,7 +45,7 @@ export function verifyTicket(token: string, secret: string, now = Date.now()): C
   } catch { return null; }
 }
 const isVehicleBusinessForProjection = (s:Workspace)=>s.business.type === "car_wash" || s.business.type === "car_detailing";
-export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { ahead: number; customerCard?: { stamps:number;target:number;expiresAt?:number;expired:boolean } } {
+export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { estimatedWait?:{min:number;max:number}|null; ahead: number; customerCard?: { stamps:number;target:number;expiresAt?:number;expired:boolean } } {
   const ticket = claims.kind === "ticket" ? s.tickets.find(t => t.id === claims.id) : undefined;
   const guest = claims.kind === "guest" ? s.guests.find(g => g.id === claims.id) : undefined;
   if (!ticket && !guest) throw new Error("Ticket not found.");
@@ -55,6 +56,7 @@ export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { a
     customerCard: member && program ? {stamps:member.stamps,target:program.target,expiresAt:member.expiresAt !== undefined || program.endAt !== null ? Math.min(member.expiresAt ?? Infinity,program.endAt ?? Infinity) : undefined,expired:cardExpired(member,Date.now()) || !programOpen(program,Date.now())} : undefined,
     tickets: ticket ? [{ id: ticket.id, number: ticket.number, status: ticket.status, createdAt: ticket.createdAt, readyAt: ticket.readyAt, acknowledgedAt: ticket.acknowledgedAt, collectedAt: ticket.collectedAt, intakePending: isVehicleBusinessForProjection(s) && !ticket.phone && ticket.status === "preparing", carModel:ticket.carModel,plate:ticket.plate, name: "", note: "", reference: "" }] : [],
     guests: guest ? [{ id: guest.id, number: guest.number, size: guest.size, name: "", status: guest.status, createdAt: guest.createdAt, calledAt: guest.calledAt, acknowledgedAt: guest.acknowledgedAt, deadlineAt:guest.deadlineAt, readyAt:guest.readyAt, completedAt:guest.completedAt, carModel:guest.carModel, plate:guest.plate }] : [],
+    estimatedWait:guest?estimatedWait(s,guest.id):undefined,
     ahead: guest ? s.guests.filter(g => g.status === "waiting" && (g.queueOrder ?? g.number) < (guest.queueOrder ?? guest.number)).length : 0,
   };
 }

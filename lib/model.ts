@@ -5,11 +5,13 @@ import { joinSchema, vehicleFields, waitPolicySchema, programSchema, promotionSc
 export type TicketStatus = "preparing" | "ready" | "collected" | "cancelled";
 export type Ticket = { intakePending?:boolean; id: string; number: number; reference: string; name: string; note: string; status: TicketStatus; createdAt: number; readyAt?: number; acknowledgedAt?: number; collectedAt?: number; memberId?: string; phone?: string; carModel?: string; plate?: string; guestId?: string; employeeId?: string; assignments?: {employeeId:string;at:number;reason:string}[]; loyaltyAward?:{memberId:string;programVersion:number;visit:number;note:string;at:number} };
 export type Guest = { id: string; number: number; name: string; size: number; status: "waiting" | "called" | "seated" | "no_show" | "cancelled" | "in_service" | "ready" | "completed"; createdAt: number; calledAt?: number; acknowledgedAt?: number; phone?:string; carModel?:string; plate?:string; queueOrder?:number; deadlineAt?:number; skipMode?:"manual"|"auto"; readyAt?:number; completedAt?:number; ticketId?:string; memberId?:string; employeeId?:string; assignments?:{employeeId:string;at:number;reason:string}[] };
-export type Member = { customerId?:string;consentAt?:number; id: string; name: string; stamps: number; redeemed: number; phone?:string; program?:Program; cycleStartedAt?:number; expiresAt?:number; history?:{stamps:number;program:Program;endedAt:number;reason:string}[] };
+export type Member = { customerId?:string;linkRequestId?:string;consentAt?:number; id: string; name: string; stamps: number; redeemed: number; phone?:string; program?:Program; cycleStartedAt?:number; expiresAt?:number; history?:{stamps:number;program:Program;endedAt:number;reason:string}[] };
 export type Activity = { id: string; text: string; textAr: string; time: number };
-export type Workspace = { business: { type?: BusinessType; waitPolicy?:WaitPolicy; program?:Program; promotion?:Promotion; loyaltyEnrollmentEnabled?:boolean; joinEnabled?:boolean; joinVersion?:number; name: string; nameAr: string; branch: string; pickup: string; waitlist: boolean; loyalty: boolean; target: number; configured: boolean }; employees?:Employee[]; tickets: Ticket[]; guests: Guest[]; members: Member[]; activities: Activity[]; nextTicket: number; nextGuest: number; requests: string[] };
+export type Workspace = { business: { operations?:{serviceMinutes:number;stalledMinutes:number;pickupMinutes:number}; type?: BusinessType; waitPolicy?:WaitPolicy; program?:Program; promotion?:Promotion; loyaltyEnrollmentEnabled?:boolean; joinEnabled?:boolean; joinVersion?:number; name: string; nameAr: string; branch: string; pickup: string; waitlist: boolean; loyalty: boolean; target: number; configured: boolean }; employees?:Employee[]; tickets: Ticket[]; guests: Guest[]; members: Member[]; activities: Activity[]; nextTicket: number; nextGuest: number; requests: string[] };
 
 export const commandSchema = z.discriminatedUnion("action", [
+  z.object({action:z.literal("operations.configure"),policy:z.object({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)})}),
+  z.object({action:z.literal("member.link"),id:z.string().uuid(),customerId:z.string().uuid(),phone:vehicleFields.phone,linkRequestId:z.string().uuid(),reason:z.string().trim().min(3).max(160),kind:z.enum(["ticket","guest"]),entryId:z.string().uuid()}),
   z.object({action:z.literal("member.enroll"),customerId:z.string().uuid(),name:z.string().trim().min(1).max(50),phone:vehicleFields.phone,kind:z.enum(["ticket","guest"]),id:z.string().uuid()}),
   z.object({ action:z.literal("ticket.details"), id:z.string().uuid(), details:joinSchema }),
   z.object({ action: z.literal("alert.acknowledge"), kind: z.enum(["ticket", "guest"]), id: z.string(), readyAt: z.number().int().positive() }),
@@ -147,6 +149,15 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if (cmd.status === "called") { guest.calledAt = now; guest.acknowledgedAt = undefined; guest.deadlineAt = isVehicleBusiness(s) ? now + (s.business.waitPolicy?.graceMinutes ?? 5) * 60000 : undefined; guest.skipMode = isVehicleBusiness(s) ? s.business.waitPolicy?.mode ?? "manual" : undefined; }
     if (cmd.status === "waiting") { guest.calledAt = undefined; guest.acknowledgedAt = undefined; guest.deadlineAt = undefined; guest.employeeId = undefined; guest.queueOrder = Math.max(0,...s.guests.map(guestPosition)) + 1; }
     record(`${guest.name}: ${cmd.status.replaceAll("_", " ")}`, `${guest.name}: ${{ waiting: "في الانتظار", called: "الدور جاهز", seated: "تم الدخول", no_show: "لم يحضر", cancelled: "تم الإلغاء" }[cmd.status]}`);
+  }
+  if(cmd.action==="operations.configure"){s.business.operations=cmd.policy;record("Operational timing updated","تم تحديث مدد الخدمة والتنبيه");}
+  if(cmd.action==="member.link"){
+    const member=s.members.find(m=>m.id===cmd.id);
+    if(!s.business.loyalty||!cmd.phone||!member||member.phone!==cmd.phone||member.customerId&&member.customerId!==cmd.customerId||s.members.some(m=>m.id!==member.id&&m.customerId===cmd.customerId))throw new Error("تعذّر ربط الكارت. راجع ملكية الحساب والرقم.");
+    member.customerId=cmd.customerId;member.linkRequestId=cmd.linkRequestId;member.consentAt=now;
+    const entry=cmd.kind==="ticket"?s.tickets.find(t=>t.id===cmd.entryId):s.guests.find(g=>g.id===cmd.entryId);
+    if(entry?.phone===cmd.phone){entry.memberId=member.id;const linked=cmd.kind==="guest"?s.tickets.find(t=>t.guestId===entry.id):s.guests.find(g=>g.ticketId===entry.id);if(linked)linked.memberId=member.id;}
+    record("Legacy card linked after staff identity check: "+cmd.reason,"تم ربط كارت قديم بعد تأكيد الهوية: "+cmd.reason);
   }
   if(cmd.action==="member.enroll"){
     if(!s.business.loyalty || !cmd.phone)throw new Error("برنامج الولاء متوقف أو بيانات الزيارة ناقصة.");

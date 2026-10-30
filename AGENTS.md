@@ -35,6 +35,14 @@ Current provider state:
 - Vercel Hobby is for non-commercial use. This deployment supports testing; commercial first-client use requires choosing an appropriate plan. Supabase remains free. Never silently upgrade either account.
 - Vercel get-started guide was fetched and followed: global CLI 65.8.0 authenticated as `dodger23`; installed/enabled global plugin retained; user-wide MCP `vercel` configured at `https://mcp.vercel.com` and OAuth succeeded. This existing chat has not refreshed the new MCP tool inventory, so actual MCP tools remain unverified here. Supabase CLI 2.122.0 authenticated. CLI fallback completed provisioning; unrelated provider projects were not changed.
 
+## Follow-up recommendations implemented (30 October 2026)
+
+- `lib/operations.ts` estimates waiting-list service starts from recent median service durations, current workload, called turns and available worker count. The owner supplies a fallback when history is insufficient. Estimates are ranges, never promises; no estimate is shown when all rostered workers are unavailable. Public responses expose only the current guest's estimate.
+- Owner Settings now configure typical service duration and service/pickup follow-up thresholds. Persistent in-app alerts appear on owner/service screens and flag cards. They do not change status, repeat sound/toasts, or send background staff notifications.
+- Customer enrollment against an unbound legacy phone card creates a private pending request. Reception/owner/combined staff review it on the reception screen, manually verify identity/card ownership, and record a note. `member.link` is blocked from the general workspace API and handled only by the scoped approval endpoint. Card balance, cycle, expiry and history are preserved; no retroactive stamps are added.
+- New migration `20261030025212_operations_and_legacy_linking.sql`: private RLS-enabled `ranna_loyalty_link_requests`; approved request status, staff audit and card binding commit atomically under the workspace lock. Staff membership is rechecked by RPC. Pending requests paginate; customer sees a pending state until approval.
+- Focused tests in `tests/operations.test.ts` cover estimates, flags, balance preservation, request races/deduplication, role checks and anonymous denial. Keep real SMTP/device acceptance gates from the earlier handoff.
+
 ## Guest accounts, remembered visits and test center (30 October 2026)
 
 - Guest tickets have status-specific Arabic heroes and progress stages. Pickup stages exclude the waiting-list call step; cancellation/no-show remain distinct and acknowledgement still does not start service or complete handover.
