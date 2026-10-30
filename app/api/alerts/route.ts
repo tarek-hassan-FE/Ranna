@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { z } from "zod";
+import { z } from "../../../lib/validation.ts";
 import { body,failure,json,publicContext,readWorkspace,HttpError } from "../../../lib/server";
 import { pushConfigured,readyEvent,subscriptionSchema } from "../../../lib/push";
 import { drainJobs } from "../../../lib/delivery";
@@ -13,7 +13,7 @@ export async function GET(request:Request) {let monitoringWorkspace:string|undef
 }
 export async function POST(request:Request) {let monitoringWorkspace:string|undefined;
   try {
-    const input=z.object({subscription:subscriptionSchema,language:z.enum(["en","ar"]),remove:z.boolean().optional()}).parse(await body(request));
+    const input=z.strictObject({kind:z.enum(["ticket","guest"]).optional(),id:z.string().uuid().optional(),subscription:subscriptionSchema,language:z.enum(["en","ar"]),remove:z.boolean().optional()}).parse(await body(request));
     const {db,claims,token}=await publicContext(request);monitoringWorkspace=claims.workspace;const {workspace}=await readWorkspace(claims.workspace);
     const id=createHash("sha256").update(JSON.stringify([claims.workspace,claims.kind,claims.id,input.subscription.endpoint])).digest("hex");
     if(input.remove){const {error}=await db.from("ranna_subscriptions").delete().eq("id",id);if(error)throw error;return json({enabled:false});}

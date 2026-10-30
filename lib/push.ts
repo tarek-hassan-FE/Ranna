@@ -1,5 +1,5 @@
 import { buildPushPayload } from "@block65/webcrypto-web-push";
-import { z } from "zod";
+import { z } from "./validation.ts";
 import { code, waitCode, type Workspace } from "./model.ts";
 
 export type AlertKind = "ticket" | "guest";
@@ -18,10 +18,10 @@ export function safePushEndpoint(value: string) {
     );
   } catch { return false; }
 }
-export const subscriptionSchema = z.object({
+export const subscriptionSchema = z.strictObject({
   endpoint: z.string().max(2048).refine(safePushEndpoint),
   expirationTime: z.number().nullable().optional().default(null),
-  keys: z.object({ p256dh: z.string().regex(/^[A-Za-z0-9_-]{87}$/), auth: z.string().regex(/^[A-Za-z0-9_-]{22}$/) }),
+  keys: z.strictObject({ p256dh: z.string().regex(/^[A-Za-z0-9_-]{87}$/), auth: z.string().regex(/^[A-Za-z0-9_-]{22}$/) }),
 });
 export function readyEvent(workspace: Workspace, kind: AlertKind, id: string) {
   const ticket = kind === "ticket" ? workspace.tickets.find(t => t.id === id) : undefined;

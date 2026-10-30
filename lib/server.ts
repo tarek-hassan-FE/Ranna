@@ -1,20 +1,27 @@
 import "server-only";
 import {recordIncident} from "./monitoring";
-import { z } from "zod";
+import { z } from "./validation.ts";
 import { admin, authClient } from "./supabase";
 import { emptyWorkspace, signTicket, verifyTicket, type Role } from "./access";
 import type { Workspace } from "./model";
+import { HttpError, validateMutationHeaders, query, accessQuery, securityEvent, emptyQuery } from "./http-security";
+export { HttpError } from "./http-security";
 
-export class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
 export const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "private, no-store", Vary: "Cookie", "Referrer-Policy": "no-referrer" } });
 export async function failure(error: unknown, monitoring?:{workspaceId?:string;route?:string}) {
   if(!(error instanceof z.ZodError)&&!(error instanceof SyntaxError)&&(!(error instanceof HttpError)||error.status>=500))await recordIncident(monitoring?.workspaceId,"api_unavailable",monitoring?.route||"api");
-  if (error instanceof HttpError) return json({ error: error.message }, error.status);
+  if (error instanceof HttpError) {
+    if ([401,403].includes(error.status)) securityEvent("access_denied", monitoring?.route || "/api", error.status);
+    const response=json({ error: error.message }, error.status);
+    if(error.retryAfter)response.headers.set("Retry-After",String(error.retryAfter));
+    return response;
+  }
   if (error instanceof z.ZodError || error instanceof SyntaxError) return json({ error: "Please check your input. راجع البيانات." }, 400);
   return json({ error: "Service unavailable. Please retry. الخدمة غير متاحة مؤقتًا." }, 503);
 }
 export async function body(request: Request, maxBytes = 8192) {
-  if (request.headers.get("origin") !== new URL(request.url).origin) throw new HttpError(403, "Invalid request origin.");
+  validateMutationHeaders(request);
+  if(!["/api/ticket","/api/alerts","/api/join","/api/customer/loyalty"].includes(new URL(request.url).pathname))query(request,emptyQuery);
   const reader = request.body?.getReader();
   if (!reader) throw new HttpError(400, "Missing request body.");
   const chunks: Uint8Array[] = []; let length = 0;
@@ -48,9 +55,11 @@ export async function context() {
 }
 export function ticketSecret() { const key = process.env.TICKET_SIGNING_SECRET; if (!key || key.length < 32) throw new Error("CONFIGURATION"); return key; }
 export async function publicContext(request: Request) {
-  const token = new URL(request.url).searchParams.get("access") || "";
+  const {access:token} = query(request, accessQuery);
   const claims = verifyTicket(token, ticketSecret());
   if (!claims) throw new HttpError(404, "This ticket link is invalid or expired. رابط التذكرة غير صالح أو منتهي.");
+  const {rateLimit}=await import("./rate-limit");
+  await rateLimit(request,request.method==="GET"?"ticket-read":"ticket-write",claims.workspace+":"+claims.kind+":"+claims.id,request.method==="GET"?600:60);
   return { db: admin(), claims, token };
 }
 export async function readWorkspace(workspaceId: string) {

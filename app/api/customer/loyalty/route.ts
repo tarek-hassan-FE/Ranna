@@ -1,16 +1,20 @@
-import {z} from "zod";
+import {securityEvent} from "../../../../lib/http-security";
+import {authRateLimit} from "../../../../lib/rate-limit";
+import {requireRecovery,clearRecovery} from "../../../../lib/recovery";
+import {z} from "../../../../lib/validation.ts";
 import {cookies} from "next/headers";
 import {customerVisit,customerAccount} from "../../../../lib/customer";
 import {authClient,admin} from "../../../../lib/supabase";
 import {body,json,failure,HttpError} from "../../../../lib/server";
 import {mutate} from "../../../../lib/mutations";
 export const dynamic="force-dynamic";
-export async function GET(request:Request){let monitoringWorkspace:string|undefined;try{const {claims,snapshot,entry}=await customerVisit(request);monitoringWorkspace=claims.workspace;const account=await customerAccount();const member=account&&snapshot.workspace.members.find(m=>m.customerId===account.user.id);const {data:pending,error:pendingError}=account?await admin().from("ranna_loyalty_link_requests").select("id").eq("workspace_id",claims.workspace).eq("customer_id",account.user.id).eq("status","pending").limit(1).maybeSingle():{data:null,error:null};if(pendingError)throw pendingError;return json({linkPending:Boolean(pending),ticketPath:"/?view="+claims.kind+"&id="+claims.id+"&access="+encodeURIComponent(new URL(request.url).searchParams.get("access")||""),business:{name:snapshot.workspace.business.name,nameAr:snapshot.workspace.business.nameAr,enabled:snapshot.workspace.business.loyalty},intakeComplete:Boolean(entry.phone),account:account?{name:account.profile?.name||account.user.user_metadata?.full_name||"",email:account.user.email}:null,member:member&&entry.memberId===member.id?{stamps:member.stamps,target:member.program?.target??snapshot.workspace.business.program?.target??snapshot.workspace.business.target}:null});}catch(e){return failure(e,{workspaceId:monitoringWorkspace,route:"/api/customer/loyalty"});}}
+export async function GET(request:Request){let monitoringWorkspace:string|undefined;try{const {claims,snapshot,entry}=await customerVisit(request);monitoringWorkspace=claims.workspace;const account=await customerAccount();const member=account&&snapshot.workspace.members.find(m=>m.customerId===account.user.id);const {data:pending,error:pendingError}=account?await admin().from("ranna_loyalty_link_requests").select("id").eq("workspace_id",claims.workspace).eq("customer_id",account.user.id).eq("status","pending").limit(1).maybeSingle():{data:null,error:null};if(pendingError)throw pendingError;return json({linkPending:Boolean(pending),ticketPath:"/?view="+claims.kind+"&id="+claims.id+"&access="+encodeURIComponent(new URL(request.url).searchParams.get("access")||""),business:{name:snapshot.workspace.business.name,nameAr:snapshot.workspace.business.nameAr,enabled:snapshot.workspace.business.loyalty},intakeComplete:Boolean(entry.phone),account:account?{name:account.profile?.name||account.user.user_metadata?.full_name||"",email:account.user.email}:null,member:member&&entry.memberId===member.id?{stamps:member.stamps,target:member.program?.target??snapshot.workspace.business.program?.target??snapshot.workspace.business.target}:null});}catch(e){if(e instanceof HttpError&&e.status===401)securityEvent("auth_failed","/api/customer/loyalty",401);return failure(e,{workspaceId:monitoringWorkspace,route:"/api/customer/loyalty"});}}
 export async function POST(request:Request){let monitoringWorkspace:string|undefined;try{
- const input=z.object({action:z.enum(["signup","signin","signout","recover","password","enroll"]),name:z.string().trim().min(1).max(50).optional(),email:z.string().email().max(254).optional(),password:z.string().min(12).max(128).optional(),consent:z.literal(true).optional(),requestId:z.string().uuid().optional()}).parse(await body(request));
+ const input=z.strictObject({action:z.enum(["signup","signin","signout","recover","password","enroll"]),name:z.string().trim().min(1).max(50).optional(),email:z.string().email().max(254).optional(),password:z.string().min(12).max(128).optional(),consent:z.literal(true).optional(),requestId:z.string().uuid().optional()}).parse(await body(request));
+ await authRateLimit(request,input.action,input.email);
  const {claims,snapshot,entry}=await customerVisit(request);monitoringWorkspace=claims.workspace;const auth=await authClient();
- if(input.action==="signout"){await auth.auth.signOut();return json({ok:true});}
- if(input.action==="password"){if(!input.password)throw new HttpError(400,"اكتب كلمة مرور ١٢ حرف على الأقل.");const {data:{user}}=await auth.auth.getUser();if(!user)throw new HttpError(401,"اطلب رابط استرجاع جديد.");const {error}=await auth.auth.updateUser({password:input.password});if(error)throw error;return json({ok:true});}
+ if(input.action==="signout"){const {error}=await auth.auth.signOut();if(error)throw new HttpError(503,"Could not sign out. Please retry. تعذّر تسجيل الخروج؛ حاول تاني.");await clearRecovery();return json({ok:true});}
+ if(input.action==="password"){if(!input.password)throw new HttpError(400,"اكتب كلمة مرور ١٢ حرف على الأقل.");await requireRecovery(auth);const {error}=await auth.auth.updateUser({password:input.password});if(error)throw error;await clearRecovery();return json({ok:true});}
  if(!snapshot.workspace.business.loyalty)throw new HttpError(403,"برنامج الولاء غير متاح في المركز ده.");
  if(!entry.phone)throw new HttpError(409,"سجّل بيانات عربيتك من التذكرة الأول.");
  const site=process.env.NEXT_PUBLIC_SITE_URL;if(!site)throw new Error("CONFIGURATION");
@@ -41,4 +45,4 @@ export async function POST(request:Request){let monitoringWorkspace:string|undef
  }
  await mutate(claims.workspace,{action:"member.enroll",customerId:account.user.id,name,phone:entry.phone,kind:claims.kind,id:claims.id},input.requestId,"customer:"+account.user.id);
  return json({ok:true,message:"تم الاشتراك. الزيارات بتتحسب بعد التسليم، من وقت الاشتراك، مش بأثر رجعي."});
-}catch(e){return failure(e,{workspaceId:monitoringWorkspace,route:"/api/customer/loyalty"});}}
+}catch(e){if(e instanceof HttpError&&e.status===401)securityEvent("auth_failed","/api/customer/loyalty",401);return failure(e,{workspaceId:monitoringWorkspace,route:"/api/customer/loyalty"});}}

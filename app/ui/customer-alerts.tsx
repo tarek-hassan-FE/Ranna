@@ -19,7 +19,7 @@ export default function CustomerAlerts({ id, kind, readyAt, acknowledgedAt, acti
   const preferenceKey = `caller-alerts:${kind}:${id}`;
 
   async function save(subscription: PushSubscription, remove = false) {
-    const response = await fetch(`/api/alerts?${accessQuery()}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, id, subscription: subscription.toJSON(), language, remove }) });
+    const response = await fetch(`/api/alerts?${accessQuery()}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subscription: subscription.toJSON(), language, remove }) });
     if (!response.ok) throw new Error("subscription-save-failed");
   }
 

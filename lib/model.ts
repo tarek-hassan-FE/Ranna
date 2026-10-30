@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "./validation.ts";
 import { businessTypeSchema, type BusinessType } from "./business.ts";
 import { joinSchema, vehicleFields, waitPolicySchema, programSchema, promotionSchema, isVehicleBusiness, activeGuest, guestPosition, employeeAssignment, currentProgram, programOpen, cardExpired, type WaitPolicy, type Program, type Promotion, type Employee } from "./vehicle.ts";
 
@@ -10,33 +10,33 @@ export type Activity = { id: string; text: string; textAr: string; time: number 
 export type Workspace = { business: { operations?:{serviceMinutes:number;stalledMinutes:number;pickupMinutes:number}; type?: BusinessType; waitPolicy?:WaitPolicy; program?:Program; promotion?:Promotion; loyaltyEnrollmentEnabled?:boolean; joinEnabled?:boolean; joinVersion?:number; name: string; nameAr: string; branch: string; pickup: string; waitlist: boolean; loyalty: boolean; target: number; configured: boolean }; employees?:Employee[]; tickets: Ticket[]; guests: Guest[]; members: Member[]; activities: Activity[]; nextTicket: number; nextGuest: number; requests: string[] };
 
 export const commandSchema = z.discriminatedUnion("action", [
-  z.object({action:z.literal("operations.configure"),policy:z.object({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)})}),
-  z.object({action:z.literal("member.link"),id:z.string().uuid(),customerId:z.string().uuid(),phone:vehicleFields.phone,linkRequestId:z.string().uuid(),reason:z.string().trim().min(3).max(160),kind:z.enum(["ticket","guest"]),entryId:z.string().uuid()}),
-  z.object({action:z.literal("member.enroll"),customerId:z.string().uuid(),name:z.string().trim().min(1).max(50),phone:vehicleFields.phone,kind:z.enum(["ticket","guest"]),id:z.string().uuid()}),
-  z.object({ action:z.literal("ticket.details"), id:z.string().uuid(), details:joinSchema }),
-  z.object({ action: z.literal("alert.acknowledge"), kind: z.enum(["ticket", "guest"]), id: z.string(), readyAt: z.number().int().positive() }),
-  z.object({ action: z.literal("ticket.create"), reference: z.string().trim().max(40).default(""), name: z.string().trim().max(50).default(""), note: z.string().trim().max(160).default(""), memberId: z.string().max(100).optional(), ...vehicleFields }),
-  z.object({ action: z.literal("ticket.status"), id: z.string(), status: z.enum(["preparing", "ready", "collected", "cancelled"]) }),
-  z.object({ action: z.literal("guest.create"), name: z.string().trim().min(1).max(50), size: z.number().int().min(1).max(20), ...vehicleFields }),
-  z.object({ action: z.literal("guest.status"), id: z.string(), status: z.enum(["waiting", "called", "seated", "no_show", "cancelled"]) }),
-  z.object({ action: z.literal("member.create"), name: z.string().trim().min(1).max(50), phone: vehicleFields.phone }),
-  z.object({ action: z.literal("member.redeem"), id: z.string() }),
-  z.object({ action: z.literal("business.update"), type: businessTypeSchema.optional(), name: z.string().trim().min(1).max(60), nameAr: z.string().trim().max(60), branch: z.string().trim().min(1).max(70), pickup: z.string().trim().min(1).max(100), waitlist: z.boolean(), loyalty: z.boolean(), target: z.number().int().min(1).max(30) }),
-  z.object({ action: z.literal("module.toggle"), module: z.enum(["waitlist", "loyalty"]), enabled: z.boolean() }),
-  z.object({ action: z.literal("guest.join"), id:z.string().uuid(), name:z.string().trim().max(50).default(""), ...vehicleFields }),
-  z.object({ action: z.literal("guest.start"), id:z.string() }),
-  z.object({ action: z.literal("guest.extend"), id:z.string(), minutes:z.number().int().min(1).max(60) }),
-  z.object({ action: z.literal("guest.member"), id:z.string(), memberId:z.string().optional() }),
-  z.object({ action: z.literal("queue.expire") }),
-  z.object({ action: z.literal("waiting.configure"), policy:waitPolicySchema, joinEnabled:z.boolean() }),
-  z.object({ action: z.literal("join.rotate") }),
-  z.object({ action: z.literal("loyalty.configure"), program:programSchema }),
-  z.object({ action: z.literal("member.renew"), id:z.string() }),
-  z.object({ action: z.literal("promotion.configure"), promotion:promotionSchema }),
-  z.object({ action: z.literal("employee.create"), name:z.string().trim().min(1).max(50) }),
-  z.object({ action: z.literal("employee.update"), id:z.string(), name:z.string().trim().min(1).max(50), availability:z.enum(["available","break","off_duty"]) }),
-  z.object({ action: z.literal("employee.assign"), kind:z.enum(["ticket","guest"]), id:z.string(), employeeId:z.string(), reason:z.string().trim().max(160).default("") }),
-  z.object({ action: z.literal("demo.reset") }),
+  z.strictObject({action:z.literal("operations.configure"),policy:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)})}),
+  z.strictObject({action:z.literal("member.link"),id:z.string().uuid(),customerId:z.string().uuid(),phone:vehicleFields.phone,linkRequestId:z.string().uuid(),reason:z.string().trim().min(3).max(160),kind:z.enum(["ticket","guest"]),entryId:z.string().uuid()}),
+  z.strictObject({action:z.literal("member.enroll"),customerId:z.string().uuid(),name:z.string().trim().min(1).max(50),phone:vehicleFields.phone,kind:z.enum(["ticket","guest"]),id:z.string().uuid()}),
+  z.strictObject({ action:z.literal("ticket.details"), id:z.string().uuid(), details:joinSchema }),
+  z.strictObject({ action: z.literal("alert.acknowledge"), kind: z.enum(["ticket", "guest"]), id: z.string(), readyAt: z.number().int().positive() }),
+  z.strictObject({ action: z.literal("ticket.create"), reference: z.string().trim().max(40).default(""), name: z.string().trim().max(50).default(""), note: z.string().trim().max(160).default(""), memberId: z.string().max(100).optional(), ...vehicleFields }),
+  z.strictObject({ action: z.literal("ticket.status"), id: z.string(), status: z.enum(["preparing", "ready", "collected", "cancelled"]) }),
+  z.strictObject({ action: z.literal("guest.create"), name: z.string().trim().min(1).max(50), size: z.number().int().min(1).max(20), ...vehicleFields }),
+  z.strictObject({ action: z.literal("guest.status"), id: z.string(), status: z.enum(["waiting", "called", "seated", "no_show", "cancelled"]) }),
+  z.strictObject({ action: z.literal("member.create"), name: z.string().trim().min(1).max(50), phone: vehicleFields.phone }),
+  z.strictObject({ action: z.literal("member.redeem"), id: z.string() }),
+  z.strictObject({ action: z.literal("business.update"), configured:z.boolean().optional(), operations:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)}).optional(), waitPolicy:waitPolicySchema.optional(), program:programSchema.safeExtend({version:z.number().int().nonnegative()}).optional(), promotion:promotionSchema.optional(), loyaltyEnrollmentEnabled:z.boolean().optional(), joinEnabled:z.boolean().optional(), joinVersion:z.number().int().nonnegative().optional(), type: businessTypeSchema.optional(), name: z.string().trim().min(1).max(60), nameAr: z.string().trim().max(60), branch: z.string().trim().min(1).max(70), pickup: z.string().trim().min(1).max(100), waitlist: z.boolean(), loyalty: z.boolean(), target: z.number().int().min(1).max(30) }).transform(({configured,operations,waitPolicy,program,promotion,loyaltyEnrollmentEnabled,joinEnabled,joinVersion,...settings})=>settings),
+  z.strictObject({ action: z.literal("module.toggle"), module: z.enum(["waitlist", "loyalty"]), enabled: z.boolean() }),
+  z.strictObject({ action: z.literal("guest.join"), id:z.string().uuid(), name:z.string().trim().max(50).default(""), ...vehicleFields }),
+  z.strictObject({ action: z.literal("guest.start"), id:z.string() }),
+  z.strictObject({ action: z.literal("guest.extend"), id:z.string(), minutes:z.number().int().min(1).max(60) }),
+  z.strictObject({ action: z.literal("guest.member"), id:z.string(), memberId:z.string().optional() }),
+  z.strictObject({ action: z.literal("queue.expire") }),
+  z.strictObject({ action: z.literal("waiting.configure"), policy:waitPolicySchema, joinEnabled:z.boolean() }),
+  z.strictObject({ action: z.literal("join.rotate") }),
+  z.strictObject({ action: z.literal("loyalty.configure"), program:programSchema }),
+  z.strictObject({ action: z.literal("member.renew"), id:z.string() }),
+  z.strictObject({ action: z.literal("promotion.configure"), promotion:promotionSchema }),
+  z.strictObject({ action: z.literal("employee.create"), name:z.string().trim().min(1).max(50) }),
+  z.strictObject({ action: z.literal("employee.update"), id:z.string(), name:z.string().trim().min(1).max(50), availability:z.enum(["available","break","off_duty"]) }),
+  z.strictObject({ action: z.literal("employee.assign"), kind:z.enum(["ticket","guest"]), id:z.string(), employeeId:z.string(), reason:z.string().trim().max(160).default("") }),
+  z.strictObject({ action: z.literal("demo.reset") }),
 ]);
 export type Command = z.input<typeof commandSchema>;
 export const code = (number: number) => `A-${String(number).padStart(3, "0")}`;

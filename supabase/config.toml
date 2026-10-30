@@ -8,5 +8,6 @@ enable_signup = true
 enable_anonymous_sign_ins = false
 
 [auth.email]
+otp_expiry = 900
 enable_signup = true
 enable_confirmations = true

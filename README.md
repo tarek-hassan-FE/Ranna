@@ -92,3 +92,13 @@ See [docs/car-wash-roadmap.md](docs/car-wash-roadmap.md) for the implemented rul
 Employee selection is manual: the owner chooses from a dropdown in rotation order. Assigning advances that employee to the back; busy/on-break/off-duty employees cannot be assigned. Workers become available when the vehicle is ready. Assignment history remains on the order. Customer calls, service start, readiness, acknowledgement and completion are separate transitions.
 
 The `/api/jobs` scheduler now handles automatic skips as well as notification retries. Live workspace/customer requests also settle overdue automatic turns. A configured scheduler is required for unattended processing. Loyalty requires staff-confirmed linking; phone entry alone never reveals or redeems an existing card. The customer page shows only progress on a card staff linked to that specific visit.
+
+## Security hardening
+
+See [docs/security-audit.md](docs/security-audit.md) for the file-by-file review, deployment order, managed-auth limitations, rate limits, secret scan commands, and rotation procedure. Apply the security migration before deploying the hardened source.
+
+The authorized security rollout is recorded in [docs/security-rollout.md](docs/security-rollout.md). The migration and 900-second Auth expiry are applied to the hosted Ranna project; the hardened app is deployed. Real mail delivery awaits SMTP configuration.
+
+## Delivery workflow
+
+Changes are committed and pushed on feature branches with a pull request targeting `main`. Vercel's existing GitHub integration deploys production automatically after a PR merges into `main`; feature branches may receive preview deployments. Routine work does not push directly to `main` or manually deploy an unmerged working tree. See `AGENTS.md` for the current standing authorization.

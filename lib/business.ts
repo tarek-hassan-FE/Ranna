@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "./validation.ts";
 
 export const ownerBusinessTypeSchema = z.enum(["car_wash", "car_detailing"]);
 export const businessTypeSchema = z.enum(["generic", ...ownerBusinessTypeSchema.options]);

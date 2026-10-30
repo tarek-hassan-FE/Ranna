@@ -9,3 +9,14 @@ coverage/
 .DS_Store
 artifacts/
 supabase/.temp/
+out/
+dist/
+*.log
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+credentials*.json
+service-account*.json
+secrets/
