@@ -2,7 +2,7 @@
 
 A bilingual, mobile-first queue and pickup app for businesses. This is the standalone **Next.js + Supabase** migration, configured for **Vercel**. It is separate from the existing Sites café demo and the local car-wash prototype.
 
-**Status: locally prepared migration, not a deployed or real-device-certified service.** No GitHub repository has been created and nothing has been pushed or deployed. The release checks and remaining first-client steps are in [docs/launch-checklist.md](docs/launch-checklist.md).
+**Status: locally prepared migration, not a deployed or real-device-certified service.** The initial source is published at `tarek-hassan-FE/Ranna`; subsequent local feature work must be committed/pushed explicitly. No hosted deployment is certified. The release checks and remaining first-client steps are in [docs/launch-checklist.md](docs/launch-checklist.md).
 
 ## What is included
 
@@ -10,14 +10,16 @@ A bilingual, mobile-first queue and pickup app for businesses. This is the stand
 - Email/password sign-in, verified-email signup for approved owners and invited staff, password recovery, and sign-out.
 - One business workspace per owner; isolated data and server-enforced owner/check-in/service/display permissions.
 - Numbered pickup tickets and a waiting list, with individual QR links that work without a customer account.
-- Customer links signed for a single ticket and valid for seven days; customer responses exclude names, receipt references, staff notes, loyalty records and other tickets.
+- Customer links signed for a single ticket and valid for seven days; customer responses exclude other customers, phone numbers, receipt references, staff notes and full loyalty records; a staff-linked card exposes only the customer’s own progress and expiry.
 - Distinct ready, acknowledged, and collected facts; a new readiness cycle clears the previous acknowledgement.
 - Optional notifications, supported page vibration, a numbers-only display, and a durable push outbox with retries.
 - Business settings, owner-managed staff access and revocation, optional waiting list, and optional staff-managed loyalty stamps.
+- Car wash/detailing check-in QR, phone/vehicle intake, timed arrival policy, explicit service lifecycle and owner-selected employee rotation.
+- Owner-configured loyalty milestones/campaign dates/card expiry and a scheduled customer offer card.
 - Empty real workspaces: no sample customers, no demo-reset action.
 - PostgreSQL migrations, environment template, local-secret generator, Vercel configuration, local CI definition, and tests.
 
-Ranna manages customer queues and handovers. It does not manage bookings, payments, menus, inventory, car-wash bays, workshop jobs, or automatic POS imports. Examples on the landing page are use cases, not specialist workflow modules.
+Ranna manages customer queues and handovers. It does not manage bookings, payments, menus, inventory, car-wash bays, workshop repairs, or automatic POS imports. Vehicle service tracking and employee assignment are included; bay scheduling and payroll are not.
 
 ## Local setup
 
@@ -30,7 +32,7 @@ npm run secrets:local
 
 The second command creates an ignored `.env.local`, generates independent ticket/cron/VAPID secrets, and preserves values already set. It does not contact any service. Fill in the Supabase project values, your verified owner email(s), application URL and an operator contact for `VAPID_SUBJECT`. Never put the Supabase secret key in a variable beginning with `NEXT_PUBLIC_`.
 
-Apply `supabase/migrations/202610290001_ranna.sql` to a **new Supabase project**, then complete the auth configuration in [docs/deployment.md](docs/deployment.md). There is no import of the old demo database.
+Apply all SQL files in `supabase/migrations/` in filename order (base schema, then vehicle workflows) to a **new Supabase project**, then complete the auth configuration in [docs/deployment.md](docs/deployment.md). There is no import of the old demo database.
 
 ```sh
 npm run check:env
@@ -50,10 +52,10 @@ Tests run against an embedded PostgreSQL engine (PGlite); Docker and live creden
 ## First business
 
 1. Put the owner's verified email in `OWNER_EMAILS` and restart/redeploy after changing environment values.
-2. The owner uses `/auth` → “Invited? Create your account” and confirms their email.
-3. Sign in, open Settings, and enter the business name, branch and collection instructions. Enable the waiting list if required.
+2. The owner uses `/auth` → “New here? Create an account” → “Registering my business,” chooses Car wash or Car detailing, and confirms their email.
+3. Sign in and complete business setup. Vehicle workspaces start with waiting enabled. In Settings, set waiting rules, enable QR self check-in, add rotation employees, and optionally enable/configure loyalty and the customer offer.
 4. In Settings → Team access, add each employee’s email and role. Share the `/auth` link with them. This action records access; **it does not send invitation email**.
-5. Each employee creates and verifies their own account. Owners can revoke access; routes recheck it on every request, including database commit permissions.
+5. Each invited team member chooses “Joining an existing team,” creates and verifies their own account. Rotation employees are separate records and do not require logins. Owners can revoke access; routes recheck it on every request, including database commit permissions.
 6. Create a test ticket, open its QR in a signed-out browser, mark ready from another device, acknowledge as the customer, then confirm handover as staff.
 
 An email belongs to one workspace in this pilot release. Owners are operator-approved rather than publicly self-provisioned. Multi-branch switching and delegated owner roles are not implemented.
@@ -63,7 +65,7 @@ An email belongs to one workspace in this pilot release. Owners are operator-app
 | Role | Access |
 | --- | --- |
 | Owner | Workspace overview, all operations, settings, staff management and loyalty |
-| Check-in (`cashier`) | Create pickup tickets and waiting entries; share customer links; associate existing loyalty cards |
+| Check-in (`cashier`) | Create pickup tickets/waiting entries, link confirmed loyalty cards, create/redeem cards and renew expired cycles |
 | Service team (`counter`) | View operational tickets and waiting entries; ready/call/correct/cancel/collect/start service |
 | Display | Read-only active numbers and business instructions; no customer names, notes, receipts or ticket access tokens |
 | Customer | Their own signed ticket only; acknowledge the current alert or leave their own waiting-list entry |
@@ -74,6 +76,14 @@ The browser talks to Next.js route handlers, never directly to application table
 
 Operational state is a bounded JSON workspace snapshot in PostgreSQL, with a compare-and-swap version. A transaction persists the updated snapshot, a durable request ledger, closed-ticket archive, and push outbox. This keeps the existing tested workflow semantics while adding tenant and customer access. It is suitable for a limited pilot, not a normalized high-volume analytics design.
 
-Limits: 100 active pickup tickets, 100 active waiting entries, 100 loyalty cards; 200 closed pickup tickets and 100 closed waiting entries in the live snapshot. Closed entries are also archived. Completed customer links can read an archived entry during the seven-day link lifetime. The overview reflects recent snapshot history, not lifetime totals. The ledger and archives require a retention policy before ongoing production use.
+Limits: 100 active pickup tickets, 100 active waiting entries, 100 loyalty cards, 50 rotation employees; 200 closed pickup tickets and 100 closed waiting entries in the live snapshot. Closed entries are also archived. Completed customer links can read an archived entry during the seven-day link lifetime. The overview reflects recent snapshot history, not lifetime totals. The ledger and archives require a retention policy before ongoing production use.
 
 See [docs/deployment.md](docs/deployment.md) for setup, notifications, environment separation and operational responsibilities.
+
+## Vehicle operations
+
+See [docs/car-wash-roadmap.md](docs/car-wash-roadmap.md) for the implemented rules, limits and acceptance checklist. Entrance QR links are public, versioned join capabilities; the owner can replace them. Private customer tracking links still expire seven days after entry creation. Online check-in is opt-in, with transactional admission limits of 20 joins/minute and 200/hour per workspace and one active entry per normalized phone number.
+
+Employee selection is manual: the owner chooses from a dropdown in rotation order. Assigning advances that employee to the back; busy/on-break/off-duty employees cannot be assigned. Workers become available when the vehicle is ready. Assignment history remains on the order. Customer calls, service start, readiness, acknowledgement and completion are separate transitions.
+
+The `/api/jobs` scheduler now handles automatic skips as well as notification retries. Live workspace/customer requests also settle overdue automatic turns. A configured scheduler is required for unattended processing. Loyalty requires staff-confirmed linking; phone entry alone never reveals or redeems an existing card. The customer page shows only progress on a card staff linked to that specific visit.

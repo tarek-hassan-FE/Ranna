@@ -26,8 +26,9 @@ export const subscriptionSchema = z.object({
 export function readyEvent(workspace: Workspace, kind: AlertKind, id: string) {
   const ticket = kind === "ticket" ? workspace.tickets.find(t => t.id === id) : undefined;
   const guest = kind === "guest" ? workspace.guests.find(g => g.id === id) : undefined;
+  if (guest?.status === "called" && guest.skipMode === "auto" && guest.deadlineAt !== undefined && guest.deadlineAt <= Date.now()) return null;
   const entry = ticket || guest;
-  const readyAt = ticket?.readyAt ?? guest?.calledAt;
+  const readyAt = ticket?.readyAt ?? (guest?.status === "ready" ? guest.readyAt : guest?.calledAt);
   if (!entry || !["ready", "called"].includes(entry.status) || entry.acknowledgedAt || !readyAt) return null;
   return { kind, id, readyAt, number: ticket ? code(ticket.number) : waitCode(guest!.number) };
 }

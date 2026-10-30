@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { admin,authClient } from "../../../lib/supabase";
 import { body,json,failure,ownerAllowed,HttpError } from "../../../lib/server";
+import { ownerBusinessTypeSchema } from "../../../lib/business";
 export const dynamic="force-dynamic";
 export async function POST(request:Request) {
   try {
-    const input=z.object({action:z.enum(["signin","signup","signout","recover","password"]),email:z.string().email().optional(),password:z.string().min(12).max(128).optional()}).parse(await body(request));
+    const input=z.object({action:z.enum(["signin","signup","signout","recover","password"]),email:z.string().email().optional(),password:z.string().min(12).max(128).optional(),businessType:ownerBusinessTypeSchema.optional()}).parse(await body(request));
     const auth=await authClient();
     if(input.action==="signout"){await auth.auth.signOut();return json({ok:true});}
     if(input.action==="password"){
@@ -25,7 +26,8 @@ export async function POST(request:Request) {
     if(input.action==="signup"){
       const {data}=await admin().from("ranna_members").select("id").eq("email",email).is("revoked_at",null).maybeSingle();
       if(!ownerAllowed(email)&&!data)throw new HttpError(403,"Registration is by invitation. Ask the business owner. التسجيل بدعوة من صاحب النشاط.");
-      const {error}=await auth.auth.signUp({email,password:input.password,options:{emailRedirectTo:site+"/auth/callback"}});
+      if(ownerAllowed(email)&&!input.businessType)throw new HttpError(400,"Choose your business type. اختار نوع نشاطك.");
+      const {error}=await auth.auth.signUp({email,password:input.password,options:{emailRedirectTo:site+"/auth/callback",...(ownerAllowed(email)?{data:{business_type:input.businessType}}:{})}});
       if(error)throw new HttpError(400,"Could not register. Try signing in or resetting your password.");
       return json({message:"Check your email to confirm your account. أكّد الحساب من بريدك الإلكتروني."});
     }

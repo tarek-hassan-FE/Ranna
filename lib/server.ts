@@ -11,7 +11,7 @@ export function failure(error: unknown) {
   if (error instanceof z.ZodError || error instanceof SyntaxError) return json({ error: "Please check your input. راجع البيانات." }, 400);
   return json({ error: "Service unavailable. Please retry. الخدمة غير متاحة مؤقتًا." }, 503);
 }
-export async function body(request: Request) {
+export async function body(request: Request, maxBytes = 8192) {
   if (request.headers.get("origin") !== new URL(request.url).origin) throw new HttpError(403, "Invalid request origin.");
   const reader = request.body?.getReader();
   if (!reader) throw new HttpError(400, "Missing request body.");
@@ -19,7 +19,7 @@ export async function body(request: Request) {
   for (;;) {
     const { done, value } = await reader.read(); if (done) break;
     length += value.length;
-    if (length > 8192) { await reader.cancel(); throw new HttpError(413, "Request too large."); }
+    if (length > maxBytes) { await reader.cancel(); throw new HttpError(413, "Request too large."); }
     chunks.push(value);
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
@@ -33,7 +33,7 @@ export async function context() {
   if (error || !user || !user.email_confirmed_at || !user.email) throw new HttpError(401, "Please sign in with a verified account. سجّل الدخول بحساب مؤكد.");
   const db = admin(); const email = user.email.toLowerCase();
   if (ownerAllowed(email)) {
-    const { error } = await db.rpc("ranna_provision_owner", { actor: user.id, actor_email: email, initial_data: emptyWorkspace() });
+    const { error } = await db.rpc("ranna_provision_owner", { actor: user.id, actor_email: email, initial_data: emptyWorkspace(user.user_metadata?.business_type) });
     if (error) throw error;
   }
   const { data: membership, error: membershipError } = await db.from("ranna_members").select("*").eq("email", email).is("revoked_at", null).single();

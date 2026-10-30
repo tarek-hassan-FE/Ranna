@@ -18,13 +18,24 @@ try{
  await page.getByRole('button',{name:'Start service',exact:true}).click();await page.getByRole('heading',{name:'Service started',exact:true}).waitFor();report.push('Waiting-list demo completes all four steps');
  await page.getByRole('button',{name:'العربية',exact:true}).click();assert.equal(await page.locator('html').getAttribute('dir'),'rtl');await page.setViewportSize({width:320,height:760});await check('Arabic RTL landing at 320px');await page.screenshot({path:'artifacts/browser/landing-ar-mobile.png',fullPage:true});
  await page.getByRole('button',{name:'English',exact:true}).click();await page.setViewportSize({width:1440,height:1000});await check('English landing at 1440px');await page.screenshot({path:'artifacts/browser/landing-desktop.png',fullPage:true});
- await page.goto(base+'/auth',{waitUntil:'networkidle'});await page.setViewportSize({width:390,height:844});await check('Sign-in at 390px');await page.getByRole('button',{name:'Invited? Create your account',exact:true}).click();await page.getByRole('heading',{name:'Join your workspace',exact:true}).waitFor();
+ await page.goto(base+'/auth',{waitUntil:'networkidle'});await page.setViewportSize({width:390,height:844});await check('Sign-in at 390px');await page.getByRole('button',{name:'New here? Create an account',exact:true}).click();await page.getByRole('heading',{name:'Create your account',exact:true}).waitFor();
+ await page.getByLabel('Business type',{exact:true}).selectOption('car_detailing');
+ let registration;
+ await page.route('**/api/auth', async route=>{registration=route.request().postDataJSON();await route.fulfill({json:{message:'Check your email to confirm your account.'}});});
+ await page.getByLabel('Email',{exact:true}).fill('owner@example.test');await page.getByLabel('Password · at least 12 characters',{exact:true}).fill('browser-test-password');
+ await page.getByRole('button',{name:'Create account',exact:true}).click();await page.getByRole('status').waitFor();assert.equal(registration.businessType,'car_detailing');report.push('Owner signup sends selected business type');
+ await page.getByLabel('I am…',{exact:true}).selectOption('team');assert.equal(await page.getByLabel('Business type',{exact:true}).count(),0);
+ await page.getByRole('button',{name:'Create account',exact:true}).click();await page.getByRole('status').waitFor();assert.ok(!('businessType' in registration));report.push('Team signup omits business type');
+ await page.getByLabel('I am…',{exact:true}).selectOption('owner');
  await page.getByRole('button',{name:'العربية',exact:true}).click();await check('Arabic signup at 390px');await page.screenshot({path:'artifacts/browser/auth-ar-mobile.png',fullPage:true});
  // UI-only fixtures; actual domain/SQL authorization is exercised separately by npm test.
  let role='owner';let version=0;
  const workspace={business:{name:'Ranna Service Centre',nameAr:'مركز خدمة رنّة',branch:'Cairo',pickup:'Collect at desk 2 · الاستلام من شباك ٢',configured:true,waitlist:true,loyalty:false,target:8},tickets:[{id:'ticket-fixture',number:1,name:'Test customer',reference:'JOB-001',note:'Example job',status:'preparing',createdAt:Date.now()-60000}],guests:[],members:[],activities:[],nextTicket:2,nextGuest:1,requests:[]};
  await page.route('**/api/workspace',async route=>{await route.fulfill({json:{workspace,version:version++,role,tokens:{'ticket-fixture':'test-ui-token'}}});});
  await page.route('**/api/staff',async route=>{await route.fulfill({json:{members:[]}});});
+ workspace.business.configured=false;workspace.business.type='car_wash';
+ await page.goto(base+'/?view=overview',{waitUntil:'networkidle'});await page.getByRole('heading',{name:'Your business. Your Ranna.',exact:true}).waitFor();assert.ok(page.url().includes('view=setup'));assert.equal(await page.getByLabel('Business type',{exact:true}).inputValue(),'car_wash');await check('New owner opens setup with registered business type');
+ workspace.business.configured=true;
  await page.goto(base+'/?view=settings',{waitUntil:'networkidle'});await page.getByRole('heading',{name:'Team access',exact:true}).waitFor();await check('Owner settings and team management at 390px');await page.screenshot({path:'artifacts/browser/settings-mobile.png',fullPage:true});
  await page.getByRole('button',{name:'Open menu',exact:true}).click();await page.keyboard.press('Escape');await page.getByRole('button',{name:'Open menu',exact:true}).waitFor();report.push('Mobile drawer opens and closes by Escape');
  await page.getByRole('button',{name:'العربية',exact:true}).click();await page.setViewportSize({width:320,height:760});await check('Arabic owner settings at 320px');

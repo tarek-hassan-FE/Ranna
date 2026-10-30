@@ -29,6 +29,7 @@ export default function CustomerAlerts({ id, kind, readyAt, acknowledgedAt, acti
     // Preserve this ticket when iPhone users add the page to their Home Screen.
     const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
     if (manifest) manifest.href = `/api/manifest?kind=${kind}&id=${encodeURIComponent(id)}&${accessQuery()}`;
+    if (!active) { setMode("available"); return; }
     const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const standalone = matchMedia("(display-mode: standalone)").matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
     if (ios && !standalone) { setMode("install"); return; }
@@ -55,9 +56,9 @@ export default function CustomerAlerts({ id, kind, readyAt, acknowledgedAt, acti
       } catch { if (!disposed) setMode("error"); }
     })();
     return () => { disposed = true; };
-    // Refresh a saved subscription when its ticket or notification language changes.
+    // Re-enroll a remembered subscription when a skipped ticket is returned to the queue.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, kind, language]);
+  }, [id, kind, language, active]);
 
   useEffect(() => {
     if (readyAt && !acknowledgedAt && vibration && lastVibration.current !== readyAt && document.visibilityState === "visible") {

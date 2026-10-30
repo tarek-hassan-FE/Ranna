@@ -3,9 +3,10 @@ import { body,failure,json,publicContext,readCustomerSnapshot,HttpError } from "
 import { customerWorkspace,canCustomerCommand } from "../../../lib/access";
 import { mutate } from "../../../lib/mutations";
 import { commandSchema } from "../../../lib/model";
+import { settleQueue } from "../../../lib/queue-server";
 export const dynamic="force-dynamic";
 export async function GET(request:Request) {
-  try {const {claims}=await publicContext(request);const s=await readCustomerSnapshot(claims); return json({...s,workspace:customerWorkspace(s.workspace,claims)});}
+  try {const {claims}=await publicContext(request);await settleQueue(claims.workspace);const s=await readCustomerSnapshot(claims); return json({...s,workspace:customerWorkspace(s.workspace,claims)});}
   catch(e){return failure(e);}
 }
 export async function POST(request:Request) {

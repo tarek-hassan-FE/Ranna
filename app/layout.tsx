@@ -4,6 +4,7 @@ import "./responsive.css";
 import "./design-tokens.css";
 import "./ui/ranna-fonts.css";
 import "./ranna-theme.css";
+import "./ui/vehicle.css";
 
 export const metadata: Metadata = {
   title: "Ranna — Your counter, calmer.",

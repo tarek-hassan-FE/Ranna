@@ -1,0 +1,49 @@
+import { z } from "zod";
+import type { Workspace, Member } from "./model.ts";
+
+export const digits = (value: string) => value.replace(/[٠-٩۰-۹]/g, c => String(c.charCodeAt(0) - (c <= "٩" ? 1632 : 1776)));
+export function normalizePhone(value: string) {
+  let phone = digits(value).replace(/[\s().-]/g, "");
+  if (phone.startsWith("00")) phone = "+" + phone.slice(2);
+  if (/^01[0125]\d{8}$/.test(phone)) phone = "+20" + phone.slice(1);
+  return phone;
+}
+export const phoneSchema = z.string().trim().max(40).transform(normalizePhone).refine(v => /^\+[1-9]\d{7,14}$/.test(v), "Use an international phone number, e.g. +201012345678.");
+export const vehicleFields = {
+  phone: phoneSchema.optional(),
+  carModel: z.string().trim().max(60).default(""),
+  plate: z.string().trim().max(24).transform(digits).default(""),
+};
+export const joinSchema = z.object({ name: z.string().trim().max(50).default(""), phone: phoneSchema, carModel: vehicleFields.carModel, plate: vehicleFields.plate }).refine(v => Boolean(v.carModel || v.plate), "Enter a car model or license plate.");
+export const waitPolicySchema = z.object({ graceMinutes: z.number().int().min(1).max(60), mode: z.enum(["manual", "auto"]) });
+export type WaitPolicy = z.infer<typeof waitPolicySchema>;
+export const programSchema = z.object({
+  target: z.number().int().min(1).max(30),
+  milestones: z.array(z.object({ visit: z.number().int().min(1).max(30), note: z.string().trim().min(1).max(160) })).max(30),
+  startAt: z.number().int().nonnegative().nullable(), endAt: z.number().int().nonnegative().nullable(),
+  validityDays: z.number().int().min(1).max(730).nullable(),
+}).refine(p => !p.startAt || !p.endAt || p.endAt > p.startAt, "Program end must follow its start.").refine(p => p.milestones.every(m => m.visit <= p.target) && new Set(p.milestones.map(m => m.visit)).size === p.milestones.length, "Use one note per visit within the program target.");
+export type Program = z.infer<typeof programSchema> & { version: number };
+export const promotionSchema = z.object({ enabled: z.boolean(), title: z.string().trim().max(80), description: z.string().trim().max(300), url: z.string().max(500).refine(v => { if (!v) return true; try { const u = new URL(v); return u.protocol === "https:" && !u.username && !u.password; } catch { return false; } }, "Use a valid HTTPS link."), startAt: z.number().int().nonnegative().nullable(), endAt: z.number().int().nonnegative().nullable() }).refine(p => !p.enabled || Boolean(p.title && p.description), "Add an offer title and description.").refine(p => !p.startAt || !p.endAt || p.endAt > p.startAt, "Offer end must follow its start.");
+export type Promotion = z.infer<typeof promotionSchema>;
+export type Employee = { id: string; name: string; availability: "available" | "break" | "off_duty"; order: number };
+export const isVehicleBusiness = (s: Workspace) => s.business.type === "car_wash" || s.business.type === "car_detailing";
+export const activeGuest = (status: string) => ["waiting", "called", "in_service", "ready"].includes(status);
+export const guestPosition = (g: { number: number; queueOrder?: number }) => g.queueOrder ?? g.number;
+export function employeeAssignment(s: Workspace, employeeId: string) {
+  const ticket = s.tickets.find(t => t.employeeId === employeeId && t.status === "preparing");
+  if (ticket) return { kind: "ticket" as const, id: ticket.id, number: ticket.number };
+  const guest = s.guests.find(g => g.employeeId === employeeId && ["waiting","called","in_service"].includes(g.status));
+  return guest ? { kind: "guest" as const, id: guest.id, number: guest.number } : undefined;
+}
+export const employeeQueue = (s: Workspace) => [...(s.employees ?? [])].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+export function currentProgram(s: Workspace): Program {
+  return s.business.program ?? { version: 0, target: s.business.target, milestones: [], startAt: null, endAt: null, validityDays: null };
+}
+export const programOpen = (p: Program, now: number) => (p.startAt === null || now >= p.startAt) && (p.endAt === null || now < p.endAt);
+export const cardExpired = (m: Member, now: number) => (m.expiresAt !== undefined && now >= m.expiresAt) || (m.program?.endAt != null && now >= m.program.endAt);
+export function activePromotion(s: Workspace, now = Date.now()) {
+  const p = s.business.promotion;
+  return p?.enabled && (!p.startAt || now >= p.startAt) && (!p.endAt || now < p.endAt) ? p : undefined;
+}
+export function dueQueue(s: Workspace, now = Date.now()) { return s.guests.some(g => g.status === "called" && g.skipMode === "auto" && g.deadlineAt !== undefined && g.deadlineAt <= now); }

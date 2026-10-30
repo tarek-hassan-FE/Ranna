@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readFile,readdir} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {PGlite} from '@electric-sql/pglite';
 import {emptyWorkspace} from '../lib/access.ts';
@@ -9,7 +9,7 @@ import {applyCommand} from '../lib/model.ts';
 test('PostgreSQL migration: access isolation, concurrency, deduplication, archive and outbox',async t=>{
  const db=new PGlite();
  await db.exec('create schema auth; create table auth.users(id uuid primary key); create role anon; create role authenticated; create role service_role bypassrls; grant usage on schema public to anon,authenticated,service_role;');
- await db.exec(await readFile('supabase/migrations/202610290001_ranna.sql','utf8'));
+ for(const migration of (await readdir('supabase/migrations')).filter(f=>f.endsWith('.sql')).sort()) await db.exec(await readFile('supabase/migrations/'+migration,'utf8'));
  const owner=randomUUID(),other=randomUUID(),staff=randomUUID();
  await db.query('insert into auth.users values ($1),($2),($3)',[owner,other,staff]);
  for(const [id,email] of [[owner,'one@example.test'],[other,'two@example.test']])await db.query('select public.ranna_provision_owner($1,$2,$3)',[id,email,JSON.stringify(emptyWorkspace())]);

@@ -1,11 +1,11 @@
 # Deployment preparation — Vercel and Supabase
 
-No deployment or repository setup is performed by these instructions. Use this folder as the repository root when you are ready to create one yourself. The `.github/workflows/ci.yml` file is a prepared verification workflow only.
+The repository is `tarek-hassan-FE/Ranna`. These instructions prepare provider setup; they do not provision or deploy anything. Use this folder as the application root.
 
 ## Supabase
 
 1. Create separate development and production projects. Choose a suitable region for the first client and document backup/restore arrangements.
-2. Apply `supabase/migrations/202610290001_ranna.sql` once using the project's SQL editor or your normal migration runner. It creates only `ranna_*` objects; it is intended for a new project. Do not point it at the old Cloudflare D1 database.
+2. Apply `supabase/migrations/202610290001_ranna.sql` and then `supabase/migrations/20261030001103_vehicle_workflows.sql`, each once using the project's SQL editor or your normal migration runner. The base migration creates only `ranna_*` objects; the vehicle migration extends transactional permissions, admission limits, notification enrollment and queue discovery; it is intended for a new project. Do not point it at the old Cloudflare D1 database.
 3. Set `NEXT_PUBLIC_SUPABASE_URL`, the publishable key and the server-only `SUPABASE_SECRET_KEY` (or legacy service-role key) in the application environment.
 4. Enable email/password auth and email confirmation. Set the Site URL to the exact application URL, and allow the corresponding `/auth/callback` and `/auth/confirm` URLs. Configure a production email provider before client onboarding; do not rely on default development email delivery limits.
 5. Recommended confirmation template: point the email confirmation link to `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=signup`. Recovery template: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery`. The token-hash route permits confirmation from another browser. The PKCE `/auth/callback` route is also supported for same-browser flows.
@@ -34,11 +34,11 @@ Ready/called transitions atomically create an outbox job. The mutation route att
 - Header `Authorization: Bearer YOUR_CRON_SECRET`
 - Every minute, with no overlapping runs beyond the job lease.
 
-No scheduler is enabled by the supplied configuration. If using Vercel Cron, confirm the current plan permits the required frequency before enabling it. Supabase Cron or another authenticated scheduler may also be used. A scheduler is a launch requirement for unattended retry processing.
+No scheduler is enabled by the supplied configuration. If using Vercel Cron, confirm the current plan permits the required frequency before enabling it. Supabase Cron or another authenticated scheduler may also be used. A scheduler is a launch requirement for unattended retries **and automatic waiting-list skips**. The endpoint settles up to 50 overdue workspaces per run, then drains notification jobs. Live workspace/ticket/check-in requests also settle overdue turns; a closed browser is not a timer service.
 
 Jobs have a 60-second lease, a maximum of five attempts, and a five-minute relevance window. Closed or acknowledged tickets suppress pending alerts. Each subscription records its last accepted ready cycle to avoid repeating successful sends during a partial retry; delivery still has at-least-once semantics if a process fails after a provider accepts a send and before its receipt is saved. The service worker uses a cycle-specific notification tag and checks current status to suppress stale alerts.
 
-Subscriptions expire after 24 hours, are capped at five devices per ticket, and are removed at collection/cancellation/service/no-show. Expired subscription cleanup runs during enrollment. An owner changing a ticket does not guarantee notification delivery; the live ticket page is the fallback.
+Subscriptions expire after 24 hours, are capped at five devices per ticket, and are removed at collection/cancellation/completed service/no-show. Vehicle subscriptions remain active through `in_service`, and enrollment checks the live entry under the workspace lock to avoid terminal-transition races. Expired subscription cleanup runs during enrollment. An owner changing a ticket does not guarantee notification delivery; the live ticket page is the fallback.
 
 Browser support, permission, device settings, network and OS policy affect delivery. Real Android/iPhone scanning, Home Screen installation, locked-phone alerts and vibration must be tested on the actual HTTPS deployment before promising them to a client.
 
@@ -50,7 +50,7 @@ Browser support, permission, device settings, network and OS policy affect deliv
 - Monitor failed API requests and overdue outbox jobs. Do not log ticket capability query strings, raw subscription endpoints, private notes, passwords or server keys.
 - Provide an operator contact and a fallback process if the internet or either provider is unavailable. Never hand over an item based solely on a push alert; staff confirm the physical handover.
 - One owner/workspace and one branch per account. 100 active tickets/queue entries is an enforced pilot limit. Do not promise high-volume or multi-branch behavior without additional load testing and schema work.
-- Loyalty is an optional, staff-managed name-based ledger. Customer identity/recovery, a self-service wallet, and consent records are not implemented. Leave it disabled for the first pilot unless an appropriate staff verification/consent procedure is agreed.
+- Vehicle loyalty uses normalized phone numbers and requires staff-confirmed card linking/redemption. It supports milestone notes, campaign dates and per-card validity. Customer tracking shows only linked-card progress; a self-service account, phone verification, recovery and consent ledger are not implemented. Agree the reception verification process before enabling it. Legacy generic cards remain name based.
 
 ## Reference documentation
 
@@ -58,3 +58,11 @@ Browser support, permission, device settings, network and OS policy affect deliv
 - [Supabase row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security)
 - [Vercel environment variables](https://vercel.com/docs/environment-variables)
 - [Vercel Git deployments](https://vercel.com/docs/git)
+
+## Vehicle workflow rollout
+
+After applying both migrations in development, verify QR join/close/replace behavior, a repeated request, two managers assigning simultaneously, customer acknowledgement versus arrival, manual/automatic deadline expiry, requeue at the end, start/ready/complete, milestone notes and expiry/renewal. Confirm both the original waiting link and an order link update and receive supported alerts through service.
+
+Owners configure policy in Settings. Changing arrival rules leaves already-called deadlines intact. Employee assignment advances rotation immediately; ready vehicles release workers, while assignment history is retained. Only owners assign employees or change policy. Check-in staff can manage confirmed customer cards; service staff can call, extend and start service.
+
+Public join admission is enforced in the PostgreSQL transaction: 20 successful joins/minute and 200/hour per workspace, plus the 100-active-entry limit and active-phone duplicate guard. This complements, and does not replace, hosting-level abuse controls for all requests. No SMS/WhatsApp or advertising network is connected. Promotion links use HTTPS and do not inherit tracking capabilities or referrers.

@@ -1,0 +1,106 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { emptyWorkspace, customerWorkspace, staffWorkspace, signJoin, verifyJoin, signTicket, verifyTicket, canCommand } from "../lib/access.ts";
+import { applyCommand, type Command, type Workspace } from "../lib/model.ts";
+import { joinSchema, employeeAssignment, employeeQueue, cardExpired, activePromotion } from "../lib/vehicle.ts";
+import { cairoBoundary, cairoDate } from "../lib/cairo-time.ts";
+import { readyEvent } from "../lib/push.ts";
+const now=1_800_000_000_000;
+const details={name:"Customer",phone:"01012345678",carModel:"Corolla",plate:""};
+const run=(s:Workspace,command:Command,time=now)=>applyCommand(s,command,crypto.randomUUID(),time);
+function workspace(){const s=emptyWorkspace("car_wash");s.business.configured=true;s.business.joinEnabled=true;s.business.loyalty=true;return s;}
+function joined(){return run(workspace(),{action:"guest.join",id:crypto.randomUUID(),...details});}
+
+test("vehicle intake normalizes local and Arabic phones and requires a vehicle identifier",()=>{
+ assert.equal(joinSchema.parse({...details,phone:"٠١٠ ١٢٣٤ ٥٦٧٨",plate:"أ ب ١٢٣"}).phone,"+201012345678");
+ assert.equal(joinSchema.parse({...details,phone:"00201012345678",plate:"أ ب ١٢٣"}).plate,"أ ب 123");
+ for(const phone of ["abc","+00123","12345",""])assert.equal(joinSchema.safeParse({...details,phone}).success,false);
+ assert.equal(joinSchema.safeParse({...details,carModel:"",plate:""}).success,false);
+ assert.throws(()=>run(workspace(),{action:"ticket.create"}));
+});
+test("QR joins enforce closed lists, duplicate active phones, caps and retry idempotency",()=>{
+ let s=workspace();const request=crypto.randomUUID();const cmd={action:"guest.join" as const,id:request,...details};
+ s=applyCommand(s,cmd,request,now);assert.equal(applyCommand(s,cmd,request,now+1).guests.length,1);
+ assert.throws(()=>run(s,{...cmd,id:crypto.randomUUID()}),/Unable to add/);
+ const closed=workspace();closed.business.joinEnabled=false;assert.throws(()=>run(closed,cmd),/unavailable/);
+ const full=workspace();full.guests=Array.from({length:100},(_,i)=>({id:crypto.randomUUID(),number:i+1,name:"",size:1,status:"in_service" as const,createdAt:now}));assert.throws(()=>run(full,cmd),/full/);
+});
+test("call deadlines are frozen; acknowledgement is not arrival; manual skips require expiry",()=>{
+ let s=joined();const id=s.guests[0].id;
+ s=run(s,{action:"waiting.configure",policy:{graceMinutes:3,mode:"manual"},joinEnabled:true});
+ s=run(s,{action:"guest.status",id,status:"called"});
+ const deadline=s.guests[0].deadlineAt!;assert.equal(deadline,now+180000);
+ s=run(s,{action:"waiting.configure",policy:{graceMinutes:1,mode:"auto"},joinEnabled:true});assert.equal(s.guests[0].deadlineAt,deadline);
+ s=run(s,{action:"alert.acknowledge",kind:"guest",id,readyAt:now},now+1000);assert.equal(s.guests[0].status,"called");
+ assert.throws(()=>run(s,{action:"guest.status",id,status:"no_show"},deadline-1),/allowance/);
+ s=run(s,{action:"guest.status",id,status:"no_show"},deadline);assert.equal(s.guests[0].status,"no_show");
+ const previous=s.guests[0].queueOrder!;s=run(s,{action:"guest.status",id,status:"waiting"},deadline+1);assert.ok(s.guests[0].queueOrder!>previous);assert.equal(s.guests[0].acknowledgedAt,undefined);
+});
+test("automatic expiry prevents late service start and does not call another customer",()=>{
+ let s=joined();const id=s.guests[0].id;s=run(s,{action:"waiting.configure",policy:{graceMinutes:1,mode:"auto"},joinEnabled:true});s=run(s,{action:"guest.status",id,status:"called"});
+ assert.throws(()=>run(s,{action:"guest.start",id},now+60000),/Call this/);
+ s=run(s,{action:"queue.expire"},now+60000);assert.equal(s.guests[0].status,"no_show");assert.equal(s.tickets.length,0);assert.ok(s.activities[0].text.includes("skipped"));
+});
+test("manager rotation maps employee to vehicle, rejects busy/out-of-order assignments and releases at ready",()=>{
+ let s=joined();s=run(s,{action:"employee.create",name:"Ali"});s=run(s,{action:"employee.create",name:"Mona"});
+ const [ali,mona]=employeeQueue(s);const id=s.guests[0].id;
+ assert.throws(()=>run(s,{action:"employee.assign",kind:"guest",id,employeeId:mona.id}),/reason/);
+ s=run(s,{action:"employee.assign",kind:"guest",id,employeeId:ali.id});assert.equal(employeeQueue(s)[1].id,ali.id);
+ s=run(s,{action:"guest.create",...details,phone:"01012345679",size:1});
+ assert.throws(()=>run(s,{action:"employee.assign",kind:"guest",id:s.guests[1].id,employeeId:ali.id}),/already assigned/);
+ s=run(s,{action:"guest.status",id,status:"called"});s=run(s,{action:"guest.start",id});const ticket=s.tickets[0];
+ assert.equal(ticket.employeeId,ali.id);assert.equal(employeeAssignment(s,ali.id)?.kind,"ticket");
+ s=run(s,{action:"ticket.status",id:ticket.id,status:"ready"});assert.equal(employeeAssignment(s,ali.id),undefined);assert.equal(s.guests[0].employeeId,ali.id);
+ assert.equal(s.guests[0].status,"ready");assert.ok(readyEvent(s,"guest",id));
+});
+test("returning a ready vehicle to service cannot reclaim an employee working on another car",()=>{
+ let s=joined();s=run(s,{action:"employee.create",name:"Ali"});const employeeId=s.employees![0].id;const id=s.guests[0].id;
+ s=run(s,{action:"employee.assign",kind:"guest",id,employeeId});s=run(s,{action:"guest.status",id,status:"called"});s=run(s,{action:"guest.start",id});const original=s.tickets[0].id;
+ s=run(s,{action:"ticket.status",id:original,status:"ready"});s=run(s,{action:"guest.create",...details,phone:"01012345679",size:1});
+ s=run(s,{action:"employee.assign",kind:"guest",id:s.guests[1].id,employeeId});s=run(s,{action:"ticket.status",id:original,status:"preparing"});
+ assert.equal(s.tickets[0].employeeId,undefined);assert.equal(s.guests[0].employeeId,undefined);assert.equal(employeeAssignment(s,employeeId)?.id,s.guests[1].id);
+});
+test("service lifecycle earns once at completion and retains the original private guest link",()=>{
+ let s=joined();s=run(s,{action:"member.create",name:"Customer",phone:details.phone});const member=s.members[0].id;const guest=s.guests[0].id;
+ s=run(s,{action:"guest.member",id:guest,memberId:member});s=run(s,{action:"guest.status",id:guest,status:"called"});s=run(s,{action:"guest.start",id:guest});
+ const ticket=s.tickets[0].id;s=run(s,{action:"ticket.status",id:ticket,status:"ready"});s=run(s,{action:"alert.acknowledge",kind:"guest",id:guest,readyAt:now});assert.equal(s.members[0].stamps,0);
+ s=run(s,{action:"ticket.status",id:ticket,status:"collected"});assert.equal(s.guests[0].status,"completed");assert.equal(s.members[0].stamps,1);assert.equal(s.tickets[0].loyaltyAward?.visit,1);
+ assert.throws(()=>run(s,{action:"ticket.status",id:ticket,status:"collected"}));
+ const projection=customerWorkspace(s,{workspace:crypto.randomUUID(),id:guest,kind:"guest",exp:now+1000});assert.equal(projection.guests[0].status,"completed");assert.equal(projection.customerCard?.stamps,1);
+});
+test("loyalty changes preserve earned cycles; expired cycles retain history and can be renewed",()=>{
+ let s=workspace();const program={target:2,milestones:[{visit:1,note:"Offer interior clean"}],startAt:null,endAt:null,validityDays:1};
+ s=run(s,{action:"loyalty.configure",program});s=run(s,{action:"member.create",name:"Customer",phone:details.phone});const id=s.members[0].id;
+ const complete=(state:Workspace,time:number)=>{let x=run(state,{action:"ticket.create",...details,memberId:id},time);const tid=x.tickets.at(-1)!.id;x=run(x,{action:"ticket.status",id:tid,status:"ready"},time);return run(x,{action:"ticket.status",id:tid,status:"collected"},time);};
+ s=complete(s,now);assert.equal(s.tickets[0].loyaltyAward?.note,"Offer interior clean");assert.equal(s.members[0].expiresAt,now+86400000);
+ s=run(s,{action:"loyalty.configure",program:{...program,target:5,validityDays:90}},now+1);assert.equal(s.members[0].program?.target,2);
+ s=complete(s,now+2);s=run(s,{action:"member.redeem",id},now+3);assert.equal(s.members[0].stamps,0);
+ s=complete(s,now+4);assert.equal(s.members[0].program?.target,5);
+ const expiry=s.members[0].expiresAt!;assert.equal(cardExpired(s.members[0],expiry),true);assert.throws(()=>run(s,{action:"member.redeem",id},expiry));
+ s=complete(s,expiry);assert.equal(s.members[0].stamps,1);
+ s=run(s,{action:"member.renew",id},expiry+1);assert.equal(s.members[0].history?.[0].stamps,1);assert.equal(s.members[0].stamps,0);
+});
+test("public projections omit phones, employee records, internal notes and full loyalty histories",()=>{
+ const s=joined();s.employees=[{id:"EMPLOYEE_SECRET",name:"WORKER_SECRET",availability:"available",order:1}];s.business.program={version:1,target:2,milestones:[{visit:1,note:"INTERNAL_SECRET"}],startAt:null,endAt:null,validityDays:null};
+ s.business.joinVersion=42;s.guests[0].employeeId="EMPLOYEE_SECRET";s.guests[0].assignments=[{employeeId:"EMPLOYEE_SECRET",at:now,reason:"ASSIGNMENT_SECRET"}];
+ const claims={workspace:crypto.randomUUID(),id:s.guests[0].id,kind:"guest" as const,exp:now+1};
+ for(const out of [customerWorkspace(s,claims),staffWorkspace(s,"display")]){const serialized=JSON.stringify(out);for(const secret of ["SECRET","+201012345678","joinVersion"])assert.ok(!serialized.includes(secret));}
+ assert.equal(customerWorkspace(s,claims).guests[0].carModel,"Corolla");
+});
+test("entrance capabilities cannot impersonate private ticket capabilities",()=>{
+ const key="test-only-capability-secret-at-least-32-characters";const wid=crypto.randomUUID();const join=signJoin(wid,3,key);
+ assert.equal(verifyJoin(join,key)?.version,3);assert.equal(verifyJoin(join+"x",key),null);assert.equal(verifyTicket(join,key),null);
+ const ticket=signTicket({workspace:wid,id:crypto.randomUUID(),kind:"guest",exp:now+1},key);assert.equal(verifyJoin(ticket,key),null);
+ for(const action of [{action:"guest.join",id:crypto.randomUUID(),...details},{action:"queue.expire"}] as Command[])for(const role of ["owner","cashier","counter","display"] as const)assert.equal(canCommand(role,action),false);
+});
+test("offer dates hide inactive offers and Cairo dates respect seasonal offsets",()=>{
+ let s=workspace();s=run(s,{action:"promotion.configure",promotion:{enabled:true,title:"Detailing",description:"Ask reception",url:"https://example.com/services",startAt:now,endAt:now+1000}});
+ assert.ok(activePromotion(s,now));assert.equal(activePromotion(s,now-1),undefined);assert.equal(activePromotion(s,now+1000),undefined);
+ assert.throws(()=>run(s,{action:"promotion.configure",promotion:{...s.business.promotion!,url:"javascript:alert(1)"}}));
+ for(const date of ["2026-01-15","2026-07-15","2026-10-30"]){const start=cairoBoundary(date);const end=cairoBoundary(date,true);assert.equal(cairoDate(start),date);assert.notEqual(cairoDate(start-1),date);assert.equal(cairoDate(end),date);assert.notEqual(cairoDate(end+1),date);}
+});
+
+test("an expired automatic call cannot emit an alert while waiting for scheduler cleanup",()=>{
+ const s=joined();s.guests[0].status="called";s.guests[0].calledAt=Date.now()-120000;s.guests[0].deadlineAt=Date.now()-60000;s.guests[0].skipMode="auto";
+ assert.equal(readyEvent(s,"guest",s.guests[0].id),null);
+});

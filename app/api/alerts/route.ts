@@ -18,11 +18,11 @@ export async function POST(request:Request) {
     const id=createHash("sha256").update(JSON.stringify([claims.workspace,claims.kind,claims.id,input.subscription.endpoint])).digest("hex");
     if(input.remove){const {error}=await db.from("ranna_subscriptions").delete().eq("id",id);if(error)throw error;return json({enabled:false});}
     const entry=claims.kind==="ticket"?workspace.tickets.find(t=>t.id===claims.id):workspace.guests.find(g=>g.id===claims.id);
-    if(!entry||!["preparing","ready","waiting","called"].includes(entry.status))throw new HttpError(404,"Ticket is no longer active.");
+    if(!entry||!["preparing","ready","waiting","called","in_service"].includes(entry.status))throw new HttpError(404,"Ticket is no longer active.");
     if(!pushConfigured(process.env))throw new HttpError(503,"Background alerts unavailable. Keep your ticket open.");
     const {data,error}=await db.rpc("ranna_subscribe",{sid:id,wid:claims.workspace,k:claims.kind,tid:claims.id,sub:input.subscription,lang:input.language,access_token:token});
     if(error)throw error;
-    if(!data)throw new HttpError(409,"This ticket already has five notification devices.");
+    if(!data)throw new HttpError(409,"This ticket has closed or already has five notification devices. Refresh your ticket.");
     // Enrolling after the ready transition still gets a current event.
     const latest=await readWorkspace(claims.workspace);const event=readyEvent(latest.workspace,claims.kind,claims.id);
     if(event){

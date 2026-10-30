@@ -20,6 +20,25 @@ On **30 October 2026**, the user authorized pushing this folder to **https://git
 
 The earlier handoff instruction was: **“You don't have to test everything, just make sure Agents.md file has enough context so another AI agent can pickup the work.”** Work is being handed off at that boundary. Do not launch another exhaustive testing exercise. Read this file, inspect the relevant current code, and continue the user's next concrete request. A small targeted build or regression check is appropriate when required by a change.
 
+## Provider provisioning authorization (30 October 2026)
+
+The user subsequently requested: **“Apply the migration, and actually create the project on supabase and vercel and connect everything and deploy on vercel.”** This supersedes earlier restrictions against provider provisioning/deployment for this task. Creating the Ranna Supabase and Vercel projects, configuring environment/auth, applying both migrations, connecting the GitHub source and deploying the current application are authorized. Do not silently upgrade plans or configure unrelated resources.
+
+Initial access audit: both plugins are installed/enabled in the catalog, but neither exposes action tools in this chat. Supabase CLI 2.122.0 and Vercel CLI 65.8.0 are available via pinned npm exec. Both initially required sign-in. The user was asked to approve Vercel's device authorization and run Supabase's official CLI login directly in Terminal. No hosted project or migration has been created/applied at that boundary. GitHub identifies the user as `tarek-hassan-FE`, email `tarekhassan3874@gmail.com`; use this as the initial owner address unless corrected. Never record credentials in this file.
+
+## Latest vehicle-business implementation (30 October 2026)
+
+- Car wash / Car detailing owner signup is implemented. Metadata seeds only the initial validated preference after verified identity and owner allowlisting. Team signup uses the existing workspace. Existing snapshots remain compatible.
+- The user approved the recommendations in the prior discussion, with employee rotation explicitly changed to **a dropdown in queue order, manager-selected assignment to a car/order, Ranna maintaining the queue**. The implementation is local; this is not authorization to deploy or provision providers.
+- `/join` and `/api/join` provide opt-in entrance QR intake: phone + model/plate, normalized digits/phone, scoped UUID retries, active-phone duplicate guard, and transactional per-workspace limits (20 successful joins/minute, 200/hour). Entrance capabilities are distinct from seven-day private tracking capabilities. Owners can close/replace the entrance QR; commit rechecks its current version/flags under the workspace lock.
+- Vehicle waiting entries now progress `waiting → called → in_service → ready → completed`. Service start creates a linked numbered order; the original customer link continues working. Staff call/extend/skip/requeue separately from acknowledgement. Owners configure arrival grace and manual/automatic skip; called deadlines/mode are frozen. Live reads and `/api/jobs` settle due turns. **A hosted scheduler is still required for unattended processing.**
+- Owner-only employee dropdown shows sorted queue positions and busy/break/off-duty states. Assignment consumes the selected turn immediately and moves the worker to the back; out-of-order/reassignment needs a reason. Workers are released at ready, cancellation or skip. Mapping/history persist. A return to preparation cannot reclaim a worker already assigned elsewhere. Employee roster records are distinct from staff login memberships.
+- Vehicle loyalty uses staff-confirmed phone-linked cards, configurable 1–30 visit milestones/staff notes, campaign dates and per-card validity. Credit occurs only on completed handover; rules/version are snapshotted for earned cycles. Expired cycles can be explicitly renewed with history retained (50-cycle cap). Completion stores the earned milestone on the archived order. Anonymous phone input never retrieves/redeems a card; customer projections show only linked progress/expiry.
+- One owner-configured text promotion with optional HTTPS link/date window appears below customer status. No uploads/tracking network/payment or automatic upsell fulfillment was added.
+- **Apply both migrations in filename order**: `202610290001_ranna.sql`, then `20261030001103_vehicle_workflows.sql`. The second extends the existing transaction, admission limits, role actions, linked push events, terminal archive, locked enrollment checks and due-queue discovery. No hosted migration was applied.
+- New sources: `lib/vehicle.ts`, `lib/cairo-time.ts`, `lib/queue-server.ts`, `app/ui/vehicle-workspace.tsx`, `app/ui/vehicle.css`, `app/join/`, `app/api/join/`. Full behavior/limits and acceptance steps: `docs/car-wash-roadmap.md`.
+- Existing original-source publication is on GitHub. Vehicle feature changes remain local unless the current task explicitly commits/pushes them. Keep `.env.local`, `artifacts/` and CLI-generated `supabase/.temp/` ignored.
+
 ## Folder boundaries
 
 - This folder: standalone Next.js 16.3.4 + React 19, PostgreSQL/Supabase Auth, intended Vercel runtime. Independent `node_modules`, package lock, no shared symlink.
@@ -38,7 +57,7 @@ The earlier handoff instruction was: **“You don't have to test everything, jus
 - Pickup and waiting-list QR generation; acknowledgement is separate from collection; customer can cancel only their own waiting entry.
 - Supabase/PostgreSQL storage with bounded JSON workspace snapshots, version CAS, durable request deduplication, terminal-ticket archive, memberships, push subscriptions and outbox jobs.
 - Push registration through signed ticket capability, five-device limit under a database lock, 24-hour subscription expiry, cycle-aware outbox, retry endpoint and per-subscription accepted-cycle tracking. Service worker and install manifest retain ticket access token.
-- Owner setup/settings/team controls, restricted navigation, read-only display projection. Loyalty is an optional staff-managed name-based stamp ledger, not a production customer wallet.
+- Owner setup/settings/team controls, restricted navigation, read-only display projection. Vehicle loyalty is staff-confirmed and phone-linked; generic legacy cards remain name-based. Neither is a self-service customer account/recovery system.
 - Environment template, local-secret generator, environment checker, Vercel config, local CI definition and setup docs.
 
 ## Source map
@@ -62,7 +81,7 @@ The earlier handoff instruction was: **“You don't have to test everything, jus
 | `lib/delivery.ts`, `app/api/jobs/route.ts` | Durable job claiming, delivery and authenticated scheduler endpoint. |
 | `app/api/alerts/route.ts` | Customer subscription/config/current-event route. |
 | `app/ui/customer-alerts.tsx`, `public/sw.js`, `app/api/manifest/route.ts` | Browser permission UI, live fallback/vibration, stale-event suppression and ticket-aware Home Screen link. |
-| `supabase/migrations/202610290001_ranna.sql` | New-project schema, permissions and transactional RPCs. Not applied to a hosted project. |
+| `supabase/migrations/*.sql` | Base schema and vehicle-workflow RPC changes; apply in filename order. Not applied to a hosted project. |
 | `tests/*.test.ts` | Domain/access/push and embedded PostgreSQL migration/security/transaction tests. |
 | `scripts/browser-check.mjs` | Playwright UI checks with explicit staff/customer API fixtures. Not hosted auth integration. |
 | `README.md`, `docs/deployment.md`, `docs/launch-checklist.md` | Setup, architecture, limitations and remaining launch gates. |
@@ -75,9 +94,9 @@ The earlier handoff instruction was: **“You don't have to test everything, jus
 - Owner emails are explicitly allowlisted; staff signup alone grants nothing. One membership email belongs to one workspace in this pilot design. No multi-branch switching, secondary owner role or self-service business provisioning.
 - CAS, durable request ledger, archive write and outbox enqueue are one database transaction. Do not reintroduce last-write-wins updates or rely only on the snapshot's 100-request memory.
 - Private notes/names never go to customer/display responses. Display gets no customer capabilities. Membership is rechecked during commit for staff writes.
-- API mutations require a same-origin Origin header and bounded JSON body. Secrets must stay out of client bundles and logs. Ticket URLs are bearer capabilities; keep them private, no analytics of full URLs, no-referrer responses.
+- API mutations require a same-origin Origin header and bounded JSON body (24 KiB for workspace commands to accommodate 30 bilingual milestone notes; 8 KiB elsewhere). Secrets must stay out of client bundles and logs. Ticket URLs are bearer capabilities; keep them private, no analytics of full URLs, no-referrer responses.
 - Tickets have a fixed seven-day lifetime from creation; rotating the signing key invalidates outstanding links. Individual token rotation is not implemented.
-- Operational snapshot caps: 100 active pickup, 100 active waiting, 100 loyalty members; recent history 200 closed tickets/100 closed waiting entries. Terminal records are additionally archived. These are pilot limits, not proven high-volume capacity.
+- Operational snapshot caps: 100 active pickup, 100 active waiting/vehicle entries (including in-service and ready), 100 loyalty members, 50 rotation employees; recent history 200 closed tickets/100 closed waiting entries. Terminal records are additionally archived. These are pilot limits, not proven high-volume capacity.
 - Delivery is at-least-once around process failure; accepted-cycle tracking and notification tags limit repeat notifications. No universal locked-phone delivery/vibration claims.
 
 ## Commands and environment
@@ -92,9 +111,10 @@ The app's hosted setup requires email templates/SMTP, URL allowlists, approved o
 
 ## Verification actually performed
 
+- **Latest vehicle-workflow source:** clean `npm run build` passed, including TypeScript. All **47 tests** passed with both migrations applied in embedded PostgreSQL. The final browser run passed **28 checks** (16 existing + 12 vehicle). Reports: ignored `artifacts/browser/report.json` and `artifacts/vehicle-browser/report.json`. Vehicle UI mutation fixtures call the real domain model; hosted Supabase/auth and actual phone delivery remain unverified. Earlier verification details below are historical.
 - Typecheck passed; **26 tests passed**, including seven SQL subtests in PGlite. Coverage includes forged/expired tokens, privacy projection, role restrictions, cross-business actor rejection, anonymous table/function denial, CAS/concurrent numbering, durable request dedupe, revoked staff, atomic outbox, job leases, device cap, terminal archive/cleanup, acknowledgement semantics and encrypted push.
-- `npm run build -- --webpack` succeeded before the final incremental auth-confirm route, customer archive helper, waiting-list QR and language-persistence edits. **The very latest source has not had a final clean production build.** Typecheck/tests passed subsequently before the last language effect edit; browser compilation and checks exercised that edit.
-- The final browser script passed 13 checks: English landing 390px; waiting-list demo four steps; Arabic RTL landing 320px; English landing 1440px; sign-in 390px; Arabic signup 390px; owner settings/team UI 390px; drawer Escape; Arabic owner settings 320px; restricted Arabic check-in 320px; hidden owner settings for cashier; customer acknowledgement 320px; capability retained and acknowledgement separate from collection.
+- Before the vehicle-business change, the final incremental auth-confirm/customer/archive/QR/language edits had not had a clean production build. During the vehicle-business change, `npm run build` passed on the current source and 28 tests passed (including two business-type regressions). See the final task report for browser verification and any subsequent edits.
+- The browser script now passes **16 checks**, adding owner signup business-type payload, team signup omission and first-owner setup routing. Registration and workspace responses in these checks are explicit fixtures, not live Supabase integration. The earlier 13 checks covered: English landing 390px; waiting-list demo four steps; Arabic RTL landing 320px; English landing 1440px; sign-in 390px; Arabic signup 390px; owner settings/team UI 390px; drawer Escape; Arabic owner settings 320px; restricted Arabic check-in 320px; hidden owner settings for cashier; customer acknowledgement 320px; capability retained and acknowledgement separate from collection.
 - **Staff and customer browser responses were explicit UI fixtures**. These checks are not proof of live Supabase login, emails, cross-device sync or hosted RLS. SQL tests use embedded PostgreSQL, not a hosted Supabase instance.
 - Browser testing found and fixed a dev Strict Mode language preference overwrite: `initialized` now prevents writing the default language before storage hydration. Final rerun passed.
 - Evidence is in ignored `artifacts/browser/report.json` and screenshots. `failure.png` is from the earlier language failure; do not present it as the final result.
@@ -103,9 +123,9 @@ The app's hosted setup requires email templates/SMTP, URL allowlists, approved o
 
 ## Targeted next steps, subject to the next user request
 
-1. Review latest changed files and run one final clean build when resuming implementation; do not repeat every earlier test without cause.
+1. Review the current local vehicle feature changes. The final clean build and targeted checks passed; rerun only as justified by subsequent changes. Do not repeat every earlier test without cause.
 2. When the user is ready to configure providers, use their separate dev Supabase project and validate actual signup/confirmation/recovery/cookie refresh, owner provisioning, staff assignment/revocation, second-tenant isolation, and anonymous QR end-to-end. Do not claim “first-client ready” before this succeeds.
-3. Review remaining operational details: subscription registration during simultaneous terminal transitions; retry job updates during concurrent enrollment; display-role read privacy; staff add/revoke race handling. These are review targets, not known verified failures.
+3. Review remaining operational details: subscription registration during simultaneous terminal transitions; retry job updates during concurrent enrollment; display-role read privacy; staff add/revoke race handling. These are review targets. The vehicle migration now checks subscription activity under the workspace lock, including in-service guests, and client requeue changes trigger re-enrollment of remembered subscriptions. Hosted notification acceptance is still pending.
 4. Consider improving signed-in staff landing routing (currently a restricted “Open my screen” page), waiting-list action visibility and long-name/keyboard layouts only if relevant to the next task. Current API permissions enforce restrictions even when a button is disabled.
 5. Agree and implement data retention/cleanup, backup/restore and monitoring for sustained use; request ledger/archive/completed jobs are currently unbounded. Add platform rate limits appropriate to traffic. Do not silently purge audit data.
 6. Real-device acceptance and optional scheduler setup happen on an authorized HTTPS deployment later. No provider resources or deployment are currently authorized; GitHub publication to the repository above is authorized.

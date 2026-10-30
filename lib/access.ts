@@ -1,18 +1,22 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import type { Command, Workspace } from "./model.ts";
+import { activePromotion, cardExpired, currentProgram, programOpen } from "./vehicle.ts";
+import { initialBusinessType } from "./business.ts";
 
 export type Role = "owner" | "cashier" | "counter" | "display";
 export function canCommand(role: Role, command: Command) {
-  if (command.action === "demo.reset") return false;
+  if (["demo.reset","guest.join","queue.expire"].includes(command.action)) return false;
   if (command.action === "alert.acknowledge") return false;
   if (role === "owner") return true;
-  if (role === "cashier") return command.action === "ticket.create" || command.action === "guest.create";
-  if (role === "counter") return command.action === "ticket.status" || command.action === "guest.status";
+  if (role === "cashier") return command.action === "ticket.create" || command.action === "guest.create" || command.action === "guest.member" || command.action === "member.create" || command.action === "member.redeem" || command.action === "member.renew";
+  if (role === "counter") return command.action === "ticket.status" || command.action === "guest.status" || command.action === "guest.start" || command.action === "guest.extend";
   return false;
 }
-export function emptyWorkspace(): Workspace {
-  return { business: { name: "Your business", nameAr: "نشاطك", branch: "Egypt", pickup: "Collect at the pickup counter · الاستلام من الكاونتر", configured: false, waitlist: false, loyalty: false, target: 8 }, tickets: [], guests: [], members: [], activities: [], nextTicket: 1, nextGuest: 1, requests: [] };
+export function emptyWorkspace(businessType?: unknown): Workspace {
+  const type = initialBusinessType(businessType);
+  const vehicleBusiness = type !== "generic";
+  return { business: { type, name: "Your business", nameAr: "نشاطك", branch: "Egypt", pickup: vehicleBusiness ? "Please collect your vehicle at reception · استلم عربيتك من الاستقبال" : "Collect at the pickup counter · الاستلام من الكاونتر", configured: false, waitlist: vehicleBusiness, loyalty: false, target: 8 }, tickets: [], guests: [], members: [], activities: [], nextTicket: 1, nextGuest: 1, requests: [] };
 }
 const claimsSchema = z.object({ workspace: z.string().uuid(), id: z.string().uuid(), kind: z.enum(["ticket", "guest"]), exp: z.number().int() });
 export type Claims = z.infer<typeof claimsSchema>;
@@ -37,19 +41,43 @@ export function verifyTicket(token: string, secret: string, now = Date.now()): C
     return claims.exp > now ? claims : null;
   } catch { return null; }
 }
-export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { ahead: number } {
+export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { ahead: number; customerCard?: { stamps:number;target:number;expiresAt?:number;expired:boolean } } {
   const ticket = claims.kind === "ticket" ? s.tickets.find(t => t.id === claims.id) : undefined;
   const guest = claims.kind === "guest" ? s.guests.find(g => g.id === claims.id) : undefined;
   if (!ticket && !guest) throw new Error("Ticket not found.");
+  const member = s.business.loyalty && s.members.find(m => m.id === (ticket?.memberId ?? guest?.memberId));
+  const program = member ? member.program ?? currentProgram(s) : undefined;
   return {
-    ...emptyWorkspace(), business: { ...s.business, loyalty: false },
-    tickets: ticket ? [{ id: ticket.id, number: ticket.number, status: ticket.status, createdAt: ticket.createdAt, readyAt: ticket.readyAt, acknowledgedAt: ticket.acknowledgedAt, collectedAt: ticket.collectedAt, name: "", note: "", reference: "" }] : [],
-    guests: guest ? [{ id: guest.id, number: guest.number, size: guest.size, name: "", status: guest.status, createdAt: guest.createdAt, calledAt: guest.calledAt, acknowledgedAt: guest.acknowledgedAt }] : [],
-    ahead: guest ? s.guests.filter(g => g.status === "waiting" && g.number < guest.number).length : 0,
+    ...emptyWorkspace(), business: publicBusiness(s),
+    customerCard: member && program ? {stamps:member.stamps,target:program.target,expiresAt:member.expiresAt !== undefined || program.endAt !== null ? Math.min(member.expiresAt ?? Infinity,program.endAt ?? Infinity) : undefined,expired:cardExpired(member,Date.now()) || !programOpen(program,Date.now())} : undefined,
+    tickets: ticket ? [{ id: ticket.id, number: ticket.number, status: ticket.status, createdAt: ticket.createdAt, readyAt: ticket.readyAt, acknowledgedAt: ticket.acknowledgedAt, collectedAt: ticket.collectedAt, carModel:ticket.carModel,plate:ticket.plate, name: "", note: "", reference: "" }] : [],
+    guests: guest ? [{ id: guest.id, number: guest.number, size: guest.size, name: "", status: guest.status, createdAt: guest.createdAt, calledAt: guest.calledAt, acknowledgedAt: guest.acknowledgedAt, deadlineAt:guest.deadlineAt, readyAt:guest.readyAt, completedAt:guest.completedAt, carModel:guest.carModel, plate:guest.plate }] : [],
+    ahead: guest ? s.guests.filter(g => g.status === "waiting" && (g.queueOrder ?? g.number) < (guest.queueOrder ?? guest.number)).length : 0,
   };
 }
 export function staffWorkspace(s: Workspace, role: Role): Workspace {
   if (role === "owner") return s;
-  if (role === "display") return { ...emptyWorkspace(), business: s.business, tickets: s.tickets.filter(t => ["preparing", "ready"].includes(t.status)).map(t => ({ id: t.id, number: t.number, status: t.status, createdAt: t.createdAt, name: "", reference: "", note: "" })) };
-  return { ...s, requests: [], activities: [], members: role === "cashier" ? s.members : [] };
+  if (role === "display") return { ...emptyWorkspace(), business: publicBusiness(s), tickets: s.tickets.filter(t => ["preparing", "ready"].includes(t.status)).map(t => ({ id: t.id, number: t.number, status: t.status, createdAt: t.createdAt, name: "", reference: "", note: "" })) };
+  return { ...s, requests: [], activities: [], members: role === "cashier" ? s.members : s.members.map(m=>({...m,name:"",phone:undefined,history:undefined})) };
+}
+
+// Public projections deliberately omit internal program notes and employee configuration.
+export function publicBusiness(s: Workspace): Workspace["business"] {
+  const b = s.business;
+  return {type:b.type,name:b.name,nameAr:b.nameAr,branch:b.branch,pickup:b.pickup,waitlist:b.waitlist,loyalty:false,target:0,configured:b.configured,promotion:activePromotion(s)};
+}
+const joinClaimsSchema = z.object({scope:z.literal("join"),workspace:z.string().uuid(),version:z.number().int().nonnegative()});
+export function signJoin(workspace:string,version:number,secret:string) {
+  const payload=Buffer.from(JSON.stringify(joinClaimsSchema.parse({scope:"join",workspace,version}))).toString("base64url");
+  if(secret.length<32)throw new Error("Invalid signing key");
+  return payload+"."+createHmac("sha256",secret).update("join:"+payload).digest("base64url");
+}
+export function verifyJoin(token:string,secret:string) {
+  try {
+    if(secret.length<32||token.length>1024)return null;
+    const parts=token.split(".");if(parts.length!==2)return null;
+    const expected=createHmac("sha256",secret).update("join:"+parts[0]).digest();const actual=Buffer.from(parts[1],"base64url");
+    if(actual.length!==expected.length||!timingSafeEqual(actual,expected))return null;
+    return joinClaimsSchema.parse(JSON.parse(Buffer.from(parts[0],"base64url").toString()));
+  }catch{return null;}
 }
