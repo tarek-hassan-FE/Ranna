@@ -16,7 +16,7 @@ test("vehicle intake normalizes local and Arabic phones and requires a vehicle i
  assert.equal(joinSchema.parse({...details,phone:"00201012345678",plate:"أ ب ١٢٣"}).plate,"أ ب 123");
  for(const phone of ["abc","+00123","12345",""])assert.equal(joinSchema.safeParse({...details,phone}).success,false);
  assert.equal(joinSchema.safeParse({...details,carModel:"",plate:""}).success,false);
- assert.throws(()=>run(workspace(),{action:"ticket.create"}));
+ assert.equal(run(workspace(),{action:"ticket.create"}).tickets[0].phone,undefined);
 });
 test("QR joins enforce closed lists, duplicate active phones, caps and retry idempotency",()=>{
  let s=workspace();const request=crypto.randomUUID();const cmd={action:"guest.join" as const,id:request,...details};

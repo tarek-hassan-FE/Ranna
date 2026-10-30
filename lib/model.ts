@@ -1,15 +1,16 @@
 import { z } from "zod";
 import { businessTypeSchema, type BusinessType } from "./business.ts";
-import { vehicleFields, waitPolicySchema, programSchema, promotionSchema, isVehicleBusiness, activeGuest, guestPosition, employeeAssignment, currentProgram, programOpen, cardExpired, type WaitPolicy, type Program, type Promotion, type Employee } from "./vehicle.ts";
+import { joinSchema, vehicleFields, waitPolicySchema, programSchema, promotionSchema, isVehicleBusiness, activeGuest, guestPosition, employeeAssignment, currentProgram, programOpen, cardExpired, type WaitPolicy, type Program, type Promotion, type Employee } from "./vehicle.ts";
 
 export type TicketStatus = "preparing" | "ready" | "collected" | "cancelled";
-export type Ticket = { id: string; number: number; reference: string; name: string; note: string; status: TicketStatus; createdAt: number; readyAt?: number; acknowledgedAt?: number; collectedAt?: number; memberId?: string; phone?: string; carModel?: string; plate?: string; guestId?: string; employeeId?: string; assignments?: {employeeId:string;at:number;reason:string}[]; loyaltyAward?:{memberId:string;programVersion:number;visit:number;note:string;at:number} };
+export type Ticket = { intakePending?:boolean; id: string; number: number; reference: string; name: string; note: string; status: TicketStatus; createdAt: number; readyAt?: number; acknowledgedAt?: number; collectedAt?: number; memberId?: string; phone?: string; carModel?: string; plate?: string; guestId?: string; employeeId?: string; assignments?: {employeeId:string;at:number;reason:string}[]; loyaltyAward?:{memberId:string;programVersion:number;visit:number;note:string;at:number} };
 export type Guest = { id: string; number: number; name: string; size: number; status: "waiting" | "called" | "seated" | "no_show" | "cancelled" | "in_service" | "ready" | "completed"; createdAt: number; calledAt?: number; acknowledgedAt?: number; phone?:string; carModel?:string; plate?:string; queueOrder?:number; deadlineAt?:number; skipMode?:"manual"|"auto"; readyAt?:number; completedAt?:number; ticketId?:string; memberId?:string; employeeId?:string; assignments?:{employeeId:string;at:number;reason:string}[] };
 export type Member = { id: string; name: string; stamps: number; redeemed: number; phone?:string; program?:Program; cycleStartedAt?:number; expiresAt?:number; history?:{stamps:number;program:Program;endedAt:number;reason:string}[] };
 export type Activity = { id: string; text: string; textAr: string; time: number };
 export type Workspace = { business: { type?: BusinessType; waitPolicy?:WaitPolicy; program?:Program; promotion?:Promotion; joinEnabled?:boolean; joinVersion?:number; name: string; nameAr: string; branch: string; pickup: string; waitlist: boolean; loyalty: boolean; target: number; configured: boolean }; employees?:Employee[]; tickets: Ticket[]; guests: Guest[]; members: Member[]; activities: Activity[]; nextTicket: number; nextGuest: number; requests: string[] };
 
 export const commandSchema = z.discriminatedUnion("action", [
+  z.object({ action:z.literal("ticket.details"), id:z.string().uuid(), details:joinSchema }),
   z.object({ action: z.literal("alert.acknowledge"), kind: z.enum(["ticket", "guest"]), id: z.string(), readyAt: z.number().int().positive() }),
   z.object({ action: z.literal("ticket.create"), reference: z.string().trim().max(40).default(""), name: z.string().trim().max(50).default(""), note: z.string().trim().max(160).default(""), memberId: z.string().max(100).optional(), ...vehicleFields }),
   z.object({ action: z.literal("ticket.status"), id: z.string(), status: z.enum(["preparing", "ready", "collected", "cancelled"]) }),
@@ -75,11 +76,20 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
       record(`${number}: customer noted the alert`, `${number}: العميل شاف التنبيه`);
     }
   }
+  if (cmd.action === "ticket.details") {
+    const ticket=s.tickets.find(t=>t.id===cmd.id);
+    if(!isVehicleBusiness(s) || !ticket || ticket.status!=="preparing" || ticket.phone) throw new Error("Vehicle details are already submitted or this ticket is closed. بيانات العربية اتسجلت أو التذكرة اتقفلت.");
+    const details=joinSchema.parse(cmd.details);
+    if(s.guests.some(g=>g.phone===details.phone && activeGuest(g.status)) || s.tickets.some(t=>t.id!==ticket.id && t.phone===details.phone && ["preparing","ready"].includes(t.status))) throw new Error("An active visit already uses this phone. الرقم مرتبط بزيارة حالية.");
+    if(ticket.memberId){const card=s.members.find(m=>m.id===ticket.memberId);if(card?.phone && card.phone!==details.phone)ticket.memberId=undefined;}
+    ticket.phone=details.phone;ticket.carModel=details.carModel;ticket.plate=details.plate;
+    record(`${code(ticket.number)}: vehicle details received`,`${code(ticket.number)}: تم استلام بيانات العربية`);
+  }
   if (cmd.action === "ticket.create") {
     if (s.tickets.filter(t => t.status === "preparing" || t.status === "ready").length >= 100) throw new Error("Finish some active tickets first. The active ticket limit is 100.");
     if (cmd.reference && s.tickets.some(t => t.reference === cmd.reference && ["preparing", "ready"].includes(t.status))) throw new Error("That receipt reference already has an active ticket.");
     if (cmd.memberId && (!s.business.loyalty || !s.members.some(m => m.id === cmd.memberId))) throw new Error("Choose an available loyalty card.");
-    if (isVehicleBusiness(s) && (!cmd.phone || (!cmd.carModel && !cmd.plate))) throw new Error("Enter a phone number and car model or plate.");
+    if (isVehicleBusiness(s) && (cmd.phone || cmd.carModel || cmd.plate) && (!cmd.phone || !cmd.carModel && !cmd.plate)) throw new Error("Enter a phone number and car model or plate.");
     if (cmd.memberId && cmd.phone) { const card=s.members.find(m=>m.id===cmd.memberId); if(card?.phone && card.phone !== cmd.phone) throw new Error("Choose the customer's matching loyalty card."); }
     if (cmd.phone && (s.guests.some(g=>g.phone===cmd.phone && activeGuest(g.status)) || s.tickets.some(t=>t.phone===cmd.phone && ["preparing","ready"].includes(t.status)))) throw new Error("An active visit already uses this phone. Open it instead.");
     const ticket: Ticket = { id: crypto.randomUUID(), number: s.nextTicket++, reference: cmd.reference, name: cmd.name, note: cmd.note, status: "preparing", createdAt: now, memberId: cmd.memberId, phone:cmd.phone, carModel:cmd.carModel, plate:cmd.plate };
@@ -91,6 +101,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if (!ticket) throw new Error("Ticket not found.");
     const allowed: Record<TicketStatus, TicketStatus[]> = { preparing: ["ready", "cancelled"], ready: ["preparing", "collected", "cancelled"], collected: [], cancelled: [] };
     if (!allowed[ticket.status].includes(cmd.status)) throw new Error("This ticket has already changed. Refresh and try again.");
+    if(isVehicleBusiness(s) && !ticket.phone && ["ready","collected"].includes(cmd.status)) throw new Error("The customer must scan the QR and enter vehicle details first. العميل لازم يسجّل بيانات العربية من الكود الأول.");
     const workerAssignment = ticket.employeeId && employeeAssignment(s,ticket.employeeId);
     ticket.status = cmd.status;
     if (cmd.status === "ready") { ticket.readyAt = now; ticket.acknowledgedAt = undefined; }

@@ -10,7 +10,7 @@ export async function GET(){
 export async function POST(request:Request){
   try{
     const input=z.discriminatedUnion("action",[
-      z.object({action:z.literal("add"),email:z.string().email().max(254),role:z.enum(["cashier","counter","display"])}),
+      z.object({action:z.literal("add"),email:z.string().email().max(254),role:z.enum(["cashier","counter","operator","display"])}),
       z.object({action:z.literal("revoke"),id:z.string().uuid()})
     ]).parse(await body(request));
     const ctx=await context();if(ctx.role!=="owner")throw new HttpError(403,"Owner access required.");

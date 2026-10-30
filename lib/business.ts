@@ -5,8 +5,7 @@ export const businessTypeSchema = z.enum(["generic", ...ownerBusinessTypeSchema.
 export type BusinessType = z.infer<typeof businessTypeSchema>;
 
 export const ownerBusinessTypes = [
-  { value: "car_wash", en: "Car wash", ar: "مغسلة سيارات" },
-  { value: "car_detailing", en: "Car detailing", ar: "عناية وتجميل السيارات" },
+  { value: "car_wash", en: "Car wash / detailing center", ar: "مركز غسيل وعناية السيارات" },
 ] as const;
 
 // Metadata is a preference only; it never grants ownership or workspace access.

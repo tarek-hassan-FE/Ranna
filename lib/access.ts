@@ -4,11 +4,12 @@ import type { Command, Workspace } from "./model.ts";
 import { activePromotion, cardExpired, currentProgram, programOpen } from "./vehicle.ts";
 import { initialBusinessType } from "./business.ts";
 
-export type Role = "owner" | "cashier" | "counter" | "display";
-export function canCommand(role: Role, command: Command) {
-  if (["demo.reset","guest.join","queue.expire"].includes(command.action)) return false;
+export type Role = "owner" | "cashier" | "counter" | "operator" | "display";
+export function canCommand(role: Role, command: Command): boolean {
+  if (["demo.reset","guest.join","queue.expire","ticket.details"].includes(command.action)) return false;
   if (command.action === "alert.acknowledge") return false;
   if (role === "owner") return true;
+  if(role === "operator") return canCommand("cashier",command) || canCommand("counter",command);
   if (role === "cashier") return command.action === "ticket.create" || command.action === "guest.create" || command.action === "guest.member" || command.action === "member.create" || command.action === "member.redeem" || command.action === "member.renew";
   if (role === "counter") return command.action === "ticket.status" || command.action === "guest.status" || command.action === "guest.start" || command.action === "guest.extend";
   return false;
@@ -21,7 +22,8 @@ export function emptyWorkspace(businessType?: unknown): Workspace {
 const claimsSchema = z.object({ workspace: z.string().uuid(), id: z.string().uuid(), kind: z.enum(["ticket", "guest"]), exp: z.number().int() });
 export type Claims = z.infer<typeof claimsSchema>;
 export function canCustomerCommand(claims: Claims, command: Command) {
-  return (command.action === "alert.acknowledge" && command.kind === claims.kind && command.id === claims.id)
+  return (command.action === "ticket.details" && claims.kind === "ticket" && command.id === claims.id)
+    || (command.action === "alert.acknowledge" && command.kind === claims.kind && command.id === claims.id)
     || (command.action === "guest.status" && claims.kind === "guest" && command.id === claims.id && command.status === "cancelled");
 }
 export function signTicket(claims: Claims, secret: string) {
@@ -41,6 +43,7 @@ export function verifyTicket(token: string, secret: string, now = Date.now()): C
     return claims.exp > now ? claims : null;
   } catch { return null; }
 }
+const isVehicleBusinessForProjection = (s:Workspace)=>s.business.type === "car_wash" || s.business.type === "car_detailing";
 export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { ahead: number; customerCard?: { stamps:number;target:number;expiresAt?:number;expired:boolean } } {
   const ticket = claims.kind === "ticket" ? s.tickets.find(t => t.id === claims.id) : undefined;
   const guest = claims.kind === "guest" ? s.guests.find(g => g.id === claims.id) : undefined;
@@ -50,7 +53,7 @@ export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { a
   return {
     ...emptyWorkspace(), business: publicBusiness(s),
     customerCard: member && program ? {stamps:member.stamps,target:program.target,expiresAt:member.expiresAt !== undefined || program.endAt !== null ? Math.min(member.expiresAt ?? Infinity,program.endAt ?? Infinity) : undefined,expired:cardExpired(member,Date.now()) || !programOpen(program,Date.now())} : undefined,
-    tickets: ticket ? [{ id: ticket.id, number: ticket.number, status: ticket.status, createdAt: ticket.createdAt, readyAt: ticket.readyAt, acknowledgedAt: ticket.acknowledgedAt, collectedAt: ticket.collectedAt, carModel:ticket.carModel,plate:ticket.plate, name: "", note: "", reference: "" }] : [],
+    tickets: ticket ? [{ id: ticket.id, number: ticket.number, status: ticket.status, createdAt: ticket.createdAt, readyAt: ticket.readyAt, acknowledgedAt: ticket.acknowledgedAt, collectedAt: ticket.collectedAt, intakePending: isVehicleBusinessForProjection(s) && !ticket.phone && ticket.status === "preparing", carModel:ticket.carModel,plate:ticket.plate, name: "", note: "", reference: "" }] : [],
     guests: guest ? [{ id: guest.id, number: guest.number, size: guest.size, name: "", status: guest.status, createdAt: guest.createdAt, calledAt: guest.calledAt, acknowledgedAt: guest.acknowledgedAt, deadlineAt:guest.deadlineAt, readyAt:guest.readyAt, completedAt:guest.completedAt, carModel:guest.carModel, plate:guest.plate }] : [],
     ahead: guest ? s.guests.filter(g => g.status === "waiting" && (g.queueOrder ?? g.number) < (guest.queueOrder ?? guest.number)).length : 0,
   };
@@ -58,7 +61,7 @@ export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { a
 export function staffWorkspace(s: Workspace, role: Role): Workspace {
   if (role === "owner") return s;
   if (role === "display") return { ...emptyWorkspace(), business: publicBusiness(s), tickets: s.tickets.filter(t => ["preparing", "ready"].includes(t.status)).map(t => ({ id: t.id, number: t.number, status: t.status, createdAt: t.createdAt, name: "", reference: "", note: "" })) };
-  return { ...s, requests: [], activities: [], members: role === "cashier" ? s.members : s.members.map(m=>({...m,name:"",phone:undefined,history:undefined})) };
+  return { ...s, requests: [], activities: [], members: ["cashier","operator"].includes(role) ? s.members : s.members.map(m=>({...m,name:"",phone:undefined,history:undefined})) };
 }
 
 // Public projections deliberately omit internal program notes and employee configuration.

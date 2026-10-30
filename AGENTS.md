@@ -35,6 +35,17 @@ Current provider state:
 - Vercel Hobby is for non-commercial use. This deployment supports testing; commercial first-client use requires choosing an appropriate plan. Supabase remains free. Never silently upgrade either account.
 - Vercel get-started guide was fetched and followed: global CLI 65.8.0 authenticated as `dodger23`; installed/enabled global plugin retained; user-wide MCP `vercel` configured at `https://mcp.vercel.com` and OAuth succeeded. This existing chat has not refreshed the new MCP tool inventory, so actual MCP tools remain unverified here. Supabase CLI 2.122.0 authenticated. CLI fallback completed provisioning; unrelated provider projects were not changed.
 
+## Arabic mobile and QR intake update (30 October 2026)
+
+- Registration now shows one combined car wash/detailing center category (`car_wash`); legacy `car_detailing` data remains supported. Arabic/RTL is the default document, landing, auth, join, customer and staff language; explicit English preference uses `ranna-language-v2`.
+- Pickup reception creates a reserved ticket with optional staff name/notes/reference. Customer scans that ticket's QR and enters phone + model/plate. New `ticket.details` is capability-scoped, one-time, validates duplicates, preserves staff notes and exposes only an `intakePending` flag to the customer. Ready/handover is blocked until intake completes. No phone is added to public projections.
+- Vehicle waiting list removes the staff data-entry form and displays the public entrance QR to owners/reception/combined operators. Customers fill `/join`; owner settings still enable/close/replace the entrance code. Disabled entrance codes are not displayed.
+- New `operator` membership combines reception/service permissions with prominent mobile tabs and direct staff landing. Owner-only settings, loyalty configuration and worker assignment remain owner-only. API and transaction both enforce roles/revocation. Team access selector includes the combined role.
+- Vehicle Loyalty page contains enable/disable, milestone notes, target, campaign dates and card validity; program configuration was moved from general settings. It no longer shows the new-card form.
+- Owner overview now shows active waiting/called/service/ready counts, pending customer intake, overdue arrivals, longest wait, today's handovers/median service duration, an arrivals-versus-handovers chart and worker workload. Cairo calendar days, linked-visit deduplication and recent-history scope are explicit. It is not a full archive/financial reporting endpoint.
+- New sources: `lib/dashboard.ts`, `app/ui/owner-dashboard.tsx`, `tests/intake.test.ts`, `scripts/intake-browser-check.mjs`. New migration `20261030012815_customer_intake_and_operator.sql` is applied to hosted Ranna. All three migrations must be applied in filename order for a new environment.
+- Verification: existing 47 tests passed; 3 new intake/role/dashboard tests and the extended SQL suite passed; production build passed; 10 targeted browser checks passed at 320/390/768/1440px. Evidence is ignored `artifacts/intake-browser/`. Browser staff/customer API responses are domain-backed fixtures; see the final task result for the separate hosted QR check.
+
 ## Latest vehicle-business implementation (30 October 2026)
 
 - Car wash / Car detailing owner signup is implemented. Metadata seeds only the initial validated preference after verified identity and owner allowlisting. Team signup uses the existing workspace. Existing snapshots remain compatible.

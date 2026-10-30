@@ -7,7 +7,7 @@ const browser=await chromium.launch({headless:true,...(process.env.BROWSER_EXECU
 const base=process.env.BROWSER_TEST_URL||'http://127.0.0.1:3000';
 mkdirSync('artifacts/browser',{recursive:true});
 const report=[];const errors=[];
-const context=await browser.newContext({viewport:{width:390,height:844}});const page=await context.newPage();
+const context=await browser.newContext({viewport:{width:390,height:844}});await context.addInitScript(()=>{if(!localStorage.getItem('ranna-language-v2'))localStorage.setItem('ranna-language-v2','en');});const page=await context.newPage();
 page.on('pageerror',e=>errors.push(e.message));
 async function check(label){const dims=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));assert.ok(dims.scroll<=dims.width+1,label+' horizontal overflow '+JSON.stringify(dims));report.push(label);}
 try{
@@ -19,11 +19,11 @@ try{
  await page.getByRole('button',{name:'العربية',exact:true}).click();assert.equal(await page.locator('html').getAttribute('dir'),'rtl');await page.setViewportSize({width:320,height:760});await check('Arabic RTL landing at 320px');await page.screenshot({path:'artifacts/browser/landing-ar-mobile.png',fullPage:true});
  await page.getByRole('button',{name:'English',exact:true}).click();await page.setViewportSize({width:1440,height:1000});await check('English landing at 1440px');await page.screenshot({path:'artifacts/browser/landing-desktop.png',fullPage:true});
  await page.goto(base+'/auth',{waitUntil:'networkidle'});await page.setViewportSize({width:390,height:844});await check('Sign-in at 390px');await page.getByRole('button',{name:'New here? Create an account',exact:true}).click();await page.getByRole('heading',{name:'Create your account',exact:true}).waitFor();
- await page.getByLabel('Business type',{exact:true}).selectOption('car_detailing');
+ await page.getByLabel('Business type',{exact:true}).selectOption('car_wash');
  let registration;
  await page.route('**/api/auth', async route=>{registration=route.request().postDataJSON();await route.fulfill({json:{message:'Check your email to confirm your account.'}});});
  await page.getByLabel('Email',{exact:true}).fill('owner@example.test');await page.getByLabel('Password · at least 12 characters',{exact:true}).fill('browser-test-password');
- await page.getByRole('button',{name:'Create account',exact:true}).click();await page.getByRole('status').waitFor();assert.equal(registration.businessType,'car_detailing');report.push('Owner signup sends selected business type');
+ await page.getByRole('button',{name:'Create account',exact:true}).click();await page.getByRole('status').waitFor();assert.equal(registration.businessType,'car_wash');report.push('Owner signup sends selected business type');
  await page.getByLabel('I am…',{exact:true}).selectOption('team');assert.equal(await page.getByLabel('Business type',{exact:true}).count(),0);
  await page.getByRole('button',{name:'Create account',exact:true}).click();await page.getByRole('status').waitFor();assert.ok(!('businessType' in registration));report.push('Team signup omits business type');
  await page.getByLabel('I am…',{exact:true}).selectOption('owner');

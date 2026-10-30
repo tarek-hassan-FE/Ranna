@@ -7,8 +7,8 @@ import "./ranna-theme.css";
 import "./ui/vehicle.css";
 
 export const metadata: Metadata = {
-  title: "Ranna — Your counter, calmer.",
-  description: "Bilingual queue and pickup management for businesses. Connect check-in, your service team, customer tickets, and waiting lists.",
+  title: "رنّة — تنظيم الانتظار والاستلام",
+  description: "نظّم انتظار عملائك وخدمة العربيات والاستلام مع رنّة.",
   manifest: "/api/manifest",
   appleWebApp: { capable: true, title: "Ranna", statusBarStyle: "default" },
   icons: {
@@ -24,7 +24,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="ar" dir="rtl">
       <body className="antialiased">{children}</body>
     </html>
   );

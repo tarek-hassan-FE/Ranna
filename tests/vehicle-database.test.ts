@@ -59,5 +59,15 @@ test("vehicle SQL transactions protect join limits, rotation races, expiry and l
   await assert.rejects(commit(current,"join:"+owner+":1","guest.join"),/rate limit/);
   await assert.rejects(commit(current,"system:queue","employee.assign"),/Invalid system/);
  });
+ await t.test("combined operator and customer intake commit with current membership checks",async()=>{
+  const operator=crypto.randomUUID();await db.query("insert into auth.users values($1)",[operator]);
+  await db.query("insert into public.ranna_members(workspace_id,email,user_id,role) values($1,'operator@example.test',$2,'operator')",[owner,operator]);
+  await save({action:"ticket.create",name:"Staff note"},operator);const id=current.tickets.at(-1)!.id;
+  await save({action:"ticket.details",id,details:{phone:"01012345670",carModel:"Corolla",plate:""}},"ticket:"+id);
+  await save({action:"ticket.status",id,status:"ready"},operator);
+  await assert.rejects(commit(current,operator,"loyalty.configure"),/Membership revoked/);
+  await db.query("update public.ranna_members set revoked_at=now() where user_id=$1",[operator]);
+  await assert.rejects(commit(current,operator,"ticket.status"),/Membership revoked/);
+ });
  await db.close();
 });

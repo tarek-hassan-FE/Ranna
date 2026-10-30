@@ -2,20 +2,22 @@
 
 A bilingual, mobile-first queue and pickup app for businesses. This is the standalone **Next.js + Supabase** migration, configured for **Vercel**. It is separate from the existing Sites café demo and the local car-wash prototype.
 
-**Status: deployed for testing at [ranna-ashy.vercel.app](https://ranna-ashy.vercel.app).** GitHub `main` is connected to Vercel; both Supabase migrations and the minute queue/notification scheduler are applied. Sign up at [/auth](https://ranna-ashy.vercel.app/auth) with the approved owner address `tarekhassan3874@gmail.com`, choose your business type and confirm your email. Custom SMTP and real-device acceptance remain required before first-client rollout. Vercel Hobby is currently used for non-commercial testing. See [deployment details](docs/deployment.md) and [remaining acceptance gates](docs/launch-checklist.md).
+**Status: deployed for testing at [ranna-ashy.vercel.app](https://ranna-ashy.vercel.app).** GitHub `main` is connected to Vercel; all three Supabase migrations and the minute queue/notification scheduler are applied. Sign up at [/auth](https://ranna-ashy.vercel.app/auth) with the approved owner address `tarekhassan3874@gmail.com`, choose your business type and confirm your email. Custom SMTP and real-device acceptance remain required before first-client rollout. Vercel Hobby is currently used for non-commercial testing. See [deployment details](docs/deployment.md) and [remaining acceptance gates](docs/launch-checklist.md).
 
 ## What is included
 
 - Business-neutral landing page with interactive pickup and waiting-list demonstrations.
 - Email/password sign-in, verified-email signup for approved owners and invited staff, password recovery, and sign-out.
 - One business workspace per owner; isolated data and server-enforced owner/check-in/service/display permissions.
-- Numbered pickup tickets and a waiting list, with individual QR links that work without a customer account.
+- Pickup QR tickets with optional staff name/notes; customers enter their own phone and vehicle after scanning. Waiting-list intake uses a shared entrance QR.
+- Arabic by default, with English available; mobile reception/service tabs for staff with combined access.
+- Owner dashboard with live workload, recorded daily activity, a traffic chart and worker distribution.
 - Customer links signed for a single ticket and valid for seven days; customer responses exclude other customers, phone numbers, receipt references, staff notes and full loyalty records; a staff-linked card exposes only the customer’s own progress and expiry.
 - Distinct ready, acknowledged, and collected facts; a new readiness cycle clears the previous acknowledgement.
 - Optional notifications, supported page vibration, a numbers-only display, and a durable push outbox with retries.
 - Business settings, owner-managed staff access and revocation, optional waiting list, and optional staff-managed loyalty stamps.
 - Car wash/detailing check-in QR, phone/vehicle intake, timed arrival policy, explicit service lifecycle and owner-selected employee rotation.
-- Owner-configured loyalty milestones/campaign dates/card expiry and a scheduled customer offer card.
+- Dedicated owner Loyalty configuration for milestones/campaign dates/card expiry and a scheduled customer offer card.
 - Empty real workspaces: no sample customers, no demo-reset action.
 - PostgreSQL migrations, environment template, local-secret generator, Vercel configuration, local CI definition, and tests.
 
