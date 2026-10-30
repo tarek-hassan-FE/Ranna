@@ -14,6 +14,7 @@ import TicketSummary from "./ticket-summary";
 import GuestDirectory from "./guest-directory";
 import OwnerDashboard from "./owner-dashboard";
 import Brand from "./ranna-brand";
+import LegalLinks from "./legal-links";
 import CustomerAlerts from "./customer-alerts";
 import StaffSettings from "./staff-settings";
 import { VehicleQueue, VehicleSettings, VehicleFields, AssignmentControl, LoyaltyInstruction } from "./vehicle-workspace";
@@ -96,7 +97,7 @@ export default function Ranna() {
 
   if (accessError) return <div className="loading-screen"><Brand/><h1>{t("Access unavailable","الدخول غير متاح")}</h1><p role="alert">{error}</p><Button onClick={load}>{t("Retry","حاول تاني")}</Button><a href="/auth">{t("Sign in","تسجيل الدخول")}</a><button onClick={signOut}>{t("Sign out","تسجيل الخروج")}</button></div>;
   if (!workspace) return <div className="loading-screen"><Brand onClick={() => go("home")}/>{auth ? <><ShieldCheck size={44}/><h1>{t("Your workspace awaits.", "مساحة عملك مستنياك.")}</h1><p>{t("Sign in to open your business workspace.", "سجّل الدخول علشان تفتح مساحة نشاطك.")}</p><a className="btn primary" href={"/auth"} target="_top">{t("Sign in", "تسجيل الدخول")}</a></> : <><Loader2 className="spin" size={30}/><h2>{error || t("Getting your counter ready…", "بنجهّز الكاونتر…")}</h2>{error && <Button onClick={load}>{t("Retry", "حاول تاني")}</Button>}</>}</div>;
-  if (view === "ticket" || view === "guest") return <div className="customer-page"><header><Brand onClick={() => go("home")}/>{languageButton}</header><CustomerView state={workspace} id={selected} kind={view} t={t} online={online} run={run} busy={busy}/><p className="customer-demo-note">{t("Private ticket link · do not share it with others", "رابط خاص بتذكرتك · متشاركوش مع حد")}</p>{notices}</div>;
+  if (view === "ticket" || view === "guest") return <div className="customer-page"><header><Brand onClick={() => go("home")}/>{languageButton}</header><CustomerView state={workspace} id={selected} kind={view} t={t} online={online} run={run} busy={busy}/><LegalLinks t={t}/><p className="customer-demo-note">{t("Private ticket link · do not share it with others", "رابط خاص بتذكرتك · متشاركوش مع حد")}</p>{notices}</div>;
   if (role && !["ticket","guest"].includes(view) && !allowedViews.includes(view)) return <div className="loading-screen"><Brand/><h1>{t("Your work screen","شاشة عملك")}</h1><p>{t("Your role does not include this screen.","دورك لا يشمل الشاشة دي.")}</p><Button onClick={()=>go(allowedViews[0] as View)}>{t("Open my screen","افتح شاشتي")}</Button><button onClick={signOut}>{t("Sign out","تسجيل الخروج")}</button></div>;
   if (view === "display") return <Display state={workspace} t={t} online={online} languageButton={languageButton} exit={() => go("overview")}/>;
 
@@ -209,5 +210,5 @@ function Display({ state:s,t,online,languageButton,exit }: { state:Workspace;t:T
 function PickupIntake({t,id,run,busy}:{t:T;id:string;run:Run;busy:boolean}) {
   const [error,setError]=useState("");
   async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget));const parsed=joinSchema.safeParse(data);if(!parsed.success){setError(t("Enter a valid phone and car model or plate.","اكتب رقم موبايل صحيح وموديل العربية أو رقم اللوحة."));return;}setError("");if(await run({action:"ticket.details",id,details:parsed.data}))rememberGuest(parsed.data);}
-  return <section className="customer-ticket pickup-intake"><h1>{t("Register your vehicle","سجّل بيانات عربيتك")}</h1><p>{t("Your ticket is reserved. Add your phone and vehicle to start service.","تذكرتك محجوزة. سجّل موبايلك وبيانات العربية علشان نبدأ الخدمة.")}</p><form onSubmit={submit}><VehicleFields t={t}/><p>{t("These details are shared only with the authorized service team for your visit.","البيانات متاحة لفريق المركز المصرح له لتنظيم زيارتك.")}</p>{error&&<p role="alert">{error}</p>}<Button className="primary full" disabled={busy}>{t("Save and follow my vehicle","احفظ وتابع عربيتك")}</Button></form></section>;
+  return <section className="customer-ticket pickup-intake"><h1>{t("Register your vehicle","سجّل بيانات عربيتك")}</h1><p>{t("Your ticket is reserved. Add your phone and vehicle to start service.","تذكرتك محجوزة. سجّل موبايلك وبيانات العربية علشان نبدأ الخدمة.")}</p><form onSubmit={submit}><VehicleFields t={t}/><p>{t("These details are shared only with the authorized service team for your visit.","البيانات متاحة لفريق المركز المصرح له لتنظيم زيارتك.")}</p><LegalLinks t={t}/>{error&&<p role="alert">{error}</p>}<Button className="primary full" disabled={busy}>{t("Save and follow my vehicle","احفظ وتابع عربيتك")}</Button></form></section>;
 }

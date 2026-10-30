@@ -1,6 +1,6 @@
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
@@ -9,6 +9,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 <!-- END:nextjs-agent-rules -->
 
 # Ranna — generic production migration handoff
+
+## Scroll motion, expanded footer and legal notices — 30 October 2026
+
+- User confirmed Ranna is **not registered** and explicitly authorized publishing **tarekhassan3874@gmail.com** for support/privacy. `lib/legal.ts` contains only public operator-approved contact details and bilingual pilot notices. Do not invent a company, registered address, tax ID, DPO, compliance certification or completed transfer permit.
+- `/privacy` and `/terms` are server-rendered, Arabic-first; `?lang=en` selects English. Notices describe actual visit/account/loyalty data, cookies/device storage/push, providers/Frankfurt hosting, retention limitations and trial/billing behavior. The larger shared `SiteFooter` links notices, storage/rights anchors and contact. Auth/join/loyalty/pickup views expose policy links in separate tabs with `noopener noreferrer`, preserving private ticket links and entered forms.
+- These pages are not legal clearance. Read `docs/legal-launch-review.md`: legal operator/address, registration/licensing, business/provider DPAs and transfers, lawful bases/consent, retention/deletion and rights/breach processes still require assessment. There is no new general purge or acceptance/consent-version ledger. Existing loyalty consent remains unchanged.
+- `app/ui/landing-motion.ts` owns landing-only scroll effects: one passive rAF update drives hero drift, progress and a sticky three-step narrative; eased same-page anchors preserve hash/focus and cancel on Escape, navigation keys, touch or wheel. Ordinary scrolling remains native. Reduced motion keeps all story copy visible and disables motion. All frames/listeners/observers are cleaned up. Styling is in `landing-scroll.css`, `site-footer.css` and `legal.css`; avoid collisions with inherited global styles.
+- No database migration, new environment variable, cloud provisioning or payment integration is part of this follow-up. Use the usual branch/PR workflow; merge to `main` triggers Vercel. Browser checks live in `scripts/landing-legal-browser-check.mjs`; ignored evidence goes to `artifacts/landing-legal/`.
 
 ## Pricing and trial follow-up — 30 October 2026
 
