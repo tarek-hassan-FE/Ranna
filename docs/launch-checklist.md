@@ -1,6 +1,6 @@
 # Release handoff — 30 October 2026
 
-The user requested code preparation and a clear AI-agent handoff, not deployment or exhaustive testing. See `../AGENTS.md` for the authoritative implementation map and continuation priorities.
+The user authorized provider provisioning and deployment after the initial code handoff. The app is deployed for testing at https://ranna-ashy.vercel.app. See `../AGENTS.md` for the authoritative implementation map and continuation priorities.
 
 ## Completed locally
 
@@ -9,14 +9,16 @@ The user requested code preparation and a clear AI-agent handoff, not deployment
 - Notification outbox/retry endpoint, customer-aware manifest/service worker, staff permissions UI and waiting-list QR handoff.
 - 47 automated tests pass, including current base + vehicle SQL migrations in PGlite. Typecheck and the webpack build pass. Recheck the final task report for any later source edits.
 - 16 existing browser checks plus 12 vehicle-workflow browser checks pass. The vehicle fixtures call the real domain model for mutations. Landing/auth were real local UI; staff/customer data were explicit fixtures. Screenshot/report evidence: `artifacts/browser/` (ignored).
-- Local environment/deployment docs and CI configuration prepared. The initial application was pushed to GitHub. This vehicle feature work is local; no provider resources were provisioned or deployed.
+- Local environment/deployment docs and CI configuration prepared. The initial application was pushed to GitHub. Vehicle and hosting configuration are pushed, Supabase is provisioned, and Vercel is deployed.
 
 ## Before a first-client release
 
 - [x] Clean production build and targeted vehicle/domain/SQL/browser regression checks. Repeat only for subsequent changes.
-- [ ] Apply both migrations, in filename order, to a development Supabase project and validate real API integration, auth confirmation/recovery/refresh, permissions and cross-tenant access rejection.
-- [ ] Configure production Supabase/Vercel, final HTTPS domain, email delivery and approved owner address only when authorized.
-- [ ] Configure and verify the one-minute authenticated retry/queue-expiry scheduler. No cron is enabled in supplied Vercel config.
+- [x] Apply both migrations to hosted Ranna; verify table/RPC grants, security advisors, real API integration and password login with SSR cookies using disposable users.
+- [ ] Complete actual email confirmation/recovery/refresh and real staff assignment/revocation acceptance.
+- [x] Configure authorized Supabase/Vercel projects, stable HTTPS alias and approved owner address.
+- [ ] Configure custom SMTP; verify actual owner/staff confirmation and recovery emails and session refresh.
+- [x] Configure and verify the one-minute authenticated Supabase retry/queue-expiry scheduler (scheduled HTTP 200). Vercel cron remains absent.
 - [ ] Verify two-device pickup and waiting-list flows, anonymous QR, acknowledgement and physical handover.
 - [ ] Verify Android and iPhone supported/denied permissions, Home Screen flow, locked-phone alerts, stale events and reconnects; retain live-page fallback.
 - [ ] Agree operating limits, customer-data retention, backup/restore, monitoring and request rate limits.

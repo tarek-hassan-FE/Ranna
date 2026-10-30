@@ -1,6 +1,18 @@
-# Deployment preparation — Vercel and Supabase
+# Deployment — Vercel and Supabase
 
-The repository is `tarek-hassan-FE/Ranna`. These instructions prepare provider setup; they do not provision or deploy anything. Use this folder as the application root.
+The repository is `tarek-hassan-FE/Ranna`; use this folder as the application root.
+
+## Current hosted environment — 30 October 2026
+
+- App: https://ranna-ashy.vercel.app; Vercel project `dodger23s-projects/ranna`, Node 24, Frankfurt functions, GitHub `main` connected.
+- Database/Auth: [Supabase Ranna](https://supabase.com/dashboard/project/fkcdjwahrgwnxhuslzbo), Frankfurt, ref `fkcdjwahrgwnxhuslzbo`. Both migrations applied; RLS/grant checks and security advisors passed.
+- All ten production environment values are set; server keys, signing key, private VAPID key and scheduler key are Secret variables. Never copy real settings into source control or preview environments.
+- Auth URL allowlist is configured, email confirmation required, minimum password 12. Approved owner: `tarekhassan3874@gmail.com`; the owner sets their own password at `/auth`.
+- Supabase Cron/pg_net job `ranna-jobs-every-minute` is active and its HTTP 200 response verified. `ranna_cron_secret` in Vault must match Vercel `CRON_SECRET` on rotation. Vault grants were not broadened. This provider-specific setup is separate from the portable app migrations.
+- Custom SMTP remains pending. Default Supabase email delivery is restricted; this setup rejected custom template changes until SMTP is connected. `supabase/config.smtp.example.toml` and `supabase/templates/` hold optional settings to merge after SMTP configuration. Do not disable confirmations as a workaround.
+- Hobby hosting remains for non-commercial testing; select a suitable Vercel plan before commercial use. No paid upgrade was made.
+
+The remaining sections describe configuration for reproducing the environment. Existing migration history must be respected; do not reapply migrations manually or create duplicate projects.
 
 ## Supabase
 
@@ -16,7 +28,7 @@ Never expose a server key in a browser variable, logs, source control or a custo
 
 ## Vercel
 
-- Import the code manually when ready, using Next.js as the framework and this folder as the root.
+- The project is already linked and GitHub connected. For another environment, use Next.js and this folder as the root.
 - `vercel.json` supplies `npm ci` and `npm run build`. Node 24 is recommended. The build uses webpack; the local Turbopack build stalled, while the webpack build completed.
 - Set all values from `.env.example`. Use a stable HTTPS `NEXT_PUBLIC_SITE_URL`, independent production secrets and production Supabase credentials. Never point untrusted preview branches at production data.
 - Do not set a static-export mode. Authentication, data access, customer links, and pushes require server functions.
@@ -34,7 +46,7 @@ Ready/called transitions atomically create an outbox job. The mutation route att
 - Header `Authorization: Bearer YOUR_CRON_SECRET`
 - Every minute, with no overlapping runs beyond the job lease.
 
-No scheduler is enabled by the supplied configuration. If using Vercel Cron, confirm the current plan permits the required frequency before enabling it. Supabase Cron or another authenticated scheduler may also be used. A scheduler is a launch requirement for unattended retries **and automatic waiting-list skips**. The endpoint settles up to 50 overdue workspaces per run, then drains notification jobs. Live workspace/ticket/check-in requests also settle overdue turns; a closed browser is not a timer service.
+The portable Vercel configuration does not enable a scheduler; the current hosted project uses the verified Supabase Cron job above. If using Vercel Cron, confirm the current plan permits the required frequency before enabling it. Supabase Cron or another authenticated scheduler may also be used. A scheduler is a launch requirement for unattended retries **and automatic waiting-list skips**. The endpoint settles up to 50 overdue workspaces per run, then drains notification jobs. Live workspace/ticket/check-in requests also settle overdue turns; a closed browser is not a timer service.
 
 Jobs have a 60-second lease, a maximum of five attempts, and a five-minute relevance window. Closed or acknowledged tickets suppress pending alerts. Each subscription records its last accepted ready cycle to avoid repeating successful sends during a partial retry; delivery still has at-least-once semantics if a process fails after a provider accepts a send and before its receipt is saved. The service worker uses a cycle-specific notification tag and checks current status to suppress stale alerts.
 

@@ -2,7 +2,7 @@
 
 A bilingual, mobile-first queue and pickup app for businesses. This is the standalone **Next.js + Supabase** migration, configured for **Vercel**. It is separate from the existing Sites café demo and the local car-wash prototype.
 
-**Status: locally prepared migration, not a deployed or real-device-certified service.** The initial source is published at `tarek-hassan-FE/Ranna`; subsequent local feature work must be committed/pushed explicitly. No hosted deployment is certified. The release checks and remaining first-client steps are in [docs/launch-checklist.md](docs/launch-checklist.md).
+**Status: deployed for testing at [ranna-ashy.vercel.app](https://ranna-ashy.vercel.app).** GitHub `main` is connected to Vercel; both Supabase migrations and the minute queue/notification scheduler are applied. Sign up at [/auth](https://ranna-ashy.vercel.app/auth) with the approved owner address `tarekhassan3874@gmail.com`, choose your business type and confirm your email. Custom SMTP and real-device acceptance remain required before first-client rollout. Vercel Hobby is currently used for non-commercial testing. See [deployment details](docs/deployment.md) and [remaining acceptance gates](docs/launch-checklist.md).
 
 ## What is included
 
