@@ -10,6 +10,15 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Ranna — generic production migration handoff
 
+## Pinned illustrated walkthrough refinement — 30 October 2026
+
+- This follow-up updates the still-open **PR #3** on `codex/scroll-motion-legal`, preserving its footer/legal work. Do not open a duplicate PR containing the same unmerged changes.
+- Removed IntersectionObserver/WAAPI entry reveals: they could hide already-painted content and compete with hover transforms. Main copy and package cards now remain readable when they enter the viewport. Hero intro CSS remains finite; per-scroll motion has one rAF owner.
+- `JourneyScenes` replaces the old story list with three illustrated full-viewport chapters: guest QR/details, employee assignment, ready/handover. `journey-scenes.css` supplies code-native decorative phone/QR/roster/ticket art, opaque chapter backgrounds and clipped edge-to-edge transitions. No external assets or animation dependency; all mock records are illustrations.
+- The journey uses a tall native-scroll rail and a sticky stage. Cached geometry drives deterministic progress, holds each chapter while its illustration completes, and releases at the end; reverse scrolling retraces the same state. Chapter buttons and a skip link remain accessible. No wheel/touch locking. Inactive chapters are inert/aria-hidden only while pinned; short/oversized layouts, reduced motion and no-JS show all chapters normally.
+- ResizeObserver, viewport/media changes and font readiness recalculate fit/geometry; first paint is synchronized before presenting a pinned stack. Avoid reintroducing timed opacity entry effects or crossfading text over other text. Role/business illustrations also enrich previously text-heavy sections.
+- Focused coverage: `scripts/pinned-journey-browser-check.mjs` verifies stable pinning, transitions without text overlap, reverse/release, skip/chapter controls, mobile fit, reduced motion, language/resize and no-JS. The earlier landing/legal browser script now uses the new chapter selectors. Evidence: ignored `artifacts/pinned-journey/`. No business logic, database, environment or legal-policy changes in this refinement.
+
 ## Scroll motion, expanded footer and legal notices — 30 October 2026
 
 - User confirmed Ranna is **not registered** and explicitly authorized publishing **tarekhassan3874@gmail.com** for support/privacy. `lib/legal.ts` contains only public operator-approved contact details and bilingual pilot notices. Do not invent a company, registered address, tax ID, DPO, compliance certification or completed transfer permit.

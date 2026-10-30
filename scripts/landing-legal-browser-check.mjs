@@ -23,7 +23,7 @@ try{
  }
  assert.equal(nonces.size,4);checks.push('Public bilingual legal routes have unique nonce CSP and no-store headers');
  await page.goto(base,{waitUntil:'networkidle'});
- assert.equal(await page.locator('.rnp-story-step').count(),3);await fit('Arabic scroll story and expanded footer at 320px');
+ assert.equal(await page.locator('.rnp-scene').count(),3);await fit('Arabic scroll story and expanded footer at 320px');
  await page.locator('.rnp-site-footer').scrollIntoViewIfNeeded();
  assert.ok(await page.locator('.rnp-site-footer').evaluate(e=>e.offsetHeight>600));
  assert.equal(await page.locator('.rnp-site-footer a[href="mailto:tarekhassan3874@gmail.com"]').count(),1);
@@ -42,11 +42,8 @@ try{
  assert.ok((await page.locator('main').innerText()).includes('no card collection or automatic charge'));
  await page.screenshot({path:'artifacts/landing-legal/terms-en-mobile.png',animations:'disabled'});checks.push('Terms match unregistered pilot and disabled billing');
  await page.goto(base,{waitUntil:'networkidle'});await page.getByRole('button',{name:'English',exact:true}).click();await page.setViewportSize({width:1440,height:1000});
- const cards=page.locator('.rnp-story-step');
- await cards.nth(1).evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));await page.waitForFunction(()=>document.querySelectorAll('.rnp-story-step')[1].dataset.active==='true');
- assert.equal(await page.locator('.rnp-story-count').innerText(),'02');
- await cards.nth(2).evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));await page.waitForFunction(()=>document.querySelectorAll('.rnp-story-step')[2].dataset.active==='true');
- assert.equal(await page.locator('.rnp-story-count').innerText(),'03');checks.push('Scroll position drives story steps and progress');
+ await page.locator('[data-scene-target="1"]').click();await page.waitForFunction(()=>document.querySelector('[data-scene="1"]').getAttribute('aria-hidden')==='false');
+ await page.locator('[data-scene-target="2"]').click();await page.waitForFunction(()=>document.querySelector('[data-scene="2"]').getAttribute('aria-hidden')==='false');checks.push('Chapter controls move through the pinned walkthrough');
  await page.locator('.rnp-header a[href="#pricing"]').click();await page.waitForURL('**/#pricing');
  assert.equal(await page.evaluate(()=>document.activeElement?.id),'pricing');
  const bounds=await page.locator('#pricing').boundingBox();assert.ok(bounds.y>=70&&bounds.y<180);checks.push('Eased anchor scrolling finishes below sticky header and moves focus');
@@ -59,7 +56,7 @@ try{
  await page.emulateMedia({reducedMotion:'reduce'});
  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).scrollBehavior),'auto');
  assert.equal(await page.locator('.rnp-hero-art').evaluate(e=>getComputedStyle(e).transform),'none');
- assert.equal(await page.locator('.rnp-story-step').first().evaluate(e=>getComputedStyle(e).opacity),'1');checks.push('Reduced motion removes parallax and keeps every story readable');
+ assert.equal(await page.locator('.rnp-scene').first().evaluate(e=>getComputedStyle(e).opacity),'1');checks.push('Reduced motion removes parallax and keeps every story readable');
  await page.goto(base+'/auth?signup=1',{waitUntil:'networkidle'});await page.getByRole('heading',{name:'Create your account',exact:true}).waitFor();
  for(const name of ['Privacy notice','Terms of use']){const link=page.getByRole('link',{name,exact:true});assert.equal(await link.getAttribute('target'),'_blank');assert.match(await link.getAttribute('rel'),/noreferrer/);assert.ok(!(await link.getAttribute('href')).includes('access='));}
  await page.setViewportSize({width:320,height:800});await fit('Signup policy links preserve form and do not carry ticket capabilities');
