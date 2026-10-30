@@ -47,10 +47,14 @@ export default function CustomerAlerts({ id, kind, readyAt, acknowledgedAt, acti
         if (disposed) return;
         registration.current = ready;
         const subscription = await ready.pushManager.getSubscription();
-        let remembered = false;
-        try { remembered = localStorage.getItem(preferenceKey) === "on"; } catch {}
-        if (subscription && Notification.permission === "granted" && remembered && active) {
-          await save(subscription);
+        let muted = false;
+        try { muted = localStorage.getItem(preferenceKey) === "off"; } catch {}
+        if (Notification.permission === "granted" && !muted && active) {
+          const key=config.publicKey.replace(/-/g,"+").replace(/_/g,"/");
+          const applicationServerKey=Uint8Array.from(atob(key+"=".repeat((4-key.length%4)%4)),c=>c.charCodeAt(0));
+          const current=subscription || await ready.pushManager.subscribe({userVisibleOnly:true,applicationServerKey});
+          await save(current);
+          try {localStorage.setItem("ranna-notifications-v1","on");}catch{}
           if (!disposed) { setMode("enabled"); setVibration(true); }
         } else if (!disposed) setMode("available");
       } catch { if (!disposed) setMode("error"); }
@@ -79,13 +83,13 @@ export default function CustomerAlerts({ id, kind, readyAt, acknowledgedAt, acti
     setWorking(true); setError(""); setVibration(true);
     try {
       // Keep the browser prompt directly attached to the customer's button tap.
-      const permission = await Notification.requestPermission();
+      const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
       if (permission !== "granted") { setMode(permission === "denied" ? "blocked" : "available"); return; }
       const key = publicKey.current.replace(/-/g, "+").replace(/_/g, "/");
       const applicationServerKey = Uint8Array.from(atob(key + "=".repeat((4 - key.length % 4) % 4)), c => c.charCodeAt(0));
       const subscription = await registration.current.pushManager.getSubscription() || await registration.current.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
       await save(subscription);
-      try { localStorage.setItem(preferenceKey, "on"); } catch {}
+      try { localStorage.setItem(preferenceKey, "on"); localStorage.setItem("ranna-notifications-v1","on"); } catch {}
       setMode("enabled");
     } catch { setMode("error"); setError(t("We couldn’t enable notifications. Keep this page open or try again.", "مقدرناش نفعّل الإشعارات. خلّي الصفحة مفتوحة أو حاول تاني.")); }
     finally { setWorking(false); }
@@ -95,7 +99,7 @@ export default function CustomerAlerts({ id, kind, readyAt, acknowledgedAt, acti
     try {
       const subscription = await registration.current?.pushManager.getSubscription();
       if (subscription) await save(subscription, true);
-      try { localStorage.removeItem(preferenceKey); } catch {}
+      try { localStorage.setItem(preferenceKey,"off"); } catch {}
       setMode("available"); setVibration(false);
     } catch { setError(t("Couldn’t turn off this ticket’s alerts. Please retry.", "مقدرناش نقفل تنبيهات التذكرة. حاول تاني.")); }
     finally { setWorking(false); }
@@ -105,8 +109,8 @@ export default function CustomerAlerts({ id, kind, readyAt, acknowledgedAt, acti
   return <aside className={`customer-alerts ${mode === "enabled" ? "enabled" : ""}`} aria-label={t("Order alerts", "تنبيهات الطلب")}>
     <div className="alert-heading"><span>{mode === "enabled" ? <BellRing size={21}/> : <Bell size={21}/>}</span><div><b>{mode === "enabled" ? t("You’re connected.", "التنبيهات شغّالة.") : t("We’ll give you a nudge.", "هننبّهك أول ما يجهز.")}</b><p>{mode === "enabled" ? t("We’ll send a notification when it’s ready. Your phone settings may silence sound or vibration.", "هنبعت إشعار أول ما يجهز. إعدادات موبايلك ممكن تمنع الصوت أو الاهتزاز.") : t("Enable alerts for this ticket, then enjoy your wait.", "فعّل تنبيهات التذكرة وخد راحتك في الانتظار.")}</p></div></div>
     {mode === "checking" && <p className="alert-detail"><Loader2 size={14} className="spin"/>{t("Checking notification support…", "بنتأكد من دعم الإشعارات…")}</p>}
-    {(mode === "available" || mode === "error") && <button className="btn primary full" disabled={working || !registration.current} onClick={enable}>{working ? <Loader2 size={16} className="spin"/> : <Bell size={16}/>} {t("Enable notifications", "فعّل الإشعارات")}</button>}
-    {mode === "enabled" && <div className="alert-enabled"><span><Check size={15}/>{t("Notifications enabled", "الإشعارات مفعّلة")}</span><button disabled={working} onClick={disable}>{t("Turn off", "إيقاف")}</button></div>}
+    {(mode === "available" || mode === "error") && <button className="btn primary full" disabled={working || !registration.current} onClick={enable}>{working ? <Loader2 size={16} className="spin"/> : <Bell size={16}/>} {typeof Notification!=="undefined"&&Notification.permission==="granted"?t("Reconnect notifications","وصّل التنبيهات تاني"):t("Enable notifications", "فعّل الإشعارات")}</button>}
+    {mode === "enabled" && <div className="alert-enabled"><span><Check size={15}/>{t("Notifications enabled", "الإشعارات مفعّلة")}</span><button disabled={working} onClick={disable}>{t("Mute this ticket", "إيقاف للتذكرة دي")}</button></div>}
     {mode === "install" && <div className="alert-install"><Smartphone size={19}/><p>{t("On iPhone: open this ticket in Safari → Share → Add to Home Screen. Open the saved ticket, then enable notifications. Or keep this page open for live updates.", "على آيفون: افتح التذكرة في Safari ← مشاركة ← إضافة للشاشة الرئيسية. افتح التذكرة المحفوظة وفعّل الإشعارات. أو خلّي الصفحة مفتوحة للتحديث المباشر.")}</p></div>}
     {mode === "blocked" && <p className="alert-detail">{t("Notifications are blocked in your browser settings. Allow them there and reload, or keep this page open.", "الإشعارات محظورة في إعدادات المتصفح. اسمح بيها من الإعدادات وحدّث الصفحة، أو خلّي الصفحة مفتوحة.")}</p>}
     {["unsupported", "unavailable"].includes(mode) && <p className="alert-detail">{t("Background alerts aren’t available here. Keep this page open; your ticket will update automatically.", "التنبيهات خارج الصفحة مش متاحة هنا. خلّي الصفحة مفتوحة والتذكرة هتتحدّث تلقائيًا.")}</p>}

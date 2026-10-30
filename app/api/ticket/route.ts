@@ -1,3 +1,4 @@
+import {customerAccount} from "../../../lib/customer";
 import { z } from "zod";
 import { body,failure,json,publicContext,readCustomerSnapshot,HttpError } from "../../../lib/server";
 import { customerWorkspace,canCustomerCommand } from "../../../lib/access";
@@ -14,7 +15,7 @@ export async function POST(request:Request) {
     const {claims}=await publicContext(request);
     const {command,requestId}=z.object({command:commandSchema,requestId:z.string().uuid()}).parse(await body(request));
     if(!canCustomerCommand(claims,command))throw new HttpError(403,"This ticket cannot perform that action.");
-    const s=await mutate(claims.workspace,command,requestId,"ticket:"+claims.id);
+    const s=await mutate(claims.workspace,command,requestId,"ticket:"+claims.id,command.action==="ticket.details"?(await customerAccount())?.user.id:undefined);
     return json({...s,workspace:customerWorkspace(s.workspace,claims)});
   }catch(e){return failure(e);}
 }

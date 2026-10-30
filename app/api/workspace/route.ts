@@ -20,6 +20,7 @@ export async function POST(request:Request) {
     const input=z.object({command:commandSchema,requestId:z.string().uuid()}).parse(await body(request, 24576));
     const ctx=await context();
     if(!canCommand(ctx.role,input.command)) throw new HttpError(403,"You do not have permission for this action. غير مسموح بهذا الإجراء.");
+    if(input.command.action==="member.create") {const {readWorkspace}=await import("../../../lib/server");const snapshot=await readWorkspace(ctx.workspaceId);if(["car_wash","car_detailing"].includes(snapshot.workspace.business.type||""))throw new HttpError(403,"العميل لازم يعمل حساب ويشترك بنفسه في برنامج الولاء.");}
     const result=await mutate(ctx.workspaceId,input.command,input.requestId,ctx.user.id);
     let alertWarning=false;
     try { alertWarning=(await drainJobs(ctx.workspaceId))>0; } catch { alertWarning=true; }

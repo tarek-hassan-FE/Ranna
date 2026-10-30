@@ -1,0 +1,4 @@
+import {digits} from "../../../lib/vehicle";
+import {context,json,failure,HttpError} from "../../../lib/server";
+export const dynamic="force-dynamic";
+export async function GET(request:Request){try{const ctx=await context();if(!["owner","cashier","operator"].includes(ctx.role))throw new HttpError(403,"صلاحية الاستقبال مطلوبة.");const params=new URL(request.url).searchParams;const page=Math.max(1,Math.min(100000,Math.trunc(Number(params.get("page"))||1)));const search=digits(params.get("phone")||"").replace(/[^+0-9]/g,"").slice(0,16);let query=ctx.db.from("ranna_guest_profiles").select("phone,name,car_model,plate,visits,last_seen",{count:"exact"}).eq("workspace_id",ctx.workspaceId).order("last_seen",{ascending:false});if(search)query=query.ilike("phone","%"+search+"%");const {data,count,error}=await query.range((page-1)*8,page*8-1);if(error)throw error;return json({guests:data,total:Math.max(1,Math.ceil((count||0)/8)),page});}catch(e){return failure(e);}}

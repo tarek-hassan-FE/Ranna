@@ -2,7 +2,7 @@
 
 A bilingual, mobile-first queue and pickup app for businesses. This is the standalone **Next.js + Supabase** migration, configured for **Vercel**. It is separate from the existing Sites café demo and the local car-wash prototype.
 
-**Status: deployed for testing at [ranna-ashy.vercel.app](https://ranna-ashy.vercel.app).** GitHub `main` is connected to Vercel; all three Supabase migrations and the minute queue/notification scheduler are applied. Sign up at [/auth](https://ranna-ashy.vercel.app/auth) with the approved owner address `tarekhassan3874@gmail.com`, choose your business type and confirm your email. Custom SMTP and real-device acceptance remain required before first-client rollout. Vercel Hobby is currently used for non-commercial testing. See [deployment details](docs/deployment.md) and [remaining acceptance gates](docs/launch-checklist.md).
+**Status: deployed for testing at [ranna-ashy.vercel.app](https://ranna-ashy.vercel.app).** GitHub `main` is connected to Vercel; all four Supabase migrations and the minute queue/notification scheduler are applied. Sign up at [/auth](https://ranna-ashy.vercel.app/auth) with the approved owner address `tarekhassan3874@gmail.com`, choose your business type and confirm your email. Custom SMTP and real-device acceptance remain required before first-client rollout. Vercel Hobby is currently used for non-commercial testing. See [deployment details](docs/deployment.md) and [remaining acceptance gates](docs/launch-checklist.md).
 
 ## What is included
 
@@ -17,6 +17,7 @@ A bilingual, mobile-first queue and pickup app for businesses. This is the stand
 - Optional notifications, supported page vibration, a numbers-only display, and a durable push outbox with retries.
 - Business settings, owner-managed staff access and revocation, optional waiting list, and optional staff-managed loyalty stamps.
 - Car wash/detailing check-in QR, phone/vehicle intake, timed arrival policy, explicit service lifecycle and owner-selected employee rotation.
+- Guest accounts for opt-in loyalty, remembered customer details, a private phone-based visit directory and paginated operations.
 - Dedicated owner Loyalty configuration for milestones/campaign dates/card expiry and a scheduled customer offer card.
 - Empty real workspaces: no sample customers, no demo-reset action.
 - PostgreSQL migrations, environment template, local-secret generator, Vercel configuration, local CI definition, and tests.

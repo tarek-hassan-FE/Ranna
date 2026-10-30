@@ -5,11 +5,12 @@ import { joinSchema, vehicleFields, waitPolicySchema, programSchema, promotionSc
 export type TicketStatus = "preparing" | "ready" | "collected" | "cancelled";
 export type Ticket = { intakePending?:boolean; id: string; number: number; reference: string; name: string; note: string; status: TicketStatus; createdAt: number; readyAt?: number; acknowledgedAt?: number; collectedAt?: number; memberId?: string; phone?: string; carModel?: string; plate?: string; guestId?: string; employeeId?: string; assignments?: {employeeId:string;at:number;reason:string}[]; loyaltyAward?:{memberId:string;programVersion:number;visit:number;note:string;at:number} };
 export type Guest = { id: string; number: number; name: string; size: number; status: "waiting" | "called" | "seated" | "no_show" | "cancelled" | "in_service" | "ready" | "completed"; createdAt: number; calledAt?: number; acknowledgedAt?: number; phone?:string; carModel?:string; plate?:string; queueOrder?:number; deadlineAt?:number; skipMode?:"manual"|"auto"; readyAt?:number; completedAt?:number; ticketId?:string; memberId?:string; employeeId?:string; assignments?:{employeeId:string;at:number;reason:string}[] };
-export type Member = { id: string; name: string; stamps: number; redeemed: number; phone?:string; program?:Program; cycleStartedAt?:number; expiresAt?:number; history?:{stamps:number;program:Program;endedAt:number;reason:string}[] };
+export type Member = { customerId?:string;consentAt?:number; id: string; name: string; stamps: number; redeemed: number; phone?:string; program?:Program; cycleStartedAt?:number; expiresAt?:number; history?:{stamps:number;program:Program;endedAt:number;reason:string}[] };
 export type Activity = { id: string; text: string; textAr: string; time: number };
-export type Workspace = { business: { type?: BusinessType; waitPolicy?:WaitPolicy; program?:Program; promotion?:Promotion; joinEnabled?:boolean; joinVersion?:number; name: string; nameAr: string; branch: string; pickup: string; waitlist: boolean; loyalty: boolean; target: number; configured: boolean }; employees?:Employee[]; tickets: Ticket[]; guests: Guest[]; members: Member[]; activities: Activity[]; nextTicket: number; nextGuest: number; requests: string[] };
+export type Workspace = { business: { type?: BusinessType; waitPolicy?:WaitPolicy; program?:Program; promotion?:Promotion; loyaltyEnrollmentEnabled?:boolean; joinEnabled?:boolean; joinVersion?:number; name: string; nameAr: string; branch: string; pickup: string; waitlist: boolean; loyalty: boolean; target: number; configured: boolean }; employees?:Employee[]; tickets: Ticket[]; guests: Guest[]; members: Member[]; activities: Activity[]; nextTicket: number; nextGuest: number; requests: string[] };
 
 export const commandSchema = z.discriminatedUnion("action", [
+  z.object({action:z.literal("member.enroll"),customerId:z.string().uuid(),name:z.string().trim().min(1).max(50),phone:vehicleFields.phone,kind:z.enum(["ticket","guest"]),id:z.string().uuid()}),
   z.object({ action:z.literal("ticket.details"), id:z.string().uuid(), details:joinSchema }),
   z.object({ action: z.literal("alert.acknowledge"), kind: z.enum(["ticket", "guest"]), id: z.string(), readyAt: z.number().int().positive() }),
   z.object({ action: z.literal("ticket.create"), reference: z.string().trim().max(40).default(""), name: z.string().trim().max(50).default(""), note: z.string().trim().max(160).default(""), memberId: z.string().max(100).optional(), ...vehicleFields }),
@@ -39,7 +40,7 @@ export type Command = z.input<typeof commandSchema>;
 export const code = (number: number) => `A-${String(number).padStart(3, "0")}`;
 export const waitCode = (number: number) => `W-${String(number).padStart(2, "0")}`;
 
-export function seed(now = Date.now()): Workspace {
+export function seed(now = Date.now(), customerId?:string): Workspace {
   return {
     business: { name: "Sunday Coffee", nameAr: "صنداي كوفي", branch: "Maadi, Cairo", pickup: "Collect at the pickup counter", waitlist: true, loyalty: false, target: 8, configured: false },
     nextTicket: 105, nextGuest: 15, requests: [],
@@ -60,7 +61,7 @@ export function seed(now = Date.now()): Workspace {
   };
 }
 
-export function applyCommand(input: Workspace, raw: Command, requestId: string, now = Date.now()): Workspace {
+export function applyCommand(input: Workspace, raw: Command, requestId: string, now = Date.now(), customerId?:string): Workspace {
   const cmd = commandSchema.parse(raw);
   if (input.requests.includes(requestId)) return input;
   let s = structuredClone(input);
@@ -83,6 +84,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if(s.guests.some(g=>g.phone===details.phone && activeGuest(g.status)) || s.tickets.some(t=>t.id!==ticket.id && t.phone===details.phone && ["preparing","ready"].includes(t.status))) throw new Error("An active visit already uses this phone. الرقم مرتبط بزيارة حالية.");
     if(ticket.memberId){const card=s.members.find(m=>m.id===ticket.memberId);if(card?.phone && card.phone!==details.phone)ticket.memberId=undefined;}
     ticket.phone=details.phone;ticket.carModel=details.carModel;ticket.plate=details.plate;
+    const registered=s.business.loyalty&&customerId&&s.members.find(m=>m.customerId===customerId&&m.phone===details.phone);if(registered)ticket.memberId=registered.id;
     record(`${code(ticket.number)}: vehicle details received`,`${code(ticket.number)}: تم استلام بيانات العربية`);
   }
   if (cmd.action === "ticket.create") {
@@ -130,6 +132,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if (cmd.action === "guest.join" && (!s.business.joinEnabled || !s.business.configured || !isVehicleBusiness(s))) throw new Error("Online check-in is unavailable. Please ask reception.");
     if (cmd.phone && (s.guests.some(g => g.phone === cmd.phone && activeGuest(g.status)) || s.tickets.some(t => t.phone === cmd.phone && !t.guestId && ["preparing","ready"].includes(t.status)))) throw new Error("Unable to add this check-in. Please ask reception.");
     s.guests.push({ id: cmd.action === "guest.join" ? cmd.id : crypto.randomUUID(), number: s.nextGuest++, name: cmd.name || "Customer", size: cmd.action === "guest.join" ? 1 : cmd.size, status: "waiting", createdAt: now, phone:cmd.phone, carModel:cmd.carModel, plate:cmd.plate, queueOrder: Math.max(0,...s.guests.map(guestPosition)) + 1 });
+    const registered=s.business.loyalty&&customerId&&s.members.find(m=>m.customerId===customerId&&m.phone===cmd.phone);if(registered)s.guests.at(-1)!.memberId=registered.id;
     record(`${cmd.name} joined the waiting list`, `انضم ${cmd.name} لقائمة الانتظار`);
   }
   if (cmd.action === "guest.status") {
@@ -144,6 +147,19 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if (cmd.status === "called") { guest.calledAt = now; guest.acknowledgedAt = undefined; guest.deadlineAt = isVehicleBusiness(s) ? now + (s.business.waitPolicy?.graceMinutes ?? 5) * 60000 : undefined; guest.skipMode = isVehicleBusiness(s) ? s.business.waitPolicy?.mode ?? "manual" : undefined; }
     if (cmd.status === "waiting") { guest.calledAt = undefined; guest.acknowledgedAt = undefined; guest.deadlineAt = undefined; guest.employeeId = undefined; guest.queueOrder = Math.max(0,...s.guests.map(guestPosition)) + 1; }
     record(`${guest.name}: ${cmd.status.replaceAll("_", " ")}`, `${guest.name}: ${{ waiting: "في الانتظار", called: "الدور جاهز", seated: "تم الدخول", no_show: "لم يحضر", cancelled: "تم الإلغاء" }[cmd.status]}`);
+  }
+  if(cmd.action==="member.enroll"){
+    if(!s.business.loyalty || !cmd.phone)throw new Error("برنامج الولاء متوقف أو بيانات الزيارة ناقصة.");
+    const entry=cmd.kind==="ticket"?s.tickets.find(t=>t.id===cmd.id):s.guests.find(g=>g.id===cmd.id);
+    if(!entry || entry.phone!==cmd.phone)throw new Error("بيانات الحساب مش مطابقة للزيارة.");
+    let member=s.members.find(m=>m.customerId===cmd.customerId);
+    const phoneCard=s.members.find(m=>m.phone===cmd.phone);
+    if(phoneCard && phoneCard.customerId!==cmd.customerId)throw new Error("الكارت القديم محتاج تأكيد من الاستقبال قبل ربطه بالحساب.");
+    if(member && member.phone!==cmd.phone)throw new Error("الحساب مرتبط برقم مختلف. راجع الاستقبال.");
+    if(!member){if(s.members.length>=100)throw new Error("تم الوصول لحد أعضاء البرنامج في النسخة الحالية.");member={id:crypto.randomUUID(),name:cmd.name,phone:cmd.phone,customerId:cmd.customerId,consentAt:now,stamps:0,redeemed:0};s.members.push(member);}
+    entry.memberId=member.id;
+    if(cmd.kind==="guest"){const ticket=s.tickets.find(t=>t.guestId===entry.id);if(ticket)ticket.memberId=member.id;}else {const guest=s.guests.find(g=>g.ticketId===entry.id);if(guest)guest.memberId=member.id;}
+    record("Registered customer joined loyalty","عميل مسجّل اشترك في برنامج الولاء");
   }
   if (cmd.action === "member.create") {
     if (!s.business.loyalty) throw new Error("Enable loyalty first.");

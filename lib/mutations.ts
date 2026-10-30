@@ -4,7 +4,7 @@ import { readWorkspace, HttpError } from "./server";
 import { applyCommand, type Command } from "./model";
 import { readyEvent } from "./push";
 
-export async function mutate(wid: string, command: Command, requestId: string, actor: string) {
+export async function mutate(wid: string, command: Command, requestId: string, actor: string, customerId?:string) {
   const db = admin();
   for (let attempt=0; attempt<8; attempt++) {
     const snapshot = await readWorkspace(wid);
@@ -12,7 +12,7 @@ export async function mutate(wid: string, command: Command, requestId: string, a
     if (error) throw error;
     if (duplicate) { if (duplicate.actor !== actor || duplicate.action !== command.action) throw new HttpError(409,"Request identifier already used."); return snapshot; }
     let next;
-    try { next = applyCommand(snapshot.workspace,command,requestId); }
+    try { next = applyCommand(snapshot.workspace,command,requestId,Date.now(),customerId); }
     catch (error) { throw new HttpError(409,error instanceof Error ? error.message : "Order has changed."); }
     const kind = command.action==="ticket.status" ? "ticket" : command.action==="guest.status" ? "guest" : null;
     const events = [];

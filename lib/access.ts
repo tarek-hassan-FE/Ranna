@@ -6,7 +6,7 @@ import { initialBusinessType } from "./business.ts";
 
 export type Role = "owner" | "cashier" | "counter" | "operator" | "display";
 export function canCommand(role: Role, command: Command): boolean {
-  if (["demo.reset","guest.join","queue.expire","ticket.details"].includes(command.action)) return false;
+  if (["demo.reset","guest.join","queue.expire","ticket.details","member.enroll"].includes(command.action)) return false;
   if (command.action === "alert.acknowledge") return false;
   if (role === "owner") return true;
   if(role === "operator") return canCommand("cashier",command) || canCommand("counter",command);
@@ -67,7 +67,7 @@ export function staffWorkspace(s: Workspace, role: Role): Workspace {
 // Public projections deliberately omit internal program notes and employee configuration.
 export function publicBusiness(s: Workspace): Workspace["business"] {
   const b = s.business;
-  return {type:b.type,name:b.name,nameAr:b.nameAr,branch:b.branch,pickup:b.pickup,waitlist:b.waitlist,loyalty:false,target:0,configured:b.configured,promotion:activePromotion(s)};
+  return {type:b.type,name:b.name,nameAr:b.nameAr,branch:b.branch,pickup:b.pickup,waitlist:b.waitlist,loyaltyEnrollmentEnabled:b.loyalty,loyalty:false,target:0,configured:b.configured,promotion:activePromotion(s)};
 }
 const joinClaimsSchema = z.object({scope:z.literal("join"),workspace:z.string().uuid(),version:z.number().int().nonnegative()});
 export function signJoin(workspace:string,version:number,secret:string) {

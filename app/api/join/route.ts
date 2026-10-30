@@ -1,3 +1,4 @@
+import {customerAccount} from "../../../lib/customer";
 import { z } from "zod";
 import { body, failure, HttpError, json, ticketSecret, readWorkspace } from "../../../lib/server";
 import { publicBusiness, signTicket, verifyJoin } from "../../../lib/access";
@@ -20,7 +21,7 @@ export async function POST(request:Request) {
   try {
     const {requestId,details}=z.object({requestId:z.string().uuid(),details:joinSchema}).parse(await body(request));
     const claims=await joinContext(request);
-    const s=await mutate(claims.workspace,{action:"guest.join",id:requestId,...details},requestId,"join:"+claims.workspace+":"+claims.version);
+    const s=await mutate(claims.workspace,{action:"guest.join",id:requestId,...details},requestId,"join:"+claims.workspace+":"+claims.version,(await customerAccount())?.user.id);
     const guest=s.workspace.guests.find(g=>g.id===requestId);
     if(!guest)throw new HttpError(409,"Check-in unavailable. Please ask reception.");
     const access=signTicket({workspace:claims.workspace,id:guest.id,kind:"guest",exp:guest.createdAt+7*86400000},ticketSecret());
