@@ -1,0 +1,37 @@
+"use client";
+import { useState } from "react";
+import { ArrowUpRight, Check } from "lucide-react";
+import { annualPrice, plans, type BillingCycle, type PlanId } from "../../lib/plans";
+type T = (en: string, ar: string) => string;
+export default function Pricing({ t, selected, cycle: initialCycle = "monthly", onSelect, busy = false }: {
+  t: T; selected?: PlanId; cycle?: BillingCycle; onSelect?: (plan: PlanId, cycle: BillingCycle) => void; busy?: boolean;
+}) {
+  const [cycle, setCycle] = useState<BillingCycle>(initialCycle);
+  const format = (value: number) => value.toLocaleString(t("en-GB", "ar-EG"), { maximumFractionDigits: 2 });
+  return <div className="pricing-content">
+    <div className="pricing-switch" aria-label={t("Billing preference", "تفضيل الدفع")}>
+      <button type="button" aria-pressed={cycle === "monthly"} onClick={() => setCycle("monthly")}>{t("Monthly", "شهري")}</button>
+      <button type="button" aria-pressed={cycle === "annual"} onClick={() => setCycle("annual")}>{t("Annual · save 10%", "سنوي · وفّر ١٠٪")}</button>
+    </div>
+    <div className="rnp-plan-grid">{plans.map(plan => {
+      const amount = cycle === "annual" ? annualPrice(plan.price) : plan.price;
+      const features = [
+        t(`${plan.staff} staff accounts`, `${format(plan.staff)} حسابات للفريق`),
+        t(`${plan.tickets.toLocaleString("en-GB")} tickets / month`, `${format(plan.tickets)} تذكرة / شهر`),
+        t("QR check-in, queue & pickup", "تسجيل بالكود، انتظار واستلام"),
+        t("Browser notifications & dashboard", "تنبيهات المتصفح ولوحة المتابعة"),
+        ...(plan.id !== "starter" ? [t("Loyalty, employee rotation & banners", "الولاء، دور الموظفين والبنرات")] : []),
+        ...(plan.id === "business" ? [t("Assisted onboarding & priority support", "مساعدة في الإعداد وأولوية الدعم")] : []),
+      ];
+      const label = onSelect ? t("Save plan preference", "احفظ اختيار الباقة") : t("Try free for 7 days", "جرّب مجانًا ٧ أيام");
+      return <article className={`pricing-card ${plan.id === "growth" ? "featured" : ""}`} key={plan.id}>
+        <div className="pricing-card-top"><span className="pricing-number">0{plans.indexOf(plan) + 1} / RANNA</span><span className="pricing-tag">{selected === plan.id ? t("Your selection", "اختيارك") : plan.id === "growth" ? t("Our recommendation", "ترشيحنا ليك") : t("One location", "فرع واحد")}</span></div>
+        <h3>{t(plan.name, plan.ar)}</h3><p className="pricing-price"><strong>{format(amount)}</strong><span>{t("EGP", "ج.م")} / {cycle === "annual" ? t("year", "سنة") : t("month", "شهر")}</span></p>
+        <small>{t("Before applicable VAT · per location", "قبل ضريبة القيمة المضافة المطبقة · لكل فرع")}</small>
+        <div className="pricing-perforation"/><ul>{features.map(feature => <li key={feature}><Check size={17} aria-hidden="true"/><span>{feature}</span></li>)}</ul>
+        {onSelect ? <button type="button" className={`rnp-btn ${plan.id === "growth" ? "yellow" : "ink"}`} disabled={busy} onClick={() => onSelect(plan.id, cycle)}>{label}<Check size={17}/></button> : <a className={`rnp-btn ${plan.id === "growth" ? "yellow" : "ink"}`} href={`/auth?signup=1&plan=${plan.id}&cycle=${cycle}`}>{label}<ArrowUpRight size={17}/></a>}
+      </article>;
+    })}</div>
+    <p className="pricing-disclosure">{t("7 days to explore all features. No card, no charge, no automatic renewal. Online payments are not active. Package allowances and feature limits apply when paid subscriptions launch; choosing a package today only saves your preference.", "٧ أيام لتجربة كل المميزات. من غير بطاقة أو رسوم أو تجديد تلقائي. الدفع الإلكتروني مش مفعّل. حدود الباقات والمميزات هتتطبق عند إطلاق الاشتراكات المدفوعة؛ اختيارك دلوقتي بيحفظ تفضيلك بس.")}</p>
+  </div>;
+}

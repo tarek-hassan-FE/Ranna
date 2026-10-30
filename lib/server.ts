@@ -4,6 +4,7 @@ import { z } from "./validation.ts";
 import { admin, authClient } from "./supabase";
 import { emptyWorkspace, signTicket, verifyTicket, type Role } from "./access";
 import type { Workspace } from "./model";
+import { validPlan } from "./plans";
 import { HttpError, validateMutationHeaders, query, accessQuery, securityEvent, emptyQuery } from "./http-security";
 export { HttpError } from "./http-security";
 
@@ -42,7 +43,7 @@ export async function context() {
   if (error || !user || !user.email_confirmed_at || !user.email) throw new HttpError(401, "Please sign in with a verified account. سجّل الدخول بحساب مؤكد.");
   const db = admin(); const email = user.email.toLowerCase();
   if (ownerAllowed(email)) {
-    const { error } = await db.rpc("ranna_provision_owner", { actor: user.id, actor_email: email, initial_data: emptyWorkspace(user.user_metadata?.business_type) });
+    const { error } = await db.rpc("ranna_provision_owner", { actor: user.id, actor_email: email, initial_data: { ...emptyWorkspace(user.user_metadata?.business_type), registrationPlan: validPlan(user.user_metadata?.plan), registrationCycle: user.user_metadata?.billing_cycle === "annual" ? "annual" : "monthly" } });
     if (error) throw error;
   }
   const { data: membership, error: membershipError } = await db.from("ranna_members").select("*").eq("email", email).is("revoked_at", null).single();

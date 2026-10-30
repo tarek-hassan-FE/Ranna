@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, Bell, Check, CheckCircle2, ChevronRight, Clock3, Coffee, Copy, ExternalLink, Gift, Globe2, LayoutDashboard, Loader2, Menu, Monitor, Plus, QrCode, ReceiptText, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Users, UtensilsCrossed, X } from "lucide-react";
 import Landing from "./landing";
+import BusinessPlan from "./business-plan";
 import OperationalAlerts from "./operational-alerts";
 import LoyaltyLinkReview from "./loyalty-link-review";
 import {ticketAttention} from "../../lib/operations";
@@ -107,6 +108,7 @@ export default function Ranna() {
     {!online && <div className="offline-banner" role="alert">{t("Connection interrupted. Updates may be delayed. Please wait for confirmation before repeating an action.", "الاتصال متوقف. التحديثات ممكن تتأخر. استنى التأكيد قبل تكرار أي إجراء.")}<button onClick={load}>{t("Retry", "حاول تاني")}</button></div>}
     <main className="workspace-content">
       {["cashier","counter"].includes(view) && allowedViews.includes("cashier") && allowedViews.includes("counter") && <nav className="work-tabs" aria-label={t("Work screens","شاشات العمل")}><button aria-current={view==="cashier"?"page":undefined} onClick={()=>go("cashier")}>{t("Pickup / check-in","الاستقبال والاستلام")}</button><button aria-current={view==="counter"?"page":undefined} onClick={()=>go("counter")}>{t("Service team","فريق الخدمة")} <span>{workspace.tickets.filter(o=>o.status==="preparing" && o.phone).length}</span></button></nav>}
+      {role === "owner" && ["overview","settings"].includes(view) && <BusinessPlan t={t} compact={view === "overview"}/>}
       {view === "overview" && <OwnerDashboard state={workspace} t={t} go={go}/>}
       {view === "cashier" && <Cashier state={workspace} t={t} run={run} busy={busy} copy={copy}/>}
       {view === "counter" && <Counter role={role} state={workspace} t={t} run={run} busy={busy}/>}

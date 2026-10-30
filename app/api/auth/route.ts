@@ -8,7 +8,7 @@ import { ownerBusinessTypeSchema } from "../../../lib/business";
 export const dynamic="force-dynamic";
 export async function POST(request:Request) {
   try {
-    const input=z.strictObject({action:z.enum(["signin","signup","signout","recover","password"]),email:z.string().email().max(254).optional(),password:z.string().min(12).max(128).optional(),businessType:ownerBusinessTypeSchema.optional()}).parse(await body(request));
+    const input=z.strictObject({action:z.enum(["signin","signup","signout","recover","password"]),email:z.string().email().max(254).optional(),password:z.string().min(12).max(128).optional(),businessType:ownerBusinessTypeSchema.optional(),plan:z.enum(["starter","growth","business"]).optional(),billingCycle:z.enum(["monthly","annual"]).optional()}).parse(await body(request));
     await authRateLimit(request,input.action,input.email);
     const auth=await authClient();
     if(input.action==="signout"){const {error}=await auth.auth.signOut();if(error)throw new HttpError(503,"Could not sign out. Please retry. تعذّر تسجيل الخروج؛ حاول تاني.");await clearRecovery();return json({ok:true});}
@@ -33,7 +33,7 @@ export async function POST(request:Request) {
       const {data}=await admin().from("ranna_members").select("id").eq("email",email).is("revoked_at",null).maybeSingle();
       if(!ownerAllowed(email)&&!data)throw new HttpError(403,"Registration is by invitation. Ask the business owner. التسجيل بدعوة من صاحب النشاط.");
       if(ownerAllowed(email)&&!input.businessType)throw new HttpError(400,"Choose your business type. اختار نوع نشاطك.");
-      const {error}=await auth.auth.signUp({email,password:input.password,options:{emailRedirectTo:site+"/auth/callback",...(ownerAllowed(email)?{data:{business_type:input.businessType}}:{})}});
+      const {error}=await auth.auth.signUp({email,password:input.password,options:{emailRedirectTo:site+"/auth/callback",...(ownerAllowed(email)?{data:{business_type:input.businessType,plan:input.plan||"growth",billing_cycle:input.billingCycle||"monthly"}}:{})}});
       if(error)throw new HttpError(400,"Could not register. Try signing in or resetting your password.");
       return json({message:"Check your email to confirm your account. أكّد الحساب من بريدك الإلكتروني."});
     }

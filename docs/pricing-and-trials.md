@@ -1,0 +1,25 @@
+# Packages and seven-day trials
+
+One subscription is proposed per business location. Prices are in EGP before applicable VAT:
+
+| Package | Monthly | Annual (10% discount, rounded to EGP) | Staff | Monthly tickets |
+| --- | ---: | ---: | ---: | ---: |
+| Starter | 799 | 8,629 | 3 | 750 |
+| Growth | 1,499 | 16,189 | 10 | 2,500 |
+| Business | 2,499 | 26,989 | 25 | 5,000 |
+
+Starter proposes QR intake, queue/pickup, browser notifications and dashboard. Growth adds loyalty, employee rotation and promotional banners. Business adds higher allowances, assisted onboarding and priority support. These are launch package definitions, **not active paid entitlements**: trial users can explore all existing features. There is no payment gateway, checkout, card collection, charge, automatic renewal or paid activation. Package feature/usage enforcement must be implemented and capacity validated before paid launch. Existing operational snapshot safety caps still apply. SMS/WhatsApp are excluded from packages.
+
+`lib/plans.ts` is the shared price catalog; `app/ui/pricing.tsx` renders it for landing and owner settings. Monthly/annual selection flows through signup into an initial preference. `POST /api/plan` saves only the owner's preference after current verified membership, origin/body validation and rate limiting. It cannot change access mode or trial dates. The owner settings/overview explain trial status and show the end time in Cairo time.
+
+Business signup remains invitation/allowlist restricted. **First verified owner workspace provisioning** starts a single, database-timed 168-hour trial. Email confirmation delays do not consume it. Staff and customer loyalty accounts do not create additional trials; repeat sign-in/provisioning and preference changes do not restart it. User-editable metadata is used only as a validated package preference, never to grant ownership, paid status or trial duration.
+
+Migration `20261030154738_pricing_trials.sql` adds the private RLS-enabled `ranna_business_plans` table and trigger functions. It is applied to hosted Ranna (`fkcdjwahrgwnxhuslzbo`); no environment changes are needed. Existing businesses were backfilled as `pilot` so this release does not unexpectedly close ongoing client testing. The migration must precede application deployment.
+
+After expiry, the command-ledger trigger rejects `ticket.create`, `guest.create` and `guest.join` in the same transaction as the workspace CAS, so changes roll back atomically. Existing records, ticket details, notification enrollment, service assignment, handovers and owner configuration remain accessible. Accepted request retries remain idempotent. No automatic deletion, payment, subscription activation or self-service extension exists. The owner is asked to contact Ranna to discuss continuing the pilot. Any exceptional extension requires a separately authorized operator/database action; do not change dates through browser APIs.
+
+Landing changes use native anchor scrolling, sticky navigation, finite hero/ticket motion, one-time intersection reveals, hover feedback and progressive scroll-position decoration. There is no animation library, forced scrolling or hidden content when JavaScript/animation support is unavailable. Reduced-motion preferences disable smooth scrolling and motion, including changes made while the page is open. Arabic remains the default; English and small-screen layouts are retained.
+
+Verification: 67 automated tests and production build passed. Focused trial tests cover grandfathering, fixed expiry, repeated provisioning, browser-role denial, atomic rejection, continued ticket completion and idempotent retries. Hosted SQL probes validated creation/expiry/guards inside a rolled-back transaction; no synthetic user was retained. Browser evidence is saved under ignored `artifacts/pricing-browser/`; auth and owner UI responses in that script are explicit fixtures, not proof of email delivery or real checkout. Existing SMTP and real-device acceptance gates remain.
+
+Delivery: branch/PR to `main`; merging triggers the existing Vercel integration. No direct production deployment for this work.
