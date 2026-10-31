@@ -1,0 +1,44 @@
+import {readFile} from "node:fs/promises";
+import {test,expect,noOverflow} from './fixtures';
+test('registration wizard validates each step, retains preferences and submits once',async({page,t,state})=>{
+ await page.goto('/auth?signup=1&plan=business');await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();
+ const business=page.getByRole('combobox',{name:t('Business type','نوع النشاط'),exact:true});await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();await expect(business).toBeVisible();expect(state.posts).toHaveLength(0);
+ await business.selectOption('car_wash');await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();
+ await page.getByLabel(t('Email','الإيميل'),{exact:true}).fill('owner@example.test');await page.getByRole('button',{name:t('Back','رجوع'),exact:true}).click();await expect(business).toHaveValue('car_wash');
+ await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();await expect(page.getByLabel(t('Email','الإيميل'),{exact:true})).toHaveValue('owner@example.test');
+ // Synthetic credentials are submitted only to the intercepted local fixture API.
+ const password=page.getByLabel(t('Password · at least 12 characters','كلمة السر · 12 حرف على الأقل'),{exact:true});await password.fill('synthetic-test-only');
+ await page.getByRole('button',{name:t('Show password','اظهر كلمة السر'),exact:true}).click();await expect(password).toHaveAttribute('type','text');
+ await page.getByRole('button',{name:t('Create account','اعمل حساب'),exact:true}).click();await expect(page.getByRole('status')).toBeVisible();
+ expect(state.posts.filter(p=>p.path==='/api/auth')).toHaveLength(1);expect(state.posts[0].body).toMatchObject({action:'signup',businessType:'car_wash',plan:'business',registration:'owner'});await noOverflow(page);
+});
+test('service ticket summary expands and status mutation reaches the domain fixture',async({page,t,state})=>{
+ await page.goto('/?view=counter');const card=page.locator('.service-ticket').first();await expect(card).not.toHaveAttribute('open');
+ await expect(card.locator('summary')).toContainText('Toyota Corolla');await expect(card.locator('summary')).toContainText('ABC123');await expect(card.locator('summary')).toContainText('+201012345678');
+ await card.locator('summary').click();await expect(card).toHaveAttribute('open','');
+ const ready=card.getByRole('button',{name:t('Mark ready','جاهز للاستلام'),exact:true});await ready.click();await expect.poll(()=>state.posts.length).toBe(1);expect(state.workspace.tickets[0].status).toBe('ready');await noOverflow(page);
+});
+test('guest confirmation requires every field and never exposes staff-only notes',async({page,t,state})=>{
+ delete state.workspace.tickets[0].phone;delete state.workspace.tickets[0].carModel;delete state.workspace.tickets[0].plate;delete state.workspace.tickets[0].detailsConfirmedAt;
+ await page.goto('/?view=ticket&id=ticket-one&access=synthetic-capability');
+ const form=page.locator('form').filter({has:page.locator('input[name="phone"]')});await expect(form).toBeVisible();
+ for(const name of ['name','phone','carModel','plate'])await expect(form.locator(`input[name="${name}"]`)).toHaveAttribute('required','');
+ await expect(page.getByText('Staff-only note',{exact:true})).toHaveCount(0);await noOverflow(page);
+});
+test('monthly reports paginate visit rows and download CSV with email disabled until configured',async({page,t})=>{
+ await page.goto('/?view=reports');await expect(page.getByRole('heading',{name:t('Visit records','سجل الزيارات')+' · 25'})).toBeVisible();
+ const next=page.getByRole('button',{name:t('Next','اللي جاي'),exact:true});await next.click();await expect(page.getByRole('cell',{name:'025',exact:true})).toBeVisible();
+ const toggle=page.getByRole('switch',{name:t('Monthly report emails','إيميل التقرير الشهري'),exact:true});await expect(toggle).toBeDisabled();
+ const download=page.waitForEvent('download');await page.getByRole('link',{name:t('Monthly performance','أداء الشهر'),exact:true}).click();const file=await download;expect(file.suggestedFilename()).toBe('performance.csv');const content=await readFile((await file.path())!,'utf8');expect(content).toContain('Date (Africa/Cairo)');expect(content).toContain('Confirmed visits');expect(content).not.toContain('Service unavailable');await noOverflow(page);
+});
+test('combined staff can switch work tabs and cannot open owner team settings',async({page,t,state})=>{
+ state.role='operator';await page.goto('/?view=cashier');const tabs=page.getByRole('navigation',{name:t('Work screens','شاشات العمل'),exact:true});
+ await tabs.getByRole('button',{name:new RegExp(t('Service team','فريق الخدمة'))}).click();await expect(page.locator('.service-ticket').first()).toBeVisible();
+ await page.goto('/?view=settings-team');await expect(page.locator('.staff-access-panel')).toHaveCount(0);await noOverflow(page);
+});
+test('new check-in renders the generated number and complete branded QR in view',async({page,t,state})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/?view=cashier');
+ await page.getByRole('button',{name:t('Create ticket','إنشاء التذكرة'),exact:true}).click();await expect.poll(()=>state.workspace.tickets.length).toBe(2);
+ await expect(page.locator('.issued-number')).toHaveText('A-002');const qr=page.getByRole('img',{name:t('Scan to open your ticket','امسح الكود لفتح تذكرتك'),exact:true});await expect(qr).toBeVisible();
+ await expect.poll(async()=>page.locator('.issued-ticket-scan').evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1;})).toBe(true);await noOverflow(page);
+});
