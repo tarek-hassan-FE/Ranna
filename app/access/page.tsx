@@ -7,7 +7,7 @@ import AccessStatus from "../ui/access-status";
 export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"رنّة · حالة طلبك",robots:{index:false,follow:false}};
 export default async function AccessPage(){
-  const {data:{user},error}=await(await authClient()).auth.getUser();
+  const {data:{user},error}=await(await authClient({readOnly:true})).auth.getUser();
   if(error||!user?.email)redirect('/auth');
   if(!user.email_confirmed_at)return <AccessStatus status="unverified"/>;
   const email=user.email.toLowerCase();
