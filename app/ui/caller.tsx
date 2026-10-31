@@ -23,6 +23,7 @@ import OwnerDashboard from "./owner-dashboard";
 import Brand from "./ranna-brand";
 import LegalLinks from "./legal-links";
 import CustomerAlerts from "./customer-alerts";
+import RoleSettings from "./role-settings";
 import StaffSettings from "./staff-settings";
 import { VehicleQueue, VehicleSettings, VehicleFields, AssignmentControl, LoyaltyInstruction } from "./vehicle-workspace";
 import { joinSchema, isVehicleBusiness } from "../../lib/vehicle";
@@ -132,6 +133,7 @@ export default function Ranna() {
       {view === "loyalty" && !isVehicleBusiness(workspace) && <FeatureGate t={t}><Loyalty state={workspace} t={t} run={run} busy={busy}/></FeatureGate>}
       {(view === "settings" || view === "setup") && <div className="settings-single-page"><SettingsForm key={view} state={workspace} t={t} run={run} busy={busy} setup={view === "setup"} go={go}/></div>}
       {settingPage&&view!=="settings"&&<div className="settings-single-page">
+        {view==="settings-roles"&&role==="owner"&&<RoleSettings t={t}/>}
         {view==="settings-team"&&role==="owner"&&<StaffSettings t={t}/>}
         {view==="settings-plan"&&role==="owner"&&<BusinessPlan t={t}/>}
         {["settings-waiting","settings-loyalty","settings-promotions","settings-timing","settings-shifts"].includes(view)&&<VehicleSettings key={view} section={view.replace("settings-","") as "waiting"|"loyalty"|"promotions"|"timing"|"shifts"} state={workspace} t={t} run={run} busy={busy}/>}

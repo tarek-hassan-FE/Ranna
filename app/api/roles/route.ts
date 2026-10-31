@@ -1,0 +1,22 @@
+import {z} from "../../../lib/validation";
+import {body,context,failure,json,HttpError} from "../../../lib/server";
+import {query,emptyQuery} from "../../../lib/http-security";
+import {rateLimit} from "../../../lib/rate-limit";
+export const dynamic="force-dynamic";
+const schema=z.discriminatedUnion("action",[
+ z.strictObject({action:z.literal("save"),id:z.string().uuid().optional(),name:z.string().trim().min(1).max(60),permissions:z.array(z.enum(["cashier","counter","admin"])).min(1).max(3)}),
+ z.strictObject({action:z.literal("delete"),id:z.string().uuid()})
+]);
+export async function GET(request:Request){try{
+ query(request,emptyQuery);const ctx=await context();if(ctx.role!=="owner")throw new HttpError(403,"Owner access required.");
+ const {data,error}=await ctx.db.from("ranna_roles").select("id,name,permissions").eq("workspace_id",ctx.workspaceId).order("name");if(error)throw error;
+ return json({roles:data});
+}catch(e){return failure(e,{route:"/api/roles"});}}
+export async function POST(request:Request){try{
+ const input=schema.parse(await body(request));const ctx=await context();if(ctx.role!=="owner")throw new HttpError(403,"Owner access required.");await rateLimit(request,"roles-write",ctx.user.id,120);
+ const result=input.action==="delete"?await ctx.db.from("ranna_roles").delete().eq("workspace_id",ctx.workspaceId).eq("id",input.id).select("id"):
+ input.id?await ctx.db.from("ranna_roles").update({name:input.name,permissions:[...new Set(input.permissions)]}).eq("workspace_id",ctx.workspaceId).eq("id",input.id).select("id"):
+ await ctx.db.from("ranna_roles").insert({workspace_id:ctx.workspaceId,name:input.name,permissions:[...new Set(input.permissions)]}).select("id");
+ if(result.error){if(result.error.code==="23505")throw new HttpError(409,"Role name already exists. اسم الدور موجود بالفعل.");if(result.error.message.includes("assigned"))throw new HttpError(409,"Reassign team members before deleting this role. غيّر أدوار الموظفين قبل حذف الدور.");throw result.error;}
+ if(!result.data?.length)throw new HttpError(404,"Role not found.");return json({ok:true});
+}catch(e){return failure(e,{route:"/api/roles"});}}
