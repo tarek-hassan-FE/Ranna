@@ -1,4 +1,5 @@
 import "server-only";
+import {workspaceEnabled} from "./workspace-access";
 import {recordIncident} from "./monitoring";
 import { admin } from "./supabase";
 import { readWorkspace } from "./server";
@@ -10,6 +11,7 @@ export async function drainJobs(workspaceId?:string) {
   let failures=0;
   await Promise.all((jobs||[]).map(async (job:{id:string;workspace_id:string;kind:"ticket"|"guest";target_id:string;ready_at:number;attempts:number})=>{
     try {
+      if(!await workspaceEnabled(job.workspace_id))return;
       const {workspace}=await readWorkspace(job.workspace_id);
       const event=readyEvent(workspace,job.kind,job.target_id);
       if(!event || event.readyAt!==job.ready_at || Date.now()-event.readyAt>300000 || job.attempts>5){
@@ -19,6 +21,7 @@ export async function drainJobs(workspaceId?:string) {
       if(error)throw error;
       let failed=false;
       for(const row of rows||[]){
+        if(!await workspaceEnabled(job.workspace_id))return;
         if(row.last_ready_at===event.readyAt)continue;
         try {
           if(!pushConfigured(process.env))throw new Error("Push is not configured");

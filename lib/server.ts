@@ -1,4 +1,5 @@
 import "server-only";
+import {requireWorkspaceEnabled} from "./workspace-access";
 import {recordIncident} from "./monitoring";
 import { z } from "./validation.ts";
 import { admin, authClient } from "./supabase";
@@ -59,6 +60,7 @@ export async function context() {
     } else if (trial) throw new HttpError(403,"راجع حالة طلب التجربة من صفحة /access. Your trial request is awaiting review or was declined.");
   }
   if (membershipError || !membership || membership.role === "display" || (membership.user_id && membership.user_id !== user.id)) throw new HttpError(403, "Ask the business owner for access. اطلب صلاحية من صاحب النشاط.");
+  await requireWorkspaceEnabled(membership.workspace_id);
   if (!membership.user_id) {
     const { error } = await db.from("ranna_members").update({ user_id: user.id }).eq("id", membership.id).is("user_id", null);
     if (error) throw error;
@@ -72,9 +74,11 @@ export async function publicContext(request: Request) {
   if (!claims) throw new HttpError(404, "This ticket link is invalid or expired. رابط التذكرة غير صالح أو منتهي.");
   const {rateLimit}=await import("./rate-limit");
   await rateLimit(request,request.method==="GET"?"ticket-read":"ticket-write",claims.workspace+":"+claims.kind+":"+claims.id,request.method==="GET"?600:60);
+  await requireWorkspaceEnabled(claims.workspace);
   return { db: admin(), claims, token };
 }
 export async function readWorkspace(workspaceId: string) {
+  await requireWorkspaceEnabled(workspaceId);
   const { data, error } = await admin().from("ranna_workspaces").select("data,version").eq("id", workspaceId).single();
   if (error || !data) throw new HttpError(404, "Workspace not found.");
   return { workspace: data.data as Workspace, version: data.version as number };
