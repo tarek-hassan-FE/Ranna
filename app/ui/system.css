@@ -81,7 +81,9 @@
 .app-shell :is(.vehicle-settings,.vehicle-layout,.vehicle-member-grid) label { display: block; }
 .app-shell .form-panel>label+label,.app-shell .form-panel>.form-row+label,.app-shell .form-panel>label+.form-row { margin-top: var(--rn-space-4); }
 .app-shell .form-info { margin: 0; padding: var(--rn-space-3); border-radius: var(--rn-radius-control); gap: var(--rn-space-2); }
-.app-shell :is(.settings-fixed,.loyalty-toggle-heading) { margin: var(--rn-space-5) 0; padding-block: var(--rn-space-4); }
+.app-shell .settings-fixed { margin: var(--rn-space-5) 0; padding-block: var(--rn-space-4); }
+.app-shell .loyalty-toggle-heading { margin: 0 0 var(--rn-space-5); padding: 0 0 var(--rn-space-4); }
+.app-shell .loyalty-toggle-heading p { font-size: var(--rn-type-small); color: var(--rn-secondary); line-height: 1.8; }
 .app-shell :is(.cashier-grid,.settings-grid,.waitlist-grid,.vehicle-layout,.owner-insights,.vehicle-settings,.vehicle-member-grid) { gap: var(--rn-space-5); }
 .app-shell .settings-single-page { width: 100%; max-width: 960px; }
 .app-shell .settings-single-page .vehicle-settings { margin: 0; }
@@ -168,6 +170,9 @@
 .auth-page .auth-card,.customer-page .customer-ticket { padding: var(--rn-space-5); border-radius: var(--rn-radius-card); border-color: var(--rn-line); }
 .auth-page .auth-card form,.customer-page .pickup-intake form,.customer-page .join-form { display: grid; gap: var(--rn-space-4); }
 .customer-page .pickup-intake label,.customer-page .join-form label { display: block; }
+.customer-page .pickup-intake { display: grid; gap: var(--rn-space-4); }
+.customer-page .pickup-intake .form-row { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--rn-space-4); }
+.customer-page .pickup-intake p,.customer-page .pickup-intake small { margin: 0; color: var(--rn-secondary); font-size: var(--rn-type-small); line-height: 1.8; }
 .customer-page .guest-status-hero { padding: var(--rn-space-5) var(--rn-space-4); border-radius: var(--rn-radius-card); }
 .customer-page .guest-status-hero.ready { background: var(--rn-status-ready-bg); border-color: var(--color-yellow-300); }
 .customer-page .guest-status-hero.ready .guest-status-icon { background: var(--rn-yellow); color: var(--rn-ink); }
@@ -224,3 +229,5 @@
   /* In-flow expansion keeps every role reachable above fixed phone navigation. */
   .app-shell .role-select-menu { position: relative; inset: auto; margin-top: var(--rn-space-2); max-height: none; box-shadow: none; }
 }
+
+.app-shell .directory-filter-toggle[open]>summary>svg:last-child { transform: rotate(180deg); }
