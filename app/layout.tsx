@@ -6,6 +6,9 @@ import "./design-tokens.css";
 import "./ui/ranna-fonts.css";
 import "./ranna-theme.css";
 import "./ui/vehicle.css";
+import "./ui/workspace-mobile.css";
+import "./ui/settings-pages.css";
+import "./ui/system.css";
 
 export const metadata: Metadata = {
   title: "رنّة — تنظيم الانتظار والاستلام",

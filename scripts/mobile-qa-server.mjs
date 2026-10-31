@@ -1,13 +1,14 @@
 // Local UI fixtures only. No authentication bypass is included in the application.
 // Run: node --experimental-strip-types scripts/mobile-qa-server.mjs
 import http from 'node:http';
-import {emptyWorkspace,staffWorkspace} from '../lib/access.ts';
+import {emptyWorkspace,staffWorkspace,customerWorkspace} from '../lib/access.ts';
 import {applyCommand} from '../lib/model.ts';
 import {plans} from '../lib/plans.ts';
 if(process.env.NODE_ENV==='production')throw new Error('Local synthetic QA only.');
 let state=emptyWorkspace('car_wash');Object.assign(state.business,{name:'Demo car centre',nameAr:'مركز تجريبي',branch:'القاهرة',pickup:'الاستلام من المدخل',configured:true,loyalty:true,joinEnabled:true});
 state.employees=[{id:crypto.randomUUID(),name:'أحمد',availability:'available',order:1},{id:crypto.randomUUID(),name:'منى',availability:'available',order:2}];
 for(let i=0;i<12;i++)state.tickets.push({id:crypto.randomUUID(),number:i+1,status:i<8?'preparing':i<10?'ready':'collected',phone:'+120255501'+String(i).padStart(2,'0'),carModel:'Toyota Corolla',plate:'ABC '+(100+i),name:'عميل تجريبي',note:'ملاحظة تجريبية للفريق',reference:'',createdAt:Date.now()-i*60000,employeeId:i===0?state.employees[0].id:undefined});
+state.guests=[{id:'demo-waiting',number:1,name:'عميل تجريبي',phone:'+12025550199',carModel:'Toyota Corolla',plate:'ABC 999',status:'waiting',size:1,createdAt:Date.now()-60000}];
 state.nextTicket=13;let version=1,selected='growth';
 const fixtureMembers=[];
 const server=http.createServer(async(req,res)=>{try{
@@ -17,6 +18,14 @@ const server=http.createServer(async(req,res)=>{try{
  const json=(data,status=200)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
  let body='';for await(const chunk of req)body+=chunk;
  const input=body?JSON.parse(body):{};
+ if(url.pathname==='/api/alerts')return json({enabled:false,publicKey:null,event:null});
+ if(url.pathname==='/api/manifest')return json({name:'Ranna UI fixture',start_url:'/',display:'standalone'});
+ if(url.pathname==='/api/ticket'){
+  const preview=structuredClone(state);const ticket=preview.tickets[0];ticket.id='demo-ticket';
+  ticket.status=mode==='ready'?'ready':mode==='done'?'collected':'preparing';ticket.readyAt=Date.now()-60000;
+  if(mode==='intake')delete ticket.phone;
+  return json({workspace:customerWorkspace(preview,{kind:'ticket',id:ticket.id}),version,role:'customer'});
+ }
  if(url.pathname==='/api/workspace'){
   if(req.method==='POST'){state=applyCommand(state,input.command,input.requestId);version++;}
   return json({workspace:staffWorkspace(state,role),version,role,tokens:Object.fromEntries(state.tickets.map(t=>[t.id,'fixture'])),joinAccess:'fixture',planAccess:{selected_plan:planId,used:mode==='quiet'?100:mode==='limit'?750:mode==='starter'?600:2150,limit:plan.tickets,staffLimit:plan.staff,premium:planId!=='starter',period:'2026-10',resetsAt:'2026-11-01T00:00:00+02:00'}});

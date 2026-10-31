@@ -5,11 +5,9 @@ import { ArrowRight, ArrowUpRight, Bell, Check, CheckCircle2, CarFront,Phone,Rec
 import {settingsPages,permittedSettings,type SettingsView} from "../../lib/settings-pages";
 import SettingsNavigation from "./settings-navigation";
 import {SettingsTitle} from "./settings-help";
-import "./settings-pages.css";
 import Landing from "./landing";
 import {PlanContext,PlanOwnerContext,PlanUsage,FeatureGate} from "./plan-access";
 import type {PlanAccess} from "../../lib/entitlements";
-import "./workspace-mobile.css";
 import BrandedQR from "./branded-qr";
 import BusinessPlan from "./business-plan";
 import OperationalAlerts from "./operational-alerts";
