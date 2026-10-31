@@ -1,3 +1,4 @@
+import {requestTrial} from "../../../lib/trial-requests";
 import {securityEvent} from "../../../lib/http-security";
 import {authRateLimit} from "../../../lib/rate-limit";
 import {requireRecovery,clearRecovery} from "../../../lib/recovery";
@@ -8,7 +9,7 @@ import { ownerBusinessTypeSchema } from "../../../lib/business";
 export const dynamic="force-dynamic";
 export async function POST(request:Request) {
   try {
-    const input=z.strictObject({action:z.enum(["signin","signup","signout","recover","password"]),email:z.string().email().max(254).optional(),password:z.string().min(12).max(128).optional(),businessType:ownerBusinessTypeSchema.optional(),plan:z.enum(["starter","growth","business"]).optional(),billingCycle:z.enum(["monthly","annual"]).optional()}).parse(await body(request));
+    const input=z.strictObject({action:z.enum(["signin","signup","signout","recover","password"]),email:z.string().email().max(254).optional(),password:z.string().min(12).max(128).optional(),businessType:ownerBusinessTypeSchema.optional(),plan:z.enum(["starter","growth","business"]).optional(),billingCycle:z.enum(["monthly","annual"]).optional(),registration:z.enum(["owner","team"]).optional()}).parse(await body(request));
     await authRateLimit(request,input.action,input.email);
     const auth=await authClient();
     if(input.action==="signout"){const {error}=await auth.auth.signOut();if(error)throw new HttpError(503,"Could not sign out. Please retry. فيه مشكلة في تسجيل الخروج؛ حاول تاني.");await clearRecovery();return json({ok:true});}
@@ -31,14 +32,16 @@ export async function POST(request:Request) {
     if(!input.password)throw new HttpError(400,"Password is required.");
     if(input.action==="signup"){
       const {data}=await admin().from("ranna_members").select("id").eq("email",email).is("revoked_at",null).maybeSingle();
-      if(!ownerAllowed(email)&&!data)throw new HttpError(403,"Registration is by invitation. Ask the business owner. التسجيل بدعوة من صاحب النشاط.");
-      if(ownerAllowed(email)&&!input.businessType)throw new HttpError(400,"Choose your business type. اختار نوع نشاطك.");
-      const {error}=await auth.auth.signUp({email,password:input.password,options:{emailRedirectTo:site+"/auth/callback",...(ownerAllowed(email)?{data:{business_type:input.businessType,plan:input.plan||"growth",billing_cycle:input.billingCycle||"monthly"}}:{})}});
+      const ownerRegistration=input.registration==="owner" || !!input.businessType || ownerAllowed(email);
+      if(!ownerRegistration&&!data)throw new HttpError(403,"Ask the business owner to add your email first. اطلب من صاحب النشاط يضيف إيميلك الأول.");
+      if(ownerRegistration&&!input.businessType)throw new HttpError(400,"Choose your business type. اختار نوع نشاطك.");
+      const {data:signup,error}=await auth.auth.signUp({email,password:input.password,options:{emailRedirectTo:site+"/auth/callback",...(ownerRegistration?{data:{registration_kind:"owner",business_type:input.businessType,plan:input.plan||"growth",billing_cycle:input.billingCycle||"monthly"}}:{})}});
       if(error)throw new HttpError(400,"Could not register. Try signing in or resetting your password.");
+      if(signup.user&&ownerRegistration&&!ownerAllowed(email))await requestTrial(signup.user);
       return json({message:"Check your email to confirm your account. أكّد الحساب من بريدك الإلكتروني."});
     }
     const {error}=await auth.auth.signInWithPassword({email,password:input.password});
     if(error)throw new HttpError(401,"Check your email, password, and email confirmation. راجع البريد وكلمة السر وتأكيد الحساب.");
-    return json({ok:true});
+    return json({ok:true,next:"/access"});
   }catch(e){if(e instanceof HttpError&&e.status===401)securityEvent("auth_failed","/api/auth",401);return failure(e,{route:"/api/auth"});}
 }
