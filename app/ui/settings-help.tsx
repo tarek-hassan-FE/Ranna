@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useId,useRef,useState} from "react";
+import {cycleDialogFocus} from "./dialog-focus";
 import {Info,X} from "lucide-react";
 export type HelpKey="business"|"waiting"|"loyalty"|"shifts"|"promotions"|"timing"|"team"|"plan";
 const help:Record<HelpKey,[string,string]>={
@@ -15,7 +16,7 @@ const help:Record<HelpKey,[string,string]>={
 type Props={title:string;topic:HelpKey;t:(en:string,ar:string)=>string};
 export default function SettingsHelp({title,topic,t}:Props){
  const [open,setOpen]=useState(false),ref=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null),id=useId();
- useEffect(()=>{if(!open)return;const before=document.body.style.overflow;document.body.style.overflow="hidden";ref.current?.showModal();return()=>{ref.current?.close();document.body.style.overflow=before;trigger.current?.focus({preventScroll:true});};},[open]);
- return <><button type="button" ref={trigger} className="settings-info" aria-label={t(`About ${title}`,`شرح ${title}`)} onClick={()=>setOpen(true)}><Info size={19} aria-hidden="true"/></button>{open&&<dialog ref={ref} className="settings-help-dialog" aria-labelledby={id} onClose={()=>setOpen(false)} onCancel={()=>setOpen(false)}><header><h2 id={id}>{title}</h2><button type="button" className="icon-button" aria-label={t("Close","اقفل الشرح")} onClick={()=>setOpen(false)}><X size={21}/></button></header><p>{t(...help[topic])}</p><button type="button" className="btn primary" onClick={()=>setOpen(false)}>{t("Got it","تمام، فهمت")}</button></dialog>}</>;
+ useEffect(()=>{if(!open)return;const before=document.body.style.overflow;document.body.style.overflow="hidden";ref.current?.showModal();ref.current?.querySelector<HTMLButtonElement>("button")?.focus();return()=>{ref.current?.close();document.body.style.overflow=before;trigger.current?.focus({preventScroll:true});};},[open]);
+ return <><button type="button" ref={trigger} className="settings-info" aria-label={t(`About ${title}`,`شرح ${title}`)} onClick={()=>setOpen(true)}><Info size={19} aria-hidden="true"/></button>{open&&<dialog ref={ref} className="settings-help-dialog" onKeyDown={cycleDialogFocus} aria-labelledby={id} onClose={()=>setOpen(false)} onCancel={()=>setOpen(false)}><header><h2 id={id}>{title}</h2><button type="button" className="icon-button" aria-label={t("Close","اقفل الشرح")} onClick={()=>setOpen(false)}><X size={21}/></button></header><p>{t(...help[topic])}</p><button type="button" className="btn primary" onClick={()=>setOpen(false)}>{t("Got it","تمام، فهمت")}</button></dialog>}</>;
 }
 export function SettingsTitle(props:Props){return <div className="settings-section-title"><h2>{props.title}</h2><SettingsHelp {...props}/></div>;}

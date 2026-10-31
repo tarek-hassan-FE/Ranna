@@ -1,0 +1,59 @@
+import {test as base,expect,type Page} from '@playwright/test';
+import {emptyWorkspace,customerWorkspace} from '../../lib/access.ts';
+import {applyCommand,type Workspace} from '../../lib/model.ts';
+import {reportMonth,summarize,performanceCsv} from '../../lib/reports.ts';
+type State={workspace:Workspace;role:string;premium:boolean;used:number;members:{id:string;email:string;role:string;revoked_at:null}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[]};
+export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>string;healthy:void}>({
+ ar:async({},use,info)=>use(info.project.metadata.language==='ar'),
+ t:async({ar},use)=>use((en,arabic)=>ar?arabic:en),
+ state:async({page,context,ar},use)=>{
+  const state:State={workspace:emptyWorkspace('car_wash'),role:'owner',premium:true,used:100,members:[],posts:[],failNext:'',unexpected:[]};let version=1;
+  Object.assign(state.workspace.business,{configured:true,name:'Test centre',nameAr:'مركز الاختبار',branch:'Cairo',pickup:'Front desk',loyalty:true,joinEnabled:true});
+  state.workspace.employees=[{id:'worker-one',name:'أحمد',order:1,availability:'available'},{id:'worker-two',name:'منى',order:2,availability:'available'}];
+  state.workspace.tickets=[{id:'ticket-one',number:1,name:'',reference:'',note:'Staff-only note',status:'preparing',phone:'+201012345678',carModel:'Toyota Corolla',plate:'ABC123',createdAt:Date.now()-60000,detailsConfirmedAt:Date.now()-50000}];state.workspace.nextTicket=2;
+  await context.addInitScript(language=>localStorage.setItem('ranna-language-v2',language),ar?'ar':'en');
+  await context.route('**/*',async route=>{
+   const req=route.request(),url=new URL(req.url());if(url.origin!=='https://127.0.0.1:3011'){state.unexpected.push('External request: '+url.origin);return route.abort();}
+   if(!url.pathname.startsWith('/api/'))return route.continue();
+   const input=req.method()==='POST'?req.postDataJSON():undefined;
+   if(input)state.posts.push({path:url.pathname,body:input});
+   const json=(data:unknown,status=200)=>route.fulfill({status,json:data});
+   if(state.failNext===url.pathname){state.failNext='';return json({error:'Synthetic retryable failure'},503);}
+   if(url.pathname==='/api/workspace'||url.pathname==='/api/ticket'){
+    if(input){state.workspace=applyCommand(state.workspace,input.command,input.requestId);version++;}
+    return json({workspace:url.pathname==='/api/ticket'?customerWorkspace(state.workspace,{kind:'ticket',id:'ticket-one',workspace:'synthetic-workspace',exp:Date.now()/1000+3600}):state.workspace,version,role:url.pathname==='/api/ticket'?'customer':state.role,tokens:Object.fromEntries(state.workspace.tickets.map(ticket=>[ticket.id,'synthetic-capability'])),joinAccess:'synthetic-join',planAccess:{selected_plan:state.premium?'business':'starter',premium:state.premium,used:state.used,limit:state.premium?5000:750,staffLimit:state.premium?25:3,period:reportMonth(),resetsAt:'2026-12-01T00:00:00+02:00'}});
+   }
+   if(url.pathname==='/api/staff'){
+    if(input?.action==='add')state.members.push({id:crypto.randomUUID(),email:input.email,role:input.roles.includes('admin')?'admin':input.roles.length===2?'operator':input.roles[0],revoked_at:null});
+    return json({members:state.members});
+   }
+   if(url.pathname==='/api/auth')return json({message:'Synthetic confirmation instructions'});
+   if(url.pathname==='/api/alerts')return json({enabled:false,publicKey:null,event:null});
+   if(url.pathname==='/api/manifest')return json({name:'Ranna E2E',start_url:'/',display:'standalone'});
+   if(url.pathname==='/api/plan')return json({plan:{selected_plan:state.premium?'business':'starter',billing_cycle:'monthly',access_mode:'pilot',trial_started_at:null,trial_ends_at:null}});
+   if(url.pathname==='/api/loyalty-links')return json({requests:[],total:1});
+   if(url.pathname==='/api/customer/profile')return json({profile:null});
+   if(url.pathname==='/api/guests'){
+    const page=Number(url.searchParams.get('page')||1);const all=Array.from({length:25},(_,i)=>({name:'Guest '+i,phone:'+20101234'+String(i).padStart(4,'0'),car_model:'Toyota',plate:'ABC'+i,visits:i+1,last_seen:new Date().toISOString()}));
+    const matched=all.filter(g=>g.name.includes(url.searchParams.get('name')||''));return json({guests:matched.slice((page-1)*20,page*20),total:Math.max(1,Math.ceil(matched.length/20)),count:matched.length});
+   }
+   if(url.pathname==='/api/reports'){
+    const month=url.searchParams.get('month')||reportMonth(),page=Number(url.searchParams.get('page')||1);
+    const visits=Array.from({length:25},(_,i)=>({visitId:'visit-'+i,kind:'ticket' as const,number:i+1,createdAt:Date.parse(month+'-01T09:00:00Z'),phone:'+201012345678',carModel:'Toyota',plate:'ABC'+i,status:'collected',employeeName:'أحمد',employeeId:'worker-one',returning:i>10}));
+    const summary=summarize(visits,month);
+    if(url.searchParams.has('format'))return route.fulfill({status:200,headers:{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="performance.csv"'},body:performanceCsv(summary)});
+    return json({summary,previous:summarize([],month),generatedAt:new Date().toISOString(),snapshot:false,partial:false,settings:{captured_since:new Date().toISOString(),email_enabled:false},emailConfigured:false,delivery:null,visits:visits.slice((page-1)*20,page*20),page,pages:2,count:25});
+   }
+   state.unexpected.push(req.method()+' '+url.pathname);return json({error:'Unmocked API is blocked'},501);
+  });
+  await use(state);
+ },
+ healthy:[async({page,state},use,info)=>{
+  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));page.on('crash',()=>errors.push('Browser renderer crashed'));
+  await use();
+  await info.attach('browser-errors',{body:JSON.stringify({errors,unexpected:state.unexpected}),contentType:'application/json'});
+  expect(errors,'uncaught browser errors').toEqual([]);expect(state.unexpected,'unhandled network requests').toEqual([]);
+ },{auto:true}],
+});
+export {expect};
+export async function noOverflow(page:Page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'page must fit viewport').toBe(true);}
