@@ -231,3 +231,19 @@
 }
 
 .app-shell .directory-filter-toggle[open]>summary>svg:last-child { transform: rotate(180deg); }
+
+/* The scan area is the post-create focus/scroll target; actions remain below it. */
+.app-shell .issued-ticket-scan { display: grid; grid-template-columns: minmax(0,1fr); min-width: 0; gap: var(--rn-space-2); }
+.app-shell .issued-ticket-scan>.eyebrow { margin: 0; }
+.app-shell .issued-ticket-heading { display: flex; justify-content: space-between; align-items: center; gap: var(--rn-space-3); border-bottom: 1px dashed var(--rn-line-strong); padding-bottom: var(--rn-space-2); text-align: start; }
+.app-shell .issued-ticket-heading>div { min-width: 0; }
+.app-shell .issued-ticket-heading h3 { font-size: var(--rn-type-small); line-height: 1.6; overflow-wrap: anywhere; }
+.app-shell .issued-ticket-heading .issued-number { font-size: 48px; line-height: 1.2; margin: 0; }
+.app-shell .issued-ticket-scan .ranna-qr-card { margin-block: 0; }
+@media(max-width:767px) {
+  .app-shell .issued-ticket-scan .ranna-qr-card { width: clamp(180px,calc(100svh - 380px),280px); max-width: 100%; padding: var(--rn-space-4); border-radius: var(--rn-radius-card); }
+  .app-shell .issued-ticket-scan .ranna-qr-brand { font-size: 16px; margin-bottom: var(--rn-space-3); }
+  .app-shell .issued-ticket-scan .ranna-qr-card figcaption { gap: var(--rn-space-1); margin-top: var(--rn-space-3); }
+  .app-shell .issued-ticket-scan .ranna-qr-card figcaption>span { font-size: 9px; }
+  .app-shell .issued-ticket-scan .ranna-qr-card figcaption strong { font-size: 12px; }
+}
