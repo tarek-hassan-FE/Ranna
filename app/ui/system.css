@@ -306,3 +306,13 @@
 .creator-requests .creator-filters>label:first-child{display:grid;align-items:normal;gap:0}
 .trial-request-actions .btn{white-space:normal;min-width:0}
 @media(min-width:850px){.creator-requests .creator-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.creator-places .trial-review-dialog form{display:grid;gap:16px}
+.creator-places .trial-review-dialog label{display:grid;gap:8px;min-width:0}
+.creator-places .trial-review-dialog input,.creator-places .trial-review-dialog textarea{width:100%;min-width:0;max-width:100%}
+.creator-places .trial-review-dialog textarea{min-height:88px;resize:vertical}
+.creator-places .trial-request>p{overflow-wrap:anywhere}
+.creator-places .trial-request dl small{display:block;margin-top:6px;color:var(--rn-secondary);overflow-wrap:anywhere}
+.creator-places .creator-filters>label:has(>input[type=checkbox]){display:flex;align-items:center;gap:10px}
+.creator-places .creator-filters input[type=checkbox]{margin:0;flex-shrink:0}
+.creator-places .trial-review-dialog form>p{margin:0}

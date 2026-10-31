@@ -1,4 +1,5 @@
 import 'server-only';
+import {workspaceEnabled} from './workspace-access';
 import {admin} from './supabase';
 import {HttpError} from './server';
 import {reportMonth,previousMonth,summarize,type Visit,type ReportSummary} from './reports';
@@ -24,6 +25,7 @@ export async function processMonthlyReports(){
  const month=previousMonth(reportMonth());const db=admin();const {data:due,error}=await db.rpc('ranna_due_reports',{period:month,mail_ready:mailReady});if(error)throw error;
  let generated=0,sent=0,failed=0;
  for(const row of due||[]){const wid=row.workspace_id as string;try{
+ if(!await workspaceEnabled(wid))continue;
  await monthlyReport(wid,month);generated++;
  const settings=await reportSettings(wid);if(!settings.email_enabled||!mailReady)continue;
  await db.from('ranna_report_mail').upsert({workspace_id:wid,month},{onConflict:'workspace_id,month',ignoreDuplicates:true}).throwOnError();
@@ -32,7 +34,7 @@ export async function processMonthlyReports(){
  const {data:user,error:userError}=await db.auth.admin.getUserById(wid);if(userError||!user.user?.email_confirmed_at||!user.user.email)throw new Error('Owner email unavailable');
  // Recheck entitlement and opt-in immediately before external delivery.
  const [{data:plan,error:planError},current]=await Promise.all([db.from('ranna_business_plans').select('selected_plan').eq('workspace_id',wid).single(),reportSettings(wid)]);
- if(planError)throw planError;if(plan?.selected_plan!=='business'||!current.email_enabled){await db.from('ranna_report_mail').update({status:'failed',lease_until:null,next_attempt_at:new Date(Date.now()+3600000).toISOString()}).eq('workspace_id',wid).eq('month',month).throwOnError();continue;}
+ if(planError)throw planError;if(!await workspaceEnabled(wid))continue;if(plan?.selected_plan!=='business'||!current.email_enabled){await db.from('ranna_report_mail').update({status:'failed',lease_until:null,next_attempt_at:new Date(Date.now()+3600000).toISOString()}).eq('workspace_id',wid).eq('month',month).throwOnError();continue;}
  const link=new URL('/?view=reports',process.env.NEXT_PUBLIC_SITE_URL);link.searchParams.set('month',month);
  const {performanceCsv}=await import('./reports');const report=await monthlyReport(wid,month);
  const response=await fetch('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(8000),headers:{Authorization:'Bearer '+process.env.REPORT_EMAIL_API_KEY,'Content-Type':'application/json','Idempotency-Key':`ranna-monthly-${wid}-${month}`},body:JSON.stringify({from:process.env.REPORT_EMAIL_FROM,to:[user.user.email],subject:`Ranna | تقرير نشاطك ${month}`,text:`تقرير الشهر جاهز. ملف الأداء مرفق. افتح رنّة وسجّل دخولك علشان تنزّل سجل الزيارات وتفاصيل العملاء: ${link}\nالأرقام في الملف حسب تاريخ إعداد التقرير.`,attachments:[{filename:`ranna-performance-${month}.csv`,content:Buffer.from(performanceCsv(report.summary)).toString('base64')}]})});

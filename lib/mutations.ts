@@ -29,6 +29,7 @@ export async function mutate(wid: string, command: Command, requestId: string, a
     const event = events.length ? events : null;
     const { data: saved, error: saveError } = await db.rpc("ranna_commit", { wid, expected_version:snapshot.version,next_data:next,rid:requestId,actor_id:actor,action_name:command.action,event });
     if (saveError) {
+      if(saveError.message.includes("Business access disabled"))throw new HttpError(403,"This place is deactivated. Contact Ranna. المكان متوقف حاليًا. تواصل مع رنّة.");
       if(saveError.message.includes("Monthly ticket limit"))throw new HttpError(403,"Monthly ticket limit reached. Upgrade your package to accept new visits. وصلت لحد التذاكر الشهري. رقّي الباقة لاستقبال زيارات جديدة.");
       if(saveError.message.includes("Plan feature unavailable"))throw new HttpError(403,"Upgrade to Growth to use this feature. رقّي لباقة النمو لاستخدام الميزة.");
       if(saveError.message.includes("Business trial expired"))throw new HttpError(403,"Your 7-day trial has ended. New check-ins are paused; existing tickets can still be completed. انتهت تجربة الـ7 أيام. التسجيلات الجديدة واقفة؛ تقدر تكمّل التذاكر الحالية.");
