@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
-import { createServerClient } from "@supabase/ssr";
+import { cookieAuthClient } from "./auth-cookie-client";
 import { cookies } from "next/headers";
 
 export function configuration() {
@@ -15,11 +15,11 @@ export function admin() {
   if (!key) throw new Error("CONFIGURATION");
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
-export async function authClient() {
+export async function authClient({ readOnly = false }: { readOnly?: boolean } = {}) {
   const { url, key } = configuration();
   const jar = await cookies();
-  return createServerClient(url, key, { cookieOptions: { httpOnly:true, secure:process.env.NODE_ENV === "production", sameSite:"lax", path:"/" }, cookies: {
-    getAll: () => jar.getAll(),
-    setAll: values => values.forEach(({ name, value, options }) => jar.set(name, value, { ...options, httpOnly:true, secure:process.env.NODE_ENV === "production", sameSite:"lax", path:"/" })),
-  } });
+  return cookieAuthClient(url,key,{
+    getAll:()=>jar.getAll(),
+    setAll:values=>values.forEach(({name,value,options})=>jar.set(name,value,options)),
+  },process.env.NODE_ENV === "production",readOnly);
 }
