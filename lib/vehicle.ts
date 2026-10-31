@@ -14,7 +14,7 @@ export const vehicleFields = {
   carModel: z.string().trim().max(60).default(""),
   plate: z.string().trim().max(24).transform(digits).default(""),
 };
-export const joinSchema = z.strictObject({ name: z.string().trim().max(50).default(""), phone: phoneSchema, carModel: vehicleFields.carModel, plate: vehicleFields.plate }).refine(v => Boolean(v.carModel || v.plate), "Enter a car model or license plate.");
+export const joinSchema = z.strictObject({ name: z.string().trim().min(1).max(50), phone: phoneSchema, carModel: z.string().trim().min(1).max(60), plate: z.string().trim().min(1).max(24).transform(digits) }).refine(v => Boolean(v.carModel || v.plate), "Enter a car model or license plate.");
 export const waitPolicySchema = z.strictObject({ graceMinutes: z.number().int().min(1).max(60), mode: z.enum(["manual", "auto"]) });
 export type WaitPolicy = z.infer<typeof waitPolicySchema>;
 export const programSchema = z.strictObject({
@@ -26,7 +26,8 @@ export const programSchema = z.strictObject({
 export type Program = z.infer<typeof programSchema> & { version: number };
 export const promotionSchema = z.strictObject({ enabled: z.boolean(), title: z.string().trim().max(80), description: z.string().trim().max(300), url: z.string().max(500).refine(v => { if (!v) return true; try { const u = new URL(v); return u.protocol === "https:" && !u.username && !u.password; } catch { return false; } }, "Use a valid HTTPS link."), startAt: z.number().int().nonnegative().nullable(), endAt: z.number().int().nonnegative().nullable() }).refine(p => !p.enabled || Boolean(p.title && p.description), "Add an offer title and description.").refine(p => !p.startAt || !p.endAt || p.endAt > p.startAt, "Offer end must follow its start.");
 export type Promotion = z.infer<typeof promotionSchema>;
-export type Employee = { id: string; name: string; availability: "available" | "break" | "off_duty"; order: number };
+export type Employee = { id: string; name: string; availability: "available" | "break" | "off_duty"; order: number; shiftIds?: string[] };
+export type Shift = {id:string;name:string;start:string;end:string};
 export const isVehicleBusiness = (s: Workspace) => s.business.type === "car_wash" || s.business.type === "car_detailing";
 export const activeGuest = (status: string) => ["waiting", "called", "in_service", "ready"].includes(status);
 export const guestPosition = (g: { number: number; queueOrder?: number }) => g.queueOrder ?? g.number;
@@ -35,6 +36,11 @@ export function employeeAssignment(s: Workspace, employeeId: string) {
   if (ticket) return { kind: "ticket" as const, id: ticket.id, number: ticket.number };
   const guest = s.guests.find(g => g.employeeId === employeeId && ["waiting","called","in_service"].includes(g.status));
   return guest ? { kind: "guest" as const, id: guest.id, number: guest.number } : undefined;
+}
+export const employeeOnShift = (s:Workspace,e:Employee) => !s.business.rotation?.shiftId || Boolean(e.shiftIds?.includes(s.business.rotation.shiftId));
+export function employeeBusy(s:Workspace,employeeId:string,exceptId?:string) {
+  return s.tickets.some(t=>t.employeeId===employeeId && t.status==="preparing" && t.id!==exceptId && t.guestId!==exceptId)
+    || s.guests.some(g=>g.employeeId===employeeId && ["waiting","called","in_service"].includes(g.status) && g.id!==exceptId && g.ticketId!==exceptId);
 }
 export const employeeQueue = (s: Workspace) => [...(s.employees ?? [])].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
 export function currentProgram(s: Workspace): Program {

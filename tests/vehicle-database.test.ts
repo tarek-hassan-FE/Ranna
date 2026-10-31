@@ -24,7 +24,7 @@ test("vehicle SQL transactions protect join limits, rotation races, expiry and l
   await save({action:"waiting.configure",policy:{mode:"manual",graceMinutes:5},joinEnabled:true});
  });
  await t.test("public joins commit once and a rotated QR is rejected under the row lock",async()=>{
-  const rid=crypto.randomUUID();const next=applyCommand(current,{action:"guest.join",id:rid,name:"Customer",phone:"01012345678",carModel:"Corolla"},rid);
+  const rid=crypto.randomUUID();const next=applyCommand(current,{action:"guest.join",id:rid,name:"Customer",phone:"01012345678",carModel:"Corolla",plate:"ABC123"},rid);
   assert.equal((await commit(next,joinActor,"guest.join",rid)).rows[0].ranna_commit,true);current=next;version++;
   assert.equal((await commit(next,joinActor,"guest.join",rid)).rows[0].ranna_commit,false);
   await save({action:"join.rotate"});await assert.rejects(commit(current,joinActor,"guest.join"),/unavailable/);
@@ -34,7 +34,7 @@ test("vehicle SQL transactions protect join limits, rotation races, expiry and l
   const employeeId=current.employees![0].id;const first=current.guests[0].id,second=current.guests[1].id;
   const r1=crypto.randomUUID(),r2=crypto.randomUUID();const one=applyCommand(current,{action:"employee.assign",kind:"guest",id:first,employeeId},r1),two=applyCommand(current,{action:"employee.assign",kind:"guest",id:second,employeeId},r2);
   const results=await Promise.all([commit(one,owner,"employee.assign",r1),commit(two,owner,"employee.assign",r2)]);assert.deepEqual(results.map(r=>r.rows[0].ranna_commit),[true,false]);current=one;version++;
-  assert.throws(()=>applyCommand(current,{action:"employee.assign",kind:"guest",id:second,employeeId},r2),/already assigned/);
+  assert.throws(()=>applyCommand(current,{action:"employee.assign",kind:"guest",id:second,employeeId},r2),/reason/);
  });
  await t.test("expiry discovery is private and terminal transition archives the skipped entry",async()=>{
   await save({action:"waiting.configure",policy:{mode:"auto",graceMinutes:1},joinEnabled:true});const id=current.guests[1].id;
@@ -63,7 +63,7 @@ test("vehicle SQL transactions protect join limits, rotation races, expiry and l
   const operator=crypto.randomUUID();await db.query("insert into auth.users values($1)",[operator]);
   await db.query("insert into public.ranna_members(workspace_id,email,user_id,role) values($1,'operator@example.test',$2,'operator')",[owner,operator]);
   await save({action:"ticket.create",name:"Staff note"},operator);const id=current.tickets.at(-1)!.id;
-  await save({action:"ticket.details",id,details:{phone:"01012345670",carModel:"Corolla",plate:""}},"ticket:"+id);
+  await save({action:"ticket.details",id,details:{name:"Customer",phone:"01012345670",carModel:"Corolla",plate:"ABC123"}},"ticket:"+id);
   await save({action:"ticket.status",id,status:"ready"},operator);
   await assert.rejects(commit(current,operator,"loyalty.configure"),/Membership revoked/);
   await db.query("update public.ranna_members set revoked_at=now() where user_id=$1",[operator]);

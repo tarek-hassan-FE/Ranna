@@ -47,7 +47,7 @@ export async function context() {
     if (error) throw error;
   }
   const { data: membership, error: membershipError } = await db.from("ranna_members").select("*").eq("email", email).is("revoked_at", null).single();
-  if (membershipError || !membership || (membership.user_id && membership.user_id !== user.id)) throw new HttpError(403, "Ask the business owner for access. اطلب صلاحية من صاحب النشاط.");
+  if (membershipError || !membership || membership.role === "display" || (membership.user_id && membership.user_id !== user.id)) throw new HttpError(403, "Ask the business owner for access. اطلب صلاحية من صاحب النشاط.");
   if (!membership.user_id) {
     const { error } = await db.from("ranna_members").update({ user_id: user.id }).eq("id", membership.id).is("user_id", null);
     if (error) throw error;

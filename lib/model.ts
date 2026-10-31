@@ -1,13 +1,13 @@
 import { z } from "./validation.ts";
 import { businessTypeSchema, type BusinessType } from "./business.ts";
-import { joinSchema, vehicleFields, waitPolicySchema, programSchema, promotionSchema, isVehicleBusiness, activeGuest, guestPosition, employeeAssignment, currentProgram, programOpen, cardExpired, type WaitPolicy, type Program, type Promotion, type Employee } from "./vehicle.ts";
+import { joinSchema, vehicleFields, waitPolicySchema, programSchema, promotionSchema, isVehicleBusiness, activeGuest, guestPosition, employeeAssignment, employeeBusy, employeeOnShift, currentProgram, programOpen, cardExpired, type WaitPolicy, type Program, type Promotion, type Employee, type Shift } from "./vehicle.ts";
 
 export type TicketStatus = "preparing" | "ready" | "collected" | "cancelled";
-export type Ticket = { intakePending?:boolean; id: string; number: number; reference: string; name: string; note: string; status: TicketStatus; createdAt: number; readyAt?: number; acknowledgedAt?: number; collectedAt?: number; memberId?: string; phone?: string; carModel?: string; plate?: string; guestId?: string; employeeId?: string; assignments?: {employeeId:string;at:number;reason:string}[]; loyaltyAward?:{memberId:string;programVersion:number;visit:number;note:string;at:number} };
+export type Ticket = { guestName?:string; intakePending?:boolean; id: string; number: number; reference: string; name: string; note: string; status: TicketStatus; createdAt: number; readyAt?: number; acknowledgedAt?: number; collectedAt?: number; memberId?: string; phone?: string; carModel?: string; plate?: string; guestId?: string; employeeId?: string; assignments?: {employeeId:string;at:number;reason:string}[]; loyaltyAward?:{memberId:string;programVersion:number;visit:number;note:string;at:number} };
 export type Guest = { id: string; number: number; name: string; size: number; status: "waiting" | "called" | "seated" | "no_show" | "cancelled" | "in_service" | "ready" | "completed"; createdAt: number; calledAt?: number; acknowledgedAt?: number; phone?:string; carModel?:string; plate?:string; queueOrder?:number; deadlineAt?:number; skipMode?:"manual"|"auto"; readyAt?:number; completedAt?:number; ticketId?:string; memberId?:string; employeeId?:string; assignments?:{employeeId:string;at:number;reason:string}[] };
 export type Member = { customerId?:string;linkRequestId?:string;consentAt?:number; id: string; name: string; stamps: number; redeemed: number; phone?:string; program?:Program; cycleStartedAt?:number; expiresAt?:number; history?:{stamps:number;program:Program;endedAt:number;reason:string}[] };
 export type Activity = { id: string; text: string; textAr: string; time: number };
-export type Workspace = { business: { operations?:{serviceMinutes:number;stalledMinutes:number;pickupMinutes:number}; type?: BusinessType; waitPolicy?:WaitPolicy; program?:Program; promotion?:Promotion; loyaltyEnrollmentEnabled?:boolean; joinEnabled?:boolean; joinVersion?:number; name: string; nameAr: string; branch: string; pickup: string; waitlist: boolean; loyalty: boolean; target: number; configured: boolean }; employees?:Employee[]; tickets: Ticket[]; guests: Guest[]; members: Member[]; activities: Activity[]; nextTicket: number; nextGuest: number; requests: string[] };
+export type Workspace = { business: { rotation?:{mode:"round_robin"|"manual";shiftId:string|null}; operations?:{serviceMinutes:number;stalledMinutes:number;pickupMinutes:number}; type?: BusinessType; waitPolicy?:WaitPolicy; program?:Program; promotion?:Promotion; loyaltyEnrollmentEnabled?:boolean; joinEnabled?:boolean; joinVersion?:number; name: string; nameAr: string; branch: string; pickup: string; waitlist: boolean; loyalty: boolean; target: number; configured: boolean }; shifts?:Shift[]; employees?:Employee[]; tickets: Ticket[]; guests: Guest[]; members: Member[]; activities: Activity[]; nextTicket: number; nextGuest: number; requests: string[] };
 
 export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({action:z.literal("operations.configure"),policy:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)})}),
@@ -21,7 +21,7 @@ export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("guest.status"), id: z.string(), status: z.enum(["waiting", "called", "seated", "no_show", "cancelled"]) }),
   z.strictObject({ action: z.literal("member.create"), name: z.string().trim().min(1).max(50), phone: vehicleFields.phone }),
   z.strictObject({ action: z.literal("member.redeem"), id: z.string() }),
-  z.strictObject({ action: z.literal("business.update"), configured:z.boolean().optional(), operations:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)}).optional(), waitPolicy:waitPolicySchema.optional(), program:programSchema.safeExtend({version:z.number().int().nonnegative()}).optional(), promotion:promotionSchema.optional(), loyaltyEnrollmentEnabled:z.boolean().optional(), joinEnabled:z.boolean().optional(), joinVersion:z.number().int().nonnegative().optional(), type: businessTypeSchema.optional(), name: z.string().trim().min(1).max(60), nameAr: z.string().trim().max(60), branch: z.string().trim().min(1).max(70), pickup: z.string().trim().min(1).max(100), waitlist: z.boolean(), loyalty: z.boolean(), target: z.number().int().min(1).max(30) }).transform(({configured,operations,waitPolicy,program,promotion,loyaltyEnrollmentEnabled,joinEnabled,joinVersion,...settings})=>settings),
+  z.strictObject({ action: z.literal("business.update"), rotation:z.strictObject({mode:z.enum(["round_robin","manual"]),shiftId:z.string().uuid().nullable()}).optional(), configured:z.boolean().optional(), operations:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)}).optional(), waitPolicy:waitPolicySchema.optional(), program:programSchema.safeExtend({version:z.number().int().nonnegative()}).optional(), promotion:promotionSchema.optional(), loyaltyEnrollmentEnabled:z.boolean().optional(), joinEnabled:z.boolean().optional(), joinVersion:z.number().int().nonnegative().optional(), type: businessTypeSchema.optional(), name: z.string().trim().min(1).max(60), nameAr: z.string().trim().max(60), branch: z.string().trim().min(1).max(70), pickup: z.string().trim().min(1).max(100), waitlist: z.boolean(), loyalty: z.boolean(), target: z.number().int().min(1).max(30) }).transform(({rotation,configured,operations,waitPolicy,program,promotion,loyaltyEnrollmentEnabled,joinEnabled,joinVersion,...settings})=>settings),
   z.strictObject({ action: z.literal("module.toggle"), module: z.enum(["waitlist", "loyalty"]), enabled: z.boolean() }),
   z.strictObject({ action: z.literal("guest.join"), id:z.string().uuid(), name:z.string().trim().max(50).default(""), ...vehicleFields }),
   z.strictObject({ action: z.literal("guest.start"), id:z.string() }),
@@ -33,9 +33,12 @@ export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("loyalty.configure"), program:programSchema }),
   z.strictObject({ action: z.literal("member.renew"), id:z.string() }),
   z.strictObject({ action: z.literal("promotion.configure"), promotion:promotionSchema }),
-  z.strictObject({ action: z.literal("employee.create"), name:z.string().trim().min(1).max(50) }),
-  z.strictObject({ action: z.literal("employee.update"), id:z.string(), name:z.string().trim().min(1).max(50), availability:z.enum(["available","break","off_duty"]) }),
+  z.strictObject({ action: z.literal("employee.create"), name:z.string().trim().min(1).max(50), shiftIds:z.array(z.string().uuid()).max(20).default([]) }),
+  z.strictObject({ action: z.literal("employee.update"), id:z.string(), name:z.string().trim().min(1).max(50), availability:z.enum(["available","break","off_duty"]), shiftIds:z.array(z.string().uuid()).max(20).optional() }),
   z.strictObject({ action: z.literal("employee.assign"), kind:z.enum(["ticket","guest"]), id:z.string(), employeeId:z.string(), reason:z.string().trim().max(160).default("") }),
+  z.strictObject({action:z.literal("shift.create"),name:z.string().trim().min(1).max(50),start:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),end:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)}),
+  z.strictObject({action:z.literal("shift.update"),id:z.string().uuid(),name:z.string().trim().min(1).max(50),start:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),end:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)}),
+  z.strictObject({action:z.literal("rotation.configure"),mode:z.enum(["round_robin","manual"]),shiftId:z.string().uuid().nullable()}),
   z.strictObject({ action: z.literal("demo.reset") }),
 ]);
 export type Command = z.input<typeof commandSchema>;
@@ -85,7 +88,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     const details=joinSchema.parse(cmd.details);
     if(s.guests.some(g=>g.phone===details.phone && activeGuest(g.status)) || s.tickets.some(t=>t.id!==ticket.id && t.phone===details.phone && ["preparing","ready"].includes(t.status))) throw new Error("An active visit already uses this phone. الرقم مرتبط بزيارة حالية.");
     if(ticket.memberId){const card=s.members.find(m=>m.id===ticket.memberId);if(card?.phone && card.phone!==details.phone)ticket.memberId=undefined;}
-    ticket.phone=details.phone;ticket.carModel=details.carModel;ticket.plate=details.plate;
+    ticket.guestName=details.name;ticket.phone=details.phone;ticket.carModel=details.carModel;ticket.plate=details.plate;
     const registered=s.business.loyalty&&customerId&&s.members.find(m=>m.customerId===customerId&&m.phone===details.phone);if(registered)ticket.memberId=registered.id;
     record(`${code(ticket.number)}: vehicle details received`,`${code(ticket.number)}: تم استلام بيانات العربية`);
   }
@@ -233,28 +236,41 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     record(`${waitCode(g.number)} started service as ${code(ticket.number)}`, `بدأت خدمة ${waitCode(g.number)} برقم ${code(ticket.number)}`);
   }
   if (cmd.action === "employee.create") {
+    if (cmd.shiftIds.some(id=>!s.shifts?.some(shift=>shift.id===id))) throw new Error("Shift not found.");
     s.employees ??= []; if (s.employees.length >= 50) throw new Error("Employee limit is 50.");
-    s.employees.push({id:crypto.randomUUID(),name:cmd.name,availability:"available",order:Math.max(0,...s.employees.map(e => e.order))+1});
+    s.employees.push({id:crypto.randomUUID(),name:cmd.name,availability:"available",shiftIds:cmd.shiftIds,order:Math.max(0,...s.employees.map(e => e.order))+1});
     record(`Employee added: ${cmd.name}`, `تمت إضافة الموظف ${cmd.name}`);
   }
   if (cmd.action === "employee.update") {
     const employee = s.employees?.find(e => e.id === cmd.id); if(!employee) throw new Error("Employee not found.");
+    if(cmd.shiftIds?.some(id=>!s.shifts?.some(shift=>shift.id===id))) throw new Error("Shift not found.");
     employee.name = cmd.name; employee.availability = cmd.availability;
+    if(cmd.shiftIds) employee.shiftIds=cmd.shiftIds;
     record(`Employee availability updated: ${cmd.name}`, `تم تحديث إتاحة الموظف ${cmd.name}`);
   }
   if (cmd.action === "employee.assign") {
     const employee = s.employees?.find(e => e.id === cmd.employeeId);
     const entry = cmd.kind === "ticket" ? s.tickets.find(t => t.id === cmd.id && t.status === "preparing") : s.guests.find(g => g.id === cmd.id && ["waiting","called"].includes(g.status));
-    if (!employee || !entry || employee.availability !== "available") throw new Error("Choose an available employee and active order.");
-    const existing = employeeAssignment(s,employee.id);
-    if (existing) throw new Error("This employee is already assigned to a vehicle.");
-    const first = [...(s.employees ?? [])].sort((a,b) => a.order-b.order).find(e => e.availability === "available" && !employeeAssignment(s,e.id));
-    if ((entry.employeeId || first?.id !== employee.id) && !cmd.reason) throw new Error("Add a reason for reassignment or choosing out of order.");
+    if (!employee || !entry) throw new Error("Choose an employee and active order.");
+    const first = [...(s.employees ?? [])].sort((a,b) => a.order-b.order).find(e => employeeOnShift(s,e) && e.availability === "available" && !employeeBusy(s,e.id,entry.id));
+    const override = employee.availability!=="available" || !employeeOnShift(s,employee) || employeeBusy(s,employee.id,entry.id) || (s.business.rotation?.mode!=="manual" && first?.id!==employee.id) || Boolean(entry.employeeId && entry.employeeId!==employee.id);
+    if (override && !cmd.reason) throw new Error("Add a reason for reassignment or choosing out of order.");
     if ((entry.assignments?.length ?? 0) >= 100) throw new Error("Assignment history limit reached for this order.");
     entry.employeeId = employee.id; entry.assignments = [...(entry.assignments ?? []),{employeeId:employee.id,at:now,reason:cmd.reason}];
     if (cmd.kind === "ticket") { const g = s.guests.find(g => g.ticketId === entry.id); if(g) {g.employeeId = employee.id;g.assignments = entry.assignments;} }
-    employee.order = Math.max(0,...(s.employees ?? []).map(e => e.order)) + 1;
+    if(s.business.rotation?.mode!=="manual") employee.order = Math.max(0,...(s.employees ?? []).map(e => e.order)) + 1;
     record(`${employee.name} assigned to ${cmd.kind === "ticket" ? code(entry.number) : waitCode(entry.number)}${cmd.reason ? ": " + cmd.reason : ""}`, `تم تعيين ${employee.name} إلى ${cmd.kind === "ticket" ? code(entry.number) : waitCode(entry.number)}${cmd.reason ? ": " + cmd.reason : ""}`);
+  }
+  if(cmd.action==="shift.create" || cmd.action==="shift.update") {
+    s.shifts??=[];
+    if(cmd.start===cmd.end)throw new Error("Shift start and end must differ.");
+    if(cmd.action==="shift.create") {if(s.shifts.length>=20)throw new Error("Shift limit is 20.");s.shifts.push({id:crypto.randomUUID(),name:cmd.name,start:cmd.start,end:cmd.end});}
+    else {const shift=s.shifts.find(x=>x.id===cmd.id);if(!shift)throw new Error("Shift not found.");Object.assign(shift,{name:cmd.name,start:cmd.start,end:cmd.end});}
+    record("Shift roster updated", "تم تحديث الوردية");
+  }
+  if(cmd.action==="rotation.configure") {
+    if(cmd.shiftId && !s.shifts?.some(x=>x.id===cmd.shiftId))throw new Error("Shift not found.");
+    s.business.rotation={mode:cmd.mode,shiftId:cmd.shiftId};record("Active shift and rotation updated", "تم تحديث الوردية النشطة ونظام الدور");
   }
   if (cmd.action === "module.toggle") s.business[cmd.module] = cmd.enabled;
   if (cmd.action === "demo.reset") s = seed(now);

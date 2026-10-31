@@ -1,4 +1,6 @@
 import "server-only";
+import {readBusinessPlan} from "./business-plan";
+import {premiumAction} from "./entitlements";
 import { admin } from "./supabase";
 import { readWorkspace, HttpError } from "./server";
 import { applyCommand, type Command } from "./model";
@@ -11,8 +13,12 @@ export async function mutate(wid: string, command: Command, requestId: string, a
     const { data: duplicate, error } = await db.from("ranna_commands").select("request_id,actor,action").eq("workspace_id",wid).eq("request_id",requestId).maybeSingle();
     if (error) throw error;
     if (duplicate) { if (duplicate.actor !== actor || duplicate.action !== command.action) throw new HttpError(409,"Request identifier already used."); return snapshot; }
+    const premium=(await readBusinessPlan(wid)).selected_plan!=="starter";
+    if (premiumAction(command) && !premium) throw new HttpError(403,"Upgrade to Growth to use this feature. رقّي لباقة النمو لاستخدام الميزة.");
     let next;
-    try { next = applyCommand(snapshot.workspace,command,requestId,Date.now(),customerId); }
+    try { const source=!premium?{...snapshot.workspace,business:{...snapshot.workspace.business,loyalty:false}}:snapshot.workspace;
+      next = applyCommand(source,command,requestId,Date.now(),customerId);
+      if(!premium && command.action!=="business.update" && !(command.action==="module.toggle"&&command.module==="loyalty"))next.business.loyalty=snapshot.workspace.business.loyalty; }
     catch (error) { throw new HttpError(409,error instanceof Error ? error.message : "Order has changed."); }
     const kind = command.action==="ticket.status" ? "ticket" : command.action==="guest.status" ? "guest" : null;
     const events = [];
@@ -23,6 +29,8 @@ export async function mutate(wid: string, command: Command, requestId: string, a
     const event = events.length ? events : null;
     const { data: saved, error: saveError } = await db.rpc("ranna_commit", { wid, expected_version:snapshot.version,next_data:next,rid:requestId,actor_id:actor,action_name:command.action,event });
     if (saveError) {
+      if(saveError.message.includes("Monthly ticket limit"))throw new HttpError(403,"Monthly ticket limit reached. Upgrade your package to accept new visits. وصلت لحد التذاكر الشهري. رقّي الباقة لاستقبال زيارات جديدة.");
+      if(saveError.message.includes("Plan feature unavailable"))throw new HttpError(403,"Upgrade to Growth to use this feature. رقّي لباقة النمو لاستخدام الميزة.");
       if(saveError.message.includes("Business trial expired"))throw new HttpError(403,"Your 7-day trial has ended. New check-ins are paused; existing tickets can still be completed. انتهت تجربة الـ٧ أيام. التسجيلات الجديدة متوقفة؛ تقدر تكمّل التذاكر الحالية.");
       if(saveError.message.includes("Link request"))throw new HttpError(409,"طلب الربط اتغيّر. حدّث الصفحة وراجع حالة الكارت.");
       if (saveError.message.includes("Check-in rate limit")) throw new HttpError(429,"Check-in is busy. Please wait a minute or ask reception. التسجيل مشغول؛ استنى دقيقة أو اسأل الاستقبال.");

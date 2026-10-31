@@ -5,11 +5,11 @@ import type { Command, Workspace } from "./model.ts";
 import { activePromotion, cardExpired, currentProgram, programOpen } from "./vehicle.ts";
 import { initialBusinessType } from "./business.ts";
 
-export type Role = "owner" | "cashier" | "counter" | "operator" | "display";
+export type Role = "owner" | "cashier" | "counter" | "operator" | "admin" | "display";
 export function canCommand(role: Role, command: Command): boolean {
   if (["demo.reset","guest.join","queue.expire","ticket.details","member.enroll","member.link"].includes(command.action)) return false;
   if (command.action === "alert.acknowledge") return false;
-  if (role === "owner") return true;
+  if (role === "owner" || role === "admin") return true;
   if(role === "operator") return canCommand("cashier",command) || canCommand("counter",command);
   if (role === "cashier") return command.action === "ticket.create" || command.action === "guest.create" || command.action === "guest.member" || command.action === "member.create" || command.action === "member.redeem" || command.action === "member.renew";
   if (role === "counter") return command.action === "ticket.status" || command.action === "guest.status" || command.action === "guest.start" || command.action === "guest.extend";
@@ -61,7 +61,7 @@ export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { e
   };
 }
 export function staffWorkspace(s: Workspace, role: Role): Workspace {
-  if (role === "owner") return s;
+  if (role === "owner" || role === "admin") return s;
   if (role === "display") return { ...emptyWorkspace(), business: publicBusiness(s), tickets: s.tickets.filter(t => ["preparing", "ready"].includes(t.status)).map(t => ({ id: t.id, number: t.number, status: t.status, createdAt: t.createdAt, name: "", reference: "", note: "" })) };
   return { ...s, requests: [], activities: [], members: ["cashier","operator"].includes(role) ? s.members : s.members.map(m=>({...m,name:"",phone:undefined,history:undefined})) };
 }
