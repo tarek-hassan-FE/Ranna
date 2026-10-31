@@ -12,12 +12,12 @@ export const dynamic = "force-dynamic";
 async function joinContext(request:Request) {
   const {access:token}=query(request,accessQuery);
   const claims=verifyJoin(token,ticketSecret());
-  if(!claims)throw new HttpError(404,"Check-in link unavailable. Ask reception. رابط التسجيل غير متاح؛ اسأل الاستقبال.");
+  if(!claims)throw new HttpError(404,"Check-in link unavailable. Ask reception. رابط التسجيل مش متاح؛ اسأل الاستقبال.");
   await rateLimit(request,request.method==="GET"?"join-read":"join-write",claims.workspace,request.method==="GET"?1200:120);
   const s=await readWorkspace(claims.workspace);
   if(claims.version!==(s.workspace.business.joinVersion ?? 0)||!s.workspace.business.joinEnabled||!s.workspace.business.waitlist||!s.workspace.business.configured||!isVehicleBusiness(s.workspace))throw new HttpError(404,"Online check-in is closed. Please ask reception. التسجيل مغلق؛ اسأل الاستقبال.");
   const usage=await readPlanAccess(claims.workspace);
-  if(request.method==="GET"&&usage.used>=usage.limit)throw new HttpError(403,"This centre cannot accept new check-ins right now. Please ask reception. التسجيلات الجديدة متوقفة حاليًا؛ اسأل الاستقبال.");
+  if(request.method==="GET"&&usage.used>=usage.limit)throw new HttpError(403,"This centre cannot accept new check-ins right now. Please ask reception. التسجيلات الجديدة واقفة دلوقتي؛ اسأل الاستقبال.");
   return claims;
 }
 export async function GET(request:Request) {let monitoringWorkspace:string|undefined;

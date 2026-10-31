@@ -21,6 +21,7 @@ export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("guest.status"), id: z.string(), status: z.enum(["waiting", "called", "seated", "no_show", "cancelled"]) }),
   z.strictObject({ action: z.literal("member.create"), name: z.string().trim().min(1).max(50), phone: vehicleFields.phone }),
   z.strictObject({ action: z.literal("member.redeem"), id: z.string() }),
+  z.strictObject({action:z.literal("business.details"),type:businessTypeSchema.optional(),name:z.string().trim().min(1).max(60),nameAr:z.string().trim().max(60),branch:z.string().trim().min(1).max(70),pickup:z.string().trim().min(1).max(100)}),
   z.strictObject({ action: z.literal("business.update"), rotation:z.strictObject({mode:z.enum(["round_robin","manual"]),shiftId:z.string().uuid().nullable()}).optional(), configured:z.boolean().optional(), operations:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)}).optional(), waitPolicy:waitPolicySchema.optional(), program:programSchema.safeExtend({version:z.number().int().nonnegative()}).optional(), promotion:promotionSchema.optional(), loyaltyEnrollmentEnabled:z.boolean().optional(), joinEnabled:z.boolean().optional(), joinVersion:z.number().int().nonnegative().optional(), type: businessTypeSchema.optional(), name: z.string().trim().min(1).max(60), nameAr: z.string().trim().max(60), branch: z.string().trim().min(1).max(70), pickup: z.string().trim().min(1).max(100), waitlist: z.boolean(), loyalty: z.boolean(), target: z.number().int().min(1).max(30) }).transform(({rotation,configured,operations,waitPolicy,program,promotion,loyaltyEnrollmentEnabled,joinEnabled,joinVersion,...settings})=>settings),
   z.strictObject({ action: z.literal("module.toggle"), module: z.enum(["waitlist", "loyalty"]), enabled: z.boolean() }),
   z.strictObject({ action: z.literal("guest.join"), id:z.string().uuid(), name:z.string().trim().max(50).default(""), ...vehicleFields }),
@@ -28,7 +29,7 @@ export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("guest.extend"), id:z.string(), minutes:z.number().int().min(1).max(60) }),
   z.strictObject({ action: z.literal("guest.member"), id:z.string(), memberId:z.string().optional() }),
   z.strictObject({ action: z.literal("queue.expire") }),
-  z.strictObject({ action: z.literal("waiting.configure"), policy:waitPolicySchema, joinEnabled:z.boolean() }),
+  z.strictObject({ action: z.literal("waiting.configure"), enabled:z.boolean().optional(), policy:waitPolicySchema, joinEnabled:z.boolean() }),
   z.strictObject({ action: z.literal("join.rotate") }),
   z.strictObject({ action: z.literal("loyalty.configure"), program:programSchema }),
   z.strictObject({ action: z.literal("member.renew"), id:z.string() }),
@@ -62,7 +63,7 @@ export function seed(now = Date.now(), customerId?:string): Workspace {
       { id: "guest-14", number: 14, name: "Kareem", size: 3, status: "waiting", createdAt: now - 4 * 60000 },
     ],
     members: [{ id: "member-1", name: "Salma", stamps: 6, redeemed: 0 }, { id: "member-2", name: "Omar", stamps: 8, redeemed: 1 }, { id: "member-3", name: "Nour", stamps: 3, redeemed: 0 }],
-    activities: [{ id: "seed-ready", text: "A-102 is ready for pickup", textAr: "الطلب A-102 جاهز للاستلام", time: now - 2 * 60000 }, { id: "seed-new", text: "A-104 joined the queue", textAr: "تمت إضافة الطلب A-104", time: now - 3 * 60000 }, { id: "seed-collected", text: "A-101 was collected", textAr: "تم استلام الطلب A-101", time: now - 16 * 60000 }],
+    activities: [{ id: "seed-ready", text: "A-102 is ready for pickup", textAr: "الطلب A-102 جاهز للاستلام", time: now - 2 * 60000 }, { id: "seed-new", text: "A-104 joined the queue", textAr: "اتضاف الطلب A-104", time: now - 3 * 60000 }, { id: "seed-collected", text: "A-101 was collected", textAr: "اتسلّم الطلب A-101", time: now - 16 * 60000 }],
   };
 }
 
@@ -71,7 +72,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
   if (input.requests.includes(requestId)) return input;
   let s = structuredClone(input);
   const record = (text: string, textAr: string) => { s.activities.unshift({ id: crypto.randomUUID(), text, textAr, time: now }); s.activities = s.activities.slice(0, 30); };
-  for (const g of s.guests) if (g.status === "called" && g.skipMode === "auto" && g.deadlineAt !== undefined && g.deadlineAt <= now) { g.status = "no_show"; record(`${waitCode(g.number)} skipped after arrival deadline`, `تم تخطي ${waitCode(g.number)} بعد انتهاء المهلة`); }
+  for (const g of s.guests) if (g.status === "called" && g.skipMode === "auto" && g.deadlineAt !== undefined && g.deadlineAt <= now) { g.status = "no_show"; record(`${waitCode(g.number)} skipped after arrival deadline`, `اتخطى ${waitCode(g.number)} بعد انتهاء المهلة`); }
   if (cmd.action === "alert.acknowledge") {
     const entry = cmd.kind === "ticket" ? s.tickets.find(t => t.id === cmd.id) : s.guests.find(g => g.id === cmd.id);
     const readyAt = cmd.kind === "ticket" ? (entry as Ticket | undefined)?.readyAt : (entry as Guest | undefined)?.status === "ready" ? (entry as Guest).readyAt : (entry as Guest | undefined)?.calledAt;
@@ -90,7 +91,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if(ticket.memberId){const card=s.members.find(m=>m.id===ticket.memberId);if(card?.phone && card.phone!==details.phone)ticket.memberId=undefined;}
     ticket.guestName=details.name;ticket.phone=details.phone;ticket.carModel=details.carModel;ticket.plate=details.plate;
     const registered=s.business.loyalty&&customerId&&s.members.find(m=>m.customerId===customerId&&m.phone===details.phone);if(registered)ticket.memberId=registered.id;
-    record(`${code(ticket.number)}: vehicle details received`,`${code(ticket.number)}: تم استلام بيانات العربية`);
+    record(`${code(ticket.number)}: vehicle details received`,`${code(ticket.number)}: اتسلّم بيانات العربية`);
   }
   if (cmd.action === "ticket.create") {
     if (s.tickets.filter(t => t.status === "preparing" || t.status === "ready").length >= 100) throw new Error("Finish some active tickets first. The active ticket limit is 100.");
@@ -101,7 +102,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if (cmd.phone && (s.guests.some(g=>g.phone===cmd.phone && activeGuest(g.status)) || s.tickets.some(t=>t.phone===cmd.phone && ["preparing","ready"].includes(t.status)))) throw new Error("An active visit already uses this phone. Open it instead.");
     const ticket: Ticket = { id: crypto.randomUUID(), number: s.nextTicket++, reference: cmd.reference, name: cmd.name, note: cmd.note, status: "preparing", createdAt: now, memberId: cmd.memberId, phone:cmd.phone, carModel:cmd.carModel, plate:cmd.plate };
     s.tickets.push(ticket);
-    record(`${code(ticket.number)} joined the queue`, `تمت إضافة الطلب ${code(ticket.number)}`);
+    record(`${code(ticket.number)} joined the queue`, `اتضاف الطلب ${code(ticket.number)}`);
   }
   if (cmd.action === "ticket.status") {
     const ticket = s.tickets.find(t => t.id === cmd.id);
@@ -122,12 +123,12 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
           if (!member.program) { member.program = structuredClone(p); member.cycleStartedAt = now; member.expiresAt = p.validityDays ? now + p.validityDays * 86400000 : undefined; }
           member.stamps += 1;
           ticket.loyaltyAward = {memberId:member.id,programVersion:p.version,visit:member.stamps,note:p.milestones.find(n=>n.visit===member.stamps)?.note ?? "",at:now};
-        } else record("Service completed; loyalty card expired or program closed", "تمت الخدمة؛ كارت الولاء منتهي أو البرنامج مغلق");
+        } else record("Service completed; loyalty card expired or program closed", "الخدمة خلصت؛ كارت الولاء منتهي أو البرنامج مغلق");
       }
     }
     const guest = s.guests.find(g => g.id === ticket.guestId);
     if (guest) { guest.employeeId = ticket.employeeId; guest.status = cmd.status === "collected" ? "completed" : cmd.status === "preparing" ? "in_service" : cmd.status; guest.readyAt = ticket.readyAt; guest.acknowledgedAt = undefined; if(cmd.status === "collected") guest.completedAt = now; }
-    const labels = { preparing: ["returned to preparing", "رجع للتحضير"], ready: ["is ready for pickup", "جاهز للاستلام"], collected: ["was collected", "تم استلامه"], cancelled: ["was cancelled", "تم إلغاؤه"] };
+    const labels = { preparing: ["returned to preparing", "رجع للتحضير"], ready: ["is ready for pickup", "جاهز للاستلام"], collected: ["was collected", "اتسلّمه"], cancelled: ["was cancelled", "تم إلغاؤه"] };
     record(`${code(ticket.number)} ${labels[cmd.status][0]}`, `${code(ticket.number)} ${labels[cmd.status][1]}`);
   }
   if (cmd.action === "guest.create" || cmd.action === "guest.join") {
@@ -151,12 +152,12 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     guest.status = cmd.status;
     if (cmd.status === "called") { guest.calledAt = now; guest.acknowledgedAt = undefined; guest.deadlineAt = isVehicleBusiness(s) ? now + (s.business.waitPolicy?.graceMinutes ?? 5) * 60000 : undefined; guest.skipMode = isVehicleBusiness(s) ? s.business.waitPolicy?.mode ?? "manual" : undefined; }
     if (cmd.status === "waiting") { guest.calledAt = undefined; guest.acknowledgedAt = undefined; guest.deadlineAt = undefined; guest.employeeId = undefined; guest.queueOrder = Math.max(0,...s.guests.map(guestPosition)) + 1; }
-    record(`${guest.name}: ${cmd.status.replaceAll("_", " ")}`, `${guest.name}: ${{ waiting: "في الانتظار", called: "الدور جاهز", seated: "تم الدخول", no_show: "لم يحضر", cancelled: "تم الإلغاء" }[cmd.status]}`);
+    record(`${guest.name}: ${cmd.status.replaceAll("_", " ")}`, `${guest.name}: ${{ waiting: "مستني دوره", called: "الدور جاهز", seated: "تم الدخول", no_show: "مجاش", cancelled: "تم الإلغاء" }[cmd.status]}`);
   }
-  if(cmd.action==="operations.configure"){s.business.operations=cmd.policy;record("Operational timing updated","تم تحديث مدد الخدمة والتنبيه");}
+  if(cmd.action==="operations.configure"){s.business.operations=cmd.policy;record("Operational timing updated","اتحدّث مدد الخدمة والتنبيه");}
   if(cmd.action==="member.link"){
     const member=s.members.find(m=>m.id===cmd.id);
-    if(!s.business.loyalty||!cmd.phone||!member||member.phone!==cmd.phone||member.customerId&&member.customerId!==cmd.customerId||s.members.some(m=>m.id!==member.id&&m.customerId===cmd.customerId))throw new Error("تعذّر ربط الكارت. راجع ملكية الحساب والرقم.");
+    if(!s.business.loyalty||!cmd.phone||!member||member.phone!==cmd.phone||member.customerId&&member.customerId!==cmd.customerId||s.members.some(m=>m.id!==member.id&&m.customerId===cmd.customerId))throw new Error("فيه مشكلة في ربط الكارت. راجع ملكية الحساب والرقم.");
     member.customerId=cmd.customerId;member.linkRequestId=cmd.linkRequestId;member.consentAt=now;
     const entry=cmd.kind==="ticket"?s.tickets.find(t=>t.id===cmd.entryId):s.guests.find(g=>g.id===cmd.entryId);
     if(entry?.phone===cmd.phone){entry.memberId=member.id;const linked=cmd.kind==="guest"?s.tickets.find(t=>t.guestId===entry.id):s.guests.find(g=>g.ticketId===entry.id);if(linked)linked.memberId=member.id;}
@@ -181,7 +182,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if (isVehicleBusiness(s) && !cmd.phone) throw new Error("Enter the customer's phone number.");
     if (cmd.phone && s.members.some(m => m.phone === cmd.phone)) throw new Error("A card already exists for this phone number.");
     s.members.push({ id: crypto.randomUUID(), name: cmd.name, phone:cmd.phone, stamps: 0, redeemed: 0 });
-    record(`A loyalty card was created for ${cmd.name}`, `تم إنشاء كارت ولاء لـ ${cmd.name}`);
+    record(`A loyalty card was created for ${cmd.name}`, `اتعمل كارت ولاء لـ ${cmd.name}`);
   }
   if (cmd.action === "member.redeem") {
     if (!s.business.loyalty) throw new Error("Enable loyalty first.");
@@ -192,19 +193,22 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if (m.stamps === 0) { m.program = undefined; m.cycleStartedAt = undefined; m.expiresAt = undefined; }
     record(`${m.name} redeemed a reward`, `استبدل ${m.name} المكافأة`);
   }
+  if(cmd.action==="business.details") {
+    const {action,...details}=cmd;s.business={...s.business,...details,type:details.type??s.business.type??"generic",configured:true};record("Business details saved","بيانات النشاط اتحفظت");
+  }
   if (cmd.action === "business.update") {
     const { action, ...business } = cmd;
     if (business.target !== s.business.target && !s.business.program) for(const m of s.members) if(m.stamps>0 && !m.program) m.program=structuredClone(currentProgram(s));
     s.business = { ...s.business, ...business, target: s.business.program?.target ?? business.target, type: business.type ?? s.business.type ?? "generic", configured: true };
-    record("Business settings updated", "تم تحديث إعدادات النشاط");
+    record("Business settings updated", "اتحدّث إعدادات النشاط");
   }
-  if (cmd.action === "waiting.configure") { s.business.waitPolicy = cmd.policy; s.business.joinEnabled = cmd.joinEnabled; record("Waiting policy updated", "تم تحديث قواعد الانتظار"); }
+  if (cmd.action === "waiting.configure") { if(cmd.enabled!==undefined)s.business.waitlist=cmd.enabled; s.business.waitPolicy = cmd.policy; s.business.joinEnabled = cmd.joinEnabled; record("Waiting policy updated", "اتحدّث قواعد الانتظار"); }
   if (cmd.action === "join.rotate") s.business.joinVersion = (s.business.joinVersion ?? 0) + 1;
   if (cmd.action === "loyalty.configure") {
     // Freeze legacy earned balances before changing the current program.
     for (const m of s.members) if (m.stamps > 0 && !m.program) m.program = structuredClone(currentProgram(s));
     s.business.program = {...cmd.program,version:(s.business.program?.version ?? 0)+1}; s.business.target = cmd.program.target;
-    record("Loyalty program updated; existing cycles retain their rules", "تم تحديث برنامج الولاء مع الاحتفاظ بقواعد الكروت الحالية");
+    record("Loyalty program updated; existing cycles retain their rules", "اتحدّث برنامج الولاء مع الاحتفاظ بقواعد الكروت الحالية");
   }
   if (cmd.action === "member.renew") {
     const m = s.members.find(m => m.id === cmd.id);
@@ -212,9 +216,9 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if ((m.history?.length ?? 0) >= 50) throw new Error("Card history is full. Contact the owner before starting another cycle.");
     m.history = [...(m.history ?? []), {stamps:m.stamps,program:m.program ?? currentProgram(s),endedAt:now,reason:"expired"}];
     m.stamps = 0; m.program = undefined; m.expiresAt = undefined; m.cycleStartedAt = undefined;
-    record("Expired loyalty cycle archived and renewed", "تم حفظ دورة الولاء المنتهية وبدء دورة جديدة");
+    record("Expired loyalty cycle archived and renewed", "اتحفظ دورة الولاء المنتهية وبدء دورة جديدة");
   }
-  if (cmd.action === "promotion.configure") { s.business.promotion = cmd.promotion; record("Customer offer updated", "تم تحديث عرض العملاء"); }
+  if (cmd.action === "promotion.configure") { s.business.promotion = cmd.promotion; record("Customer offer updated", "اتحدّث عرض العملاء"); }
   if (cmd.action === "guest.member") {
     const g = s.guests.find(g => g.id === cmd.id);
     if (!g || !["waiting","called"].includes(g.status)) throw new Error("Link a card before service starts.");
@@ -239,14 +243,14 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if (cmd.shiftIds.some(id=>!s.shifts?.some(shift=>shift.id===id))) throw new Error("Shift not found.");
     s.employees ??= []; if (s.employees.length >= 50) throw new Error("Employee limit is 50.");
     s.employees.push({id:crypto.randomUUID(),name:cmd.name,availability:"available",shiftIds:cmd.shiftIds,order:Math.max(0,...s.employees.map(e => e.order))+1});
-    record(`Employee added: ${cmd.name}`, `تمت إضافة الموظف ${cmd.name}`);
+    record(`Employee added: ${cmd.name}`, `اتضاف الموظف ${cmd.name}`);
   }
   if (cmd.action === "employee.update") {
     const employee = s.employees?.find(e => e.id === cmd.id); if(!employee) throw new Error("Employee not found.");
     if(cmd.shiftIds?.some(id=>!s.shifts?.some(shift=>shift.id===id))) throw new Error("Shift not found.");
     employee.name = cmd.name; employee.availability = cmd.availability;
     if(cmd.shiftIds) employee.shiftIds=cmd.shiftIds;
-    record(`Employee availability updated: ${cmd.name}`, `تم تحديث إتاحة الموظف ${cmd.name}`);
+    record(`Employee availability updated: ${cmd.name}`, `اتحدّث إتاحة الموظف ${cmd.name}`);
   }
   if (cmd.action === "employee.assign") {
     const employee = s.employees?.find(e => e.id === cmd.employeeId);
@@ -259,18 +263,18 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     entry.employeeId = employee.id; entry.assignments = [...(entry.assignments ?? []),{employeeId:employee.id,at:now,reason:cmd.reason}];
     if (cmd.kind === "ticket") { const g = s.guests.find(g => g.ticketId === entry.id); if(g) {g.employeeId = employee.id;g.assignments = entry.assignments;} }
     if(s.business.rotation?.mode!=="manual") employee.order = Math.max(0,...(s.employees ?? []).map(e => e.order)) + 1;
-    record(`${employee.name} assigned to ${cmd.kind === "ticket" ? code(entry.number) : waitCode(entry.number)}${cmd.reason ? ": " + cmd.reason : ""}`, `تم تعيين ${employee.name} إلى ${cmd.kind === "ticket" ? code(entry.number) : waitCode(entry.number)}${cmd.reason ? ": " + cmd.reason : ""}`);
+    record(`${employee.name} assigned to ${cmd.kind === "ticket" ? code(entry.number) : waitCode(entry.number)}${cmd.reason ? ": " + cmd.reason : ""}`, `اتعيّن ${employee.name} إلى ${cmd.kind === "ticket" ? code(entry.number) : waitCode(entry.number)}${cmd.reason ? ": " + cmd.reason : ""}`);
   }
   if(cmd.action==="shift.create" || cmd.action==="shift.update") {
     s.shifts??=[];
     if(cmd.start===cmd.end)throw new Error("Shift start and end must differ.");
     if(cmd.action==="shift.create") {if(s.shifts.length>=20)throw new Error("Shift limit is 20.");s.shifts.push({id:crypto.randomUUID(),name:cmd.name,start:cmd.start,end:cmd.end});}
     else {const shift=s.shifts.find(x=>x.id===cmd.id);if(!shift)throw new Error("Shift not found.");Object.assign(shift,{name:cmd.name,start:cmd.start,end:cmd.end});}
-    record("Shift roster updated", "تم تحديث الوردية");
+    record("Shift roster updated", "اتحدّث الوردية");
   }
   if(cmd.action==="rotation.configure") {
     if(cmd.shiftId && !s.shifts?.some(x=>x.id===cmd.shiftId))throw new Error("Shift not found.");
-    s.business.rotation={mode:cmd.mode,shiftId:cmd.shiftId};record("Active shift and rotation updated", "تم تحديث الوردية النشطة ونظام الدور");
+    s.business.rotation={mode:cmd.mode,shiftId:cmd.shiftId};record("Active shift and rotation updated", "اتحدّث الوردية النشطة ونظام الدور");
   }
   if (cmd.action === "module.toggle") s.business[cmd.module] = cmd.enabled;
   if (cmd.action === "demo.reset") s = seed(now);

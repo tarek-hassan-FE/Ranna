@@ -11,7 +11,7 @@ export async function POST(request:Request) {
     const input=z.strictObject({action:z.enum(["signin","signup","signout","recover","password"]),email:z.string().email().max(254).optional(),password:z.string().min(12).max(128).optional(),businessType:ownerBusinessTypeSchema.optional(),plan:z.enum(["starter","growth","business"]).optional(),billingCycle:z.enum(["monthly","annual"]).optional()}).parse(await body(request));
     await authRateLimit(request,input.action,input.email);
     const auth=await authClient();
-    if(input.action==="signout"){const {error}=await auth.auth.signOut();if(error)throw new HttpError(503,"Could not sign out. Please retry. تعذّر تسجيل الخروج؛ حاول تاني.");await clearRecovery();return json({ok:true});}
+    if(input.action==="signout"){const {error}=await auth.auth.signOut();if(error)throw new HttpError(503,"Could not sign out. Please retry. فيه مشكلة في تسجيل الخروج؛ حاول تاني.");await clearRecovery();return json({ok:true});}
     if(input.action==="password"){
       if(!input.password)throw new HttpError(400,"Enter a password with at least 12 characters.");
       await requireRecovery(auth);
@@ -38,7 +38,7 @@ export async function POST(request:Request) {
       return json({message:"Check your email to confirm your account. أكّد الحساب من بريدك الإلكتروني."});
     }
     const {error}=await auth.auth.signInWithPassword({email,password:input.password});
-    if(error)throw new HttpError(401,"Check your email, password, and email confirmation. راجع البريد وكلمة المرور وتأكيد الحساب.");
+    if(error)throw new HttpError(401,"Check your email, password, and email confirmation. راجع البريد وكلمة السر وتأكيد الحساب.");
     return json({ok:true});
   }catch(e){if(e instanceof HttpError&&e.status===401)securityEvent("auth_failed","/api/auth",401);return failure(e,{route:"/api/auth"});}
 }

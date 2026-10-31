@@ -31,7 +31,7 @@ export async function mutate(wid: string, command: Command, requestId: string, a
     if (saveError) {
       if(saveError.message.includes("Monthly ticket limit"))throw new HttpError(403,"Monthly ticket limit reached. Upgrade your package to accept new visits. وصلت لحد التذاكر الشهري. رقّي الباقة لاستقبال زيارات جديدة.");
       if(saveError.message.includes("Plan feature unavailable"))throw new HttpError(403,"Upgrade to Growth to use this feature. رقّي لباقة النمو لاستخدام الميزة.");
-      if(saveError.message.includes("Business trial expired"))throw new HttpError(403,"Your 7-day trial has ended. New check-ins are paused; existing tickets can still be completed. انتهت تجربة الـ٧ أيام. التسجيلات الجديدة متوقفة؛ تقدر تكمّل التذاكر الحالية.");
+      if(saveError.message.includes("Business trial expired"))throw new HttpError(403,"Your 7-day trial has ended. New check-ins are paused; existing tickets can still be completed. انتهت تجربة الـ7 أيام. التسجيلات الجديدة واقفة؛ تقدر تكمّل التذاكر الحالية.");
       if(saveError.message.includes("Link request"))throw new HttpError(409,"طلب الربط اتغيّر. حدّث الصفحة وراجع حالة الكارت.");
       if (saveError.message.includes("Check-in rate limit")) throw new HttpError(429,"Check-in is busy. Please wait a minute or ask reception. التسجيل مشغول؛ استنى دقيقة أو اسأل الاستقبال.");
       if (saveError.message.includes("Online check-in unavailable")) throw new HttpError(404,"This entrance QR is no longer available. Please ask reception.");
