@@ -7,9 +7,13 @@ export type Ticket = { guestName?:string; detailsConfirmedAt?:number; intakePend
 export type Guest = { id: string; number: number; name: string; size: number; status: "waiting" | "called" | "seated" | "no_show" | "cancelled" | "in_service" | "ready" | "completed"; createdAt: number; calledAt?: number; acknowledgedAt?: number; phone?:string; carModel?:string; plate?:string; queueOrder?:number; deadlineAt?:number; skipMode?:"manual"|"auto"; readyAt?:number; completedAt?:number; ticketId?:string; memberId?:string; employeeId?:string; assignments?:{employeeId:string;at:number;reason:string}[] };
 export type Member = { customerId?:string;linkRequestId?:string;consentAt?:number; id: string; name: string; stamps: number; redeemed: number; phone?:string; program?:Program; cycleStartedAt?:number; expiresAt?:number; history?:{stamps:number;program:Program;endedAt:number;reason:string}[] };
 export type Activity = { id: string; text: string; textAr: string; time: number };
-const onboardingSchema = z.strictObject({step:z.number().int().min(0).max(3),waitlist:z.boolean(),completed:z.boolean()});
+const onboardingSchema = z.strictObject({
+  step:z.number().int().min(0).max(6),waitlist:z.boolean(),completed:z.boolean(),
+  joinEnabled:z.boolean().optional(),waitPolicy:waitPolicySchema.optional(),
+  operations:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)}).optional(),
+});
 
-export type Workspace = { business: { onboarding?:{step:number;waitlist:boolean;completed:boolean}; rotation?:{mode:"round_robin"|"manual";shiftId:string|null}; operations?:{serviceMinutes:number;stalledMinutes:number;pickupMinutes:number}; type?: BusinessType; waitPolicy?:WaitPolicy; program?:Program; promotion?:Promotion; loyaltyEnrollmentEnabled?:boolean; joinEnabled?:boolean; joinVersion?:number; name: string; nameAr: string; branch: string; pickup: string; waitlist: boolean; loyalty: boolean; target: number; configured: boolean }; shifts?:Shift[]; employees?:Employee[]; tickets: Ticket[]; guests: Guest[]; members: Member[]; activities: Activity[]; nextTicket: number; nextGuest: number; requests: string[] };
+export type Workspace = { business: { onboarding?:z.infer<typeof onboardingSchema>; rotation?:{mode:"round_robin"|"manual";shiftId:string|null}; operations?:{serviceMinutes:number;stalledMinutes:number;pickupMinutes:number}; type?: BusinessType; waitPolicy?:WaitPolicy; program?:Program; promotion?:Promotion; loyaltyEnrollmentEnabled?:boolean; joinEnabled?:boolean; joinVersion?:number; name: string; nameAr: string; branch: string; pickup: string; waitlist: boolean; loyalty: boolean; target: number; configured: boolean }; shifts?:Shift[]; employees?:Employee[]; tickets: Ticket[]; guests: Guest[]; members: Member[]; activities: Activity[]; nextTicket: number; nextGuest: number; requests: string[] };
 
 export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({action:z.literal("operations.configure"),policy:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)})}),
@@ -201,7 +205,12 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     s.business={
       ...s.business,...details,
       ...(onboarding?{onboarding}:{}),
-      ...(onboarding?.completed?{waitlist:onboarding.waitlist}:{}),
+      ...(onboarding?.completed?{
+        waitlist:onboarding.waitlist,
+        ...(onboarding.joinEnabled!==undefined?{joinEnabled:onboarding.waitlist&&onboarding.joinEnabled}:{}),
+        ...(onboarding.waitPolicy?{waitPolicy:onboarding.waitPolicy}:{}),
+        ...(onboarding.operations?{operations:onboarding.operations}:{}),
+      }:{}),
       type:details.type??s.business.type??"generic",
       configured:s.business.configured || !onboarding || onboarding.completed,
     };

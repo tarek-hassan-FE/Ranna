@@ -31,3 +31,22 @@ test("setup checkpoints are owner only and reject invalid steps; existing busine
   assert.equal(commandSchema.safeParse({...command,onboarding:{step:9,waitlist:true,completed:false}}).success,false);
   assert.equal(run(initial,details).business.configured,true);
 });
+test("expanded setup saves draft QR, arrival and timing preferences, then applies them together on completion",()=>{
+ const preferences={step:5,waitlist:true,completed:false,joinEnabled:true,waitPolicy:{mode:"auto" as const,graceMinutes:8},operations:{serviceMinutes:30,stalledMinutes:60,pickupMinutes:20}};
+ const checkpoint=run(initial,{...details,onboarding:preferences});
+ assert.equal(checkpoint.business.joinEnabled,undefined);assert.equal(checkpoint.business.operations,undefined);assert.equal(checkpoint.business.waitPolicy,undefined);
+ const resumed=JSON.parse(JSON.stringify(checkpoint));
+ assert.deepEqual(resumed.business.onboarding.operations,preferences.operations);
+ const done=run(resumed,{...details,onboarding:{...preferences,step:6,completed:true}});
+ assert.equal(done.business.configured,true);assert.equal(done.business.joinEnabled,true);
+ assert.deepEqual(done.business.operations,preferences.operations);assert.deepEqual(done.business.waitPolicy,preferences.waitPolicy);
+ assert.equal(done.business.loyalty,initial.business.loyalty);assert.equal(done.business.target,initial.business.target);
+});
+test("waiting list can be off without removing check-in and entrance intake is safely disabled",()=>{
+ const done=run(initial,{...details,onboarding:{step:6,waitlist:false,joinEnabled:true,completed:true}});
+ assert.equal(done.business.waitlist,false);assert.equal(done.business.joinEnabled,false);
+ assert.equal(run(done,{action:"ticket.create"}).tickets.length,1);
+ for(const fields of [{waitPolicy:{mode:"auto",graceMinutes:0}},{operations:{serviceMinutes:20,stalledMinutes:1,pickupMinutes:15}}]){
+  assert.equal(commandSchema.safeParse({...details,onboarding:{step:6,waitlist:true,completed:true,...fields}}).success,false);
+ }
+});
