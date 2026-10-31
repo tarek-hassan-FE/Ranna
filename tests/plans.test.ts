@@ -23,12 +23,12 @@ test("database trials preserve existing pilots, reject expired intake atomically
   try {
     await db.exec("create schema auth;create table auth.users(id uuid primary key);create role anon;create role authenticated;create role service_role bypassrls;grant usage on schema public to anon,authenticated,service_role;");
     const files = readdirSync("supabase/migrations").filter(file => file.endsWith(".sql")).sort();
-    for (const file of files.slice(0, -1)) await db.exec(readFileSync("supabase/migrations/" + file, "utf8"));
+    for (const file of files.filter(file => file < "20261030154738_pricing_trials.sql")) await db.exec(readFileSync("supabase/migrations/" + file, "utf8"));
     const legacy = crypto.randomUUID(), owner = crypto.randomUUID();
     await db.query("insert into auth.users values ($1),($2)", [legacy, owner]);
     const state = emptyWorkspace();
     await db.query("select public.ranna_provision_owner($1,'old@example.test',$2)", [legacy, JSON.stringify(state)]);
-    await db.exec(readFileSync("supabase/migrations/" + files.at(-1), "utf8"));
+    await db.exec(readFileSync("supabase/migrations/" + "20261030154738_pricing_trials.sql", "utf8"));
     const provision = (plan = "business") => db.query("select public.ranna_provision_owner($1,'new@example.test',$2)", [owner, JSON.stringify({ ...state, registrationPlan: plan, registrationCycle: "annual" })]);
     await provision();
     const getPlan = async (id = owner) => (await db.query<BusinessPlan>("select * from public.ranna_business_plans where workspace_id=$1", [id])).rows[0];

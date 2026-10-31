@@ -12,7 +12,7 @@ export async function GET(request:Request){let monitoringWorkspace:string|undefi
 export async function POST(request:Request){let monitoringWorkspace:string|undefined;
   try{
     const input=z.discriminatedUnion("action",[
-      z.strictObject({action:z.literal("add"),email:z.string().email().max(254),role:z.enum(["cashier","counter","operator","display"])}),
+      z.strictObject({action:z.literal("add"),email:z.string().email().max(254),roles:z.array(z.enum(["cashier","counter","admin"])).min(1).max(3)}),
       z.strictObject({action:z.literal("revoke"),id:z.string().uuid()})
     ]).parse(await body(request));
     const ctx=await context();monitoringWorkspace=ctx.workspaceId;await rateLimit(request,"staff-write",ctx.user.id,120);if(ctx.role!=="owner")throw new HttpError(403,"Owner access required.");
@@ -20,12 +20,15 @@ export async function POST(request:Request){let monitoringWorkspace:string|undef
       const {error}=await ctx.db.from("ranna_members").update({revoked_at:new Date().toISOString()}).eq("workspace_id",ctx.workspaceId).eq("id",input.id).neq("role","owner");
       if(error)throw error;
     }else{
+      const roles=[...new Set(input.roles)];
+      const role=roles.includes("admin")?"admin":roles.includes("cashier")&&roles.includes("counter")?"operator":roles[0];
       const email=input.email.toLowerCase();
-      const {data:existing}=await ctx.db.from("ranna_members").select("id,workspace_id,role").eq("email",email).maybeSingle();
+      const {data:existing,error:lookupError}=await ctx.db.from("ranna_members").select("id,workspace_id,role").eq("email",email).maybeSingle();
+      if(lookupError)throw lookupError;
       if(existing&&(existing.workspace_id!==ctx.workspaceId||existing.role==="owner"))throw new HttpError(409,"This email cannot be assigned here.");
-      const {error}=existing?await ctx.db.from("ranna_members").update({role:input.role,revoked_at:null}).eq("id",existing.id):
-        await ctx.db.from("ranna_members").insert({workspace_id:ctx.workspaceId,email,role:input.role});
-      if(error)throw error;
+      const {error}=existing?await ctx.db.from("ranna_members").update({role,revoked_at:null}).eq("id",existing.id):
+        await ctx.db.from("ranna_members").insert({workspace_id:ctx.workspaceId,email,role});
+      if(error){if(error.message.includes("Plan staff limit"))throw new HttpError(403,"Team limit reached. Upgrade your package. وصلت لحد حسابات الفريق، رقّي الباقة.");throw error;}
     }return json({ok:true});
   }catch(e){return failure(e,{workspaceId:monitoringWorkspace,route:"/api/staff"});}
 }

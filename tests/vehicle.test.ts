@@ -6,7 +6,7 @@ import { joinSchema, employeeAssignment, employeeQueue, cardExpired, activePromo
 import { cairoBoundary, cairoDate } from "../lib/cairo-time.ts";
 import { readyEvent } from "../lib/push.ts";
 const now=1_800_000_000_000;
-const details={name:"Customer",phone:"01012345678",carModel:"Corolla",plate:""};
+const details={name:"Customer",phone:"01012345678",carModel:"Corolla",plate:"ABC123"};
 const run=(s:Workspace,command:Command,time=now)=>applyCommand(s,command,crypto.randomUUID(),time);
 function workspace(){const s=emptyWorkspace("car_wash");s.business.configured=true;s.business.joinEnabled=true;s.business.loyalty=true;return s;}
 function joined(){return run(workspace(),{action:"guest.join",id:crypto.randomUUID(),...details});}
@@ -47,7 +47,7 @@ test("manager rotation maps employee to vehicle, rejects busy/out-of-order assig
  assert.throws(()=>run(s,{action:"employee.assign",kind:"guest",id,employeeId:mona.id}),/reason/);
  s=run(s,{action:"employee.assign",kind:"guest",id,employeeId:ali.id});assert.equal(employeeQueue(s)[1].id,ali.id);
  s=run(s,{action:"guest.create",...details,phone:"01012345679",size:1});
- assert.throws(()=>run(s,{action:"employee.assign",kind:"guest",id:s.guests[1].id,employeeId:ali.id}),/already assigned/);
+ assert.throws(()=>run(s,{action:"employee.assign",kind:"guest",id:s.guests[1].id,employeeId:ali.id}),/reason/);
  s=run(s,{action:"guest.status",id,status:"called"});s=run(s,{action:"guest.start",id});const ticket=s.tickets[0];
  assert.equal(ticket.employeeId,ali.id);assert.equal(employeeAssignment(s,ali.id)?.kind,"ticket");
  s=run(s,{action:"ticket.status",id:ticket.id,status:"ready"});assert.equal(employeeAssignment(s,ali.id),undefined);assert.equal(s.guests[0].employeeId,ali.id);

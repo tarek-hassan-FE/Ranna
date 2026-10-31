@@ -1,3 +1,4 @@
+import {readPlanAccess} from "../../../lib/business-plan";
 import {query,emptyQuery} from "../../../lib/http-security";
 import {rateLimit} from "../../../lib/rate-limit";
 import { z } from "../../../lib/validation.ts";
@@ -14,7 +15,7 @@ export const maxDuration=60;
 export async function GET(request:Request) {let monitoringWorkspace:string|undefined;
   try {query(request,emptyQuery);
     const ctx=await context();monitoringWorkspace=ctx.workspaceId; const result=await settleQueue(ctx.workspaceId);
-    return json({...result,workspace:staffWorkspace(result.workspace,ctx.role),role:ctx.role,joinAccess:["owner","cashier","operator"].includes(ctx.role) ? signJoin(ctx.workspaceId,result.workspace.business.joinVersion ?? 0,ticketSecret()) : undefined,tokens:ctx.role==="display"?{}:ticketLinks(ctx.workspaceId,result.workspace)});
+    return json({...result,workspace:staffWorkspace(result.workspace,ctx.role),role:ctx.role,planAccess:await readPlanAccess(ctx.workspaceId),joinAccess:["owner","admin","cashier","operator"].includes(ctx.role) ? signJoin(ctx.workspaceId,result.workspace.business.joinVersion ?? 0,ticketSecret()) : undefined,tokens:ctx.role==="display"?{}:ticketLinks(ctx.workspaceId,result.workspace)});
   } catch(e) { return failure(e,{workspaceId:monitoringWorkspace,route:"/api/workspace"}); }
 }
 export async function POST(request:Request) {let monitoringWorkspace:string|undefined;
@@ -26,6 +27,6 @@ export async function POST(request:Request) {let monitoringWorkspace:string|unde
     const result=await mutate(ctx.workspaceId,input.command,input.requestId,ctx.user.id);
     let alertWarning=false;
     try { alertWarning=(await drainJobs(ctx.workspaceId))>0; } catch { alertWarning=true; }
-    return json({...result,workspace:staffWorkspace(result.workspace,ctx.role),role:ctx.role,joinAccess:["owner","cashier","operator"].includes(ctx.role) ? signJoin(ctx.workspaceId,result.workspace.business.joinVersion ?? 0,ticketSecret()) : undefined,tokens:ticketLinks(ctx.workspaceId,result.workspace),alertWarning});
+    return json({...result,workspace:staffWorkspace(result.workspace,ctx.role),role:ctx.role,planAccess:await readPlanAccess(ctx.workspaceId),joinAccess:["owner","admin","cashier","operator"].includes(ctx.role) ? signJoin(ctx.workspaceId,result.workspace.business.joinVersion ?? 0,ticketSecret()) : undefined,tokens:ticketLinks(ctx.workspaceId,result.workspace),alertWarning});
   } catch(e) {return failure(e,{workspaceId:monitoringWorkspace,route:"/api/workspace"});}
 }
