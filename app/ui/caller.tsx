@@ -18,6 +18,7 @@ import Pagination,{usePage} from "./pagination";
 import {rememberGuest} from "../../lib/guest-memory";
 import TicketSummary from "./ticket-summary";
 import GuestDirectory from "./guest-directory";
+import MonthlyReports from "./monthly-reports";
 import OwnerDashboard from "./owner-dashboard";
 import Brand from "./ranna-brand";
 import LegalLinks from "./legal-links";
@@ -28,11 +29,11 @@ import { joinSchema, isVehicleBusiness } from "../../lib/vehicle";
 import { businessTypeSchema, ownerBusinessTypes } from "../../lib/business";
 import { code, waitCode, type Command, type Guest, type Ticket, type Workspace } from "../../lib/model";
 
-type View = SettingsView | "home" | "overview" | "cashier" | "counter" | "waitlist" | "loyalty" | "settings" | "setup" | "ticket" | "guests" | "guest";
+type View = SettingsView | "home" | "overview" | "cashier" | "counter" | "waitlist" | "loyalty" | "settings" | "setup" | "ticket" | "guests" | "reports" | "guest";
 type T = (en: string, ar: string) => string;
 type ApiData = { workspace: Workspace; version: number; error?: string; alertWarning?: boolean; role?: "owner" | "cashier" | "counter" | "operator" | "admin" | "display"; tokens?: Record<string,string>; joinAccess?:string; planAccess?:PlanAccess };
 type Run = (cmd: Command, success?: string) => Promise<Workspace | null>;
-const views: View[] = ["home", "overview", "cashier", "counter", "waitlist", "loyalty", "settings", "setup", "ticket", "guests", "guest",...settingsPages.map(p=>p.view)];
+const views: View[] = ["home", "overview", "cashier", "counter", "waitlist", "loyalty", "settings", "setup", "ticket", "guests", "reports", "guest",...settingsPages.map(p=>p.view)];
 const age = (time: number) => Math.max(0, Math.floor((Date.now() - time) / 60000));
 const field = (e: FormEvent<HTMLFormElement>, name: string) => String(new FormData(e.currentTarget).get(name) || "");
 let ticketTokens: Record<string,string> = {};
@@ -53,7 +54,7 @@ export default function Ranna() {
   const [planAccess,setPlanAccess]=useState<PlanAccess>();
   const manager=role==="owner"||role==="admin";
   const settingViews=permittedSettings(role).map(p=>p.view);
-  const allowedViews = role === "cashier" ? ["cashier","waitlist"] : role === "counter" ? ["counter","waitlist"] : role === "operator" ? ["cashier","counter","waitlist"] : role === "admin" ? ["overview","cashier","counter","waitlist","loyalty","setup",...settingViews] : ["overview","cashier","counter","waitlist","loyalty","setup","guests",...settingViews];
+  const allowedViews = role === "cashier" ? ["cashier","waitlist"] : role === "counter" ? ["counter","waitlist"] : role === "operator" ? ["cashier","counter","waitlist"] : role === "admin" ? ["overview","cashier","counter","waitlist","loyalty","setup",...settingViews] : ["overview","cashier","counter","waitlist","loyalty","setup","guests","reports",...settingViews];
   const [view, setView] = useState<View>("home"); const [selected, setSelected] = useState("");
   const settingPage=settingsPages.find(p=>p.view===view);
   const [language, setLanguage] = useState("ar"); const [workspace, setWorkspace] = useState<Workspace | null>(null);
@@ -111,7 +112,7 @@ export default function Ranna() {
   if (role && !["ticket","guest"].includes(view) && !allowedViews.includes(view)) return <div className="loading-screen"><Brand/><h1>{t("Your work screen","شاشة عملك")}</h1><p>{t("Your role does not include this screen.","دورك لا يشمل الشاشة دي.")}</p><Button onClick={()=>go(allowedViews[0] as View)}>{t("Open my screen","افتح شاشتي")}</Button><button onClick={signOut}>{t("Sign out","تسجيل الخروج")}</button></div>;
 
 
-  const nav = [{ view: "overview" as View, en: "Overview", ar: "نظرة عامة", Icon: LayoutDashboard }, { view: "cashier" as View, en: "Check-in", ar: "الاستقبال", Icon: ReceiptText }, { view: "counter" as View, en: "Service team", ar: "فريق الخدمة", Icon: Bell }, { view: "waitlist" as View, en: "Waiting list", ar: "قائمة الانتظار", Icon: Users }, {view:"guests" as View,en:"Guest directory",ar:"سجل العملاء",Icon:Users}];
+  const nav = [{ view: "overview" as View, en: "Overview", ar: "نظرة عامة", Icon: LayoutDashboard }, { view: "cashier" as View, en: "Check-in", ar: "الاستقبال", Icon: ReceiptText }, { view: "counter" as View, en: "Service team", ar: "فريق الخدمة", Icon: Bell }, { view: "waitlist" as View, en: "Waiting list", ar: "قائمة الانتظار", Icon: Users }, {view:"guests" as View,en:"Guest directory",ar:"سجل العملاء",Icon:Users}, {view:"reports" as View,en:"Monthly reports",ar:"التقارير الشهرية",Icon:LayoutDashboard}];
   const name = language === "ar" && workspace.business.nameAr ? workspace.business.nameAr : workspace.business.name;
   return <PlanContext value={planAccess}><PlanOwnerContext value={role==="owner"}><div className="app-shell"><aside id="workspace-navigation" aria-label={t("Workspace navigation", "التنقل في مساحة العمل")} className={`sidebar ${menu ? "mobile-open" : ""}`}><div className="sidebar-logo"><Brand onClick={() => go("home")}/><button className="icon-button mobile-only" onClick={() => setMenu(false)} aria-label={t("Close menu","اقفل القائمة")}><X/></button></div><button className="business-switch" onClick={() => go(manager ? "settings" : allowedViews[0] as View)}><span className="business-icon"><ReceiptText size={21}/></span><span><b>{name}</b><small>{workspace.business.branch}</small></span><ChevronRight size={15}/></button><span className="nav-label">{t("WORKSPACE", "مساحة العمل")}</span><nav className="sidebar-nav">{nav.filter(n=>allowedViews.includes(n.view)).map(n => <button key={n.view} className={view === n.view ? "active" : ""} title={n.view==="loyalty"&&!planAccess?.premium?t("Upgrade to get this feature","رقّي الباقة لاستخدام الميزة"):undefined} onClick={() => go(n.view)}><n.Icon size={19}/><span>{t(n.en, n.ar)}</span>{n.view === "counter" && <span className="nav-count">{workspace.tickets.filter(x => x.status === "preparing").length}</span>}{(n.view === "waitlist" && !workspace.business.waitlist || n.view === "loyalty" && (!workspace.business.loyalty || !planAccess?.premium)) && <span className="off-label">{t("Off", "مغلق")}</span>}</button>)}</nav><span className="nav-label">{t("YOUR BUSINESS", "نشاطك")}</span><SettingsNavigation role={role} view={view} go={go} t={t}/><div className="sidebar-bottom"><div className="demo-callout"><Sparkles size={18}/><h4>{t("Meet your new flow", "جرّب نظام يومك الجديد")}</h4><p>{t("Create a ticket, then open the counter to make it ready.", "اعمل تذكرة وبعدين افتح التجهيز وعلّمها جاهزة.")}</p><button onClick={() => setInfo(true)}>{t("About Ranna", "عن رنّة")}<ArrowUpRight size={14}/></button></div><div className="owner"><span className="avatar">{name.charAt(0)}</span><div><b>{t(role === "owner" ? "Business owner" : "Team member", role === "owner" ? "صاحب النشاط" : "عضو الفريق")}</b><small>{t("Business workspace", "مساحة النشاط")}</small></div><ShieldCheck size={17}/></div></div></aside>
     {menu && <div className="sidebar-scrim" onClick={() => setMenu(false)}/>}
@@ -119,10 +120,10 @@ export default function Ranna() {
     {!online && <div className="offline-banner" role="alert">{t("Connection interrupted. Updates may be delayed. Please wait for confirmation before repeating an action.", "الاتصال متوقف. التحديثات ممكن تتأخر. استنى التأكيد قبل تكرار أي إجراء.")}<button onClick={load}>{t("Retry", "حاول تاني")}</button></div>}
     <main className="workspace-content">
       <PlanUsage t={t} owner={role==="owner"}/>
-      {view==="guests"&&role==="owner"&&<GuestDirectory t={t}/>}
+      {view==="guests"&&role==="owner"&&<GuestDirectory t={t}/>}{view==="reports"&&role==="owner"&&<MonthlyReports t={t}/>}
       {["cashier","counter"].includes(view) && allowedViews.includes("cashier") && allowedViews.includes("counter") && <nav className="work-tabs" aria-label={t("Work screens","شاشات العمل")}><button aria-current={view==="cashier"?"page":undefined} onClick={()=>go("cashier")}>{t("Pickup / check-in","الاستقبال والاستلام")}</button><button aria-current={view==="counter"?"page":undefined} onClick={()=>go("counter")}>{t("Service team","فريق الخدمة")} <span>{workspace.tickets.filter(o=>o.status==="preparing" && o.phone).length}</span></button></nav>}
       {role === "owner" && view==="overview" && <BusinessPlan t={t} compact/>}
-      {view === "overview" && <OwnerDashboard state={workspace} t={t} go={go}/>}
+      {view === "overview" && <OwnerDashboard state={workspace} t={t} go={go} owner={role==="owner"}/>}
       {view === "cashier" && <Cashier state={workspace} t={t} run={run} busy={busy} copy={copy}/>}
       {view === "counter" && <Counter role={role} state={workspace} t={t} run={run} busy={busy}/>}
       {view === "waitlist" && isVehicleBusiness(workspace) && <VehicleQueue state={workspace} t={t} run={run} busy={busy} role={role} link={ticketUrl} joinAccess={joinAccess}/>}
@@ -232,6 +233,6 @@ function CustomerCard({state,t}:{state:Workspace;t:T}) {
 }
 function PickupIntake({t,id,run,busy}:{t:T;id:string;run:Run;busy:boolean}) {
   const [error,setError]=useState("");
-  async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget));const parsed=joinSchema.safeParse(data);if(!parsed.success){setError(t("Enter your name, valid phone, car model and plate.","اكتب اسمك ورقم موبايل صحيح وموديل العربية ورقم اللوحة."));return;}setError("");if(await run({action:"ticket.details",id,details:parsed.data}))rememberGuest(parsed.data);}
-  return <section className="customer-ticket pickup-intake"><h1>{t("Register your vehicle","سجّل بيانات عربيتك")}</h1><p>{t("Your ticket is reserved. Add your phone and vehicle to start service.","تذكرتك محجوزة. سجّل موبايلك وبيانات العربية علشان نبدأ الخدمة.")}</p><form onSubmit={submit}><VehicleFields t={t} includeName/><p>{t("These details are shared only with the authorized service team for your visit.","البيانات متاحة لفريق المركز المصرح له لتنظيم زيارتك.")}</p><LegalLinks t={t}/>{error&&<p role="alert">{error}</p>}<Button className="primary full" disabled={busy}>{t("Save and follow my vehicle","احفظ وتابع عربيتك")}</Button></form></section>;
+  async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget));const parsed=joinSchema.safeParse(data);if(!parsed.success){setError(t("Enter your name, valid phone, car model and plate.","اكتب اسمك ورقم موبايل صحيح وموديل العربية ورقم اللوحة."));return;}setError("");if(await run({action:"ticket.details",id,details:parsed.data})){rememberGuest(parsed.data);window.scrollTo({top:0,behavior:"instant"});}}
+  return <section className="customer-ticket pickup-intake"><h1>{t("Register your vehicle","سجّل بيانات عربيتك")}</h1><p>{t("Your ticket is reserved. Add your phone and vehicle to start service.","تذكرتك محجوزة. سجّل موبايلك وبيانات العربية علشان نبدأ الخدمة.")}</p><form onSubmit={submit}><VehicleFields t={t} includeName/><p>{t("These details are shared only with the authorized service team for your visit.","البيانات متاحة لفريق المركز المصرح له لتنظيم زيارتك.")}</p>{error&&<p role="alert">{error}</p>}<Button className="primary full" disabled={busy}>{t("Save and follow my vehicle","احفظ وتابع عربيتك")}</Button></form></section>;
 }

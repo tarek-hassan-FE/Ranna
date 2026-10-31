@@ -247,3 +247,31 @@
   .app-shell .issued-ticket-scan .ranna-qr-card figcaption>span { font-size: 9px; }
   .app-shell .issued-ticket-scan .ranna-qr-card figcaption strong { font-size: 12px; }
 }
+
+/* Monthly reporting uses the shared operational spacing and controls. */
+.app-shell .monthly-reports { display: grid; gap: var(--rn-space-4); min-width: 0; }
+.app-shell .monthly-reports .page-heading { margin-bottom: 0; }
+.app-shell .report-section { padding: var(--rn-card-padding); display: grid; gap: var(--rn-space-3); min-width: 0; }
+.app-shell .report-section h2 { display: flex; align-items: center; gap: var(--rn-space-2); }
+.app-shell .report-toolbar { display: flex; flex-wrap: wrap; align-items: end; }
+.app-shell .report-toolbar label { display: grid; gap: var(--rn-space-2); flex: 1; }
+.app-shell .report-toolbar input { width: 100%; min-height: 48px; }
+.app-shell .report-downloads { display: flex; flex-wrap: wrap; gap: var(--rn-space-2); }
+.app-shell .report-email-heading { display: flex; align-items: start; justify-content: space-between; gap: var(--rn-space-4); }
+.app-shell .report-email-heading>div { display: grid; gap: var(--rn-space-2); }
+.app-shell .report-email-heading .toggle { flex-shrink: 0; }
+.app-shell .report-notice { display: grid; gap: var(--rn-space-2); color: var(--rn-secondary); line-height: 1.8; }
+.app-shell .report-table { overflow-x: auto; max-width: 100%; }
+.app-shell .report-table table { min-width: 620px; width: 100%; }
+.app-shell .report-table th,.app-shell .report-table td { text-align: start; padding: var(--rn-space-3); }
+.app-shell .report-bars { height: 180px; display: flex; align-items: end; gap: 3px; padding-bottom: 24px; }
+.app-shell .report-bars>div { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: end; position: relative; }
+.app-shell .report-bars i { display: block; background: var(--rn-ink); border-radius: 3px 3px 0 0; }
+.app-shell .report-bars small { position: absolute; top: 100%; font-size: 9px; width: 100%; text-align: center; }
+@media(max-width:767px) { .app-shell .report-downloads { display: grid; } .app-shell .report-email-heading h2 { font-size: 16px; } }
+.auth-page .auth-preferences { border: 1px solid var(--rn-line); border-radius: var(--rn-radius-control); padding: var(--rn-space-3); }
+.auth-page .auth-preferences summary { cursor: pointer; min-height: 24px; }
+.auth-page .auth-preferences>div { display: grid; gap: var(--rn-space-4); margin-top: var(--rn-space-4); }
+.auth-page .auth-pilot-note { padding: var(--rn-space-3); border-radius: var(--rn-radius-control); background: var(--rn-status-ready-bg); line-height: 1.7; margin-block: var(--rn-space-4); font-size: var(--rn-type-small); }
+.auth-page .auth-pilot-note a { text-decoration: underline; }
+.auth-page .auth-password-toggle { display: block; padding-block: var(--rn-space-3); min-height: 44px; font-size: var(--rn-type-small); text-decoration: underline; }
