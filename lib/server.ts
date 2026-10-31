@@ -46,7 +46,18 @@ export async function context() {
     const { error } = await db.rpc("ranna_provision_owner", { actor: user.id, actor_email: email, initial_data: { ...emptyWorkspace(user.user_metadata?.business_type), registrationPlan: validPlan(user.user_metadata?.plan), registrationCycle: user.user_metadata?.billing_cycle === "annual" ? "annual" : "monthly" } });
     if (error) throw error;
   }
-  const { data: membership, error: membershipError } = await db.from("ranna_members").select("*").eq("email", email).is("revoked_at", null).single();
+  let { data: membership, error: membershipError } = await db.from("ranna_members").select("*").eq("email", email).is("revoked_at", null).maybeSingle();
+  if (!membership && !membershipError && !ownerAllowed(email)) {
+    const { requestTrial } = await import("./trial-requests");
+    await requestTrial(user);
+    const { data: trial, error: trialError } = await db.from("ranna_trial_requests").select("business_type,status").eq("user_id",user.id).eq("email",email).maybeSingle();
+    if (trialError) throw trialError;
+    if (trial?.status === "approved") {
+      const {error: provisionError}=await db.rpc("ranna_provision_trial_owner",{actor:user.id,actor_email:email,initial_data:emptyWorkspace(trial.business_type)});
+      if(provisionError)throw provisionError;
+      ({data:membership,error:membershipError}=await db.from("ranna_members").select("*").eq("email",email).is("revoked_at",null).maybeSingle());
+    } else if (trial) throw new HttpError(403,"راجع حالة طلب التجربة من صفحة /access. Your trial request is awaiting review or was declined.");
+  }
   if (membershipError || !membership || membership.role === "display" || (membership.user_id && membership.user_id !== user.id)) throw new HttpError(403, "Ask the business owner for access. اطلب صلاحية من صاحب النشاط.");
   if (!membership.user_id) {
     const { error } = await db.from("ranna_members").update({ user_id: user.id }).eq("id", membership.id).is("user_id", null);

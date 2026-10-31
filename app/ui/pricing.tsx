@@ -21,7 +21,7 @@ export default function Pricing({ t, selected, cycle: initialCycle = "monthly", 
         t("QR check-in, queue & pickup", "تسجيل بالكود، انتظار واستلام"),
         t("Browser notifications & dashboard", "تنبيهات المتصفح ولوحة المتابعة"),
         ...(plan.id !== "starter" ? [t("Loyalty, employee rotation & banners", "الولاء، دور الموظفين والبنرات")] : []),
-        ...(plan.id === "business" ? [t("Assisted onboarding & priority support", "مساعدة في الإعداد وأولوية الدعم")] : []),
+        ...(plan.id === "business" ? [t("Monthly records, CSV exports & optional email reports", "سجلات شهرية، ملفات CSV وإيميل تقارير اختياري"),t("Assisted onboarding & priority support", "مساعدة في الإعداد وأولوية الدعم")] : []),
       ];
       const label = onSelect ? t("Select package", "اختار الباقة") : t("Try free for 7 days", "جرّب مجانًا 7 أيام");
       return <article className={`pricing-card ${plan.id === "growth" ? "featured" : ""}`} key={plan.id}>

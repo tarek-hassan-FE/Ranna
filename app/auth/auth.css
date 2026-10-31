@@ -1,1 +1,46 @@
 .auth-page{max-width:1000px;margin:auto;padding:24px;min-height:100svh}.auth-page header{display:flex;align-items:center;justify-content:space-between;gap:16px}.auth-card{max-width:480px;margin:64px auto;background:white;border:1px solid #e5e7eb;border-radius:24px;padding:32px}.auth-card h1{font-size:clamp(28px,6vw,40px);line-height:1.3;margin:16px 0}.auth-card p{line-height:1.8;color:#4b5563}.auth-card form{display:grid;gap:20px;margin:28px 0}.auth-card label{display:grid;gap:8px;font-size:14px}.auth-card input,.auth-card select{width:100%;min-height:48px;font-size:16px;border:1px solid #9ca3af;border-radius:12px;padding:12px}.auth-links{display:flex;flex-direction:column;gap:12px;margin:24px 0}.auth-links button{min-height:44px;text-decoration:underline;text-underline-offset:4px}.auth-card .auth-error{color:#b91c1c}.auth-card small{display:block;color:#4b5563;line-height:1.8}@media(max-width:480px){.auth-page{padding:16px}.auth-card{padding:24px;margin:32px auto}}
+
+/* Registration composition; shared controls and spacing remain in system.css. */
+.auth-registration{max-width:560px}
+.auth-page .registration-progress{display:flex;list-style:none;padding:0;margin:24px 0;gap:8px}
+.registration-progress li{flex:1;display:grid;justify-items:center;align-content:start;gap:8px;text-align:center;font-size:12px;color:var(--rn-secondary)}
+.registration-progress li>span{display:grid;place-items:center;width:32px;height:32px;border:1px solid var(--rn-line-strong);border-radius:50%;background:white;color:var(--rn-ink)}
+.registration-progress li[aria-current]>span{background:#ffed4a;border-color:var(--rn-ink);box-shadow:0 0 0 4px #fff9d0}
+.registration-progress li[data-complete=true]>span{background:var(--rn-ink);border-color:var(--rn-ink);color:white}
+.registration-progress li[aria-current]{color:var(--rn-ink)}
+.auth-page .registration-stage{display:grid;gap:16px;animation:registration-enter 240ms ease-out both}
+.registration-stage.registration-back{animation-name:registration-return}
+.registration-illustration{display:flex;align-items:center;justify-content:center;gap:16px;min-height:88px;border-radius:16px;background:#fff9d0;color:#161616}
+.registration-illustration>span{display:flex;align-items:center;gap:12px;padding:12px;background:white;border:1px solid #e8dea1;border-radius:12px}
+.registration-illustration b{display:grid;place-items:center;background:#ffed4a;border-radius:50%;width:24px;height:24px}
+.auth-page .registration-step-intro h2{font-size:20px;line-height:1.5;margin:4px 0;scroll-margin-top:24px}
+.registration-step-intro h2:focus{outline:none}
+.auth-page .registration-step-intro p{margin:0;font-size:14px}
+.auth-page .registration-roles{border:0;margin:0;padding:0;display:grid;gap:12px;min-width:0}
+.auth-page label.registration-role{display:flex;align-items:center;gap:12px;border:1px solid var(--rn-line-strong);border-radius:12px;padding:16px;cursor:pointer;color:var(--rn-ink)}
+.auth-page label.registration-role[data-selected=true]{background:#fffceb;border-color:var(--rn-ink)}
+.auth-page .registration-role input{width:20px;min-height:20px;height:20px;margin:0;flex:0 0 20px;accent-color:#161616}
+.registration-role>span{flex:1;min-width:0}
+.registration-role>svg{flex-shrink:0}
+.registration-role:focus-within{outline:2px solid var(--rn-ink);outline-offset:3px}
+.auth-page .registration-role small{margin-top:4px;font-size:12px}
+.auth-page .registration-fields{display:grid;gap:16px;min-width:0}
+.auth-page .registration-fields[hidden]{display:none}
+.auth-page .registration-fields label{gap:0}
+.auth-page .registration-hint,.auth-page .registration-plan-summary{padding:12px;border:1px solid var(--rn-line);border-radius:12px;background:#f8f9fa;line-height:1.7;font-size:14px}
+.registration-plan-summary{display:flex;align-items:center;gap:8px}
+.registration-plan-summary svg{flex-shrink:0}
+.auth-page .registration-actions{display:flex;gap:12px}
+.registration-actions .btn{display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.registration-actions .primary{flex:1;min-width:0}
+.auth-page .registration-stage .auth-pilot-note{margin:0}
+.auth-page .auth-pilot-note p{margin:4px 0}
+.registration-success{display:grid;justify-items:start;gap:16px;margin-block:24px}
+.registration-success h2,.auth-page .registration-success p{margin:0}
+.registration-success a{text-decoration:underline;min-height:44px;display:inline-flex;align-items:center}
+@keyframes registration-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes registration-return{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.auth-page .registration-stage{animation:none}}
+@media(max-width:480px){.auth-page .auth-registration{margin-block:24px}.registration-progress li{font-size:11px}.auth-page label.registration-role{padding:12px}.registration-illustration{min-height:72px}}
+.auth-page .auth-registration .registration-fields:not([hidden]){animation:registration-enter 240ms ease-out both}
+@media(prefers-reduced-motion:reduce){.auth-page .auth-registration .registration-fields:not([hidden]){animation:none}}
