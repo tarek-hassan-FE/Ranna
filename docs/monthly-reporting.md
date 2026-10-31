@@ -35,6 +35,6 @@ The delivery ledger has a two-minute lease, a stable per-workspace/month idempot
 
 ## Rollout and verification
 
-Apply migrations in order: `monthly_reporting`, then `reporting_accuracy`, before releasing reporting code. Do not reapply migration SQL that already appears in hosted history. Reporting uses private RLS tables and server-only function grants; no browser table policies or broad grants are needed. No new paid services were provisioned.
+Both migrations are applied to the existing hosted Supabase project after separate explicit approvals: `20261031131135_monthly_reporting`, then `20261031134247_reporting_accuracy`. On new environments, apply both in that order before releasing reporting code. Do not reapply migration SQL that already appears in hosted history. Reporting uses private RLS tables and server-only function grants; no browser table policies or broad grants are needed. No new paid services were provisioned.
 
 Automated verification covers metrics/sample counts, Cairo month rollover, CSV escaping, package/role entitlement logic, ledger retention, linked visits, tenant isolation, denied browser access, unique monthly snapshots, exclusive mail leases and the retry cutoff. The full 81-test suite and production build passed. Local API checks cover three CSV attachment responses and anonymous 401. Regular Chrome mobile review uses isolated fixture data, not a new live owner signup. Inbox delivery, physical-phone camera scan and background push require separate acceptance testing.
