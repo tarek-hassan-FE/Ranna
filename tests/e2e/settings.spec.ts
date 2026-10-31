@@ -1,6 +1,7 @@
 import {test,expect,noOverflow} from './fixtures';
 import {settingsPages} from '../../lib/settings-pages';
-for(const setting of settingsPages)test(`settings help: ${setting.view} opens, traps focus and restores it`,async({page})=>{
+// The roles editor explains permissions inline; the other settings expose help dialogs.
+for(const setting of settingsPages.filter(setting=>setting.view!=='settings-roles'))test(`settings help: ${setting.view} opens, traps focus and restores it`,async({page})=>{
  await page.goto('/?view='+setting.view);const trigger=page.locator('.main-content .settings-info').first();
  // Some layouts use main instead of the historical main-content wrapper.
  const help=await trigger.count()?trigger:page.locator('.settings-info').first();

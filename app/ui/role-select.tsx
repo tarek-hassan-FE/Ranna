@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useId,useRef} from "react";
 import {ChevronDown} from "lucide-react";
-export default function RoleSelect({value,onChange,t,label}:{value:string[];onChange:(v:string[])=>void;t:(en:string,ar:string)=>string;label:(r:string)=>string}){
+export default function RoleSelect({value,onChange,t,label,options}:{options:string[];value:string[];onChange:(v:string[])=>void;t:(en:string,ar:string)=>string;label:(r:string)=>string}){
  const ref=useRef<HTMLDetailsElement>(null),id=useId();
  useEffect(()=>{
   const details=ref.current;if(!details)return;
@@ -30,5 +30,5 @@ export default function RoleSelect({value,onChange,t,label}:{value:string[];onCh
  const controls=Array.from(document.querySelectorAll<HTMLElement>('button,input,select,textarea,a[href],summary,[tabindex]')).filter(el=>el.tabIndex>=0&&el.getClientRects().length>0&&!el.matches(":disabled"));
  const next=controls.slice(controls.indexOf(e.target as HTMLElement)+1).find(el=>!ref.current?.contains(el));
  if(next){e.preventDefault();ref.current.open=false;next.focus();}
- }if(e.key==="Escape"){e.preventDefault();if(ref.current){ref.current.open=false;ref.current.querySelector('summary')?.focus();}}}}><summary aria-labelledby={id}><span>{value.length?value.map(label).join(t(", ","، ")):t("Choose roles","اختار الصلاحيات")}</span><ChevronDown size={18} aria-hidden="true"/></summary><div className="role-select-menu"><fieldset><legend className="sr-only">{t("Team permissions","صلاحيات الفريق")}</legend>{["cashier","counter","admin"].map(role=><label key={role}><input type="checkbox" name="roles" value={role} checked={value.includes(role)} onChange={e=>onChange(e.target.checked?[...value,role]:value.filter(v=>v!==role))}/>{label(role)}</label>)}</fieldset></div></details></div>;
+ }if(e.key==="Escape"){e.preventDefault();if(ref.current){ref.current.open=false;ref.current.querySelector('summary')?.focus();}}}}><summary aria-labelledby={id}><span>{value.length?value.map(label).join(t(", ","، ")):t("Choose roles","اختار الصلاحيات")}</span><ChevronDown size={18} aria-hidden="true"/></summary><div className="role-select-menu"><fieldset><legend className="sr-only">{t("Team permissions","صلاحيات الفريق")}</legend>{options.map(role=><label key={role}><input type="checkbox" name="roles" value={role} checked={value.includes(role)} onChange={e=>onChange(e.target.checked?[...value,role]:value.filter(v=>v!==role))}/>{label(role)}</label>)}</fieldset></div></details></div>;
 }

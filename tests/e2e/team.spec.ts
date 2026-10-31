@@ -1,16 +1,18 @@
 import {test,expect,noOverflow} from './fixtures';
 test('role text labels toggle every permission without closing or crashing',async({page,t,state})=>{
+ state.roles[0].name=t('Custom front desk','دور استقبال مخصص');
  await page.goto('/?view=settings-team');
  const picker=page.locator('.role-select'),summary=picker.locator('summary');await summary.click();
- for(const role of ['cashier','counter','admin']){
+ for(const role of state.roles.map(r=>r.id)){
   const input=picker.locator(`input[value="${role}"]`),label=picker.locator('label').filter({has:page.locator(`input[value="${role}"]`)});
   await label.click({position:{x:Math.max(45,(await label.boundingBox())!.width/2),y:22}});
   await expect(input).toBeChecked();await expect(picker).toHaveAttribute('open','');
  }
+ await expect(summary).toContainText(state.roles[0].name);
  await page.getByLabel(t('Team email','إيميل الموظف'),{exact:true}).fill('staff@example.test');
  await page.getByRole('button',{name:t('Save access','احفظ الصلاحية'),exact:true}).click();
  await expect.poll(()=>state.posts.filter(p=>p.path==='/api/staff').length).toBe(1);
- expect(state.posts.find(p=>p.path==='/api/staff')!.body.roles).toEqual(['cashier','counter','admin']);
+ expect(state.posts.find(p=>p.path==='/api/staff')!.body.roles).toEqual(state.roles.map(r=>r.id));
  await expect(page.getByText('staff@example.test',{exact:true})).toBeVisible();await summary.click();
  await expect(picker.locator('input:checked')).toHaveCount(0);await noOverflow(page);
 });
