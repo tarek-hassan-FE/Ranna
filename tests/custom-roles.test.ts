@@ -39,6 +39,6 @@ test("migration backfills existing staff without changing their effective access
  await db.exec(readFileSync('supabase/migrations/20261031210000_custom_team_roles.sql','utf8'));
  const members=(await db.query<{role:string;role_ids:string[]}>('select role,role_ids from public.ranna_members where workspace_id=$1',[owner])).rows;
  for(const m of members)assert.equal(m.role_ids.length,m.role==='owner'?0:m.role==='operator'?2:1);
- await db.query('update public.ranna_members set role_ids=role_ids where workspace_id=$1',[owner]);assert.deepEqual((await db.query('select role from public.ranna_members where workspace_id=$1 order by role',[owner])).rows.map(r=>r.role),['admin','cashier','counter','operator','owner']);
+ await db.query('update public.ranna_members set role_ids=role_ids where workspace_id=$1',[owner]);assert.deepEqual((await db.query<{role:string}>('select role from public.ranna_members where workspace_id=$1 order by role',[owner])).rows.map(r=>r.role),['admin','cashier','counter','operator','owner']);
  }finally{await db.close();}
 });
