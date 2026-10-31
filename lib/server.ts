@@ -17,8 +17,8 @@ export async function failure(error: unknown, monitoring?:{workspaceId?:string;r
     if(error.retryAfter)response.headers.set("Retry-After",String(error.retryAfter));
     return response;
   }
-  if (error instanceof z.ZodError || error instanceof SyntaxError) return json({ error: "Please check your input. راجع البيانات." }, 400);
-  return json({ error: "Service unavailable. Please retry. الخدمة غير متاحة مؤقتًا." }, 503);
+  if (error instanceof z.ZodError || error instanceof SyntaxError) return json({ error: "Please check your input. راجع البيانات اللي كتبتها." }, 400);
+  return json({ error: "Service unavailable. Please retry. الخدمة مش متاحة مؤقتًا." }, 503);
 }
 export async function body(request: Request, maxBytes = 8192) {
   validateMutationHeaders(request);
@@ -74,7 +74,7 @@ export async function readCustomerSnapshot(claims: {workspace:string;kind:"ticke
   if(!list.some(item=>item.id===claims.id)){
     const {data,error}=await admin().from("ranna_ticket_archive").select("data").eq("workspace_id",claims.workspace).eq("kind",claims.kind).eq("id",claims.id).maybeSingle();
     if(error)throw error;
-    if(!data)throw new HttpError(404,"This ticket is unavailable. التذكرة غير متاحة.");
+    if(!data)throw new HttpError(404,"This ticket is unavailable. التذكرة مش متاحة.");
     list.push(data.data);
   }
   return snapshot;

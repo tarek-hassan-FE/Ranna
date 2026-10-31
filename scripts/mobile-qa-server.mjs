@@ -19,7 +19,7 @@ const server=http.createServer(async(req,res)=>{try{
  const input=body?JSON.parse(body):{};
  if(url.pathname==='/api/workspace'){
   if(req.method==='POST'){state=applyCommand(state,input.command,input.requestId);version++;}
-  return json({workspace:staffWorkspace(state,role),version,role,tokens:Object.fromEntries(state.tickets.map(t=>[t.id,'fixture'])),joinAccess:'fixture',planAccess:{selected_plan:planId,used:mode==='limit'?750:mode==='starter'?600:2150,limit:plan.tickets,staffLimit:plan.staff,premium:planId!=='starter',period:'2026-10',resetsAt:'2026-11-01T00:00:00+02:00'}});
+  return json({workspace:staffWorkspace(state,role),version,role,tokens:Object.fromEntries(state.tickets.map(t=>[t.id,'fixture'])),joinAccess:'fixture',planAccess:{selected_plan:planId,used:mode==='quiet'?100:mode==='limit'?750:mode==='starter'?600:2150,limit:plan.tickets,staffLimit:plan.staff,premium:planId!=='starter',period:'2026-10',resetsAt:'2026-11-01T00:00:00+02:00'}});
  }
  if(url.pathname==='/api/plan'){if(req.method==='POST')selected=input.selected_plan;return json({plan:{selected_plan:selected,billing_cycle:'monthly',access_mode:'pilot',trial_started_at:null,trial_ends_at:null}});}
  if(url.pathname==='/api/staff'){if(req.method==='POST'){fixtureMembers.push({id:crypto.randomUUID(),email:input.email,role:input.roles.includes('admin')?'admin':input.roles.length===2?'operator':input.roles[0],revoked_at:null});}return json({members:fixtureMembers});}

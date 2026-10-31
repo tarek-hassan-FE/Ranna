@@ -13,9 +13,9 @@ export async function POST(request:Request){let monitoringWorkspace:string|undef
  const input=z.strictObject({action:z.enum(["signup","signin","signout","recover","password","enroll"]),name:z.string().trim().min(1).max(50).optional(),email:z.string().email().max(254).optional(),password:z.string().min(12).max(128).optional(),consent:z.literal(true).optional(),requestId:z.string().uuid().optional()}).parse(await body(request));
  await authRateLimit(request,input.action,input.email);
  const {claims,snapshot,entry}=await customerVisit(request);monitoringWorkspace=claims.workspace;const auth=await authClient();
- if(input.action==="signout"){const {error}=await auth.auth.signOut();if(error)throw new HttpError(503,"Could not sign out. Please retry. تعذّر تسجيل الخروج؛ حاول تاني.");await clearRecovery();return json({ok:true});}
- if(input.action==="password"){if(!input.password)throw new HttpError(400,"اكتب كلمة مرور ١٢ حرف على الأقل.");await requireRecovery(auth);const {error}=await auth.auth.updateUser({password:input.password});if(error)throw error;await clearRecovery();return json({ok:true});}
- if(!snapshot.workspace.business.loyalty)throw new HttpError(403,"برنامج الولاء غير متاح في المركز ده.");
+ if(input.action==="signout"){const {error}=await auth.auth.signOut();if(error)throw new HttpError(503,"Could not sign out. Please retry. فيه مشكلة في تسجيل الخروج؛ حاول تاني.");await clearRecovery();return json({ok:true});}
+ if(input.action==="password"){if(!input.password)throw new HttpError(400,"اكتب كلمة مرور 12 حرف على الأقل.");await requireRecovery(auth);const {error}=await auth.auth.updateUser({password:input.password});if(error)throw error;await clearRecovery();return json({ok:true});}
+ if(!snapshot.workspace.business.loyalty)throw new HttpError(403,"برنامج الولاء مش متاح في المركز ده.");
  if(!entry.phone)throw new HttpError(409,"سجّل بيانات عربيتك من التذكرة الأول.");
  const site=process.env.NEXT_PUBLIC_SITE_URL;if(!site)throw new Error("CONFIGURATION");
  if(["signup","recover"].includes(input.action)){
@@ -23,14 +23,14 @@ export async function POST(request:Request){let monitoringWorkspace:string|undef
  }
  if(input.action==="recover"){if(!input.email)throw new HttpError(400,"اكتب بريدك الإلكتروني.");await auth.auth.resetPasswordForEmail(input.email,{redirectTo:site+"/auth/callback"});return json({message:"لو الحساب موجود هيوصلك رابط الاسترجاع. ارجع للرابط ده بعد تأكيد البريد."});}
  if(input.action==="signup"||input.action==="signin"){
-  if(!input.email||!input.password)throw new HttpError(400,"اكتب البريد وكلمة المرور.");
+  if(!input.email||!input.password)throw new HttpError(400,"اكتب البريد وكلمة السر.");
   if(input.action==="signup"){
    if(!input.name||!input.consent)throw new HttpError(400,"اكتب اسمك ووافق على شروط الاشتراك.");
    const {error}=await auth.auth.signUp({email:input.email.toLowerCase(),password:input.password,options:{emailRedirectTo:site+"/auth/callback",data:{full_name:input.name,phone:entry.phone}}});
-   if(error)throw new HttpError(400,"تعذّر إرسال تأكيد الحساب. جرّب تاني أو تواصل مع المركز لتجهيز خدمة البريد.");
+   if(error)throw new HttpError(400,"مقدرناش نبعت تأكيد الحساب. جرّب تاني أو كلم المركز لتجهيز خدمة البريد.");
    return json({message:"أكّد بريدك من الرسالة، وبعدها ارجع للرابط ده وسجّل دخولك لتأكيد الاشتراك."});
   }
-  const {error}=await auth.auth.signInWithPassword({email:input.email,password:input.password});if(error)throw new HttpError(401,"راجع البريد وكلمة المرور وتأكيد الحساب.");return json({ok:true});
+  const {error}=await auth.auth.signInWithPassword({email:input.email,password:input.password});if(error)throw new HttpError(401,"راجع البريد وكلمة السر وتأكيد الحساب.");return json({ok:true});
  }
  if(!input.consent||!input.requestId)throw new HttpError(400,"أكّد موافقتك على الاشتراك.");
  const account=await customerAccount();if(!account)throw new HttpError(401,"اعمل حساب وأكّد بريدك الأول.");
