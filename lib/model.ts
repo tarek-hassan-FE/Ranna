@@ -8,7 +8,8 @@ export type Guest = { id: string; number: number; name: string; size: number; st
 export type Member = { customerId?:string;linkRequestId?:string;consentAt?:number; id: string; name: string; stamps: number; redeemed: number; phone?:string; program?:Program; cycleStartedAt?:number; expiresAt?:number; history?:{stamps:number;program:Program;endedAt:number;reason:string}[] };
 export type Activity = { id: string; text: string; textAr: string; time: number };
 const onboardingSchema = z.strictObject({
-  step:z.number().int().min(0).max(6),waitlist:z.boolean(),completed:z.boolean(),
+  step:z.number().int().min(0).max(7),waitlist:z.boolean(),completed:z.boolean(),
+  rolePresets:z.array(z.enum(["reception","service","operator","manager"])).max(4).optional(),
   joinEnabled:z.boolean().optional(),waitPolicy:waitPolicySchema.optional(),
   operations:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)}).optional(),
 });
