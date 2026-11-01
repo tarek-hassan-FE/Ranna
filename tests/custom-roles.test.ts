@@ -41,10 +41,10 @@ test("migration backfills existing staff without changing their effective access
  const db=new PGlite();try{
  await db.exec("create schema auth;create table auth.users(id uuid primary key);create role anon;create role authenticated;create role service_role bypassrls;grant usage on schema public to anon,authenticated,service_role;");
  const files=readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql')).sort();
- for(const f of files.filter(f=>f<'20261031210000'))await db.exec(readFileSync('supabase/migrations/'+f,'utf8'));
+ for(const f of files.filter(f=>f!=='20261101005143_custom_team_roles.sql'))await db.exec(readFileSync('supabase/migrations/'+f,'utf8'));
  const owner=crypto.randomUUID();await db.query('insert into auth.users values($1)',[owner]);await db.query("select public.ranna_provision_owner($1,'legacy@example.test',$2)",[owner,JSON.stringify({...emptyWorkspace(),registrationPlan:'growth'})]);
  for(const role of ['cashier','counter','operator','admin'])await db.query('insert into public.ranna_members(workspace_id,email,role) values($1,$2,$3)',[owner,role+'@example.test',role]);
- await db.exec(readFileSync('supabase/migrations/20261031210000_custom_team_roles.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20261101005143_custom_team_roles.sql','utf8'));
  const members=(await db.query<{role:string;role_ids:string[]}>('select role,role_ids from public.ranna_members where workspace_id=$1',[owner])).rows;
  for(const m of members)assert.equal(m.role_ids.length,m.role==='owner'?0:m.role==='operator'?2:1);
  await db.query('update public.ranna_members set role_ids=role_ids where workspace_id=$1',[owner]);assert.deepEqual((await db.query<{role:string}>('select role from public.ranna_members where workspace_id=$1 order by role',[owner])).rows.map(r=>r.role),['admin','cashier','counter','operator','owner']);
