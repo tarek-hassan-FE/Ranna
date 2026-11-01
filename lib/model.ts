@@ -7,7 +7,13 @@ export type Ticket = { guestName?:string; detailsConfirmedAt?:number; intakePend
 export type Guest = { id: string; number: number; name: string; size: number; status: "waiting" | "called" | "seated" | "no_show" | "cancelled" | "in_service" | "ready" | "completed"; createdAt: number; calledAt?: number; acknowledgedAt?: number; phone?:string; carModel?:string; plate?:string; queueOrder?:number; deadlineAt?:number; skipMode?:"manual"|"auto"; readyAt?:number; completedAt?:number; ticketId?:string; memberId?:string; employeeId?:string; assignments?:{employeeId:string;at:number;reason:string}[] };
 export type Member = { customerId?:string;linkRequestId?:string;consentAt?:number; id: string; name: string; stamps: number; redeemed: number; phone?:string; program?:Program; cycleStartedAt?:number; expiresAt?:number; history?:{stamps:number;program:Program;endedAt:number;reason:string}[] };
 export type Activity = { id: string; text: string; textAr: string; time: number };
-export type Workspace = { business: { rotation?:{mode:"round_robin"|"manual";shiftId:string|null}; operations?:{serviceMinutes:number;stalledMinutes:number;pickupMinutes:number}; type?: BusinessType; waitPolicy?:WaitPolicy; program?:Program; promotion?:Promotion; loyaltyEnrollmentEnabled?:boolean; joinEnabled?:boolean; joinVersion?:number; name: string; nameAr: string; branch: string; pickup: string; waitlist: boolean; loyalty: boolean; target: number; configured: boolean }; shifts?:Shift[]; employees?:Employee[]; tickets: Ticket[]; guests: Guest[]; members: Member[]; activities: Activity[]; nextTicket: number; nextGuest: number; requests: string[] };
+const onboardingSchema = z.strictObject({
+  step:z.number().int().min(0).max(6),waitlist:z.boolean(),completed:z.boolean(),
+  joinEnabled:z.boolean().optional(),waitPolicy:waitPolicySchema.optional(),
+  operations:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)}).optional(),
+});
+
+export type Workspace = { business: { onboarding?:z.infer<typeof onboardingSchema>; rotation?:{mode:"round_robin"|"manual";shiftId:string|null}; operations?:{serviceMinutes:number;stalledMinutes:number;pickupMinutes:number}; type?: BusinessType; waitPolicy?:WaitPolicy; program?:Program; promotion?:Promotion; loyaltyEnrollmentEnabled?:boolean; joinEnabled?:boolean; joinVersion?:number; name: string; nameAr: string; branch: string; pickup: string; waitlist: boolean; loyalty: boolean; target: number; configured: boolean }; shifts?:Shift[]; employees?:Employee[]; tickets: Ticket[]; guests: Guest[]; members: Member[]; activities: Activity[]; nextTicket: number; nextGuest: number; requests: string[] };
 
 export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({action:z.literal("operations.configure"),policy:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)})}),
@@ -21,8 +27,8 @@ export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("guest.status"), id: z.string(), status: z.enum(["waiting", "called", "seated", "no_show", "cancelled"]) }),
   z.strictObject({ action: z.literal("member.create"), name: z.string().trim().min(1).max(50), phone: vehicleFields.phone }),
   z.strictObject({ action: z.literal("member.redeem"), id: z.string() }),
-  z.strictObject({action:z.literal("business.details"),type:businessTypeSchema.optional(),name:z.string().trim().min(1).max(60),nameAr:z.string().trim().max(60),branch:z.string().trim().min(1).max(70),pickup:z.string().trim().min(1).max(100)}),
-  z.strictObject({ action: z.literal("business.update"), rotation:z.strictObject({mode:z.enum(["round_robin","manual"]),shiftId:z.string().uuid().nullable()}).optional(), configured:z.boolean().optional(), operations:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)}).optional(), waitPolicy:waitPolicySchema.optional(), program:programSchema.safeExtend({version:z.number().int().nonnegative()}).optional(), promotion:promotionSchema.optional(), loyaltyEnrollmentEnabled:z.boolean().optional(), joinEnabled:z.boolean().optional(), joinVersion:z.number().int().nonnegative().optional(), type: businessTypeSchema.optional(), name: z.string().trim().min(1).max(60), nameAr: z.string().trim().max(60), branch: z.string().trim().min(1).max(70), pickup: z.string().trim().min(1).max(100), waitlist: z.boolean(), loyalty: z.boolean(), target: z.number().int().min(1).max(30) }).transform(({rotation,configured,operations,waitPolicy,program,promotion,loyaltyEnrollmentEnabled,joinEnabled,joinVersion,...settings})=>settings),
+  z.strictObject({action:z.literal("business.details"),onboarding:onboardingSchema.optional(),type:businessTypeSchema.optional(),name:z.string().trim().min(1).max(60),nameAr:z.string().trim().max(60),branch:z.string().trim().min(1).max(70),pickup:z.string().trim().min(1).max(100)}),
+  z.strictObject({ action: z.literal("business.update"), onboarding:onboardingSchema.optional(), rotation:z.strictObject({mode:z.enum(["round_robin","manual"]),shiftId:z.string().uuid().nullable()}).optional(), configured:z.boolean().optional(), operations:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)}).optional(), waitPolicy:waitPolicySchema.optional(), program:programSchema.safeExtend({version:z.number().int().nonnegative()}).optional(), promotion:promotionSchema.optional(), loyaltyEnrollmentEnabled:z.boolean().optional(), joinEnabled:z.boolean().optional(), joinVersion:z.number().int().nonnegative().optional(), type: businessTypeSchema.optional(), name: z.string().trim().min(1).max(60), nameAr: z.string().trim().max(60), branch: z.string().trim().min(1).max(70), pickup: z.string().trim().min(1).max(100), waitlist: z.boolean(), loyalty: z.boolean(), target: z.number().int().min(1).max(30) }).transform(({onboarding,rotation,configured,operations,waitPolicy,program,promotion,loyaltyEnrollmentEnabled,joinEnabled,joinVersion,...settings})=>settings),
   z.strictObject({ action: z.literal("module.toggle"), module: z.enum(["waitlist", "loyalty"]), enabled: z.boolean() }),
   z.strictObject({ action: z.literal("guest.join"), id:z.string().uuid(), name:z.string().trim().max(50).default(""), ...vehicleFields }),
   z.strictObject({ action: z.literal("guest.start"), id:z.string() }),
@@ -194,7 +200,21 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     record(`${m.name} redeemed a reward`, `استبدل ${m.name} المكافأة`);
   }
   if(cmd.action==="business.details") {
-    const {action,...details}=cmd;s.business={...s.business,...details,type:details.type??s.business.type??"generic",configured:true};record("Business details saved","بيانات النشاط اتحفظت");
+    const {action,onboarding,...details}=cmd;
+    if(onboarding && s.business.configured) throw new Error("Setup is already complete. Use business settings to make changes. الإعداد خلص؛ تقدر تعدّل من الإعدادات.");
+    s.business={
+      ...s.business,...details,
+      ...(onboarding?{onboarding}:{}),
+      ...(onboarding?.completed?{
+        waitlist:onboarding.waitlist,
+        ...(onboarding.joinEnabled!==undefined?{joinEnabled:onboarding.waitlist&&onboarding.joinEnabled}:{}),
+        ...(onboarding.waitPolicy?{waitPolicy:onboarding.waitPolicy}:{}),
+        ...(onboarding.operations?{operations:onboarding.operations}:{}),
+      }:{}),
+      type:details.type??s.business.type??"generic",
+      configured:s.business.configured || !onboarding || onboarding.completed,
+    };
+    record(onboarding && !onboarding.completed?"Setup progress saved":"Business details saved",onboarding && !onboarding.completed?"اتحفظ تقدم الإعداد":"بيانات النشاط اتحفظت");
   }
   if (cmd.action === "business.update") {
     const { action, ...business } = cmd;

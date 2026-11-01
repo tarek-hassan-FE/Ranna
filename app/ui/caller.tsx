@@ -6,6 +6,7 @@ import {settingsPages,permittedSettings,type SettingsView} from "../../lib/setti
 import SettingsNavigation from "./settings-navigation";
 import {SettingsTitle} from "./settings-help";
 import Landing from "./landing";
+import OwnerOnboarding from "./owner-onboarding";
 import {PlanContext,PlanOwnerContext,PlanUsage,FeatureGate} from "./plan-access";
 import type {PlanAccess} from "../../lib/entitlements";
 import BrandedQR from "./branded-qr";
@@ -110,6 +111,7 @@ export default function Ranna() {
   if (accessError) return <div className="loading-screen"><Brand/><h1>{t("Access unavailable","الدخول مش متاح")}</h1><p role="alert">{error}</p><Button onClick={load}>{t("Retry","حاول تاني")}</Button><a href="/auth">{t("Sign in","تسجيل الدخول")}</a><button onClick={signOut}>{t("Sign out","تسجيل الخروج")}</button></div>;
   if (!workspace) return <div className="loading-screen"><Brand onClick={() => go("home")}/>{auth ? <><ShieldCheck size={44}/><h1>{t("Your workspace awaits.", "مساحة عملك مستنياك.")}</h1><p>{t("Sign in to open your business workspace.", "سجّل الدخول علشان تفتح مساحة نشاطك.")}</p><a className="btn primary" href={"/auth"} target="_top">{t("Sign in", "تسجيل الدخول")}</a></> : <><Loader2 className="spin" size={30}/><h2>{error || t("Getting your counter ready…", "بنجهّز الكاونتر…")}</h2>{error && <Button onClick={load}>{t("Retry", "حاول تاني")}</Button>}</>}</div>;
   if (view === "ticket" || view === "guest") return <div className="customer-page"><header><Brand onClick={() => go("home")}/>{languageButton}</header><CustomerView state={workspace} id={selected} kind={view} t={t} online={online} run={run} busy={busy}/><LegalLinks t={t}/><p className="customer-demo-note">{t("Private ticket link · do not share it with others", "رابط خاص بتذكرتك · متشاركوش مع حد")}</p>{notices}</div>;
+  if (role === "owner" && !workspace.business.configured) return <OwnerOnboarding state={workspace} t={t} run={command=>{setToast("");return run(command);}} busy={busy} languageButton={languageButton} signOut={signOut} finish={()=>go("overview")}/>;
   if (role && !["ticket","guest"].includes(view) && !allowedViews.includes(view)) return <div className="loading-screen"><Brand/><h1>{t("Your work screen","شاشة عملك")}</h1><p>{t("Your role does not include this screen.","دورك لا يشمل الشاشة دي.")}</p><Button onClick={()=>go(allowedViews[0] as View)}>{t("Open my screen","افتح شاشتي")}</Button><button onClick={signOut}>{t("Sign out","تسجيل الخروج")}</button></div>;
 
 

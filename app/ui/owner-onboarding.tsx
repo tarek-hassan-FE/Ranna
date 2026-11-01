@@ -1,0 +1,86 @@
+"use client";
+
+import {useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
+import {ArrowRight,ArrowLeft,BellRing,Check,CheckCheck,CarFront,MapPin,ReceiptText,Users,Clock3,QrCode,Timer} from "lucide-react";
+import type {Command,Workspace} from "../../lib/model";
+import {operationDefaults} from "../../lib/operations";
+import PositiveInput from "./positive-input";
+import Brand from "./ranna-brand";
+import "./owner-onboarding.css";
+
+type T=(en:string,ar:string)=>string;
+type Props={state:Workspace;t:T;run:(command:Command)=>Promise<Workspace|null>;busy:boolean;languageButton:ReactNode;signOut:()=>void;finish:()=>void};
+
+export default function OwnerOnboarding({state,t,run,busy,languageButton,signOut,finish}:Props){
+  const [step,setStep]=useState(()=>state.business.onboarding?.step??0);
+  const [draft,setDraft]=useState(()=>{
+    const b=state.business,saved=b.onboarding;
+    return {...b,name:saved&&b.name!=="Your business"?b.name:"",nameAr:saved?b.nameAr:"",branch:saved&&b.branch!=="Egypt"?b.branch:"",
+      waitlist:saved?.waitlist??b.waitlist,joinEnabled:saved?.joinEnabled??b.joinEnabled??false,
+      waitPolicy:saved?.waitPolicy??b.waitPolicy??{graceMinutes:5,mode:"manual" as const},
+      operations:saved?.operations??b.operations??{...operationDefaults}};
+  });
+  const [error,setError]=useState("");
+  const heading=useRef<HTMLHeadingElement>(null);
+  useEffect(()=>{heading.current?.focus();window.scrollTo({top:0,behavior:"instant"});},[step]);
+  const titles=[
+    t("A little setup. A smoother day.","بداية بسيطة. ويوم أهدى."),
+    t("What should we call your place?","نسمّي مكانك إيه؟"),
+    t("A clear check-in. An easy pickup.","استقبال واضح. واستلام أسهل."),
+    t("Need a queue before service?","محتاج طابور قبل الخدمة؟"),
+    t("Give every turn a little time.","ادي لكل دور وقته."),
+    t("What does a typical visit look like?","الزيارة عندك بتاخد قد إيه؟"),
+    t("Your place. Ready to go.","مكانك. جاهز للبداية.")
+  ];
+  const descriptions=[
+    t("Welcome to Ranna. Let’s make this space yours, one small step at a time.","أهلًا بيك في رنّة. نجهّز مساحة على طريقتك، خطوة بسيطة في كل مرة."),
+    t("These details appear on your customers’ tickets. Make them feel at home.","البيانات دي بتظهر على تذاكر عملائك. خلّيهم يعرفوا إنهم في المكان الصح."),
+    t("Check-in is always available: reception creates a ticket, the customer scans it to add their details, and follows the service through pickup.","الاستقبال متاح دايمًا: الفريق بيعمل تذكرة، والعميل يمسح كودها ويسجّل بياناته، ويتابع الخدمة لحد الاستلام."),
+    t("The waiting list keeps customers in order until you can start service. You can use it alongside check-in tickets.","قائمة الانتظار بتنظّم دور العملاء لحد ما تقدر تبدأ خدمتهم. تقدر تستخدمها جنب تذاكر الاستقبال."),
+    t("When you call a customer from the waiting list, how long should they have to arrive?","لما تنادي عميل من قائمة الانتظار، تحب تدي له مهلة وصول قد إيه؟"),
+    t("Set a starting estimate and gentle follow-up flags for your team. You can adjust them as you learn your rhythm.","حدد تقدير مبدئي لمدة الخدمة ومواعيد متابعة للفريق. وتقدر تظبطهم مع الوقت على حسب شغلك."),
+    t("Take a quick look. You can change these details later in Settings.","بصّة أخيرة على اختياراتك. وتقدر تعدّلها بعدين من الإعدادات.")
+  ];
+  const chips=[t("Less waiting. More living.","انتظار أقل. راحة أكتر."),draft.branch||t("Your corner of the world","مكانك في الدنيا"),t("From check-in to handover","من الاستقبال للاستلام"),t("Every customer, in the loop","كل عميل عارف دوره"),t("A fair turn for everyone","دور واضح لكل عميل"),t("Stay one step ahead","خليك سابق بخطوة"),t("Let’s welcome your first customer","نستقبل أول عميل؟")];
+  const submit=async(e:FormEvent)=>{
+    e.preventDefault();setError("");
+    const next=Math.min(titles.length-1,step+1);
+    const saved=await run({action:"business.details",type:draft.type??"generic",name:draft.name.trim()||state.business.name,nameAr:draft.nameAr.trim(),branch:draft.branch.trim()||state.business.branch,pickup:draft.pickup.trim(),onboarding:{step:next,waitlist:draft.waitlist,joinEnabled:draft.joinEnabled,waitPolicy:draft.waitPolicy,operations:draft.operations,completed:step===6}});
+    if(!saved){setError(t("We couldn’t save this step. Your answers are still here. Please try again.","الخطوة ماتحفظتش. إجاباتك لسه موجودة، جرّب تاني."));return;}
+    if(step===6)finish();else setStep(next);
+  };
+  return <div className="owner-onboarding" dir={t("ltr","rtl")}>
+    <header className="onboarding-header"><Brand/>{languageButton}<button type="button" onClick={signOut} disabled={busy}>{t("Sign out","تسجيل الخروج")}</button></header>
+    <main className="onboarding-main">
+      <div className={`onboarding-art scene-${step}`} aria-hidden="true">
+        <div className="onboarding-orbit"/><span className="onboarding-spark spark-one">✦</span><span className="onboarding-spark spark-two">✦</span>
+        {step===0?<div className="onboarding-bell"><BellRing strokeWidth={1.4}/><span className="onboarding-art-badge"><Check size={20}/></span></div>:step===1?<div className="onboarding-shop"><div className="onboarding-awning"><i/><i/><i/><i/><i/></div><CarFront size={66} strokeWidth={1.3}/><span>{draft.nameAr||draft.name||t("Your place","مكانك")}</span><div className="onboarding-shop-door"/></div>:step===2?<div className="onboarding-ticket"><span>ranna · رنّة</span><b dir="ltr">A-001</b><div className="onboarding-ticket-line"/><BellRing size={32}/><span>{t("Ready for pickup","جاهز للاستلام")}</span></div>:step===3?<div className="onboarding-queue-art"><div><Users size={24}/><b dir="ltr">W-01</b><Check size={18}/></div><div><Users size={24}/><b dir="ltr">W-02</b><span>02</span></div><div><QrCode size={24}/><span>{t("Join the queue","سجّل دورك")}</span></div></div>:step===4||step===5?<div className="onboarding-clock-art">{step===4?<Timer size={80} strokeWidth={1.3}/>:<Clock3 size={80} strokeWidth={1.3}/>}<b dir="ltr">{step===4?draft.waitPolicy.graceMinutes:draft.operations.serviceMinutes} <small>min</small></b><span>{step===4?t("A moment to arrive","وقت للوصول"):t("Time, on your side","الوقت في صفّك")}</span></div>:<div className="onboarding-ready"><CheckCheck size={76} strokeWidth={1.3}/><span>{t("Made for your day","على طريقة يومك")}</span></div>}
+        <div className="onboarding-art-chip">{step===1?<MapPin size={16}/>:step===3?<Users size={16}/>:step===4||step===5?<Clock3 size={16}/>:<ReceiptText size={16}/>}<span>{chips[step]}</span></div>
+      </div>
+      <form className="onboarding-content" onSubmit={submit}>
+        <div className="onboarding-progress" aria-label={t(`Setup step ${step+1} of ${titles.length}`,`خطوة ${step+1} من ${titles.length}`)}>{titles.map((title,i)=><span key={i} className={i<=step?"filled":""} aria-current={i===step?"step":undefined} title={title}/>)}</div>
+        <section key={step} className="onboarding-step">
+          <p className="onboarding-eyebrow">{t("MAKE YOURSELF AT HOME","نوّرت مكانك")} <span dir="ltr">0{step+1} / 0{titles.length}</span></p>
+          <h1 ref={heading} tabIndex={-1}>{titles[step]}</h1><p className="onboarding-description">{descriptions[step]}</p>
+          <fieldset className="onboarding-controls" disabled={busy}>
+          {step===0&&<div className="onboarding-welcome"><span><Check size={18}/>{t("Just a few simple questions","كام سؤال بسيط")}</span><span><Check size={18}/>{t("Your progress is saved as you continue","كل خطوة بتتحفظ لما تكملها")}</span><span><Check size={18}/>{t("Everything can be changed later","كل حاجة ينفع تتعدّل بعدين")}</span></div>}
+          {step===1&&<div className="onboarding-fields"><label>{t("Business name","اسم النشاط")}<input required pattern=".*\S.*" autoComplete="organization" maxLength={60} value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})} placeholder={t("e.g. Shine Auto Care","مثلاً: شاين للعناية بالسيارات")}/></label><label>{t("Arabic name (optional)","الاسم بالعربي (اختياري)")}<input dir="rtl" maxLength={60} value={draft.nameAr} onChange={e=>setDraft({...draft,nameAr:e.target.value})}/></label><label>{t("Branch or location","الفرع أو المكان")}<input required pattern=".*\S.*" autoComplete="address-level2" maxLength={70} value={draft.branch} onChange={e=>setDraft({...draft,branch:e.target.value})} placeholder={t("e.g. Maadi, Cairo","مثلاً: المعادي، القاهرة")}/></label></div>}
+          {step===2&&<div className="onboarding-fields"><div className="onboarding-feature-note"><ReceiptText size={22}/><div><b>{t("Check-in tickets · always available","تذاكر الاستقبال · متاحة دايمًا")}</b><p>{t("Each customer gets their own tracking link. Turning the waiting list on or off never removes check-in.","كل عميل ليه رابط متابعة خاص. تشغيل أو إيقاف قائمة الانتظار مش بيوقف الاستقبال.")}</p></div></div><label>{t("Where should customers collect?","العميل يستلم منين؟")}<input required pattern=".*\S.*" maxLength={100} value={draft.pickup} onChange={e=>setDraft({...draft,pickup:e.target.value})}/><small>{t("Shown on each customer ticket.","بتظهر على تذكرة كل عميل.")}</small></label></div>}
+          {step===3&&<div className="onboarding-fields"><label className="onboarding-choice"><input type="checkbox" checked={draft.waitlist} onChange={e=>setDraft({...draft,waitlist:e.target.checked})}/><span><b>{t("Enable waiting list","شغّل قائمة الانتظار")}</b><small>{t("Queue customers and call their turn before starting service.","رتّب العملاء ونادي دورهم قبل بداية الخدمة.")}</small></span></label>{draft.type!=="generic"&&<label className="onboarding-choice"><input type="checkbox" checked={draft.joinEnabled} disabled={!draft.waitlist} onChange={e=>setDraft({...draft,joinEnabled:e.target.checked})}/><span><b>{t("Let customers join from the entrance QR","خلّي العملاء يسجّلوا من كود المدخل")}</b><small>{draft.waitlist?t("Customers scan a shared entrance code to join the waiting list themselves.","العميل يمسح كود المدخل ويسجّل نفسه في قائمة الانتظار."):t("Enable the waiting list to use its entrance QR. Individual check-in tickets still work.","شغّل قائمة الانتظار علشان تستخدم كود مدخلها. تذاكر الاستقبال الخاصة شغّالة زي ما هي.")}</small></span></label>}</div>}
+          {step===4&&(draft.waitlist?<div className="onboarding-fields"><label>{t("Arrival grace after calling (minutes)","مهلة الوصول بعد النداء (دقائق)")}<PositiveInput required min={1} max={60} value={draft.waitPolicy.graceMinutes} onChange={e=>setDraft({...draft,waitPolicy:{...draft.waitPolicy,graceMinutes:Number(e.target.value)}})}/></label><fieldset className="onboarding-options"><legend>{t("If the customer doesn’t arrive","لو العميل مجاش في المهلة")}</legend>{(["manual","auto"] as const).map(mode=><label key={mode} className={draft.waitPolicy.mode===mode?"selected":""}><input type="radio" name="arrival-mode" checked={draft.waitPolicy.mode===mode} onChange={()=>setDraft({...draft,waitPolicy:{...draft.waitPolicy,mode}})}/><span><b>{mode==="manual"?t("Let the team decide","خلّي الفريق يقرر"):t("Skip the turn automatically","تخطّى الدور تلقائيًا")}</b><small>{mode==="manual"?t("Flag the missed arrival; staff confirm whether to skip.","نوضّح إن المهلة خلصت، والفريق يأكد التخطي."):t("The system marks the turn as missed after the grace period.","النظام بيعلّم الدور كعدم حضور بعد انتهاء المهلة.")}</small></span></label>)}</fieldset></div>:<div className="onboarding-feature-note"><Clock3 size={24}/><div><b>{t("No queue, no arrival deadline","مفيش طابور، يبقى مفيش مهلة وصول")}</b><p>{t("Your waiting list is off. These rules won’t affect check-in tickets. You can set them later if you enable the queue.","قائمة الانتظار مقفولة. القواعد دي مش بتأثر على تذاكر الاستقبال. تقدر تظبطها بعدين لو شغّلت القائمة.")}</p></div></div>)}
+          {step===5&&<div className="onboarding-fields">{([
+            ["serviceMinutes",t("Typical service duration (minutes)","مدة الخدمة المعتادة (دقائق)"),1,240,t("Used for approximate waiting times until there is enough service history.","بنستخدمها لتقدير وقت الانتظار لحد ما يتوفر سجل كافي للخدمة.")],
+            ["stalledMinutes",t("Flag a long service after (minutes)","نبّه على الخدمة الطويلة بعد (دقائق)"),5,480,t("A visible follow-up flag for the owner and service team.","علامة متابعة ظاهرة لصاحب النشاط وفريق الخدمة.")],
+            ["pickupMinutes",t("Flag a ready ticket not collected after (minutes)","نبّه على التذكرة الجاهزة من غير استلام بعد (دقائق)"),5,240,t("Helps the team follow up on ready vehicles.","بتساعد الفريق يتابع العربيات الجاهزة.")]
+          ] as const).map(([key,label,min,max,hint])=><label key={key}>{label}<PositiveInput required min={min} max={max} value={draft.operations[key]} onChange={e=>setDraft({...draft,operations:{...draft.operations,[key]:Number(e.target.value)}})}/><small>{hint}</small></label>)}<p className="onboarding-inline-note">{t("These are estimates and in-app flags, not promised wait times or extra customer messages.","دي تقديرات وعلامات متابعة جوّه التطبيق، مش مواعيد مضمونة أو رسائل زيادة للعميل.")}</p></div>}
+          {step===6&&<><dl className="onboarding-review"><div><dt>{t("Your business","نشاطك")}</dt><dd>{draft.nameAr||draft.name}<small>{draft.branch}</small></dd></div><div><dt>{t("Check-in tickets","تذاكر الاستقبال")}</dt><dd>{t("Always available","متاحة دايمًا")}<small>{draft.pickup}</small></dd></div><div><dt>{t("Waiting list","قائمة الانتظار")}</dt><dd>{draft.waitlist?t("Enabled","شغّالة"):t("Off","مقفولة")}{draft.waitlist&&<small>{draft.joinEnabled?t("Entrance QR enabled","التسجيل من كود المدخل شغّال"):t("Entrance QR off","التسجيل من كود المدخل مقفول")} · {draft.waitPolicy.graceMinutes} {t("min arrival grace","د مهلة وصول")} · {draft.waitPolicy.mode==="manual"?t("Team confirms skips","الفريق يأكد التخطي"):t("Automatic skips","تخطي تلقائي")}</small>}</dd></div><div><dt>{t("Service & follow-up","الخدمة والمتابعة")}</dt><dd>{draft.operations.serviceMinutes} {t("min typical service","د مدة الخدمة")}<small>{t(`Flag service after ${draft.operations.stalledMinutes} min · pickup after ${draft.operations.pickupMinutes} min`,`متابعة الخدمة بعد ${draft.operations.stalledMinutes} د · الاستلام بعد ${draft.operations.pickupMinutes} د`)}</small></dd></div></dl><p className="onboarding-inline-note">{t("Next, you can add your team and explore shifts, loyalty and promotions in Settings. Package limits apply.","بعد البداية، تقدر تضيف فريقك وتستكشف الورديات والولاء والعروض من الإعدادات، حسب باقتك.")}</p></>}
+          </fieldset>
+        </section>
+        {error&&<p className="onboarding-error" role="alert">{error}</p>}
+        <div className="onboarding-actions"><button className="onboarding-next" disabled={busy}>{busy?t("Saving…","بنحفظ…"):step===0?t("Let’s get started","يلا نبدأ"):step===6?t("Open my workspace","افتح مساحة شغلي"):t("Continue","كمّل")}<ArrowRight size={18}/></button>{step>0&&<button type="button" className="onboarding-back" disabled={busy} onClick={()=>{setError("");setStep(step-1);}}><ArrowLeft size={17}/>{t("Back","رجوع")}</button>}</div>
+        <p className="onboarding-save-note">{t("Continue saves this step securely to your workspace.","لما تدوس كمّل، الخطوة بتتحفظ بأمان في مساحة شغلك.")}</p>
+      </form>
+    </main>
+    <footer className="onboarding-footer"><span>{t("A calmer way to run your day.","طريقة أهدى لإدارة يومك.")}</span><a href="/privacy" target="_blank" rel="noopener noreferrer">{t("Privacy","الخصوصية")}</a><a href="/terms" target="_blank" rel="noopener noreferrer">{t("Terms","الشروط")}</a></footer>
+  </div>;
+}

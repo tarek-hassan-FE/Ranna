@@ -9,6 +9,7 @@ export type Role = "owner" | "cashier" | "counter" | "operator" | "admin" | "dis
 export function canCommand(role: Role, command: Command): boolean {
   if (["demo.reset","guest.join","queue.expire","ticket.details","member.enroll","member.link"].includes(command.action)) return false;
   if (command.action === "alert.acknowledge") return false;
+  if(command.action === "business.details" && command.onboarding) return role === "owner";
   if (role === "owner" || role === "admin") return true;
   if(role === "operator") return canCommand("cashier",command) || canCommand("counter",command);
   if (role === "cashier") return command.action === "ticket.create" || command.action === "guest.create" || command.action === "guest.member" || command.action === "member.create" || command.action === "member.redeem" || command.action === "member.renew";
