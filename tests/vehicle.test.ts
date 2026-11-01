@@ -16,7 +16,7 @@ test("vehicle intake normalizes local and Arabic phones and requires a vehicle i
  assert.equal(joinSchema.parse({...details,phone:"00201012345678",plate:"أ ب ١٢٣"}).plate,"أ ب 123");
  for(const phone of ["abc","+00123","12345",""])assert.equal(joinSchema.safeParse({...details,phone}).success,false);
  assert.equal(joinSchema.safeParse({...details,carModel:"",plate:""}).success,false);
- assert.equal(run(workspace(),{action:"ticket.create"}).tickets[0].phone,undefined);
+ assert.throws(()=>run(workspace(),{action:"ticket.create"}),/unified check-in/);
 });
 test("QR joins enforce closed lists, duplicate active phones, caps and retry idempotency",()=>{
  let s=workspace();const request=crypto.randomUUID();const cmd={action:"guest.join" as const,id:request,...details};
@@ -71,7 +71,7 @@ test("service lifecycle earns once at completion and retains the original privat
 test("loyalty changes preserve earned cycles; expired cycles retain history and can be renewed",()=>{
  let s=workspace();const program={target:2,milestones:[{visit:1,note:"Offer interior clean"}],startAt:null,endAt:null,validityDays:1};
  s=run(s,{action:"loyalty.configure",program});s=run(s,{action:"member.create",name:"Customer",phone:details.phone});const id=s.members[0].id;
- const complete=(state:Workspace,time:number)=>{let x=run(state,{action:"ticket.create",...details,memberId:id},time);const tid=x.tickets.at(-1)!.id;x=run(x,{action:"ticket.status",id:tid,status:"ready"},time);return run(x,{action:"ticket.status",id:tid,status:"collected"},time);};
+ const complete=(state:Workspace,time:number)=>{let x=applyCommand({...state,business:{...state.business,type:"generic"}},{action:"ticket.create",...details,memberId:id},crypto.randomUUID(),time);x.business.type=state.business.type;const tid=x.tickets.at(-1)!.id;x=run(x,{action:"ticket.status",id:tid,status:"ready"},time);return run(x,{action:"ticket.status",id:tid,status:"collected"},time);};
  s=complete(s,now);assert.equal(s.tickets[0].loyaltyAward?.note,"Offer interior clean");assert.equal(s.members[0].expiresAt,now+86400000);
  s=run(s,{action:"loyalty.configure",program:{...program,target:5,validityDays:90}},now+1);assert.equal(s.members[0].program?.target,2);
  s=complete(s,now+2);s=run(s,{action:"member.redeem",id},now+3);assert.equal(s.members[0].stamps,0);

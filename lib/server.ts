@@ -65,7 +65,13 @@ export async function context() {
     const { error } = await db.from("ranna_members").update({ user_id: user.id }).eq("id", membership.id).is("user_id", null);
     if (error) throw error;
   }
-  return { db, user, role: membership.role as Role, workspaceId: membership.workspace_id as string };
+  let permissions:string[]|undefined;
+  if(membership.role_ids?.length){
+    const {data:roles,error:rolesError}=await db.from("ranna_roles").select("permissions").eq("workspace_id",membership.workspace_id).in("id",membership.role_ids);
+    if(rolesError)throw rolesError;
+    permissions=[...new Set((roles??[]).flatMap(r=>r.permissions as string[]))];
+  }
+  return { db, user, role: membership.role as Role, permissions, workspaceId: membership.workspace_id as string };
 }
 export function ticketSecret() { const key = process.env.TICKET_SIGNING_SECRET; if (!key || key.length < 32) throw new Error("CONFIGURATION"); return key; }
 export async function publicContext(request: Request) {

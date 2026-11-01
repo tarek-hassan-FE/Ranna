@@ -45,8 +45,8 @@ test('creator manual payments: service-role writes, audit, idempotence, stale ch
     await assert.rejects(db.query('select * from auth.users'), /permission denied/);
     const access = async (enabled: boolean, version: number) => (await db.query<{ value: any }>('select public.ranna_set_place_access($1,$2,$3,$4) value', [owner, creator, enabled, version])).rows[0].value;
     const current = (await db.query<{ data: any }>('select data from public.ranna_workspaces where id=$1', [owner])).rows[0].data;
-    const rid = crypto.randomUUID(), nextState = applyCommand(current, {action:'ticket.create'}, rid);
-    const commit = () => db.query('select public.ranna_commit($1,0,$2,$3,$4,$5,null)', [owner, JSON.stringify(nextState), rid, owner, 'ticket.create']);
+    const rid = crypto.randomUUID(), nextState = applyCommand(current, {action:'guest.create',name:'',size:1,phone:'01012345678',carModel:'Corolla',plate:'ABC123'}, rid);
+    const commit = () => db.query('select public.ranna_commit($1,0,$2,$3,$4,$5,null)', [owner, JSON.stringify(nextState), rid, owner, 'guest.create']);
     await db.query("update public.ranna_workspaces set data=jsonb_set(data,'{guests}',$2) where id=$1", [owner,JSON.stringify([{id:crypto.randomUUID(),status:'called',skipMode:'auto',deadlineAt:1}])]);
     await db.query("insert into public.ranna_push_jobs(workspace_id,kind,target_id,ready_at) values($1,'ticket',$2,1)", [owner,crypto.randomUUID()]);
     assert.equal((await db.query('select * from public.ranna_due_queues()')).rows.length,1);
