@@ -22,7 +22,7 @@ export function createRefreshQueue(read:(signal:AbortSignal)=>Promise<boolean>) 
 type Stream={addEventListener(type:string,listener:()=>void):void;close():void};
 type Environment={
   visible:()=>boolean;online:()=>boolean;
-  listen:(event:'visibilitychange'|'focus'|'online'|'offline',callback:()=>void)=>()=>void;
+  listen:(event:'visibilitychange'|'focus'|'online'|'offline'|'pagehide'|'pageshow',callback:()=>void)=>()=>void;
   stream:(url:string)=>Stream;
   later:(callback:()=>void,ms:number)=>ReturnType<typeof setTimeout>;
   cancel:(timer:ReturnType<typeof setTimeout>)=>void;
@@ -33,9 +33,9 @@ const browser:Environment={
   stream:url=>new EventSource(url),later:(callback,ms)=>setTimeout(callback,ms),cancel:timer=>clearTimeout(timer),
 };
 export function startWorkspaceSync({live,url,refresh,clock=()=>{},environment:env=browser}:{live:boolean;url:string;refresh:()=>Promise<boolean>;clock?:()=>void;environment?:Environment}){
-  let stopped=false,source:Stream|undefined,retry:ReturnType<typeof setTimeout>|undefined,debounce:ReturnType<typeof setTimeout>|undefined;
+  let stopped=false,suspended=false,source:Stream|undefined,retry:ReturnType<typeof setTimeout>|undefined,debounce:ReturnType<typeof setTimeout>|undefined;
   let fallback:ReturnType<typeof setTimeout>|undefined,tick:ReturnType<typeof setTimeout>|undefined,backoff=1000,fallbackDelay=60000;
-  const active=()=>!stopped&&env.visible()&&env.online();
+  const active=()=>!stopped&&!suspended&&env.visible()&&env.online();
   const clear=(timer:ReturnType<typeof setTimeout>|undefined)=>{if(timer!==undefined)env.cancel(timer);};
   const close=()=>{source?.close();source=undefined;clear(retry);retry=undefined;clear(debounce);debounce=undefined;};
   const invalidate=()=>{
@@ -59,12 +59,14 @@ export function startWorkspaceSync({live,url,refresh,clock=()=>{},environment:en
   const scheduleFallback=()=>{clear(fallback);if(!live||!active())return;
     fallback=env.later(()=>{fallback=undefined;if(!active())return;void refresh().then(ok=>{fallbackDelay=ok?60000:Math.min(300000,fallbackDelay*2);scheduleFallback();});},fallbackDelay);
   };
-  const scheduleClock=()=>{clear(tick);if(!live||stopped||!env.visible())return;tick=env.later(()=>{clock();scheduleClock();},15000);};
+  const scheduleClock=()=>{clear(tick);if(!live||stopped||suspended||!env.visible())return;tick=env.later(()=>{clock();scheduleClock();},15000);};
   const resume=()=>{
     if(!active()){close();clear(fallback);clear(tick);return;}
     invalidate();connect();scheduleFallback();scheduleClock();
   };
   const remove=['visibilitychange','focus','online','offline'].map(event=>env.listen(event as Parameters<Environment['listen']>[0],resume));
+  remove.push(env.listen('pagehide',()=>{suspended=true;close();clear(fallback);clear(tick);}));
+  remove.push(env.listen('pageshow',()=>{if(suspended){suspended=false;resume();}}));
   connect();scheduleFallback();scheduleClock();
   return()=>{stopped=true;close();clear(fallback);clear(tick);remove.forEach(fn=>fn());};
 }

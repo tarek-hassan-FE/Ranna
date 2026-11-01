@@ -66,6 +66,8 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
    state.unexpected.push(req.method()+' '+url.pathname);return json({error:'Unmocked API is blocked'},501);
   });
   await use(state);
+  // Keep interception installed until background work from this page is gone.
+  await page.close();
  },
  healthy:[async({page,state},use,info)=>{
   const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));page.on('crash',()=>errors.push('Browser renderer crashed'));

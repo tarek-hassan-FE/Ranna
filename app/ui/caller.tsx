@@ -89,7 +89,9 @@ export default function Ranna() {
   useEffect(() => {
     const sync = () => { const p = new URLSearchParams(location.search); const next = p.get("view") as View; setView(views.includes(next) ? next : "home"); setSelected(p.get("id") || ""); if (views.includes(next) && next !== "home") void load(); };
     sync(); try { setLanguage(localStorage.getItem("ranna-language-v2") || "ar"); } catch {} setInitialized(true); window.addEventListener("popstate", sync);
-    return () => { window.removeEventListener("popstate", sync);refreshQueue.current?.stop();refreshQueue.current=null; };
+    const suspend=()=>{refreshQueue.current?.stop();refreshQueue.current=null;};
+    window.addEventListener("pagehide",suspend);
+    return () => { window.removeEventListener("popstate",sync);window.removeEventListener("pagehide",suspend);suspend(); };
   }, [load]);
   const hasWorkspace=Boolean(workspace);
   const configured=workspace?.business.configured;

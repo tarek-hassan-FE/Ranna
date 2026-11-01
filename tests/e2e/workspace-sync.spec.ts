@@ -18,3 +18,14 @@ test('onboarding/settings open no event streams and perform no idle workspace re
  state.workspace.business.configured=true;await page.goto('/?view=settings-roles');await expect(page.locator('.roles-card')).toHaveCount(3);
  expect(await page.evaluate(()=>(window as any).__eventStreams.length)).toBe(0);
 });
+
+test('page-hide blocks late focus refreshes and page-show restores synchronization',async({page})=>{
+ let reads=0;page.on('request',req=>{if(new URL(req.url()).pathname==='/api/workspace'&&req.method()==='GET')reads++;});
+ await page.goto('/?view=counter');await expect(page.locator('.service-ticket')).toHaveCount(1);await page.waitForTimeout(400);
+ const before=reads;
+ await page.evaluate(()=>{window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));window.dispatchEvent(new Event('focus'));});
+ await page.waitForTimeout(400);expect(reads).toBe(before);
+ expect(await page.evaluate(()=>(window as any).__eventStreams.every((s:any)=>s.closed))).toBe(true);
+ await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+ await expect.poll(()=>reads).toBe(before+1);
+});
