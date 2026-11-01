@@ -51,7 +51,7 @@ test("database enforces monthly intake, premium features, admin commits and staf
  await assert.rejects(commit(applyCommand(s,{action:"employee.create",name:"Denied"},crypto.randomUUID()),"employee.create"),/Plan feature/);
  await assert.rejects(commit({...s,business:{...s.business,loyalty:true}},"module.toggle"),/Plan feature/);
  const stored=await db.query<{version:number}>("select version from public.ranna_workspaces where id=$1",[owner]);assert.equal(stored.rows[0].version,version);
- await db.query("insert into public.ranna_commands(workspace_id,request_id,actor,action) select $1,gen_random_uuid(),'fixture','guest.create' from generate_series(1,749)",[owner]);assert.equal((await usage()).used,750);
+ await db.query("insert into public.ranna_commands(workspace_id,request_id,actor,action,billed) select $1,gen_random_uuid(),'fixture','guest.create',true from generate_series(1,749)",[owner]);assert.equal((await usage()).used,750);
  await assert.rejects(commit(applyCommand(s,visit("01012345671"),crypto.randomUUID()),"guest.create"),/Monthly ticket limit/);
  await commit(applyCommand(s,{action:"guest.status",id:s.guests[0].id,status:"cancelled"},crypto.randomUUID()),"guest.status");assert.equal((await usage()).used,750);
  await db.query("update public.ranna_business_plans set selected_plan='growth' where workspace_id=$1",[owner]);await commit(applyCommand(s,visit("01012345672"),crypto.randomUUID()),"guest.create");assert.equal((await usage()).used,751);

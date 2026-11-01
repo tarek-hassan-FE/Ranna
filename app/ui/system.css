@@ -325,3 +325,16 @@
 .creator-places .creator-filters>label:has(>input[type=checkbox]){display:flex;align-items:center;gap:10px}
 .creator-places .creator-filters input[type=checkbox]{margin:0;flex-shrink:0}
 .creator-places .trial-review-dialog form>p{margin:0}
+.auth-page .join-active { display: grid; gap: var(--rn-space-4); }
+.auth-page .join-active p { margin: 0; line-height: 1.8; }
+/* Review panel for clearing suspected spam from the entrance QR. */
+.app-shell .qr-review { margin-bottom: var(--rn-space-4); }
+.app-shell .qr-review > summary { display: flex; align-items: center; gap: var(--rn-space-2); min-height: 44px; cursor: pointer; font-weight: 700; }
+.app-shell .qr-review > summary b { display: inline-grid; place-items: center; min-width: 24px; padding: 0 var(--rn-space-2); border-radius: 999px; background: var(--rn-soft); }
+.app-shell .qr-review[open] > summary { margin-bottom: var(--rn-space-3); }
+.app-shell .qr-review > p { margin: 0 0 var(--rn-space-3); color: var(--rn-secondary); font-size: var(--rn-type-small); line-height: 1.8; }
+.app-shell .qr-review ul { list-style: none; margin: var(--rn-space-3) 0; padding: 0; display: grid; gap: var(--rn-space-2); }
+.app-shell .qr-review li label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rn-space-2) var(--rn-space-3); min-height: 44px; margin: 0; padding: var(--rn-space-2) var(--rn-space-3); border: 1px solid var(--rn-line-strong); border-radius: var(--rn-radius-control); }
+.app-shell .qr-review li input { width: 20px; height: 20px; margin: 0; flex-shrink: 0; }
+.app-shell .qr-review li span { overflow-wrap: anywhere; }
+.app-shell .qr-review small { display: block; margin-top: var(--rn-space-3); color: var(--rn-secondary); line-height: 1.8; }

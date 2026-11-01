@@ -5,7 +5,7 @@ import type {Command,Workspace} from "../../lib/model";
 import {code} from "../../lib/model";
 import {canStartVisit,queueInfo,serviceQueue} from "../../lib/vehicle";
 import {abilities,assignmentLabel,nextAction,searchVisits,shiftVisits,stages,visitAttention,type Abilities,type Attention,type Stage,type Visit} from "../../lib/shift-board";
-import {AssignmentControl,LoyaltyInstruction,LoyaltyLink,QueuePriority,StaffVehicleIntake} from "./vehicle-workspace";
+import {AssignmentControl,LoyaltyInstruction,LoyaltyLink,QueuePriority,QrCheckinReview,StaffVehicleIntake,canManageQueue} from "./vehicle-workspace";
 import {FeatureGate} from "./plan-access";
 import BrandedQR from "./branded-qr";
 import LoyaltyLinkReview from "./loyalty-link-review";
@@ -55,6 +55,7 @@ export default function MyShift({state:s,t,run,busy,role,permissions,link}:Props
  return <div className="my-shift">
   <div className="vehicle-heading my-shift-heading"><div><span className="eyebrow">{t("MY SHIFT","ورديتي")}</span><h1>{t("Every vehicle, one screen.","كل العربيات في شاشة واحدة.")}</h1><p>{t("Find a vehicle, check its status and do the next step.","دوّر على العربية، شوف حالتها واعمل الخطوة اللي بعدها.")}</p></div>{create&&<button type="button" className="btn secondary" aria-expanded={intake} aria-controls="shift-intake" onClick={()=>setIntake(!intake)}>{intake?<X size={17}/>:<Plus size={17}/>}{intake?t("Close check-in","اقفل التسجيل"):t("Check in a guest","سجّل عميل")}</button>}</div>
   {intake&&<div id="shift-intake" className="my-shift-intake"><StaffVehicleIntake state={s} t={t} run={run} busy={busy}/></div>}
+  {canManageQueue(role,permissions)&&<QrCheckinReview state={s} t={t} run={run} busy={busy} role={role}/>}
   {!s.business.waitlist&&<p className="vehicle-note" role="status">{t("New check-ins are paused. Existing visits can finish.","التسجيلات الجديدة متوقفة. تقدر تكمّل الزيارات الحالية.")}</p>}
   <label className="my-shift-search"><span className="sr-only">{t("Find a visit","دوّر على زيارة")}</span><Search size={18} aria-hidden/><input type="search" inputMode="search" enterKeyHint="search" autoComplete="off" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t("Ticket number, phone or plate","رقم التذكرة أو الموبايل أو اللوحة")} aria-label={t("Find a visit","دوّر على زيارة")}/>{query&&<button type="button" className="icon-button" aria-label={t("Clear search","امسح البحث")} onClick={()=>setQuery("")}><X size={16}/></button>}</label>
   {attention.length>0&&<section className="attention-strip" aria-label={t("Needs attention","محتاج متابعة")}><h2><TriangleAlert size={17} aria-hidden/>{t("Needs attention","محتاج متابعة")} <span>{attention.length}</span></h2><ul>{attention.map(({visit:v,kind})=><li key={v.id+kind}><button type="button" className={`attention-chip ${kind}`} onClick={()=>jump(v)}><b dir="ltr">{v.number}</b><span>{attentionText(t,kind)}</span></button></li>)}</ul></section>}
@@ -75,7 +76,7 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
  const [handover,setHandover]=useState(false);
  const g=v.guest,ticket=v.ticket,flags=visitAttention(s,v);
  const action=nextAction(s,v,can),assignment=assignmentLabel(s,v);
- const priority=role==="owner"||role==="admin"||(permissions?permissions.includes("queue_manage"):role==="operator");
+ const priority=canManageQueue(role,permissions);
  const expired=flags.includes("arrival_expired");
  const position=g&&(v.stage==="waiting"||v.stage==="called")?queueInfo(s,g.id).position:0;
  const assignInline=action==="assign";
