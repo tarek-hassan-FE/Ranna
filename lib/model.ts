@@ -1,6 +1,6 @@
 import { z } from "./validation.ts";
 import { businessTypeSchema, type BusinessType } from "./business.ts";
-import { serviceQueue, canStartVisit, joinSchema, vehicleFields, waitPolicySchema, programSchema, promotionSchema, isVehicleBusiness, activeGuest, guestPosition, employeeAssignment, employeeBusy, employeeOnShift, currentProgram, programOpen, cardExpired, type WaitPolicy, type Program, type Promotion, type Employee, type Shift } from "./vehicle.ts";
+import { serviceQueue, canStartVisit, joinSchema, vehicleFields, waitPolicySchema, programSchema, promotionSchema, isVehicleBusiness, activeGuest, guestPosition, employeeAssignment, employeeBusy, employeeOnShift, employeeUsable, currentProgram, programOpen, cardExpired, type WaitPolicy, type Program, type Promotion, type Employee, type Shift } from "./vehicle.ts";
 import { paymentSchema, type PaymentInstructions } from "./payment.ts";
 
 export type TicketStatus = "preparing" | "ready" | "collected" | "cancelled";
@@ -121,10 +121,9 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     const allowed: Record<TicketStatus, TicketStatus[]> = { preparing: ["ready", "cancelled"], ready: ["preparing", "collected", "cancelled"], collected: [], cancelled: [] };
     if (!allowed[ticket.status].includes(cmd.status)) throw new Error("This ticket has already changed. Refresh and try again.");
     if(isVehicleBusiness(s) && !ticket.phone && ["ready","collected"].includes(cmd.status)) throw new Error("The customer must scan the QR and enter vehicle details first. العميل لازم يسجّل بيانات العربية من الكود الأول.");
-    const workerAssignment = ticket.employeeId && employeeAssignment(s,ticket.employeeId);
     ticket.status = cmd.status;
     if (cmd.status === "ready") { ticket.readyAt = now; ticket.acknowledgedAt = undefined; }
-    if (cmd.status === "preparing") { const busy=workerAssignment; if(busy && busy.id !== ticket.id) ticket.employeeId=undefined; ticket.readyAt = undefined; ticket.acknowledgedAt = undefined; }
+    if (cmd.status === "preparing") { if(ticket.employeeId && !employeeUsable(s,ticket.employeeId,ticket.id)) ticket.employeeId=undefined; ticket.readyAt = undefined; ticket.acknowledgedAt = undefined; }
     if (cmd.status === "collected") {
       ticket.collectedAt = now;
       const member = s.members.find(m => m.id === ticket.memberId);
@@ -173,7 +172,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if (cmd.status === "waiting" && guest.phone && (s.guests.some(g=>g.id!==guest.id && g.phone===guest.phone && activeGuest(g.status)) || s.tickets.some(t=>t.phone===guest.phone && ["preparing","ready"].includes(t.status)))) throw new Error("An active visit already uses this phone. Open it instead.");
     if(isVehicleBusiness(s)&&cmd.status==="called"&&serviceQueue(s).find(g=>g.status==="waiting")?.id!==guest.id)throw new Error("Change queue position with a reason before calling ahead. غيّر الترتيب بالسبب الأول.");
     guest.status = cmd.status;
-    if (cmd.status === "called") { guest.calledAt = now; guest.acknowledgedAt = undefined; guest.deadlineAt = isVehicleBusiness(s) ? now + (s.business.waitPolicy?.graceMinutes ?? 5) * 60000 : undefined; guest.skipMode = isVehicleBusiness(s) ? s.business.waitPolicy?.mode ?? "manual" : undefined; }
+    if (cmd.status === "called") { if(guest.employeeId && !employeeUsable(s,guest.employeeId,guest.id)) guest.employeeId = undefined; guest.calledAt = now; guest.acknowledgedAt = undefined; guest.deadlineAt = isVehicleBusiness(s) ? now + (s.business.waitPolicy?.graceMinutes ?? 5) * 60000 : undefined; guest.skipMode = isVehicleBusiness(s) ? s.business.waitPolicy?.mode ?? "manual" : undefined; }
     if (cmd.status === "waiting") { guest.calledAt = undefined; guest.acknowledgedAt = undefined; guest.deadlineAt = undefined; guest.employeeId = undefined; guest.queueOrder = Math.max(0,...s.guests.map(guestPosition)) + 1; }
     record(`${guest.name}: ${cmd.status.replaceAll("_", " ")}`, `${guest.name}: ${{ waiting: "مستني دوره", called: "الدور جاهز", seated: "تم الدخول", no_show: "مجاش", cancelled: "تم الإلغاء" }[cmd.status]}`);
   }
@@ -298,7 +297,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if (!employee || !entry) throw new Error("Choose an employee and active order.");
     if(employee.availability!=="available" || !employeeOnShift(s,employee) || employeeBusy(s,employee.id,entry.id))throw new Error("Employee is busy or unavailable; a reason cannot override capacity. الموظف مشغول أو غير متاح.");
     const first = [...(s.employees ?? [])].sort((a,b) => a.order-b.order).find(e => employeeOnShift(s,e) && e.availability === "available" && !employeeBusy(s,e.id,entry.id));
-    const override = employee.availability!=="available" || !employeeOnShift(s,employee) || employeeBusy(s,employee.id,entry.id) || (s.business.rotation?.mode!=="manual" && first?.id!==employee.id) || Boolean(entry.employeeId && entry.employeeId!==employee.id);
+    const override = (s.business.rotation?.mode!=="manual" && first?.id!==employee.id) || Boolean(entry.employeeId && entry.employeeId!==employee.id);
     if (override && !cmd.reason) throw new Error("Add a reason for reassignment or choosing out of order.");
     if ((entry.assignments?.length ?? 0) >= 100) throw new Error("Assignment history limit reached for this order.");
     entry.employeeId = employee.id; entry.assignments = [...(entry.assignments ?? []),{employeeId:employee.id,at:now,reason:cmd.reason}];

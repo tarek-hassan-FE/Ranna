@@ -450,3 +450,12 @@ Email delivery is **not verified**: no SMTP host/provider is configured, and con
 - Guests see the card only when the owner enabled it and their entry is finished: ticket `ready`/`collected`, guest `ready`/`completed` (`lib/payment.ts` `activePayment`). `customerWorkspace` omits it for every other status, display/join projections never include it, and the UI repeats the status check. Links open in a new tab with `noopener noreferrer`/no-referrer; ipn.eg/instapay hosts are labelled "Pay with InstaPay".
 - Onboarding now has nine screens: an optional payment step (index 7) before review (index 8). `onboarding.payment` is a draft until final completion applies it. Older step-7 checkpoints resume on the payment step. Not plan-gated.
 - No database migration: SQL `ranna_commit` already lets owner/admin run any action, and staff roles are denied in `canCommand`. Tests: `tests/payment-instructions.test.ts`, `tests/e2e/payment-instructions.spec.ts`; the roles onboarding E2E walks through the new step.
+
+## Staff and shift fixes — 1 November 2026
+
+- First of two PRs from the staff/shift review (plan: just-in-time assignment, quick availability, shift handover banner, optional login linking, one Team page — PR B, pending).
+- Starter downgrade deadlock fixed: `rosterForPlan` (`lib/entitlements.ts`) masks the saved roster for non-premium plans in `mutate`, the workspace API response and public projections, then restores it before saving, so service starts without assignment while the roster survives an upgrade.
+- New migration `20261101200000_unassigned_service_start.sql` replaces `ranna_check_vehicle_transition` so an unassigned service ticket reserves no capacity (assigned workers are still validated). It is **PENDING hosted approval** — until applied, Starter workspaces with a saved roster still get a 409 when starting service. Do not apply without explicit user approval.
+- `employeeUsable` (`lib/vehicle.ts`) drops a reserved worker who is on break, off shift or busy when a car is called or returns from ready to preparing, so the SQL recheck no longer fires on normal flows. `Employee busy or unavailable` / `Follow queue order` now map to bilingual 409s.
+- Reasons are asked only for out-of-turn choices and reassignment; busy/unavailable workers are simply disabled (help text aligned). Counter screen assignment follows `abilities().assign` (honours `employee_assign`).
+- Coverage: `tests/staff-shift-fixes.test.ts`; all 116 unit tests, production build and 148 Playwright checks passed.

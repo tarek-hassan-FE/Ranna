@@ -1,6 +1,6 @@
 import "server-only";
 import {readBusinessPlan} from "./business-plan";
-import {premiumAction} from "./entitlements";
+import {premiumAction,rosterForPlan} from "./entitlements";
 import { admin } from "./supabase";
 import { readWorkspace, HttpError } from "./server";
 import { applyCommand, type Command } from "./model";
@@ -16,9 +16,10 @@ export async function mutate(wid: string, command: Command, requestId: string, a
     const premium=(await readBusinessPlan(wid)).selected_plan!=="starter";
     if (premiumAction(command) && !premium) throw new HttpError(403,"Upgrade to Growth to use this feature. رقّي لباقة النمو لاستخدام الميزة.");
     let next;
-    try { const source=!premium?{...snapshot.workspace,business:{...snapshot.workspace.business,loyalty:false}}:snapshot.workspace;
+    try { const source=!premium?rosterForPlan({...snapshot.workspace,business:{...snapshot.workspace.business,loyalty:false}},false):snapshot.workspace;
       next = applyCommand(source,command,requestId,Date.now(),customerId);
       if(["guest.reorder","employee.assign"].includes(command.action)&&next.activities[0]?.id!==snapshot.workspace.activities[0]?.id)next.activities[0].actor=actor;
+      if(!premium)next.employees=snapshot.workspace.employees;
       if(!premium && command.action!=="business.update" && !(command.action==="module.toggle"&&command.module==="loyalty"))next.business.loyalty=snapshot.workspace.business.loyalty; }
     catch (error) { throw new HttpError(409,error instanceof Error ? error.message : "Order has changed."); }
     const kind = command.action==="ticket.status" ? "ticket" : command.action==="guest.status" ? "guest" : null;
@@ -37,6 +38,8 @@ export async function mutate(wid: string, command: Command, requestId: string, a
       if(saveError.message.includes("Link request"))throw new HttpError(409,"طلب الربط اتغيّر. حدّث الصفحة وراجع حالة الكارت.");
       if (saveError.message.includes("Check-in rate limit")) throw new HttpError(429,"Check-in is busy. Please wait a minute or ask reception. التسجيل مشغول؛ استنى دقيقة أو اسأل الاستقبال.");
       if (saveError.message.includes("Online check-in unavailable")) throw new HttpError(404,"This entrance QR is no longer available. Please ask reception.");
+      if (saveError.message.includes("Employee busy or unavailable")) throw new HttpError(409,"That employee is no longer free. Refresh and choose another. الموظف ده مبقاش فاضي. حدّث الصفحة واختار غيره.");
+      if (saveError.message.includes("Follow queue order")) throw new HttpError(409,"The queue changed. Refresh and serve the first car in line. الدور اتغيّر. حدّث الصفحة وخدّم أول عربية.");
       if (saveError.message.includes("Membership revoked")) throw new HttpError(403,"Your access has changed. Please sign in again.");
       throw saveError;
     }
