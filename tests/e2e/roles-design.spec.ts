@@ -25,11 +25,12 @@ test('onboarding role presets survive refresh, retry failure and finish without 
  const next=page.locator('.onboarding-next');state.failNext='/api/roles';await next.click();
  await expect(page.locator('.onboarding-error')).toBeVisible();await expect(page.locator('.onboarding-choice input:checked')).toHaveCount(3);
  await noOverflow(page);await page.screenshot({path:info.outputPath('onboarding-roles.png'),fullPage:true});
- await next.click();await expect(page.locator('.onboarding-review')).toBeVisible();
+ await next.click();await expect(page.getByLabel(t('InstaPay link (optional)','لينك إنستاباي (اختياري)'))).toBeVisible();
  expect(state.posts.filter(p=>p.path==='/api/roles').at(-1)?.body).toEqual({action:'presets',presets:['reception','service','operator']});
+ await next.click();await expect(page.locator('.onboarding-review')).toBeVisible();
  await page.reload();await expect(page.locator('.onboarding-review')).toBeVisible();
- await page.locator('.onboarding-back').click();await expect(page.locator('.onboarding-choice input').nth(3)).not.toBeChecked();
- await next.click();await expect(page.locator('.onboarding-review')).toBeVisible();await next.click();
+ await page.locator('.onboarding-back').click();await page.locator('.onboarding-back').click();await expect(page.locator('.onboarding-choice input').nth(3)).not.toBeChecked();
+ await next.click();await next.click();await expect(page.locator('.onboarding-review')).toBeVisible();await next.click();
  await expect(page.locator('.app-shell')).toBeVisible();expect(state.workspace.business.configured).toBe(true);expect(state.members).toHaveLength(0);
  expect(state.roles.filter(r=>r.name==='Reception & service')).toHaveLength(1);
 });
