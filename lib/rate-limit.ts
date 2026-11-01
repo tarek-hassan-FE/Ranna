@@ -20,6 +20,11 @@ export async function authRateLimit(request: Request, action: string, email?: st
   if(action === "signout")return;
   // One shared budget across staff and guest auth endpoints; no spoofable client-IP headers.
   await rateLimit(request, "auth-global", "all", 300);
-  if (email && ["signin", "signup", "recover"].includes(action))
-    await rateLimit(request, "auth-" + action, email.trim().toLowerCase(), action === "signin" ? 10 : 3, 900);
+  if (email && ["signin", "signup", "recover"].includes(action)) {
+    const identity = email.trim().toLowerCase();
+    await rateLimit(request, "auth-" + action, identity, action === "signin" ? 10 : 3, 900);
+    // Signup and recovery both send mail; share spacing across endpoints/actions.
+    if (action === "signup" || action === "recover")
+      await rateLimit(request, "auth-email-send", identity, 1, 60);
+  }
 }

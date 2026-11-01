@@ -416,6 +416,12 @@ Email delivery is **not verified**: no SMTP host/provider is configured, and con
 - Added explicit unit/browser coverage for invalidation → beforeunload → late focus → pagehide/pageshow. Browser error assertions, retries=0 and production CSP/CORS are unchanged.
 - Early-navigation fix validation: production build/TypeScript, eight synchronization lifecycle tests and48 targeted browser executions passed across Chromium/WebKit (three executions per affected/lifecycle scenario, no retries). No hosted schema/configuration change is part of this follow-up.
 
+## Auth email cooldowns — 1 November 2026
+
+- Staff auth and customer loyalty forms share `app/ui/use-auth-cooldown.ts`: recovery and signup impose a 60-second email-send cooldown, retained in session storage without email/token data. Buttons show bilingual countdowns; synchronous refs guard duplicate submissions. HTTP 429 `Retry-After` extends the relevant action cooldown (including sign-in). These browser controls are UX only.
+- `lib/rate-limit.ts` enforces one email-send attempt per normalized email per 60 seconds, shared across signup/recovery and both endpoints, using the existing durable atomic RPC. Existing global auth and per-email 15-minute budgets remain. No migration or environment change. Signout stays available.
+- Reviewed repeatable actions: public ticket and join endpoints and staff writes already have server budgets; join also has transactional admission limits. No arbitrary delay was added to operational workflows. Application limits do not establish infrastructure-level DDoS protection.
+- Focused coverage: `tests/e2e/auth-cooldown.spec.ts` (synthetic auth responses, no email delivery) and the durable spacing case in `tests/security.test.ts`.
 ## Check-in QR completion follow-up — 1 November 2026
 
 - Check-in hides the issued-ticket QR card after guest details are confirmed, including legacy vehicle tickets with a phone already recorded. Existing workspace synchronization updates the screen; opening/scanning a link alone does not count as confirmation.
