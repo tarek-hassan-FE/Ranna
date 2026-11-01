@@ -422,3 +422,8 @@ Email delivery is **not verified**: no SMTP host/provider is configured, and con
 - `lib/rate-limit.ts` enforces one email-send attempt per normalized email per 60 seconds, shared across signup/recovery and both endpoints, using the existing durable atomic RPC. Existing global auth and per-email 15-minute budgets remain. No migration or environment change. Signout stays available.
 - Reviewed repeatable actions: public ticket and join endpoints and staff writes already have server budgets; join also has transactional admission limits. No arbitrary delay was added to operational workflows. Application limits do not establish infrastructure-level DDoS protection.
 - Focused coverage: `tests/e2e/auth-cooldown.spec.ts` (synthetic auth responses, no email delivery) and the durable spacing case in `tests/security.test.ts`.
+## Check-in QR completion follow-up — 1 November 2026
+
+- Check-in hides the issued-ticket QR card after guest details are confirmed, including legacy vehicle tickets with a phone already recorded. Existing workspace synchronization updates the screen; opening/scanning a link alone does not count as confirmation.
+- Creating/selecting a ticket awaiting details shows its QR again. Selecting a confirmed recent ticket keeps the card hidden. Generic tickets without an intake confirmation retain their existing QR behavior. No schema or provider configuration changes.
+- Focused browser regression lives in `tests/e2e/journeys.spec.ts` and covers pending/confirmed state, workspace refresh, next-ticket QR and recent-ticket selection.
