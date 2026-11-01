@@ -27,6 +27,8 @@ import OwnerDashboard from "./owner-dashboard";
 import Brand from "./ranna-brand";
 import LegalLinks from "./legal-links";
 import CustomerAlerts from "./customer-alerts";
+import { GuestScan, OtherTicket, ResumeTicket, useStandalone } from "./guest-scan";
+import { rememberTicket } from "../../lib/guest-tickets";
 import RoleSettings from "./role-settings";
 import StaffSettings from "./staff-settings";
 import MyShift from "./my-shift";
@@ -73,6 +75,7 @@ export default function Ranna() {
   const [busy, setBusy] = useState(false); const [online, setOnline] = useState(true); const [auth, setAuth] = useState(false);
   const [error, setError] = useState(""); const [toast, setToast] = useState(""); const [menu, setMenu] = useState(false); const [info, setInfo] = useState(false);
   const refreshQueue=useRef<ReturnType<typeof createRefreshQueue>|null>(null);
+  const standalone=useStandalone();
   const [,setClock]=useState(0);
   const clock=useCallback(()=>setClock(n=>n+1),[]);
   const version = useRef(-1); const pending = useRef(false); const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -146,11 +149,12 @@ export default function Ranna() {
   const signOut = async () => { try { const response=await fetch("/api/auth", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"signout"})});if(!response.ok)throw new Error((await response.json()).error);location.assign("/auth"); }catch(error){setError(error instanceof Error?error.message:t("Please retry","حاول تاني"));} };
   const notices = <>{toast && <div role="status" className="toast"><CheckCircle2 size={18}/>{toast}</div>}{info && <div className="modal-backdrop" onClick={()=>setInfo(false)}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="about-title" onClick={e=>e.stopPropagation()}><h2 id="about-title">{t("Your queue, connected.","طابورك، واضح للجميع.")}</h2><p>{t("Ranna connects check-in, your service team, and individual customer tickets. Customers follow their own link without an account. Team permissions are checked on the server.","رنّة بتربط الاستقبال وفريق الخدمة وتذاكر العملاء. كل عميل بيتابع رابط تذكرته من غير حساب، وصلاحيات الفريق بتتراجع على السيرفر.")}</p><p>{t("Alerts require permission and a supported device. Keep the ticket open as a fallback. Payments, SMS, WhatsApp, and automatic POS imports are not connected.","التنبيهات بتحتاج موافقة وجهاز مدعوم. خليك فاتح التذكرة للمتابعة. المدفوعات والرسائل والربط التلقائي بأنظمة البيع مش متاحين.")}</p><Button className="primary" onClick={()=>setInfo(false)}>{t("Close","إغلاق")}</Button></section></div>}</>;
 
-  if (view === "home") return <><Landing t={t} language={language} languageButton={languageButton} enter={enter} showInfo={() => setInfo(true)}/>{notices}</>;
+  if (view === "home") return <><Landing t={t} language={language} languageButton={languageButton} enter={enter} showInfo={() => setInfo(true)}/><ResumeTicket t={t}/>{notices}</>;
 
+  if (accessError && (view === "ticket" || view === "guest")) return <div className="loading-screen"><Brand/><h1>{t("This ticket isn’t available","التذكرة مش متاحة")}</h1><p role="alert">{error}</p><OtherTicket t={t} currentId={selected} closed/>{standalone ? <GuestScan t={t}/> : <Button onClick={load}>{t("Retry","حاول تاني")}</Button>}</div>;
   if (accessError) return <div className="loading-screen"><Brand/><h1>{t("Access unavailable","الدخول مش متاح")}</h1><p role="alert">{error}</p><Button onClick={load}>{t("Retry","حاول تاني")}</Button><a href="/auth">{t("Sign in","تسجيل الدخول")}</a><button onClick={signOut}>{t("Sign out","تسجيل الخروج")}</button></div>;
   if (!workspace) return <div className="loading-screen"><Brand onClick={() => go("home")}/>{auth ? <><ShieldCheck size={44}/><h1>{t("Your workspace awaits.", "مساحة عملك مستنياك.")}</h1><p>{t("Sign in to open your business workspace.", "سجّل الدخول علشان تفتح مساحة نشاطك.")}</p><a className="btn primary" href={"/auth"} target="_top">{t("Sign in", "تسجيل الدخول")}</a></> : <><Loader2 className="spin" size={30}/><h2>{error || t("Getting your counter ready…", "بنجهّز الكاونتر…")}</h2>{error && <Button onClick={load}>{t("Retry", "حاول تاني")}</Button>}</>}</div>;
-  if (view === "ticket" || view === "guest") return <div className="customer-page"><header><Brand onClick={() => go("home")}/>{languageButton}</header><CustomerView state={workspace} id={selected} kind={view} t={t} online={online} run={run} busy={busy}/><LegalLinks t={t}/><p className="customer-demo-note">{t("Private ticket link · do not share it with others", "رابط خاص بتذكرتك · متشاركوش مع حد")}</p>{notices}</div>;
+  if (view === "ticket" || view === "guest") return <div className="customer-page"><header><Brand onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}/><div className="customer-header-actions">{standalone && <GuestScan t={t}/>}{languageButton}</div></header><CustomerView state={workspace} id={selected} kind={view} t={t} online={online} run={run} busy={busy}/><CurrentVisit state={workspace} id={selected} kind={view} t={t}/><LegalLinks t={t}/><p className="customer-demo-note">{t("Private ticket link · do not share it with others", "رابط خاص بتذكرتك · متشاركوش مع حد")}</p>{notices}</div>;
   if (role === "owner" && !workspace.business.configured) return <OwnerOnboarding state={workspace} t={t} run={command=>{setToast("");return run(command);}} busy={busy} languageButton={languageButton} signOut={signOut} finish={()=>go("overview")}/>;
   if (role && !["ticket","guest"].includes(view) && !allowedViews.includes(view)) return <div className="loading-screen"><Brand/><h1>{t("Your work screen","شاشة عملك")}</h1><p>{t("Your role does not include this screen.","دورك لا يشمل الشاشة دي.")}</p><Button onClick={()=>go(allowedViews[0] as View)}>{t("Open my screen","افتح شاشتي")}</Button><button onClick={signOut}>{t("Sign out","تسجيل الخروج")}</button></div>;
 
@@ -256,6 +260,13 @@ function CustomerView({ state: s, id, kind, t, online, run, busy }: { state: Wor
   const ticket = kind === "ticket" ? s.tickets.find(o => o.id === id) : undefined;
   const guest = kind === "guest" ? s.guests.find(g => g.id === id) : undefined;
   const entry = ticket || guest;
+  const entryNumber = ticket ? code(ticket.number) : guest ? waitCode(guest.number) : "";
+  const closed = Boolean(entry && ["collected","seated","completed","cancelled","no_show"].includes(entry.status));
+  // Remember this ticket on the device so the logo, landing page or Home Screen app can reopen it.
+  useEffect(() => {
+    const access = new URLSearchParams(location.search).get("access");
+    if (entryNumber && access) rememberTicket({ kind, id, access, number: entryNumber, closed });
+  }, [kind, id, entryNumber, closed]);
   if (!entry) return <section className="customer-ticket"><Empty title={t("This ticket isn’t available", "التذكرة مش متاحة")} text={t("Ask the team for a current ticket link.", "اطلب من الفريق رابط التذكرة الحالي.")}/></section>;
   if(ticket?.intakePending) return <PickupIntake t={t} id={ticket.id} run={run} busy={busy}/>;
   const status = entry.status;
@@ -279,6 +290,10 @@ function CustomerView({ state: s, id, kind, t, online, run, busy }: { state: Wor
     {s.business.promotion && <aside className="customer-offer"><span className="eyebrow">{t("AN OFFER FROM YOUR SERVICE CENTRE","عرض من مركز الخدمة")}</span><h2>{s.business.promotion.title}</h2><p>{s.business.promotion.description}</p>{s.business.promotion.url ? <a className="btn secondary" href={s.business.promotion.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{t("Explore this offer","شوف العرض")}</a> : <p>{t("Ask reception about this offer.","اسأل الاستقبال عن العرض.")}</p>}</aside>}
     <small className="customer-footnote">{isVehicleBusiness(s)?t("Your private vehicle tracking link.","رابط متابعة عربيتك الخاص."):t("No phone number needed. Just your ticket.", "من غير رقم موبايل. تذكرتك وبس.")}</small>
   </section>;
+}
+function CurrentVisit({state,id,kind,t}:{state:Workspace;id:string;kind:"ticket"|"guest";t:T}) {
+  const entry=kind==="ticket"?state.tickets.find(o=>o.id===id):state.guests.find(g=>g.id===id);
+  return <OtherTicket t={t} currentId={id} closed={!entry||["collected","seated","completed","cancelled","no_show"].includes(entry.status)}/>;
 }
 function CustomerCard({state,t}:{state:Workspace;t:T}) {
   const card=(state as Workspace & {customerCard?:{stamps:number;target:number;expiresAt?:number;expired:boolean}}).customerCard;

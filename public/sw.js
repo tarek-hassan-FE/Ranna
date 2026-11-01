@@ -3,26 +3,18 @@ self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
 self.addEventListener("push", event => {
   if (!event.data) return;
-  event.waitUntil((async () => {
-    let data;
-    try { data = event.data.json(); } catch { return; }
-    if (!["ticket", "guest"].includes(data.kind) || typeof data.id !== "string" || typeof data.access !== "string" || data.access.length > 1024 || typeof data.readyAt !== "number" || Date.now() - data.readyAt > 300000) return;
-    // Suppress a delayed push if the order has since been collected, corrected, or noted.
-    try {
-      const response = await fetch(`/api/alerts?kind=${data.kind}&id=${encodeURIComponent(data.id)}&access=${encodeURIComponent(data.access)}`, { credentials: "include", cache: "no-store", signal: AbortSignal.timeout(3000) });
-      if ([401,403,404].includes(response.status)) return;
-      if (response.ok) {
-        const current = await response.json();
-        if (!current.event || current.event.readyAt !== data.readyAt) return;
-      }
-    } catch { /* The encrypted push still works if the ticket endpoint is temporarily offline. */ }
-    await self.registration.showNotification(data.title, {
-      body: data.body, icon: "/icons/ranna-192.png", badge: "/icons/ranna-192.png",
-      tag: `caller:${data.kind}:${data.id}:${data.readyAt}`, data: { id: data.id, kind: data.kind, access: data.access },
-      lang: data.language, dir: data.language === "ar" ? "rtl" : "ltr",
-      vibrate: [200, 100, 200, 100, 400], requireInteraction: true,
-    });
-  })());
+  let data;
+  try { data = event.data.json(); } catch { return; }
+  if (!["ticket", "guest"].includes(data.kind) || typeof data.id !== "string" || typeof data.access !== "string" || data.access.length > 1024) return;
+  // Every push must show a notification: iPhone revokes a Home Screen app's subscription after
+  // silent pushes. The server rechecks the ticket right before sending and pushes expire after 5 minutes.
+  event.waitUntil(self.registration.showNotification(String(data.title || "Ranna"), {
+    body: String(data.body || ""), icon: "/icons/ranna-192.png", badge: "/icons/ranna-192.png",
+    tag: `caller:${data.kind}:${data.id}:${data.readyAt}`, data: { id: data.id, kind: data.kind, access: data.access },
+    lang: data.language, dir: data.language === "ar" ? "rtl" : "ltr",
+    // Ready/called stay on screen; progress updates (started, next, cancelled) behave like normal notifications.
+    vibrate: data.urgent === 0 ? [200] : [200, 100, 200, 100, 400], requireInteraction: data.urgent !== 0,
+  }));
 });
 self.addEventListener("notificationclick", event => {
   event.notification.close();
@@ -33,6 +25,11 @@ self.addEventListener("notificationclick", event => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const existing = windows.find(client => client.url === url);
     if (existing) return existing.focus();
+    // Reuse an open Home Screen app window instead of opening the ticket in another browser.
+    const open = windows[0];
+    if (open && "navigate" in open) {
+      try { const focused = await open.focus(); return await focused.navigate(url); } catch { /* Fall back to a new window. */ }
+    }
     return self.clients.openWindow(url);
   })());
 });
