@@ -9,7 +9,8 @@ const now=1_800_000_000_000;
 const details={name:"Customer",phone:"01012345678",carModel:"Corolla",plate:"ABC123"};
 const run=(s:Workspace,command:Command,time=now)=>applyCommand(s,command,crypto.randomUUID(),time);
 function workspace(){const s=emptyWorkspace("car_wash");s.business.configured=true;s.business.joinEnabled=true;s.business.loyalty=true;return s;}
-function joined(){return run(workspace(),{action:"guest.join",id:crypto.randomUUID(),...details});}
+// Staff-created visits wait for a manual start (entrance-QR joins can start immediately).
+function joined(){return run(workspace(),{action:"guest.create",size:1,note:"",reference:"",...details});}
 
 test("vehicle intake normalizes local and Arabic phones and requires a vehicle identifier",()=>{
  assert.equal(joinSchema.parse({...details,phone:"٠١٠ ١٢٣٤ ٥٦٧٨",plate:"أ ب ١٢٣"}).phone,"+201012345678");

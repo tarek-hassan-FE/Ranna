@@ -37,8 +37,8 @@ async function check(name){const dims=await page.evaluate(()=>({width:innerWidth
 try{
  await page.goto(base+'/join?access=public-fixture',{waitUntil:'networkidle'});
  await page.getByLabel('Phone number',{exact:true}).fill('01012345678');
- await page.getByRole('button',{name:'Join waiting list',exact:true}).click();await page.locator('.join-error').waitFor();assert.equal(state.guests.length,0);checks.push('Customer intake requires vehicle identification');
- await page.getByLabel('License plate',{exact:true}).fill('أ ب ١٢٣');await page.getByRole('button',{name:'Join waiting list',exact:true}).click();
+ await page.getByRole('button',{name:'Check in',exact:true}).click();await page.locator('.join-error').waitFor();assert.equal(state.guests.length,0);checks.push('Customer intake requires vehicle identification');
+ await page.getByLabel('License plate',{exact:true}).fill('أ ب ١٢٣');await page.getByRole('button',{name:'Check in',exact:true}).click();
  await page.getByRole('heading',{name:'Your place is saved',exact:true}).waitFor();const customerUrl=page.url();assert.ok(customerUrl.includes('access='));assert.equal(state.guests[0].plate,'أ ب 123');await check('QR intake returns a private tracking page at 390px');
  await page.getByRole('heading',{name:'Explore detailing',exact:true}).waitFor();assert.equal(await page.getByRole('link',{name:'Explore this offer',exact:true}).getAttribute('referrerpolicy'),'no-referrer');checks.push('Customer offer uses owner content and no-referrer link');
  await page.goto(base+'/?view=waitlist',{waitUntil:'networkidle'});

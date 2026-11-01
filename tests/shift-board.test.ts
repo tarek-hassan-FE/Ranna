@@ -5,7 +5,8 @@ import { applyCommand, type Command, type Workspace } from "../lib/model.ts";
 import { abilities, assignmentLabel, nextAction, searchVisits, shiftVisits, visitAttention } from "../lib/shift-board.ts";
 const now=1_800_000_000_000;
 const run=(s:Workspace,command:Command,time=now)=>applyCommand(s,command,crypto.randomUUID(),time);
-const join=(s:Workspace,phone:string,plate:string,time=now)=>run(s,{action:"guest.join",id:crypto.randomUUID(),name:"",phone,carModel:"Corolla",plate},time);
+// Staff-created visits wait for a manual start (entrance-QR joins can start immediately).
+const join=(s:Workspace,phone:string,plate:string,time=now)=>run(s,{action:"guest.create",name:"",size:1,phone,carModel:"Corolla",plate,note:"",reference:""},time);
 function workspace(){const s=emptyWorkspace("car_wash");s.business.configured=true;s.business.joinEnabled=true;return s;}
 const operator=abilities("operator");
 
