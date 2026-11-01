@@ -42,3 +42,15 @@ test('new check-in renders the generated number and complete branded QR in view'
  await expect(page.locator('.issued-number')).toHaveText('A-002');const qr=page.getByRole('img',{name:t('Scan to open your ticket','امسح الكود لفتح تذكرتك'),exact:true});await expect(qr).toBeVisible();
  await expect.poll(async()=>page.locator('.issued-ticket-scan').evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1;})).toBe(true);await noOverflow(page);
 });
+test('check-in hides the QR after submitted details and shows it for the next ticket',async({page,t,state})=>{
+ delete state.workspace.tickets[0].phone;delete state.workspace.tickets[0].detailsConfirmedAt;
+ await page.goto('/?view=cashier');await expect(page.locator('.issued-ticket')).toBeVisible();
+ // A guest opening the link alone does not confirm their details.
+ await page.reload();await expect(page.locator('.issued-ticket')).toBeVisible();
+ Object.assign(state.workspace.tickets[0],{phone:'+201012345678',detailsConfirmedAt:Date.now()});
+ await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await expect(page.locator('.recent-tickets button')).toHaveCount(1);await expect(page.locator('.issued-ticket')).toHaveCount(0);
+ await page.getByRole('button',{name:t('Create ticket','إنشاء التذكرة'),exact:true}).click();
+ await expect(page.locator('.issued-number')).toHaveText('A-002');await expect(page.locator('.ranna-qr-card img')).toBeVisible();
+ await page.locator('.recent-tickets button').filter({hasText:'A-001'}).click();await expect(page.locator('.issued-ticket')).toHaveCount(0);
+ await page.locator('.recent-tickets button').filter({hasText:'A-002'}).click();await expect(page.locator('.issued-ticket')).toBeVisible();await noOverflow(page);
+});
