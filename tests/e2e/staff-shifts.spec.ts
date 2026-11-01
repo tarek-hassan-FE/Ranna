@@ -23,8 +23,10 @@ test('handover banner suggests the shift that started and the manager confirms o
  const banner=page.getByRole('status',{name:t('Shift change','تغيير الوردية')});
  await expect(banner).toContainText(t('Arriving: ','جايين: ')+'منى');await expect(banner).toContainText(t('Leaving: ','ماشيين: ')+'أحمد');
  await banner.getByRole('button',{name:t('Not now','مش دلوقتي')}).click();await expect(banner).toHaveCount(0);
- await page.reload();await expect(page.locator('.handover-banner')).toHaveCount(0);
- await page.evaluate(()=>sessionStorage.clear());await page.reload();
+ // Wait for the board to load after each reload so no workspace read is cut off by the next navigation.
+ const team=page.getByRole('region',{name:t("Today's team",'فريق النهارده')});
+ await page.reload();await expect(team).toBeVisible();await expect(page.locator('.handover-banner')).toHaveCount(0);
+ await page.evaluate(()=>sessionStorage.clear());await page.reload();await expect(team).toBeVisible();
  await page.getByRole('button',{name:t('Start Evening','ابدأ Evening'),exact:true}).click();
  await expect.poll(()=>state.workspace.business.rotation?.shiftId).toBe(current.id);
  await expect(page.locator('.handover-banner')).toHaveCount(0);await noOverflow(page);
