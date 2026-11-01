@@ -1,0 +1,24 @@
+# Workspace synchronization
+
+Operational views (`overview`, `cashier`, `counter`, `waitlist`, `loyalty`) and individual customer ticket/guest views use event-driven invalidation. The former 2.5-second workspace/ticket polling loop is removed. Onboarding, settings, reports and directory views do not start streams or interval workspace reads; navigation, saves and visible focus/online recovery still refresh the shared snapshot. Existing screen-specific APIs retain their own behavior. Creator monitoring is separate and retains its existing one-minute refresh.
+
+The database migration `workspace_invalidations` publishes private Supabase Broadcast messages after workspace snapshot changes, and after membership, role and plan changes. `realtime.send` is transactional: rolled-back changes do not emit. Payloads are always `{}`; no workspace rows, customer fields, capability tokens, emails or session tokens are broadcast. The trigger is SECURITY INVOKER, browser execution is revoked, and no application table is added to a public Realtime publication or granted to browser roles. An unavailable broadcaster must not block a business commit; the trigger catches notification failures with a generic warning.
+
+The browser opens same-origin `/api/events` using native EventSource. Verified staff membership determines the workspace topic. Public clients pass only their existing signed ticket capability; its signature, expiry, business access and ticket existence are verified before subscribing to the exact ticket/guest topic. A client cannot choose a workspace/topic independently. Only the server opens Supabase private channels with the existing server key. HttpOnly auth cookies and the existing self-only production connect CSP remain intact.
+
+The server relays `ready`, `changed`, `access` and `renew` SSE frames with empty payloads. Access changes close the stream and trigger an immediate authorized read, so revocation/suspension clears the UI. Subscriptions also include a private workspace access-control topic. Public stream lifetimes are bounded by capability expiry. Every snapshot read continues to enforce current permissions; events confer no access.
+
+Client signals coalesce over 150ms. Overlapping reads share a refresh queue, with at most one follow-up read if a signal arrives during a fetch; older responses from another endpoint are discarded. Hidden/offline tabs disconnect. Focus, visibility restoration, online recovery and successful subscriptions recover missed events. Reconnects back off from one to 30 seconds. Operational screens have a one-minute recovery refresh, backing off to five minutes after HTTP failures. Event transport failures alone do not imply the ordinary API is offline.
+
+Elapsed-time labels recompute locally every 15 seconds. A visible screen with a future called-turn deadline requests one authoritative refresh when it becomes due; server settlement and the existing scheduler remain responsible for transitions. There is no client-side status mutation.
+
+SSE streams send comment heartbeats every 20 seconds and renew after four minutes, below the route's 300-second Node function limit. Abort, cancellation, expiry and upstream failure remove channels, timers and listeners. Each visible operational tab consumes an HTTP stream and a server-side Supabase connection with two private channel subscriptions. This avoids exposing an Auth session to browser JavaScript, but still consumes provider connection/function capacity; no plan upgrade was made. Broadcast delivery is not a durable event log, so reconnect/slow refresh is intentional.
+
+Applying the migration to shared hosted Supabase requires explicit approval. Until then the event transport can connect, but ordinary database writes will not produce invalidations; recovery refresh remains available. The source PR does not merge or deploy production automatically.
+
+Verification:
+
+- `npm test`: SQL service-role execution, notification privacy/scope/rollback/outage behavior, refresh queue coalescing, reconnect/visibility/static-screen behavior, SSE expiry/abort/cancel cleanup.
+- `npm run build`: production and TypeScript.
+- `npx playwright test tests/e2e/workspace-sync.spec.ts tests/e2e/roles-design.spec.ts tests/e2e/team.spec.ts`: Arabic/English Chromium and 320px Arabic WebKit. Synthetic browser event sources, real UI/domain fixtures. Covers no idle 2.5-second reads, burst invalidation, access refresh, and no onboarding/settings streams.
+- Local real-service smoke check: verified synthetic owner → `/api/events` → private Supabase Broadcast → empty SSE changed frame. Anonymous401, invalid capability404, cross-site403 and forged-scope400. This checks transport; database trigger behavior is tested in PostgreSQL and must be verified against hosted Supabase after approved application.

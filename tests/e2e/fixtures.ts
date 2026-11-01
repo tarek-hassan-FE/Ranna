@@ -12,7 +12,16 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
   Object.assign(state.workspace.business,{configured:true,name:'Test centre',nameAr:'مركز الاختبار',branch:'Cairo',pickup:'Front desk',loyalty:true,joinEnabled:true});
   state.workspace.employees=[{id:'worker-one',name:'أحمد',order:1,availability:'available'},{id:'worker-two',name:'منى',order:2,availability:'available'}];
   state.workspace.tickets=[{id:'ticket-one',number:1,name:'',reference:'',note:'Staff-only note',status:'preparing',phone:'+201012345678',carModel:'Toyota Corolla',plate:'ABC123',createdAt:Date.now()-60000,detailsConfirmedAt:Date.now()-50000}];state.workspace.nextTicket=2;
-  await context.addInitScript(language=>localStorage.setItem('ranna-language-v2',language),ar?'ar':'en');
+  await context.addInitScript(language=>{
+   localStorage.setItem('ranna-language-v2',language);
+   const streams:EventTarget[]=[];
+   class SyntheticEventSource extends EventTarget{
+    url:string;closed=false;
+    constructor(url:string){super();this.url=url;streams.push(this);queueMicrotask(()=>{if(!this.closed)this.dispatchEvent(new Event('ready'));});}
+    close(){this.closed=true;}
+   }
+   Object.assign(window,{EventSource:SyntheticEventSource,__eventStreams:streams});
+  },ar?'ar':'en');
   await context.route('**/*',async route=>{
    const req=route.request(),url=new URL(req.url());if(url.origin!=='https://127.0.0.1:3011'){state.unexpected.push('External request: '+url.origin);return route.abort();}
    if(!url.pathname.startsWith('/api/'))return route.continue();
