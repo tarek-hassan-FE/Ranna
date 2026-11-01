@@ -422,3 +422,14 @@ Email delivery is **not verified**: no SMTP host/provider is configured, and con
 - Place and incident links open the existing `/creator/places` controls with search/demo parameters. The destination reads these after hydration. Payment/access confirmation, audit and server authorization remain unchanged. No new mutation powers, migration, deployment or environment changes.
 - Pending requests load independently; failures are explicit. Failed overview refreshes retain the previous snapshot with a stale-data warning, and superseded/aborted responses cannot replace current results. Refresh and visible-page minute polling update the data.
 - `scripts/creator-control-browser-check.mjs` imports the real component into an isolated host with synthetic API fixtures; checks desktop/mobile KPIs, request counts, management links, setup filtering, stale errors and overflow. No live business records are modified.
+## Auth email cooldowns — 1 November 2026
+
+- Staff auth and customer loyalty forms share `app/ui/use-auth-cooldown.ts`: recovery and signup impose a 60-second email-send cooldown, retained in session storage without email/token data. Buttons show bilingual countdowns; synchronous refs guard duplicate submissions. HTTP 429 `Retry-After` extends the relevant action cooldown (including sign-in). These browser controls are UX only.
+- `lib/rate-limit.ts` enforces one email-send attempt per normalized email per 60 seconds, shared across signup/recovery and both endpoints, using the existing durable atomic RPC. Existing global auth and per-email 15-minute budgets remain. No migration or environment change. Signout stays available.
+- Reviewed repeatable actions: public ticket and join endpoints and staff writes already have server budgets; join also has transactional admission limits. No arbitrary delay was added to operational workflows. Application limits do not establish infrastructure-level DDoS protection.
+- Focused coverage: `tests/e2e/auth-cooldown.spec.ts` (synthetic auth responses, no email delivery) and the durable spacing case in `tests/security.test.ts`.
+## Check-in QR completion follow-up — 1 November 2026
+
+- Check-in hides the issued-ticket QR card after guest details are confirmed, including legacy vehicle tickets with a phone already recorded. Existing workspace synchronization updates the screen; opening/scanning a link alone does not count as confirmation.
+- Creating/selecting a ticket awaiting details shows its QR again. Selecting a confirmed recent ticket keeps the card hidden. Generic tickets without an intake confirmation retain their existing QR behavior. No schema or provider configuration changes.
+- Focused browser regression lives in `tests/e2e/journeys.spec.ts` and covers pending/confirmed state, workspace refresh, next-ticket QR and recent-ticket selection.
