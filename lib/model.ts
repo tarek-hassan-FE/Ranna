@@ -4,7 +4,7 @@ import { serviceQueue, canStartVisit, joinSchema, vehicleFields, waitPolicySchem
 
 export type TicketStatus = "preparing" | "ready" | "collected" | "cancelled";
 export type Ticket = { guestName?:string; detailsConfirmedAt?:number; intakePending?:boolean; id: string; number: number; reference: string; name: string; note: string; status: TicketStatus; createdAt: number; readyAt?: number; acknowledgedAt?: number; collectedAt?: number; memberId?: string; phone?: string; carModel?: string; plate?: string; guestId?: string; employeeId?: string; assignments?: {employeeId:string;at:number;reason:string}[]; loyaltyAward?:{memberId:string;programVersion:number;visit:number;note:string;at:number} };
-export type Guest = { note?:string; reference?:string; id: string; number: number; name: string; size: number; status: "waiting" | "called" | "seated" | "no_show" | "cancelled" | "in_service" | "ready" | "completed"; createdAt: number; calledAt?: number; acknowledgedAt?: number; phone?:string; carModel?:string; plate?:string; queueOrder?:number; deadlineAt?:number; skipMode?:"manual"|"auto"; readyAt?:number; completedAt?:number; ticketId?:string; memberId?:string; employeeId?:string; assignments?:{employeeId:string;at:number;reason:string}[] };
+export type Guest = { source?:"qr"; billedAt?:number; note?:string; reference?:string; id: string; number: number; name: string; size: number; status: "waiting" | "called" | "seated" | "no_show" | "cancelled" | "in_service" | "ready" | "completed"; createdAt: number; calledAt?: number; acknowledgedAt?: number; phone?:string; carModel?:string; plate?:string; queueOrder?:number; deadlineAt?:number; skipMode?:"manual"|"auto"; readyAt?:number; completedAt?:number; ticketId?:string; memberId?:string; employeeId?:string; assignments?:{employeeId:string;at:number;reason:string}[] };
 export type Member = { customerId?:string;linkRequestId?:string;consentAt?:number; id: string; name: string; stamps: number; redeemed: number; phone?:string; program?:Program; cycleStartedAt?:number; expiresAt?:number; history?:{stamps:number;program:Program;endedAt:number;reason:string}[] };
 export type Activity = { id: string; text: string; textAr: string; time: number; actor?:string };
 const onboardingSchema = z.strictObject({
@@ -32,6 +32,7 @@ export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("business.update"), onboarding:onboardingSchema.optional(), rotation:z.strictObject({mode:z.enum(["round_robin","manual"]),shiftId:z.string().uuid().nullable()}).optional(), configured:z.boolean().optional(), operations:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)}).optional(), waitPolicy:waitPolicySchema.optional(), program:programSchema.safeExtend({version:z.number().int().nonnegative()}).optional(), promotion:promotionSchema.optional(), loyaltyEnrollmentEnabled:z.boolean().optional(), joinEnabled:z.boolean().optional(), joinVersion:z.number().int().nonnegative().optional(), type: businessTypeSchema.optional(), name: z.string().trim().min(1).max(60), nameAr: z.string().trim().max(60), branch: z.string().trim().min(1).max(70), pickup: z.string().trim().min(1).max(100), waitlist: z.boolean(), loyalty: z.boolean(), target: z.number().int().min(1).max(30) }).transform(({onboarding,rotation,configured,operations,waitPolicy,program,promotion,loyaltyEnrollmentEnabled,joinEnabled,joinVersion,...settings})=>settings),
   z.strictObject({ action: z.literal("module.toggle"), module: z.enum(["waitlist", "loyalty"]), enabled: z.boolean() }),
   z.strictObject({ action: z.literal("guest.join"), id:z.string().uuid(), name:z.string().trim().max(50).default(""), ...vehicleFields }),
+  z.strictObject({action:z.literal("guest.cancelQr"),ids:z.array(z.string().uuid()).min(1).max(100)}),
   z.strictObject({action:z.literal("guest.reorder"),id:z.string(),position:z.number().int().min(1).max(100),reason:z.string().trim().min(3).max(160),expectedOrder:z.array(z.string()).max(100)}),
   z.strictObject({ action: z.literal("guest.start"), id:z.string() }),
   z.strictObject({ action: z.literal("guest.extend"), id:z.string(), minutes:z.number().int().min(1).max(60) }),
@@ -146,9 +147,16 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if (isVehicleBusiness(s) && (!cmd.phone || (!cmd.carModel && !cmd.plate))) throw new Error("Enter a phone number and car model or plate.");
     if (cmd.action === "guest.join" && (!s.business.joinEnabled || !s.business.configured || !isVehicleBusiness(s))) throw new Error("Online check-in is unavailable. Please ask reception.");
     if (cmd.phone && (s.guests.some(g => g.phone === cmd.phone && activeGuest(g.status)) || s.tickets.some(t => t.phone === cmd.phone && !t.guestId && ["preparing","ready"].includes(t.status)))) throw new Error("Unable to add this check-in. Please ask reception.");
-    s.guests.push({ id: cmd.action === "guest.join" ? cmd.id : crypto.randomUUID(), number: s.nextGuest++, name: cmd.name || "Customer", size: cmd.action === "guest.join" ? 1 : cmd.size, status: "waiting", createdAt: now, phone:cmd.phone, carModel:cmd.carModel, plate:cmd.plate, ...cmd.action==="guest.create"?{note:cmd.note,reference:cmd.reference}:{}, queueOrder: Math.max(0,...s.guests.map(guestPosition)) + 1 });
+    s.guests.push({ id: cmd.action === "guest.join" ? cmd.id : crypto.randomUUID(), number: s.nextGuest++, name: cmd.name || "Customer", size: cmd.action === "guest.join" ? 1 : cmd.size, status: "waiting", createdAt: now, phone:cmd.phone, carModel:cmd.carModel, plate:cmd.plate, ...cmd.action==="guest.create"?{note:cmd.note,reference:cmd.reference}:{source:"qr" as const}, queueOrder: Math.max(0,...s.guests.map(guestPosition)) + 1 });
     const registered=s.business.loyalty&&customerId&&s.members.find(m=>m.customerId===customerId&&m.phone===cmd.phone);if(registered)s.guests.at(-1)!.memberId=registered.id;
     record(`${cmd.name} joined the waiting list`, `انضم ${cmd.name} لقائمة الانتظار`);
+  }
+  if(cmd.action==="guest.cancelQr") {
+    // Clears suspected spam: only entrance-QR visits that never started service.
+    const cancelled=s.guests.filter(g=>cmd.ids.includes(g.id)&&g.source==="qr"&&["waiting","called"].includes(g.status));
+    if(!cancelled.length)throw new Error("These QR check-ins already changed. Refresh and try again. التسجيلات دي اتغيّرت؛ حدّث الصفحة.");
+    for(const g of cancelled){g.status="cancelled";g.employeeId=undefined;}
+    record(`Cancelled ${cancelled.length} unconfirmed QR check-ins`,`اتلغى ${cancelled.length} تسجيل من الكود لسه ما بدأش`);
   }
   if(cmd.action==="guest.reorder") {
     if(!isVehicleBusiness(s))throw new Error("Vehicle queue required.");
@@ -273,6 +281,8 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if (s.tickets.filter(t => ["preparing","ready"].includes(t.status)).length >= 100) throw new Error("The active service limit is 100.");
     const ticket:Ticket = {id:crypto.randomUUID(),number:s.nextTicket++,name:g.name,reference:g.reference || g.plate || g.carModel || waitCode(g.number),note:g.note || "",status:"preparing",createdAt:now,guestId:g.id,phone:g.phone,carModel:g.carModel,plate:g.plate,memberId:g.memberId,employeeId:g.employeeId,assignments:g.assignments};
     s.tickets.push(ticket); g.ticketId = ticket.id; g.status = "in_service";
+    // Entrance-QR visits count toward the monthly package only once service starts.
+    if (g.source === "qr" && !g.billedAt) g.billedAt = now;
     record(`${waitCode(g.number)} started service`, `بدأت خدمة ${waitCode(g.number)}`);
   }
   if (cmd.action === "employee.create") {

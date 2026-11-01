@@ -7,7 +7,7 @@ import { initialBusinessType } from "./business.ts";
 
 export type Role = "owner" | "cashier" | "counter" | "operator" | "admin" | "display";
 export function canCommand(role: Role, command: Command, permissions?:readonly string[]): boolean {
-  if(["guest.reorder","employee.assign"].includes(command.action))return role==="owner"||role==="admin"||(permissions ? permissions.includes(command.action==="guest.reorder"?"queue_manage":"employee_assign") : role==="operator");
+  if(["guest.reorder","guest.cancelQr","employee.assign"].includes(command.action))return role==="owner"||role==="admin"||(permissions ? permissions.includes(command.action==="employee.assign"?"employee_assign":"queue_manage") : role==="operator");
   if (["demo.reset","guest.join","queue.expire","ticket.details","member.enroll","member.link"].includes(command.action)) return false;
   if (command.action === "alert.acknowledge") return false;
   if(command.action === "business.details" && command.onboarding) return role === "owner";
@@ -79,6 +79,24 @@ export function signJoin(workspace:string,version:number,secret:string) {
   const payload=Buffer.from(JSON.stringify(joinClaimsSchema.parse({scope:"join",workspace,version}))).toString("base64url");
   if(secret.length<32)throw new Error("Invalid signing key");
   return payload+"."+createHmac("sha256",secret).update("join:"+payload).digest("base64url");
+}
+// Per-browser marker for the entrance QR: one active visit per browser per business.
+// Domain-separated from ticket/join signatures; it grants no access by itself.
+const joinDeviceSchema=z.object({workspace:z.string().uuid(),id:z.string().uuid(),exp:z.number().int()});
+export function signJoinDevice(claims:z.infer<typeof joinDeviceSchema>,secret:string){
+  if(secret.length<32)throw new Error("Ticket secret must have at least 32 characters.");
+  const payload=Buffer.from(JSON.stringify(claims)).toString("base64url");
+  return payload+"."+createHmac("sha256",secret).update("join-device:"+payload).digest("base64url");
+}
+export function verifyJoinDevice(token:string|undefined,secret:string,now=Date.now()){
+  try {
+    if(!token||secret.length<32||token.length>1024)return null;
+    const parts=token.split(".");if(parts.length!==2)return null;
+    const expected=createHmac("sha256",secret).update("join-device:"+parts[0]).digest();const actual=Buffer.from(parts[1],"base64url");
+    if(actual.length!==expected.length||!timingSafeEqual(actual,expected))return null;
+    const claims=joinDeviceSchema.parse(JSON.parse(Buffer.from(parts[0],"base64url").toString()));
+    return claims.exp>now?claims:null;
+  }catch{return null;}
 }
 export function verifyJoin(token:string,secret:string) {
   try {

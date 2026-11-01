@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {applyCommand,type Command,type Workspace} from "../lib/model.ts";
-import {emptyWorkspace,customerWorkspace,canCommand,canCustomerCommand} from "../lib/access.ts";
+import {emptyWorkspace,customerWorkspace,canCommand,canCustomerCommand,signJoinDevice,verifyJoinDevice,signTicket,verifyTicket} from "../lib/access.ts";
 import {dashboard} from "../lib/dashboard.ts";
 
 // Vehicle check-in is unified; legacy direct tickets are seeded as they existed before.
@@ -37,4 +37,29 @@ test("owner statistics deduplicate linked arrivals, exclude unfinished intake an
  s=legacy(s,{action:"ticket.create"},now);
  const stats=dashboard(s,now);assert.equal(stats.arrivals,1);assert.equal(stats.completed,1);assert.equal(stats.pending,1);assert.equal(stats.inService,0);assert.equal(stats.median,10);assert.equal(stats.buckets.reduce((n,b)=>n+b.arrivals,0),1);
  s.tickets[0].collectedAt=Date.parse("2026-10-29T20:00:00Z");assert.equal(dashboard(s,now).completed,0);
+});
+test("bulk cancel only touches unstarted entrance-QR visits and needs queue management",()=>{
+ let s=emptyWorkspace("car_wash");Object.assign(s.business,{configured:true,joinEnabled:true});
+ s=run(s,{action:"guest.join",id:crypto.randomUUID(),name:"",phone:"01012345601",carModel:"A",plate:""});const qr=s.guests[0].id;
+ assert.equal(s.guests[0].source,"qr");
+ s=run(s,{action:"guest.create",name:"",size:1,phone:"01012345602",carModel:"B",plate:"",note:"",reference:""});const desk=s.guests[1].id;
+ s=run(s,{action:"guest.join",id:crypto.randomUUID(),name:"",phone:"01012345603",carModel:"C",plate:""});const started=s.guests[2].id;
+ s.guests[2].status="in_service";
+ const command={action:"guest.cancelQr" as const,ids:[qr,desk,started]};
+ assert.equal(canCommand("owner",command),true);assert.equal(canCommand("cashier",command),false);assert.equal(canCommand("counter",command),false);
+ assert.equal(canCommand("operator",command,["cashier","counter"]),false);assert.equal(canCommand("operator",command,["cashier","counter","queue_manage"]),true);
+ s=run(s,command);assert.deepEqual(s.guests.map(g=>g.status),["cancelled","waiting","in_service"]);
+ assert.throws(()=>run(s,{action:"guest.cancelQr",ids:[desk]}),/already changed/);
+});
+test("entrance-QR visits are marked billable once, on first service start",()=>{
+ let s=emptyWorkspace("car_wash");Object.assign(s.business,{configured:true,joinEnabled:true});
+ s=run(s,{action:"guest.join",id:crypto.randomUUID(),name:"",phone:"01012345611",carModel:"A",plate:""});
+ assert.equal(s.guests[0].billedAt,undefined);s=run(s,{action:"guest.start",id:s.guests[0].id},1000);assert.equal(s.guests[0].billedAt,1000);
+ s=run(s,{action:"guest.create",name:"",size:1,phone:"01012345612",carModel:"B",plate:"",note:"",reference:""});s=run(s,{action:"guest.start",id:s.guests[1].id});assert.equal(s.guests[1].billedAt,undefined);
+});
+test("the per-browser QR marker is signed, expires and is not interchangeable with ticket capabilities",()=>{
+ const secret="x".repeat(40),claims={workspace:crypto.randomUUID(),id:crypto.randomUUID(),exp:Date.now()+60000};
+ const marker=signJoinDevice(claims,secret);assert.deepEqual(verifyJoinDevice(marker,secret),claims);
+ assert.equal(verifyJoinDevice(marker,"y".repeat(40)),null);assert.equal(verifyJoinDevice(marker,secret,claims.exp+1),null);assert.equal(verifyJoinDevice(undefined,secret),null);
+ const ticket=signTicket({...claims,kind:"guest"},secret);assert.equal(verifyJoinDevice(ticket,secret),null);assert.equal(verifyTicket(marker,secret),null);
 });

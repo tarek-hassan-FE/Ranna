@@ -56,3 +56,12 @@ test('check-in hides the QR after submitted details and shows it for the next ti
  await page.locator('.recent-tickets button').filter({hasText:'A-001'}).click();await expect(page.locator('.issued-ticket')).toHaveCount(0);
  await page.locator('.recent-tickets button').filter({hasText:'A-002'}).click();await expect(page.locator('.issued-ticket')).toBeVisible();await noOverflow(page);
 });
+test('a browser with an active QR visit is sent back to its ticket instead of a second check-in form',async({page,t,state})=>{
+ state.joinActiveVisit='/?view=ticket&id=ticket-one&access=synthetic-capability';
+ await page.goto('/join?access=synthetic-join');
+ await expect(page.getByRole('status')).toContainText(t('You already have an active visit here.','عندك زيارة شغالة هنا بالفعل.'));
+ await expect(page.locator('input[name="phone"]')).toHaveCount(0);
+ await expect(page.getByRole('link',{name:t('Open my ticket','افتح تذكرتي')})).toHaveAttribute('href',state.joinActiveVisit);
+ await noOverflow(page);
+ state.joinActiveVisit=undefined;await page.reload();await expect(page.locator('input[name="phone"]')).toBeVisible();
+});

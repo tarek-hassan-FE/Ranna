@@ -58,7 +58,7 @@ test("vehicle SQL transactions protect join limits, rotation races, expiry and l
   const archived=await db.query<{data:{status:string}}>("select data from public.ranna_ticket_archive where id=$1",[id]);assert.equal(archived.rows[0].data.status,"completed");
  });
  await t.test("workspace join admission is durably bounded across instances",async()=>{
-  for(let i=0;i<20;i++)await db.query("insert into public.ranna_commands(workspace_id,request_id,actor,action) values($1,$2,'test','guest.join')",[owner,crypto.randomUUID()]);
+  for(let i=0;i<10;i++)await db.query("insert into public.ranna_commands(workspace_id,request_id,actor,action) values($1,$2,'test','guest.join')",[owner,crypto.randomUUID()]);
   await assert.rejects(commit(current,"join:"+owner+":1","guest.join"),/rate limit/);
   await assert.rejects(commit(current,"system:queue","employee.assign"),/Invalid system/);
  });
@@ -70,6 +70,23 @@ test("vehicle SQL transactions protect join limits, rotation races, expiry and l
   await assert.rejects(commit(current,operator,"loyalty.configure"),/Membership revoked/);
   await db.query("update public.ranna_members set revoked_at=now() where user_id=$1",[operator]);
   await assert.rejects(commit(current,operator,"ticket.status"),/Membership revoked/);
+ });
+ await t.test("entrance-QR visits are charged only when service first starts; unstarted ones can be bulk-cancelled",async()=>{
+  await db.query("delete from public.ranna_commands where actor='test'");
+  const used=async()=>(await db.query<{u:{used:number}}>("select public.ranna_plan_usage($1) u",[owner])).rows[0].u.used;
+  const clean=structuredClone(current);clean.employees=[];for(const g of clean.guests)if(["waiting","called"].includes(g.status))g.status="cancelled";
+  assert.equal((await commit(clean,owner,"guest.status")).rows[0].ranna_commit,true);current=clean;version++;
+  const join="join:"+owner+":"+(current.business.joinVersion??0),before=await used();
+  await save({action:"guest.join",id:crypto.randomUUID(),name:"QR",phone:"01012345690",carModel:"Rio",plate:""},join);const qr=current.guests.at(-1)!.id;
+  assert.equal(await used(),before);
+  await save({action:"guest.start",id:qr});assert.equal(await used(),before+1);
+  await save({action:"guest.create",name:"Desk",size:1,phone:"01012345691",carModel:"Rio",plate:"",note:"",reference:""});assert.equal(await used(),before+2);
+  await save({action:"guest.join",id:crypto.randomUUID(),name:"Spam",phone:"01012345692",carModel:"X",plate:""},join);const spam=current.guests.at(-1)!.id;
+  const cashier=crypto.randomUUID();await db.query("insert into auth.users values($1)",[cashier]);
+  await db.query("insert into public.ranna_members(workspace_id,email,user_id,role) values($1,'cashier@example.test',$2,'cashier')",[owner,cashier]);
+  const cancel=applyCommand(current,{action:"guest.cancelQr",ids:[spam]},crypto.randomUUID());
+  await assert.rejects(commit(cancel,cashier,"guest.cancelQr"),/Membership revoked/);
+  await save({action:"guest.cancelQr",ids:[spam]});assert.equal(current.guests.find(g=>g.id===spam)!.status,"cancelled");assert.equal(await used(),before+2);
  });
  await db.close();
 });
