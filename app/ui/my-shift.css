@@ -7,7 +7,10 @@
 
 .app-shell .my-shift-search { position: relative; display: flex; align-items: center; }
 .app-shell .my-shift-search>svg { position: absolute; inset-inline-start: var(--rn-space-4); color: var(--rn-secondary); pointer-events: none; }
-.app-shell .my-shift-search input { margin: 0; width: 100%; padding-inline-start: 44px; padding-inline-end: 52px; font-size: var(--rn-type-body); }
+/* label + [type=search] outranks system.css's shared field padding, which otherwise puts text under the icon. */
+.app-shell label.my-shift-search input[type=search] { margin: 0; width: 100%; padding-inline-start: 44px; padding-inline-end: 52px; font-size: var(--rn-type-body); -webkit-appearance: none; appearance: none; }
+.app-shell label.my-shift-search input[type=search]::-webkit-search-cancel-button,
+.app-shell label.my-shift-search input[type=search]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
 .app-shell .my-shift-search .icon-button { position: absolute; inset-inline-end: 2px; }
 .app-shell .my-shift-results { color: var(--rn-secondary); font-size: var(--rn-type-small); }
 
