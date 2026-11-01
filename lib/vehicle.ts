@@ -26,8 +26,9 @@ export const programSchema = z.strictObject({
 export type Program = z.infer<typeof programSchema> & { version: number };
 export const promotionSchema = z.strictObject({ enabled: z.boolean(), title: z.string().trim().max(80), description: z.string().trim().max(300), url: z.string().max(500).refine(v => { if (!v) return true; try { const u = new URL(v); return u.protocol === "https:" && !u.username && !u.password; } catch { return false; } }, "Use a valid HTTPS link."), startAt: z.number().int().nonnegative().nullable(), endAt: z.number().int().nonnegative().nullable() }).refine(p => !p.enabled || Boolean(p.title && p.description), "Add an offer title and description.").refine(p => !p.startAt || !p.endAt || p.endAt > p.startAt, "Offer end must follow its start.");
 export type Promotion = z.infer<typeof promotionSchema>;
-export type Employee = { id: string; name: string; availability: "available" | "break" | "off_duty"; order: number; shiftIds?: string[] };
-export type Shift = {id:string;name:string;start:string;end:string};
+// memberId optionally links a staff login (ranna_members.id); archived workers keep their name for history.
+export type Employee = { id: string; name: string; availability: "available" | "break" | "off_duty"; order: number; shiftIds?: string[]; memberId?: string; archivedAt?: number };
+export type Shift = {id:string;name:string;start:string;end:string;archivedAt?:number};
 export const isVehicleBusiness = (s: Workspace) => s.business.type === "car_wash" || s.business.type === "car_detailing";
 export const activeGuest = (status: string) => ["waiting", "called", "in_service", "ready"].includes(status);
 export const guestPosition = (g: { number: number; queueOrder?: number }) => g.queueOrder ?? g.number;
@@ -37,7 +38,10 @@ export function employeeAssignment(s: Workspace, employeeId: string) {
   const guest = s.guests.find(g => g.employeeId === employeeId && ["waiting","called","in_service"].includes(g.status));
   return guest ? { kind: "guest" as const, id: guest.id, number: guest.number } : undefined;
 }
-export const employeeOnShift = (s:Workspace,e:Employee) => !s.business.rotation?.shiftId || Boolean(e.shiftIds?.includes(s.business.rotation.shiftId));
+// A worker with no shifts ticked is a floater who works every shift.
+export const employeeOnShift = (s:Workspace,e:Employee) => !e.archivedAt && (!s.business.rotation?.shiftId || !e.shiftIds?.length || e.shiftIds.includes(s.business.rotation.shiftId));
+export const activeEmployees = (s:Workspace) => (s.employees ?? []).filter(e => !e.archivedAt);
+export const activeShifts = (s:Workspace) => (s.shifts ?? []).filter(x => !x.archivedAt);
 export function employeeBusy(s:Workspace,employeeId:string,exceptId?:string) {
   return s.tickets.some(t=>t.employeeId===employeeId && t.status==="preparing" && t.id!==exceptId && t.guestId!==exceptId)
     || s.guests.some(g=>g.employeeId===employeeId && ["waiting","called","in_service"].includes(g.status) && g.id!==exceptId && g.ticketId!==exceptId);
@@ -47,7 +51,9 @@ export function employeeUsable(s:Workspace,employeeId:string|undefined,exceptId?
   const e=s.employees?.find(e=>e.id===employeeId);
   return Boolean(e && e.availability==="available" && employeeOnShift(s,e) && !employeeBusy(s,e.id,exceptId));
 }
-export const employeeQueue = (s: Workspace) => [...(s.employees ?? [])].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+export const employeeQueue = (s: Workspace) => activeEmployees(s).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+// Next worker by rotation order who can take a new car right now.
+export const suggestedEmployee = (s: Workspace, exceptId?: string) => employeeQueue(s).find(e => employeeUsable(s, e.id, exceptId));
 export function currentProgram(s: Workspace): Program {
   return s.business.program ?? { version: 0, target: s.business.target, milestones: [], startAt: null, endAt: null, validityDays: null };
 }
@@ -68,13 +74,14 @@ export function canStartVisit(s: Workspace, id: string) {
   const g=s.guests.find(g=>g.id===id);
   if(!g || !["waiting","called"].includes(g.status))return false;
   if(g.status==="waiting" && serviceQueue(s)[0]?.id!==id)return false;
-  if(!s.employees?.length)return true;
-  return employeeUsable(s,g.employeeId,id);
+  if(!activeEmployees(s).length)return true;
+  // Assignment happens at start: a usable reservation, or any free worker on shift.
+  return employeeUsable(s,g.employeeId,id) || Boolean(suggestedEmployee(s,id));
 }
 export function queueInfo(s: Workspace, id: string) {
   const queue=serviceQueue(s), index=queue.findIndex(g=>g.id===id);
-  const eligible=(s.employees??[]).filter(e=>employeeOnShift(s,e)&&e.availability==="available");
+  const eligible=activeEmployees(s).filter(e=>employeeOnShift(s,e)&&e.availability==="available");
   const free=eligible.some(e=>!employeeBusy(s,e.id,id));
-  const reason = index>0 ? "queue" : !s.employees?.length || free ? "confirmation" : eligible.length ? "busy" : "unavailable";
+  const reason = index>0 ? "queue" : !activeEmployees(s).length || free ? "confirmation" : eligible.length ? "busy" : "unavailable";
   return {position:index<0?0:index+1,ahead:Math.max(0,index),reason} as {position:number;ahead:number;reason:"queue"|"confirmation"|"busy"|"unavailable"};
 }

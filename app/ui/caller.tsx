@@ -31,6 +31,7 @@ import RoleSettings from "./role-settings";
 import StaffSettings from "./staff-settings";
 import MyShift from "./my-shift";
 import { abilities } from "../../lib/shift-board";
+import { TeamTabs } from "./settings-navigation";
 import { VehicleQueue, VehicleSettings, VehicleFields, AssignmentControl, LoyaltyInstruction } from "./vehicle-workspace";
 import { joinSchema, isVehicleBusiness } from "../../lib/vehicle";
 import { businessTypeSchema, ownerBusinessTypes } from "../../lib/business";
@@ -38,7 +39,7 @@ import { code, waitCode, type Command, type Guest, type Ticket, type Workspace }
 
 type View = SettingsView | "home" | "overview" | "shift" | "cashier" | "counter" | "waitlist" | "loyalty" | "settings" | "setup" | "ticket" | "guests" | "reports" | "guest";
 type T = (en: string, ar: string) => string;
-type ApiData = { workspace: Workspace; version: number; error?: string; alertWarning?: boolean; role?: "owner" | "cashier" | "counter" | "operator" | "admin" | "display"; tokens?: Record<string,string>; joinAccess?:string; planAccess?:PlanAccess; permissions?:string[] };
+type ApiData = { workspace: Workspace; version: number; error?: string; alertWarning?: boolean; role?: "owner" | "cashier" | "counter" | "operator" | "admin" | "display"; tokens?: Record<string,string>; joinAccess?:string; planAccess?:PlanAccess; permissions?:string[]; self?:{memberId:string;employeeId?:string} };
 type Run = (cmd: Command, success?: string) => Promise<Workspace | null>;
 const views: View[] = ["home", "overview", "shift", "cashier", "counter", "waitlist", "loyalty", "settings", "setup", "ticket", "guests", "reports", "guest",...settingsPages.map(p=>p.view)];
 const age = (time: number) => Math.max(0, Math.floor((Date.now() - time) / 60000));
@@ -65,6 +66,7 @@ export default function Ranna() {
   const settingPage=settingsPages.find(p=>p.view===view);
   const [language, setLanguage] = useState("ar"); const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [permissions,setPermissions]=useState<string[]>();
+  const [selfEmployeeId,setSelfEmployeeId]=useState<string>();
   // Vehicle businesses run check-in, queue and service from one My shift screen.
   const vehicle=Boolean(workspace&&isVehicleBusiness(workspace));
   const allowedViews = workViews(role,vehicle,settingViews);
@@ -76,7 +78,7 @@ export default function Ranna() {
   const version = useRef(-1); const pending = useRef(false); const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const t: T = (en, ar) => language === "ar" ? ar : en;
   const showToast = (message: string) => { setToast(message); if (toastTimer.current) clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(""), 3800); };
-  const receive = useCallback((data: ApiData) => { if(data.planAccess)setPlanAccess(data.planAccess); if(data.tokens) ticketTokens=data.tokens; if(data.joinAccess) setJoinAccess(data.joinAccess); setPermissions(data.permissions); if(data.role) { setRole(data.role); const current=new URLSearchParams(location.search).get("view"); const vehicleData=isVehicleBusiness(data.workspace); const first=workViews(data.role,vehicleData,[])[0]; if(current==="overview" && !["owner","admin"].includes(data.role) || vehicleData&&(current==="cashier"||current==="counter")) { setView(first as View);history.replaceState({},"","/?view="+first); } } setAccessError(false); if (data.version >= version.current) { if(data.role === "owner" && !data.workspace.business.configured && new URLSearchParams(location.search).get("view") !== "setup") { setView("setup"); history.replaceState({}, "", "/?view=setup"); } version.current = data.version; setWorkspace(data.workspace); } setOnline(true); setAuth(false); setError(""); }, []);
+  const receive = useCallback((data: ApiData) => { if(data.planAccess)setPlanAccess(data.planAccess); if(data.tokens) ticketTokens=data.tokens; if(data.joinAccess) setJoinAccess(data.joinAccess); setPermissions(data.permissions); setSelfEmployeeId(data.self?.employeeId); if(data.role) { setRole(data.role); const current=new URLSearchParams(location.search).get("view"); const vehicleData=isVehicleBusiness(data.workspace); const first=workViews(data.role,vehicleData,[])[0]; if(current==="overview" && !["owner","admin"].includes(data.role) || vehicleData&&(current==="cashier"||current==="counter")) { setView(first as View);history.replaceState({},"","/?view="+first); } } setAccessError(false); if (data.version >= version.current) { if(data.role === "owner" && !data.workspace.business.configured && new URLSearchParams(location.search).get("view") !== "setup") { setView("setup"); history.replaceState({}, "", "/?view=setup"); } version.current = data.version; setWorkspace(data.workspace); } setOnline(true); setAuth(false); setError(""); }, []);
   const load = useCallback(() => {
     if(!refreshQueue.current)refreshQueue.current=createRefreshQueue(async signal=>{
       const endpoint=workspaceEndpoint();
@@ -165,7 +167,7 @@ export default function Ranna() {
       {["cashier","counter"].includes(view) && allowedViews.includes("cashier") && allowedViews.includes("counter") && <nav className="work-tabs" aria-label={t("Work screens","شاشات العمل")}><button aria-current={view==="cashier"?"page":undefined} onClick={()=>go("cashier")}>{t("Pickup / check-in","الاستقبال والاستلام")}</button><button aria-current={view==="counter"?"page":undefined} onClick={()=>go("counter")}>{t("Service team","فريق الخدمة")} <span>{workspace.tickets.filter(o=>o.status==="preparing" && o.phone).length}</span></button></nav>}
       {role === "owner" && view==="overview" && <BusinessPlan t={t} compact/>}
       {view === "overview" && <OwnerDashboard state={workspace} t={t} go={go} owner={role==="owner"}/>}
-      {view === "shift" && vehicle && <MyShift state={workspace} t={t} run={run} busy={busy} role={role} permissions={permissions} link={ticketUrl}/>}
+      {view === "shift" && vehicle && <MyShift state={workspace} t={t} run={run} busy={busy} role={role} permissions={permissions} selfEmployeeId={selfEmployeeId} link={ticketUrl}/>}
       {view === "cashier" && <Cashier state={workspace} t={t} run={run} busy={busy} copy={copy}/>}
       {view === "counter" && <Counter role={role} permissions={permissions} state={workspace} t={t} run={run} busy={busy}/>}
       {view === "waitlist" && isVehicleBusiness(workspace) && <VehicleQueue state={workspace} t={t} run={run} busy={busy} role={role} permissions={permissions} link={ticketUrl} joinAccess={joinAccess}/>}
@@ -174,8 +176,9 @@ export default function Ranna() {
       {view === "loyalty" && !isVehicleBusiness(workspace) && <FeatureGate t={t}><Loyalty state={workspace} t={t} run={run} busy={busy}/></FeatureGate>}
       {(view === "settings" || view === "setup") && <div className="settings-single-page"><SettingsForm key={view} state={workspace} t={t} run={run} busy={busy} setup={view === "setup"} go={go}/></div>}
       {settingPage&&view!=="settings"&&<div className="settings-single-page">
+        {["settings-team","settings-shifts","settings-roles"].includes(view)&&<TeamTabs view={view} role={role} t={t} go={go}/>}
         {view==="settings-roles"&&role==="owner"&&<RoleSettings t={t}/>}
-        {view==="settings-team"&&role==="owner"&&<StaffSettings t={t}/>}
+        {view==="settings-team"&&role==="owner"&&<StaffSettings t={t} state={workspace} run={run} roster={vehicle&&Boolean(planAccess?.premium)} staffLimit={planAccess?.staffLimit}/>}
         {view==="settings-plan"&&role==="owner"&&<BusinessPlan t={t}/>}
         {["settings-waiting","settings-loyalty","settings-promotions","settings-payments","settings-timing","settings-shifts"].includes(view)&&<VehicleSettings key={view} section={view.replace("settings-","") as "waiting"|"loyalty"|"promotions"|"payments"|"timing"|"shifts"} state={workspace} t={t} run={run} busy={busy}/>}
       </div>}

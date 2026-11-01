@@ -8,6 +8,10 @@ import { activePayment } from "./payment.ts";
 
 export type Role = "owner" | "cashier" | "counter" | "operator" | "admin" | "display";
 export function canCommand(role: Role, command: Command, permissions?:readonly string[]): boolean {
+  // Choosing a specific worker at start is an assignment; without one, Ranna takes the rotation suggestion.
+  if(command.action==="guest.start" && command.employeeId) return canCommand(role,{action:"guest.start",id:command.id,reason:""},permissions) && canCommand(role,{action:"employee.assign",kind:"guest",id:command.id,employeeId:command.employeeId,reason:""},permissions);
+  if(command.action==="employee.status") return ["owner","admin","counter","operator"].includes(role) || Boolean(permissions?.includes("employee_assign"));
+  if(command.action==="employee.link") return role==="owner";
   if(["guest.reorder","guest.cancelQr","employee.assign"].includes(command.action))return role==="owner"||role==="admin"||(permissions ? permissions.includes(command.action==="employee.assign"?"employee_assign":"queue_manage") : role==="operator");
   if (["demo.reset","guest.join","queue.expire","ticket.details","member.enroll","member.link"].includes(command.action)) return false;
   if (command.action === "alert.acknowledge") return false;

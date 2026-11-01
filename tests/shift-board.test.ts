@@ -40,15 +40,15 @@ test("next action follows queue order and roster assignment",()=>{
  a=shiftVisits(s).find(v=>v.id===a.id)!;
  assert.equal(nextAction(s,a,operator),"start","no roster: staff confirms start");
  s.employees=[{id:"e1",name:"Ahmed",order:1,availability:"available"}];
- assert.equal(nextAction(s,a,operator),"assign");
- assert.equal(nextAction(s,a,abilities("counter")),"await_assignment","service access alone cannot assign");
- assert.deepEqual(assignmentLabel(s,a),{assigned:false});
- s=run(s,{action:"employee.assign",kind:"guest",id:a.id,employeeId:"e1",reason:""});
- a=shiftVisits(s).find(v=>v.id===a.id)!;
+ // Just-in-time: a free worker is picked at start, so service access alone can start.
  assert.equal(nextAction(s,a,abilities("counter")),"start");
- assert.deepEqual(assignmentLabel(s,a),{assigned:true,name:"Ahmed"});
+ assert.deepEqual(assignmentLabel(s,a),{assigned:false});
+ s.employees[0].availability="break";
+ assert.equal(nextAction(s,a,operator),"await_assignment","no free worker on shift");
+ s.employees[0].availability="available";
  s=run(s,{action:"guest.start",id:a.id});
  a=shiftVisits(s).find(v=>v.id===a.id)!;
+ assert.deepEqual(assignmentLabel(s,a),{assigned:true,name:"Ahmed"});
  assert.equal(nextAction(s,a,operator),"ready");
  s=run(s,{action:"ticket.status",id:a.ticket!.id,status:"ready"});
  assert.equal(nextAction(s,shiftVisits(s).find(v=>v.id===a.id)!,operator),"handover");

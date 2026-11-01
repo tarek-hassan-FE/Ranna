@@ -1,14 +1,14 @@
 import type {Guest,Ticket,Workspace} from "./model.ts";
 import {code,waitCode} from "./model.ts";
 import {ticketAttention} from "./operations.ts";
-import {canStartVisit,digits,serviceQueue} from "./vehicle.ts";
+import {activeEmployees,canStartVisit,digits,employeeAssignment,employeeOnShift,employeeQueue,serviceQueue,type Employee} from "./vehicle.ts";
 
 // One active vehicle visit as the combined operator sees it. Linked guest/ticket
 // rows are one visit; legacy direct tickets have no guest.
 export type Stage="waiting"|"called"|"in_service"|"ready";
 export type Visit={id:string;stage:Stage;guest?:Guest;ticket?:Ticket;number:string;phone?:string;plate?:string;carModel?:string;name?:string;since:number;employeeId?:string};
 export type Attention="arrival_expired"|"missing_details"|"long_service"|"overdue_pickup";
-export type NextAction="call"|"start"|"ready"|"handover"|"assign"|"await_assignment"|"await_turn"|"await_details"|"none";
+export type NextAction="call"|"start"|"ready"|"handover"|"await_assignment"|"await_turn"|"await_details"|"none";
 export const stages:Stage[]=["waiting","called","in_service","ready"];
 
 export function shiftVisits(s:Workspace):Visit[]{
@@ -66,10 +66,31 @@ export function nextAction(s:Workspace,v:Visit,can:Abilities):NextAction{
  // offers an immediate start when queue order and an employee allow it.
  if(v.stage==="waiting")return serviceQueue(s).find(x=>x.status==="waiting")?.id===g.id?"call":"await_turn";
  if(canStartVisit(s,g.id))return "start";
- return s.employees?.length&&!g.employeeId&&can.assign?"assign":"await_assignment";
+ // Workers are assigned at start, so the only blocker left is no free worker on shift.
+ return "await_assignment";
 }
 export function assignmentLabel(s:Workspace,v:Visit){
  if(!s.employees?.length||v.stage==="ready")return null;
  const employee=s.employees.find(e=>e.id===v.employeeId);
  return employee?{assigned:true as const,name:employee.name}:{assigned:false as const};
+}
+
+// Today's team strip: workers on the active shift in rotation order, with what they are doing now.
+export type TeamStatus="free"|"busy"|"break"|"off";
+export function teamToday(s:Workspace){
+ return employeeQueue(s).filter(e=>employeeOnShift(s,e)).map(employee=>{
+  const job=employeeAssignment(s,employee.id);
+  const status:TeamStatus=job?"busy":employee.availability==="break"?"break":employee.availability==="off_duty"?"off":"free";
+  return {employee,status,number:job?(job.kind==="ticket"?code(job.number):waitCode(job.number)):undefined};
+ });
+}
+// Who arrives and who leaves if the manager starts this shift. Floaters stay; leavers finish their current car.
+export function handoverPlan(s:Workspace,shiftId:string){
+ const next=(e:Employee)=>!e.shiftIds?.length||e.shiftIds.includes(shiftId);
+ const team=activeEmployees(s);
+ const job=(e:Employee)=>{const a=employeeAssignment(s,e.id);return a?(a.kind==="ticket"?code(a.number):waitCode(a.number)):undefined;};
+ return {
+  arriving:team.filter(e=>next(e)&&!employeeOnShift(s,e)),
+  leaving:team.filter(e=>!next(e)&&employeeOnShift(s,e)).map(employee=>({employee,number:job(employee)})),
+ };
 }

@@ -37,6 +37,7 @@ test("a Starter roster never blocks service start and assignment follows employe
   let s = emptyWorkspace("car_wash");
   s = applyCommand(s, { action: "employee.create", name: "Saved worker" }, crypto.randomUUID());
   s = applyCommand(s, { action: "guest.create", ...guest }, crypto.randomUUID());
+  s = applyCommand(s, { action: "employee.status", id: s.employees![0].id, availability: "break" }, crypto.randomUUID());
   assert.equal(canStartVisit(s, s.guests[0].id), false);
   const starter = rosterForPlan(s, false);
   assert.equal(canStartVisit(starter, s.guests[0].id), true);

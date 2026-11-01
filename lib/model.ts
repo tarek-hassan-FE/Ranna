@@ -1,10 +1,10 @@
 import { z } from "./validation.ts";
 import { businessTypeSchema, type BusinessType } from "./business.ts";
-import { serviceQueue, canStartVisit, joinSchema, vehicleFields, waitPolicySchema, programSchema, promotionSchema, isVehicleBusiness, activeGuest, guestPosition, employeeAssignment, employeeBusy, employeeOnShift, employeeUsable, currentProgram, programOpen, cardExpired, type WaitPolicy, type Program, type Promotion, type Employee, type Shift } from "./vehicle.ts";
+import { serviceQueue, canStartVisit, joinSchema, vehicleFields, waitPolicySchema, programSchema, promotionSchema, isVehicleBusiness, activeGuest, guestPosition, employeeAssignment, employeeBusy, employeeOnShift, employeeUsable, currentProgram, programOpen, cardExpired, type WaitPolicy, type Program, type Promotion, type Employee, type Shift, activeEmployees, activeShifts, suggestedEmployee, employeeQueue } from "./vehicle.ts";
 import { paymentSchema, type PaymentInstructions } from "./payment.ts";
 
 export type TicketStatus = "preparing" | "ready" | "collected" | "cancelled";
-export type Ticket = { guestName?:string; detailsConfirmedAt?:number; intakePending?:boolean; id: string; number: number; reference: string; name: string; note: string; status: TicketStatus; createdAt: number; readyAt?: number; acknowledgedAt?: number; collectedAt?: number; memberId?: string; phone?: string; carModel?: string; plate?: string; guestId?: string; employeeId?: string; assignments?: {employeeId:string;at:number;reason:string}[]; loyaltyAward?:{memberId:string;programVersion:number;visit:number;note:string;at:number} };
+export type Ticket = { guestName?:string; detailsConfirmedAt?:number; intakePending?:boolean; id: string; number: number; reference: string; name: string; note: string; status: TicketStatus; createdAt: number; readyAt?: number; acknowledgedAt?: number; collectedAt?: number; memberId?: string; phone?: string; carModel?: string; plate?: string; guestId?: string; employeeId?: string; assignments?: {employeeId:string;at:number;reason:string;prevOrder?:number;movedTo?:number}[]; loyaltyAward?:{memberId:string;programVersion:number;visit:number;note:string;at:number} };
 export type Guest = { source?:"qr"; billedAt?:number; note?:string; reference?:string; id: string; number: number; name: string; size: number; status: "waiting" | "called" | "seated" | "no_show" | "cancelled" | "in_service" | "ready" | "completed"; createdAt: number; calledAt?: number; acknowledgedAt?: number; phone?:string; carModel?:string; plate?:string; queueOrder?:number; deadlineAt?:number; skipMode?:"manual"|"auto"; readyAt?:number; completedAt?:number; ticketId?:string; memberId?:string; employeeId?:string; assignments?:{employeeId:string;at:number;reason:string}[] };
 export type Member = { customerId?:string;linkRequestId?:string;consentAt?:number; id: string; name: string; stamps: number; redeemed: number; phone?:string; program?:Program; cycleStartedAt?:number; expiresAt?:number; history?:{stamps:number;program:Program;endedAt:number;reason:string}[] };
 export type Activity = { id: string; text: string; textAr: string; time: number; actor?:string };
@@ -35,7 +35,7 @@ export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("guest.join"), id:z.string().uuid(), name:z.string().trim().max(50).default(""), ...vehicleFields }),
   z.strictObject({action:z.literal("guest.cancelQr"),ids:z.array(z.string().uuid()).min(1).max(100)}),
   z.strictObject({action:z.literal("guest.reorder"),id:z.string(),position:z.number().int().min(1).max(100),reason:z.string().trim().min(3).max(160),expectedOrder:z.array(z.string()).max(100)}),
-  z.strictObject({ action: z.literal("guest.start"), id:z.string() }),
+  z.strictObject({ action: z.literal("guest.start"), id:z.string(), employeeId:z.string().optional(), reason:z.string().trim().max(160).default("") }),
   z.strictObject({ action: z.literal("guest.extend"), id:z.string(), minutes:z.number().int().min(1).max(60) }),
   z.strictObject({ action: z.literal("guest.member"), id:z.string(), memberId:z.string().optional() }),
   z.strictObject({ action: z.literal("queue.expire") }),
@@ -50,6 +50,13 @@ export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("employee.assign"), kind:z.enum(["ticket","guest"]), id:z.string(), employeeId:z.string(), reason:z.string().trim().max(160).default("") }),
   z.strictObject({action:z.literal("shift.create"),name:z.string().trim().min(1).max(50),start:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),end:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)}),
   z.strictObject({action:z.literal("shift.update"),id:z.string().uuid(),name:z.string().trim().min(1).max(50),start:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),end:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)}),
+  z.strictObject({ action: z.literal("employee.status"), id:z.string(), availability:z.enum(["available","break","off_duty"]) }),
+  z.strictObject({ action: z.literal("employee.archive"), id:z.string(), archived:z.boolean() }),
+  z.strictObject({ action: z.literal("employee.reorder"), id:z.string(), to:z.enum(["up","down","front","back"]) }),
+  z.strictObject({ action: z.literal("employee.link"), id:z.string(), memberId:z.string().uuid().nullable() }),
+  z.strictObject({action:z.literal("shift.archive"),id:z.string().uuid(),archived:z.boolean()}),
+  z.strictObject({action:z.literal("shift.activate"),shiftId:z.string().uuid().nullable()}),
+  z.strictObject({action:z.literal("rotation.mode"),mode:z.enum(["round_robin","manual"])}),
   z.strictObject({action:z.literal("rotation.configure"),mode:z.enum(["round_robin","manual"]),shiftId:z.string().uuid().nullable()}),
   z.strictObject({ action: z.literal("demo.reset") }),
 ]);
@@ -83,6 +90,17 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
   if (input.requests.includes(requestId)) return input;
   let s = structuredClone(input);
   const record = (text: string, textAr: string) => { s.activities.unshift({ id: crypto.randomUUID(), text, textAr, time: now }); s.activities = s.activities.slice(0, 30); };
+  // Round robin moves a worker to the back when a car is assigned; remember where they were.
+  const takeTurn = (employee: Employee) => {
+    if (s.business.rotation?.mode === "manual") return {};
+    const prevOrder = employee.order; employee.order = Math.max(0, ...(s.employees ?? []).map(e => e.order)) + 1;
+    return { prevOrder, movedTo: employee.order };
+  };
+  // Give the turn back when the car is cancelled or taken away before the worker served it.
+  const restoreTurn = (entry: { employeeId?: string; assignments?: Ticket["assignments"] }) => {
+    const last = entry.assignments?.at(-1), employee = s.employees?.find(e => e.id === entry.employeeId);
+    if (employee && last?.employeeId === employee.id && last.prevOrder !== undefined && employee.order === last.movedTo) employee.order = last.prevOrder;
+  };
   for (const g of s.guests) if (g.status === "called" && g.skipMode === "auto" && g.deadlineAt !== undefined && g.deadlineAt <= now) { g.status = "no_show"; record(`${waitCode(g.number)} skipped after arrival deadline`, `اتخطى ${waitCode(g.number)} بعد انتهاء المهلة`); }
   if (cmd.action === "alert.acknowledge") {
     const entry = cmd.kind === "ticket" ? s.tickets.find(t => t.id === cmd.id) : s.guests.find(g => g.id === cmd.id);
@@ -122,6 +140,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     const allowed: Record<TicketStatus, TicketStatus[]> = { preparing: ["ready", "cancelled"], ready: ["preparing", "collected", "cancelled"], collected: [], cancelled: [] };
     if (!allowed[ticket.status].includes(cmd.status)) throw new Error("This ticket has already changed. Refresh and try again.");
     if(isVehicleBusiness(s) && !ticket.phone && ["ready","collected"].includes(cmd.status)) throw new Error("The customer must scan the QR and enter vehicle details first. العميل لازم يسجّل بيانات العربية من الكود الأول.");
+    if (cmd.status === "cancelled" && ticket.status === "preparing") restoreTurn(ticket);
     ticket.status = cmd.status;
     if (cmd.status === "ready") { ticket.readyAt = now; ticket.acknowledgedAt = undefined; }
     if (cmd.status === "preparing") { if(ticket.employeeId && !employeeUsable(s,ticket.employeeId,ticket.id)) ticket.employeeId=undefined; ticket.readyAt = undefined; ticket.acknowledgedAt = undefined; }
@@ -156,7 +175,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     // Clears suspected spam: only entrance-QR visits that never started service.
     const cancelled=s.guests.filter(g=>cmd.ids.includes(g.id)&&g.source==="qr"&&["waiting","called"].includes(g.status));
     if(!cancelled.length)throw new Error("These QR check-ins already changed. Refresh and try again. التسجيلات دي اتغيّرت؛ حدّث الصفحة.");
-    for(const g of cancelled){g.status="cancelled";g.employeeId=undefined;}
+    for(const g of cancelled){restoreTurn(g);g.status="cancelled";g.employeeId=undefined;}
     record(`Cancelled ${cancelled.length} unconfirmed QR check-ins`,`اتلغى ${cancelled.length} تسجيل من الكود لسه ما بدأش`);
   }
   if(cmd.action==="guest.reorder") {
@@ -179,6 +198,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if (cmd.status === "no_show" && guest.deadlineAt && now < guest.deadlineAt) throw new Error("The arrival allowance has not expired. Extend or cancel the turn instead.");
     if (cmd.status === "waiting" && guest.phone && (s.guests.some(g=>g.id!==guest.id && g.phone===guest.phone && activeGuest(g.status)) || s.tickets.some(t=>t.phone===guest.phone && ["preparing","ready"].includes(t.status)))) throw new Error("An active visit already uses this phone. Open it instead.");
     if(isVehicleBusiness(s)&&cmd.status==="called"&&serviceQueue(s).find(g=>g.status==="waiting")?.id!==guest.id)throw new Error("Change queue position with a reason before calling ahead. غيّر الترتيب بالسبب الأول.");
+    if (guest.employeeId && ["cancelled","no_show","waiting"].includes(cmd.status)) restoreTurn(guest);
     guest.status = cmd.status;
     if (cmd.status === "called") { if(guest.employeeId && !employeeUsable(s,guest.employeeId,guest.id)) guest.employeeId = undefined; guest.calledAt = now; guest.acknowledgedAt = undefined; guest.deadlineAt = isVehicleBusiness(s) ? now + (s.business.waitPolicy?.graceMinutes ?? 5) * 60000 : undefined; guest.skipMode = isVehicleBusiness(s) ? s.business.waitPolicy?.mode ?? "manual" : undefined; }
     if (cmd.status === "waiting") { guest.calledAt = undefined; guest.acknowledgedAt = undefined; guest.deadlineAt = undefined; guest.employeeId = undefined; guest.queueOrder = Math.max(0,...s.guests.map(guestPosition)) + 1; }
@@ -280,7 +300,23 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
   if (cmd.action === "guest.start") {
     const g = s.guests.find(g => g.id === cmd.id);
     if (!g || !["waiting","called"].includes(g.status)) throw new Error("Call this customer before starting service.");
-    if(!canStartVisit(s,g.id))throw new Error("Follow queue order and assign an available on-shift employee before starting. اتبع ترتيب الدور وعيّن موظف متاح في الوردية.");
+    if(g.status==="waiting" && serviceQueue(s)[0]?.id!==g.id)throw new Error("Follow queue order before starting. اتبع ترتيب الدور.");
+    if(!canStartVisit(s,g.id))throw new Error("No free employee on this shift. Wait or mark someone available. مفيش موظف فاضي في الوردية دي.");
+    // Just-in-time assignment: explicit choice, else a still-usable reservation, else the next worker in rotation.
+    if (activeEmployees(s).length) {
+      const suggested = suggestedEmployee(s, g.id);
+      const reserved = employeeUsable(s, g.employeeId, g.id) ? g.employeeId : undefined;
+      const employeeId = cmd.employeeId ?? reserved ?? suggested?.id;
+      const employee = s.employees!.find(e => e.id === employeeId);
+      if (!employee || !employeeUsable(s, employee.id, g.id)) throw new Error("Employee is busy or unavailable. الموظف مشغول أو غير متاح.");
+      if (employee.id !== reserved) {
+        const outOfTurn = (s.business.rotation?.mode !== "manual" && employee.id !== suggested?.id) || Boolean(g.employeeId && g.employeeId !== employee.id);
+        if (outOfTurn && !cmd.reason) throw new Error("Add a reason for reassignment or choosing out of order.");
+        if (g.employeeId) restoreTurn(g);
+        if ((g.assignments?.length ?? 0) >= 100) throw new Error("Assignment history limit reached for this order.");
+        g.employeeId = employee.id; g.assignments = [...(g.assignments ?? []), { employeeId: employee.id, at: now, reason: cmd.reason, ...takeTurn(employee) }];
+      }
+    }
     if (s.tickets.filter(t => ["preparing","ready"].includes(t.status)).length >= 100) throw new Error("The active service limit is 100.");
     const ticket:Ticket = {id:crypto.randomUUID(),number:s.nextTicket++,name:g.name,reference:g.reference || g.plate || g.carModel || waitCode(g.number),note:g.note || "",status:"preparing",createdAt:now,guestId:g.id,phone:g.phone,carModel:g.carModel,plate:g.plate,memberId:g.memberId,employeeId:g.employeeId,assignments:g.assignments};
     s.tickets.push(ticket); g.ticketId = ticket.id; g.status = "in_service";
@@ -290,7 +326,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
   }
   if (cmd.action === "employee.create") {
     if (cmd.shiftIds.some(id=>!s.shifts?.some(shift=>shift.id===id))) throw new Error("Shift not found.");
-    s.employees ??= []; if (s.employees.length >= 50) throw new Error("Employee limit is 50.");
+    s.employees ??= []; if (activeEmployees(s).length >= 50) throw new Error("Employee limit is 50."); if (s.employees.length >= 200) throw new Error("Archived employee history is full.");
     s.employees.push({id:crypto.randomUUID(),name:cmd.name,availability:"available",shiftIds:cmd.shiftIds,order:Math.max(0,...s.employees.map(e => e.order))+1});
     record(`Employee added: ${cmd.name}`, `اتضاف الموظف ${cmd.name}`);
   }
@@ -306,21 +342,64 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     const entry = cmd.kind === "ticket" ? s.tickets.find(t => t.id === cmd.id && t.status === "preparing") : s.guests.find(g => g.id === cmd.id && ["waiting","called"].includes(g.status));
     if (!employee || !entry) throw new Error("Choose an employee and active order.");
     if(employee.availability!=="available" || !employeeOnShift(s,employee) || employeeBusy(s,employee.id,entry.id))throw new Error("Employee is busy or unavailable; a reason cannot override capacity. الموظف مشغول أو غير متاح.");
-    const first = [...(s.employees ?? [])].sort((a,b) => a.order-b.order).find(e => employeeOnShift(s,e) && e.availability === "available" && !employeeBusy(s,e.id,entry.id));
+    const first = suggestedEmployee(s, entry.id);
     const override = (s.business.rotation?.mode!=="manual" && first?.id!==employee.id) || Boolean(entry.employeeId && entry.employeeId!==employee.id);
     if (override && !cmd.reason) throw new Error("Add a reason for reassignment or choosing out of order.");
     if ((entry.assignments?.length ?? 0) >= 100) throw new Error("Assignment history limit reached for this order.");
-    entry.employeeId = employee.id; entry.assignments = [...(entry.assignments ?? []),{employeeId:employee.id,at:now,reason:cmd.reason}];
+    if (entry.employeeId && entry.employeeId !== employee.id) restoreTurn(entry);
+    const turn = entry.employeeId === employee.id ? {} : takeTurn(employee);
+    entry.employeeId = employee.id; entry.assignments = [...(entry.assignments ?? []),{employeeId:employee.id,at:now,reason:cmd.reason,...turn}];
     if (cmd.kind === "ticket") { const g = s.guests.find(g => g.ticketId === entry.id); if(g) {g.employeeId = employee.id;g.assignments = entry.assignments;} }
-    if(s.business.rotation?.mode!=="manual") employee.order = Math.max(0,...(s.employees ?? []).map(e => e.order)) + 1;
     record(`${employee.name} assigned to ${cmd.kind === "ticket" ? code(entry.number) : waitCode(entry.number)}${cmd.reason ? ": " + cmd.reason : ""}`, `اتعيّن ${employee.name} إلى ${cmd.kind === "ticket" ? code(entry.number) : waitCode(entry.number)}${cmd.reason ? ": " + cmd.reason : ""}`);
   }
   if(cmd.action==="shift.create" || cmd.action==="shift.update") {
     s.shifts??=[];
     if(cmd.start===cmd.end)throw new Error("Shift start and end must differ.");
-    if(cmd.action==="shift.create") {if(s.shifts.length>=20)throw new Error("Shift limit is 20.");s.shifts.push({id:crypto.randomUUID(),name:cmd.name,start:cmd.start,end:cmd.end});}
+    if(cmd.action==="shift.create") {if(activeShifts(s).length>=20)throw new Error("Shift limit is 20.");if(s.shifts.length>=60)throw new Error("Shift limit is 20.");s.shifts.push({id:crypto.randomUUID(),name:cmd.name,start:cmd.start,end:cmd.end});}
     else {const shift=s.shifts.find(x=>x.id===cmd.id);if(!shift)throw new Error("Shift not found.");Object.assign(shift,{name:cmd.name,start:cmd.start,end:cmd.end});}
     record("Shift roster updated", "اتحدّث الوردية");
+  }
+  if (cmd.action === "employee.status") {
+    const employee = activeEmployees(s).find(e => e.id === cmd.id); if (!employee) throw new Error("Employee not found.");
+    employee.availability = cmd.availability;
+    record(`${employee.name}: ${cmd.availability.replace("_", " ")}`, `${employee.name}: ${{ available: "متاح", break: "استراحة", off_duty: "خارج الشغل" }[cmd.availability]}`);
+  }
+  if (cmd.action === "employee.archive") {
+    const employee = s.employees?.find(e => e.id === cmd.id); if (!employee) throw new Error("Employee not found.");
+    if (cmd.archived && employeeAssignment(s, employee.id)) throw new Error("Finish or reassign this employee's car first. خلّص أو انقل عربية الموظف الأول.");
+    if (!cmd.archived && employee.archivedAt && activeEmployees(s).length >= 50) throw new Error("Employee limit is 50.");
+    if (cmd.archived) { employee.archivedAt = now; employee.memberId = undefined; } else { employee.archivedAt = undefined; employee.order = Math.max(0, ...s.employees!.map(e => e.order)) + 1; }
+    record(`${employee.name} ${cmd.archived ? "archived" : "restored"}`, `${employee.name} ${cmd.archived ? "اتأرشف" : "رجع للفريق"}`);
+  }
+  if (cmd.action === "employee.reorder") {
+    const queue = employeeQueue(s), index = queue.findIndex(e => e.id === cmd.id); if (index < 0) throw new Error("Employee not found.");
+    const [employee] = queue.splice(index, 1);
+    queue.splice(cmd.to === "front" ? 0 : cmd.to === "back" ? queue.length : cmd.to === "up" ? Math.max(0, index - 1) : Math.min(queue.length, index + 1), 0, employee);
+    queue.forEach((e, i) => { e.order = i + 1; });
+    record("Rotation order updated", "اتغيّر ترتيب الدور");
+  }
+  if (cmd.action === "employee.link") {
+    const employee = activeEmployees(s).find(e => e.id === cmd.id); if (!employee) throw new Error("Employee not found.");
+    if (cmd.memberId && s.employees!.some(e => e.id !== employee.id && e.memberId === cmd.memberId)) throw new Error("This login is already linked to another employee. الحساب ده مربوط بموظف تاني.");
+    employee.memberId = cmd.memberId ?? undefined;
+    record(`${employee.name} login ${cmd.memberId ? "linked" : "unlinked"}`, `${cmd.memberId ? "اتربط" : "اتفك"} حساب ${employee.name}`);
+  }
+  if (cmd.action === "shift.archive") {
+    const shift = s.shifts?.find(x => x.id === cmd.id); if (!shift) throw new Error("Shift not found.");
+    if (cmd.archived && s.business.rotation?.shiftId === shift.id) throw new Error("Switch the active shift first. غيّر الوردية النشطة الأول.");
+    if (!cmd.archived && shift.archivedAt && activeShifts(s).length >= 20) throw new Error("Shift limit is 20.");
+    shift.archivedAt = cmd.archived ? now : undefined;
+    record(`Shift ${cmd.archived ? "archived" : "restored"}: ${shift.name}`, `الوردية ${shift.name} ${cmd.archived ? "اتأرشفت" : "رجعت"}`);
+  }
+  if (cmd.action === "shift.activate") {
+    const shift = cmd.shiftId ? activeShifts(s).find(x => x.id === cmd.shiftId) : undefined;
+    if (cmd.shiftId && !shift) throw new Error("Shift not found.");
+    s.business.rotation = { mode: s.business.rotation?.mode ?? "round_robin", shiftId: cmd.shiftId };
+    record(shift ? `Shift started: ${shift.name}` : "Shift filter cleared", shift ? `بدأت وردية ${shift.name}` : "اتشال فلتر الوردية");
+  }
+  if (cmd.action === "rotation.mode") {
+    s.business.rotation = { mode: cmd.mode, shiftId: s.business.rotation?.shiftId ?? null };
+    record("Rotation method updated", "اتغيّر نظام الدور");
   }
   if(cmd.action==="rotation.configure") {
     if(cmd.shiftId && !s.shifts?.some(x=>x.id===cmd.shiftId))throw new Error("Shift not found.");

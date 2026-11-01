@@ -74,3 +74,32 @@
   .app-shell .shift-tabs { position: static; max-width: 640px; }
 }
 @media(prefers-reduced-motion: reduce) { .app-shell .shift-details[open]>summary svg { transform: none; } }
+
+/* Start service with the next worker; managers can change the worker. */
+.app-shell .start-service { display: grid; gap: var(--rn-space-2); flex: 1 1 220px; }
+.app-shell .start-change summary { display: inline-flex; align-items: center; gap: var(--rn-space-1); min-height: 44px; cursor: pointer; color: var(--rn-secondary); font-size: var(--rn-type-small); font-weight: 700; }
+.app-shell .start-change[open] { display: grid; gap: var(--rn-space-3); }
+.app-shell .start-change label { margin: 0; }
+
+/* Today's team: workers on the active shift and what they are doing. */
+.app-shell .team-strip { border: 1px solid var(--rn-line); background: var(--rn-ground); border-radius: var(--rn-radius-card); padding: var(--rn-space-3); }
+.app-shell .team-strip h2 { display: flex; align-items: center; gap: var(--rn-space-2); font-size: var(--rn-type-small); margin: 0 0 var(--rn-space-2); }
+.app-shell .team-strip h2 span { color: var(--rn-secondary); font-weight: 600; }
+.app-shell .team-strip ul { display: flex; gap: var(--rn-space-2); overflow-x: auto; list-style: none; padding: 0 0 var(--rn-space-1); margin: 0; overscroll-behavior-x: contain; }
+.app-shell .team-chip { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: var(--rn-space-2); min-height: 44px; min-width: 120px; text-align: start; padding: var(--rn-space-2) var(--rn-space-3); border-radius: var(--rn-radius-control); border: 1px solid var(--rn-line); background: var(--rn-soft); color: var(--rn-ink); font: inherit; }
+.app-shell .team-chip b { font-size: var(--rn-type-small); white-space: nowrap; }
+.app-shell .team-chip span { grid-column: 1; font-size: var(--rn-type-caption); color: var(--rn-secondary); }
+.app-shell .team-chip svg { grid-row: 1 / span 2; grid-column: 2; color: var(--rn-secondary); }
+.app-shell .team-chip.free { background: var(--color-success-50); border-color: var(--color-success-700); }
+.app-shell .team-chip.busy { background: var(--rn-status-service-bg); }
+.app-shell .team-chip.break { background: var(--color-yellow-100); border-color: var(--color-yellow-300); }
+.app-shell .team-chip.off { opacity: .7; }
+.app-shell button.team-chip { cursor: pointer; }
+.app-shell button.team-chip:focus-visible { outline: 3px solid var(--rn-yellow); outline-offset: 2px; }
+
+/* Shift handover suggestion: manager confirms. */
+.app-shell .handover-banner { border: 1px solid var(--color-yellow-300); background: var(--color-yellow-100); border-radius: var(--rn-radius-card); padding: var(--rn-space-4); display: grid; gap: var(--rn-space-2); }
+.app-shell .handover-banner h2 { display: flex; align-items: center; gap: var(--rn-space-2); font-size: var(--rn-type-body); margin: 0; color: var(--color-yellow-950); }
+.app-shell .handover-banner p { margin: 0; font-size: var(--rn-type-small); }
+.app-shell .my-cars-toggle { display: inline-flex; align-items: center; gap: var(--rn-space-2); min-height: 44px; margin: 0; font-weight: 700; justify-self: start; }
+.app-shell .my-cars-toggle input { width: 20px; height: 20px; margin: 0; }
