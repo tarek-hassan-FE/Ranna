@@ -45,6 +45,13 @@ test('durable rate limits are atomic, expire and deny browser database roles',as
  const key='a'.repeat(64),limit=()=>db.query<{result:{allowed:boolean;retryAfter:number}}>('select public.ranna_rate_limit($1,3,60) result',[key]);
  const attempts=await Promise.all(Array.from({length:8},limit));assert.equal(attempts.filter(r=>r.rows[0].result.allowed).length,3);assert.ok(attempts[7].rows[0].result.retryAfter>0);
  await db.query("update public.ranna_rate_buckets set expires_at=now()-interval '1 second' where bucket=$1",[key]);assert.equal((await limit()).rows[0].result.allowed,true);
+ const mailKey='b'.repeat(64);
+ const mail=()=>db.query<{result:{allowed:boolean;retryAfter:number}}>('select public.ranna_rate_limit($1,1,60) result',[mailKey]);
+ const mailAttempts=await Promise.all([mail(),mail(),mail()]);
+ assert.equal(mailAttempts.filter(r=>r.rows[0].result.allowed).length,1);
+ assert.ok(mailAttempts[1].rows[0].result.retryAfter<=60);
+ await db.query("update public.ranna_rate_buckets set expires_at=now()-interval '1 second' where bucket=$1",[mailKey]);
+ assert.equal((await mail()).rows[0].result.allowed,true);
  await assert.rejects(db.query("select public.ranna_rate_limit('bad',3,60)"),/Invalid rate policy/);
  for(const role of ['anon','authenticated']){await db.exec('set role '+role);await assert.rejects(limit(),/permission denied/);await assert.rejects(db.query('select * from public.ranna_rate_buckets'),/permission denied/);await db.exec('reset role');}
  }finally{await db.close();}

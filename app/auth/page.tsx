@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, CarFront, Check, Mail, ShieldCheck, Sparkles, Store, Users } from "lucide-react";
+import { useAuthCooldown } from "../ui/use-auth-cooldown";
 import Brand from "../ui/ranna-brand";
 import LegalLinks from "../ui/legal-links";
 import { plans, validPlan, type PlanId, type BillingCycle } from "../../lib/plans";
@@ -11,6 +12,8 @@ import "./auth.css";
 export default function AuthPage() {
   const [ar, setAr] = useState(true);
   const [mode, setMode] = useState("signin");
+  const cooldown = useAuthCooldown(mode);
+  const submitting = useRef(false);
   const [registration, setRegistration] = useState("owner");
   const [plan, setPlan] = useState<PlanId>("growth");
   const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
@@ -61,7 +64,9 @@ export default function AuthPage() {
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (signup && step < lastStep) { move(step + 1); return; }
-    if (busy) return;
+    if (submitting.current || cooldown.blocked()) return;
+    submitting.current = true;
+    if (mode === "recover" || mode === "signup") cooldown.start(60);
     setBusy(true); setError(""); setMessage("");
     const form = new FormData(e.currentTarget);
     try {
@@ -69,6 +74,7 @@ export default function AuthPage() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: mode, registration: signup ? registration : undefined, email: mode === "password" ? undefined : form.get("email"), password: mode === "recover" ? undefined : form.get("password"), businessType: signup && registration === "owner" ? form.get("businessType") : undefined, plan: signup && registration === "owner" ? plan : undefined, billingCycle: signup && registration === "owner" ? billingCycle : undefined }),
       });
+      cooldown.response(res);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       if (mode === "signin" || mode === "password") {
@@ -77,7 +83,7 @@ export default function AuthPage() {
       setMessage(data.message);
     } catch (e) {
       setError(e instanceof Error ? e.message : t("Unable to connect. Please retry.", "فيه مشكلة في الاتصال. حاول تاني."));
-    } finally { setBusy(false); }
+    } finally { submitting.current = false; setBusy(false); }
   }
 
   return <main className="auth-page">
@@ -114,7 +120,7 @@ export default function AuthPage() {
           {signup && <small>{t("Confirm your email after creating the account. Business access also requires pilot approval; team access requires an owner invitation.", "أكد إيميلك بعد إنشاء الحساب. دخول النشاط محتاج كمان موافقة التجربة، ودخول الفريق محتاج إضافة من صاحب النشاط.")}</small>}
         </div>
         {error && <p role="alert" className="auth-error">{error}</p>}
-        <div className="registration-actions">{signup && step > 0 && <button type="button" className="btn secondary" disabled={busy} onClick={() => move(step - 1)}>{ar ? <ArrowRight size={18} /> : <ArrowLeft size={18} />}{t("Back", "رجوع")}</button>}<button type="submit" className="btn primary full" disabled={busy}>{busy ? t("Please wait…", "لحظة…") : signup ? credentials ? t("Create account", "اعمل حساب") : t("Continue", "كمّل") : mode === "recover" ? t("Send recovery link", "ابعت رابط الاسترجاع") : mode === "password" ? t("Save password", "احفظ كلمة السر") : t("Sign in", "تسجيل الدخول")}{signup && !credentials && (ar ? <ArrowLeft size={18} /> : <ArrowRight size={18} />)}</button></div>
+        <div className="registration-actions">{signup && step > 0 && <button type="button" className="btn secondary" disabled={busy} onClick={() => move(step - 1)}>{ar ? <ArrowRight size={18} /> : <ArrowLeft size={18} />}{t("Back", "رجوع")}</button>}<button type="submit" className="btn primary full" disabled={busy || (credentials && cooldown.seconds > 0)}>{busy ? t("Please wait…", "لحظة…") : credentials && cooldown.seconds > 0 ? t(`Try again in ${cooldown.seconds}s`, `حاول تاني بعد ${cooldown.seconds} ثانية`) : signup ? credentials ? t("Create account", "اعمل حساب") : t("Continue", "كمّل") : mode === "recover" ? t("Send recovery link", "ابعت رابط الاسترجاع") : mode === "password" ? t("Save password", "احفظ كلمة السر") : t("Sign in", "تسجيل الدخول")}{signup && !credentials && (ar ? <ArrowLeft size={18} /> : <ArrowRight size={18} />)}</button></div>
       </form>}
       {message && !signup && <p role="status">{message}</p>}
       <div className="auth-links">{mode !== "signin" ? <button disabled={busy} onClick={() => changeMode("signin")}>{t("Back to sign in", "رجوع لتسجيل الدخول")}</button> : <><button onClick={() => changeMode("signup")}>{t("New here? Create an account", "جديد هنا؟ اعمل حسابك")}</button><button onClick={() => changeMode("recover")}>{t("Forgot password?", "نسيت كلمة السر؟")}</button></>}</div>
