@@ -90,6 +90,29 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
   if (input.requests.includes(requestId)) return input;
   let s = structuredClone(input);
   const record = (text: string, textAr: string) => { s.activities.unshift({ id: crypto.randomUUID(), text, textAr, time: now }); s.activities = s.activities.slice(0, 30); };
+  // Just-in-time assignment: explicit choice, else a still-usable reservation, else the next worker in rotation.
+  const startVisit = (g: Guest, chosenId?: string, reason = "") => {
+    if (activeEmployees(s).length) {
+      const suggested = suggestedEmployee(s, g.id);
+      const reserved = employeeUsable(s, g.employeeId, g.id) ? g.employeeId : undefined;
+      const employeeId = chosenId ?? reserved ?? suggested?.id;
+      const employee = s.employees!.find(e => e.id === employeeId);
+      if (!employee || !employeeUsable(s, employee.id, g.id)) throw new Error("Employee is busy or unavailable. الموظف مشغول أو غير متاح.");
+      if (employee.id !== reserved) {
+        const outOfTurn = (s.business.rotation?.mode !== "manual" && employee.id !== suggested?.id) || Boolean(g.employeeId && g.employeeId !== employee.id);
+        if (outOfTurn && !reason) throw new Error("Add a reason for reassignment or choosing out of order.");
+        if (g.employeeId) restoreTurn(g);
+        if ((g.assignments?.length ?? 0) >= 100) throw new Error("Assignment history limit reached for this order.");
+        g.employeeId = employee.id; g.assignments = [...(g.assignments ?? []), { employeeId: employee.id, at: now, reason, ...takeTurn(employee) }];
+      }
+    }
+    if (s.tickets.filter(t => ["preparing","ready"].includes(t.status)).length >= 100) throw new Error("The active service limit is 100.");
+    const ticket:Ticket = {id:crypto.randomUUID(),number:s.nextTicket++,name:g.name,reference:g.reference || g.plate || g.carModel || waitCode(g.number),note:g.note || "",status:"preparing",createdAt:now,guestId:g.id,phone:g.phone,carModel:g.carModel,plate:g.plate,memberId:g.memberId,employeeId:g.employeeId,assignments:g.assignments};
+    s.tickets.push(ticket); g.ticketId = ticket.id; g.status = "in_service";
+    // Entrance-QR visits count toward the monthly package only once service starts.
+    if (g.source === "qr" && !g.billedAt) g.billedAt = now;
+    record(`${waitCode(g.number)} started service`, `بدأت خدمة ${waitCode(g.number)}`);
+  };
   // Round robin moves a worker to the back when a car is assigned; remember where they were.
   const takeTurn = (employee: Employee) => {
     if (s.business.rotation?.mode === "manual") return {};
@@ -170,6 +193,9 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     s.guests.push({ id: cmd.action === "guest.join" ? cmd.id : crypto.randomUUID(), number: s.nextGuest++, name: cmd.name || "Customer", size: cmd.action === "guest.join" ? 1 : cmd.size, status: "waiting", createdAt: now, phone:cmd.phone, carModel:cmd.carModel, plate:cmd.plate, ...cmd.action==="guest.create"?{note:cmd.note,reference:cmd.reference}:{source:"qr" as const}, queueOrder: Math.max(0,...s.guests.map(guestPosition)) + 1 });
     const registered=s.business.loyalty&&customerId&&s.members.find(m=>m.customerId===customerId&&m.phone===cmd.phone);if(registered)s.guests.at(-1)!.memberId=registered.id;
     record(`${cmd.name} joined the waiting list`, `انضم ${cmd.name} لقائمة الانتظار`);
+    // Entrance-QR arrivals with nobody ahead and a free worker go straight into service.
+    const joined = s.guests.at(-1)!;
+    if (cmd.action === "guest.join" && serviceQueue(s).length === 1 && canStartVisit(s, joined.id) && s.tickets.filter(t => ["preparing","ready"].includes(t.status)).length < 100) startVisit(joined);
   }
   if(cmd.action==="guest.cancelQr") {
     // Clears suspected spam: only entrance-QR visits that never started service.
@@ -302,27 +328,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if (!g || !["waiting","called"].includes(g.status)) throw new Error("Call this customer before starting service.");
     if(g.status==="waiting" && serviceQueue(s)[0]?.id!==g.id)throw new Error("Follow queue order before starting. اتبع ترتيب الدور.");
     if(!canStartVisit(s,g.id))throw new Error("No free employee on this shift. Wait or mark someone available. مفيش موظف فاضي في الوردية دي.");
-    // Just-in-time assignment: explicit choice, else a still-usable reservation, else the next worker in rotation.
-    if (activeEmployees(s).length) {
-      const suggested = suggestedEmployee(s, g.id);
-      const reserved = employeeUsable(s, g.employeeId, g.id) ? g.employeeId : undefined;
-      const employeeId = cmd.employeeId ?? reserved ?? suggested?.id;
-      const employee = s.employees!.find(e => e.id === employeeId);
-      if (!employee || !employeeUsable(s, employee.id, g.id)) throw new Error("Employee is busy or unavailable. الموظف مشغول أو غير متاح.");
-      if (employee.id !== reserved) {
-        const outOfTurn = (s.business.rotation?.mode !== "manual" && employee.id !== suggested?.id) || Boolean(g.employeeId && g.employeeId !== employee.id);
-        if (outOfTurn && !cmd.reason) throw new Error("Add a reason for reassignment or choosing out of order.");
-        if (g.employeeId) restoreTurn(g);
-        if ((g.assignments?.length ?? 0) >= 100) throw new Error("Assignment history limit reached for this order.");
-        g.employeeId = employee.id; g.assignments = [...(g.assignments ?? []), { employeeId: employee.id, at: now, reason: cmd.reason, ...takeTurn(employee) }];
-      }
-    }
-    if (s.tickets.filter(t => ["preparing","ready"].includes(t.status)).length >= 100) throw new Error("The active service limit is 100.");
-    const ticket:Ticket = {id:crypto.randomUUID(),number:s.nextTicket++,name:g.name,reference:g.reference || g.plate || g.carModel || waitCode(g.number),note:g.note || "",status:"preparing",createdAt:now,guestId:g.id,phone:g.phone,carModel:g.carModel,plate:g.plate,memberId:g.memberId,employeeId:g.employeeId,assignments:g.assignments};
-    s.tickets.push(ticket); g.ticketId = ticket.id; g.status = "in_service";
-    // Entrance-QR visits count toward the monthly package only once service starts.
-    if (g.source === "qr" && !g.billedAt) g.billedAt = now;
-    record(`${waitCode(g.number)} started service`, `بدأت خدمة ${waitCode(g.number)}`);
+    startVisit(g, cmd.employeeId, cmd.reason);
   }
   if (cmd.action === "employee.create") {
     if (cmd.shiftIds.some(id=>!s.shifts?.some(shift=>shift.id===id))) throw new Error("Shift not found.");
