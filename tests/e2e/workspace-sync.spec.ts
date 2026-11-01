@@ -29,3 +29,17 @@ test('page-hide blocks late focus refreshes and page-show restores synchronizati
  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
  await expect.poll(()=>reads).toBe(before+1);
 });
+
+test('navigation start cancels a pending invalidation before page-hide',async({page})=>{
+ let reads=0;page.on('request',req=>{if(new URL(req.url()).pathname==='/api/workspace'&&req.method()==='GET')reads++;});
+ await page.goto('/?view=counter');await expect(page.locator('.service-ticket')).toHaveCount(1);await page.waitForTimeout(400);
+ const before=reads;
+ await page.evaluate(()=>{
+  for(const stream of (window as any).__eventStreams)if(!stream.closed)stream.dispatchEvent(new Event('changed'));
+  window.dispatchEvent(new Event('beforeunload'));window.dispatchEvent(new Event('focus'));
+ });
+ await page.waitForTimeout(400);expect(reads).toBe(before);
+ expect(await page.evaluate(()=>(window as any).__eventStreams.every((s:any)=>s.closed))).toBe(true);
+ await page.evaluate(()=>{window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));});
+ await expect.poll(()=>reads).toBe(before+1);
+});

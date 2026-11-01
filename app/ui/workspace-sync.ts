@@ -22,7 +22,7 @@ export function createRefreshQueue(read:(signal:AbortSignal)=>Promise<boolean>) 
 type Stream={addEventListener(type:string,listener:()=>void):void;close():void};
 type Environment={
   visible:()=>boolean;online:()=>boolean;
-  listen:(event:'visibilitychange'|'focus'|'online'|'offline'|'pagehide'|'pageshow',callback:()=>void)=>()=>void;
+  listen:(event:'visibilitychange'|'focus'|'online'|'offline'|'pagehide'|'pageshow'|'beforeunload',callback:()=>void)=>()=>void;
   stream:(url:string)=>Stream;
   later:(callback:()=>void,ms:number)=>ReturnType<typeof setTimeout>;
   cancel:(timer:ReturnType<typeof setTimeout>)=>void;
@@ -65,7 +65,9 @@ export function startWorkspaceSync({live,url,refresh,clock=()=>{},environment:en
     invalidate();connect();scheduleFallback();scheduleClock();
   };
   const remove=['visibilitychange','focus','online','offline'].map(event=>env.listen(event as Parameters<Environment['listen']>[0],resume));
-  remove.push(env.listen('pagehide',()=>{suspended=true;close();clear(fallback);clear(tick);}));
+  const suspend=()=>{suspended=true;close();clear(fallback);clear(tick);};
+  remove.push(env.listen('beforeunload',suspend));
+  remove.push(env.listen('pagehide',suspend));
   remove.push(env.listen('pageshow',()=>{if(suspended){suspended=false;resume();}}));
   connect();scheduleFallback();scheduleClock();
   return()=>{stopped=true;close();clear(fallback);clear(tick);remove.forEach(fn=>fn());};

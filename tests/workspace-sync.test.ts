@@ -24,7 +24,7 @@ function fixture(live=true){
  return{streams,timers,stop,get reads(){return reads;},get clocks(){return clocks;},
   async advance(ms:number){const target=now+ms;while(true){const next=[...timers.entries()].filter(([,t])=>t.at<=target).sort((a,b)=>a[1].at-b[1].at)[0];if(!next)break;now=next[1].at;timers.delete(next[0]);next[1].fn();await Promise.resolve();}now=target;},
   hide(){visible=false;listeners.get('visibilitychange')?.();},show(){visible=true;listeners.get('visibilitychange')?.();},
-  pagehide(){listeners.get('pagehide')?.();},pageshow(){listeners.get('pageshow')?.();},
+  beforeunload(){listeners.get('beforeunload')?.();},pagehide(){listeners.get('pagehide')?.();},pageshow(){listeners.get('pageshow')?.();},
   offline(){online=false;listeners.get('offline')?.();},focus(){listeners.get('focus')?.();},
  };
 }
@@ -67,4 +67,10 @@ test('document navigation stops streams and focus refreshes until a BFCache page
  const f=fixture();f.streams[0].emit('changed');f.pagehide();assert.ok(f.streams[0].closed);
  f.focus();await f.advance(120000);assert.equal(f.reads,0);assert.equal(f.streams.length,1);assert.equal(f.clocks,0);
  f.pageshow();await f.advance(150);assert.equal(f.reads,1);assert.equal(f.streams.length,2);f.stop();
+});
+
+test('beforeunload cancels a debounced refresh before navigation reaches pagehide',async()=>{
+ const f=fixture();f.streams[0].emit('ready');await f.advance(100);f.beforeunload();
+ f.focus();await f.advance(500);assert.equal(f.reads,0);assert.ok(f.streams[0].closed);assert.equal(f.timers.size,0);
+ f.pagehide();f.pageshow();await f.advance(150);assert.equal(f.reads,1);f.stop();
 });
