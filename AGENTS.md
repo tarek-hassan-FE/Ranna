@@ -415,3 +415,9 @@ Email delivery is **not verified**: no SMTP host/provider is configured, and con
 - Latest CI trace locates the remaining fetch in the 150ms invalidation callback about58ms after `page.goto` begins, before pagehide. Added beforeunload suspension to the scheduler, queued workspace read and loyalty-review read controller. This listener only cancels work; it does not prevent navigation or show a prompt. Pagehide remains a fallback and pageshow resumes synchronization.
 - Added explicit unit/browser coverage for invalidation → beforeunload → late focus → pagehide/pageshow. Browser error assertions, retries=0 and production CSP/CORS are unchanged.
 - Early-navigation fix validation: production build/TypeScript, eight synchronization lifecycle tests and48 targeted browser executions passed across Chromium/WebKit (three executions per affected/lifecycle scenario, no retries). No hosted schema/configuration change is part of this follow-up.
+
+## Check-in QR completion follow-up — 1 November 2026
+
+- Check-in hides the issued-ticket QR card after guest details are confirmed, including legacy vehicle tickets with a phone already recorded. Existing workspace synchronization updates the screen; opening/scanning a link alone does not count as confirmation.
+- Creating/selecting a ticket awaiting details shows its QR again. Selecting a confirmed recent ticket keeps the card hidden. Generic tickets without an intake confirmation retain their existing QR behavior. No schema or provider configuration changes.
+- Focused browser regression lives in `tests/e2e/journeys.spec.ts` and covers pending/confirmed state, workspace refresh, next-ticket QR and recent-ticket selection.
