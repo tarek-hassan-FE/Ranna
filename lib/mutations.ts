@@ -4,7 +4,9 @@ import {premiumAction,rosterForPlan} from "./entitlements";
 import { admin } from "./supabase";
 import { readWorkspace, HttpError } from "./server";
 import { applyCommand, type Command } from "./model";
-import { readyEvent } from "./push";
+import { after } from "next/server";
+import { statusChanges } from "./push";
+import { notifyClosed } from "./delivery";
 
 export async function mutate(wid: string, command: Command, requestId: string, actor: string, customerId?:string) {
   const db = admin();
@@ -22,13 +24,10 @@ export async function mutate(wid: string, command: Command, requestId: string, a
       if(!premium)next.employees=snapshot.workspace.employees;
       if(!premium && command.action!=="business.update" && !(command.action==="module.toggle"&&command.module==="loyalty"))next.business.loyalty=snapshot.workspace.business.loyalty; }
     catch (error) { throw new HttpError(409,error instanceof Error ? error.message : "Order has changed."); }
-    const kind = command.action==="ticket.status" ? "ticket" : command.action==="guest.status" ? "guest" : null;
-    const events = [];
-    if (kind && "id" in command) {
-      const event = readyEvent(next,kind,command.id); if(event) events.push(event);
-      if(kind === "ticket") { const guest = next.guests.find(g => g.ticketId === command.id); const linked = guest && readyEvent(next,"guest",guest.id); if(linked) events.push(linked); }
-    }
+    const {events,closed} = statusChanges(snapshot.workspace,next,actor);
     const event = events.length ? events : null;
+    // Saving a closed entry deletes its alert devices, so read them first and notify after the commit.
+    const closing = closed.length ? (await db.from("ranna_subscriptions").select("kind,target_id,subscription,language,token").eq("workspace_id",wid).in("target_id",closed.map(c=>c.id)).gt("expires_at",new Date().toISOString())).data || [] : [];
     const { data: saved, error: saveError } = await db.rpc("ranna_commit", { wid, expected_version:snapshot.version,next_data:next,rid:requestId,actor_id:actor,action_name:command.action,event });
     if (saveError) {
       if(saveError.message.includes("Business access disabled"))throw new HttpError(403,"This place is deactivated. Contact Ranna. المكان متوقف حاليًا. تواصل مع رنّة.");
@@ -43,7 +42,10 @@ export async function mutate(wid: string, command: Command, requestId: string, a
       if (saveError.message.includes("Membership revoked")) throw new HttpError(403,"Your access has changed. Please sign in again.");
       throw saveError;
     }
-    if (saved) return { workspace:next,version:snapshot.version+1 };
+    if (saved) {
+      if (closing.length) after(() => notifyClosed(wid, closed, closing));
+      return { workspace:next,version:snapshot.version+1 };
+    }
   }
   throw new HttpError(409,"Another device is updating this order. Please retry.");
 }

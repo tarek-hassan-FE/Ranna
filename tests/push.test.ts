@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { createECDH, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { safePushEndpoint, readyEvent, deliverPush } from '../lib/push.ts';
-import { seed } from '../lib/model.ts';
+import { safePushEndpoint, readyEvent, deliverPush, statusEvent, statusChanges, pushMessage } from '../lib/push.ts';
+import { seed, applyCommand } from '../lib/model.ts';
 
 test('push targets are restricted to HTTPS browser push providers',()=>{
   for(const url of ['https://fcm.googleapis.com/fcm/send/test','https://web.push.apple.com/test','https://updates.push.services.mozilla.com/wpush/v2/test']) assert.ok(safePushEndpoint(url));
@@ -46,4 +46,34 @@ test('service worker always shows pushes (iPhone revokes silent ones) and clicks
   click(); await pending; assert.ok(closed); assert.deepEqual(opened,[ticketUrl]);
   const app={url:'https://caller.example/',focus:async()=>app,navigate:async(url:string)=>navigated.push(url)};
   windows=[app]; click(); await pending; assert.deepEqual(navigated,[ticketUrl]); assert.equal(opened.length,1);
+});
+
+test('status events cover called, next in line, service started and ready, keyed by when they happened',()=>{
+  const s=seed();
+  assert.equal(statusEvent(s,'guest','guest-11')?.type,'called');
+  assert.equal(statusEvent(s,'guest','guest-12'),null,'joining at the front is not news');
+  s.guests[1].nextAt=1000; assert.deepEqual(statusEvent(s,'guest','guest-12'),{kind:'guest',id:'guest-12',readyAt:1000,number:'W-12',type:'next'});
+  s.guests[2].nextAt=2000; assert.equal(statusEvent(s,'guest','guest-13'),null,'only the first waiting guest is next');
+  s.guests[1].status='in_service'; s.guests[1].ticketId='sample-103';
+  assert.deepEqual(statusEvent(s,'guest','guest-12'),{kind:'guest',id:'guest-12',readyAt:s.tickets[2].createdAt,number:'W-12',type:'started'});
+  assert.equal(statusEvent(s,'ticket','sample-102')?.type,'ready');
+});
+test('status changes notify whoever moves to the front, and closed visits unless the guest left',()=>{
+  const before=seed();
+  const called=applyCommand(before,{action:'guest.status',id:'guest-12',status:'called'},'r1');
+  const first=statusChanges(before,called,'staff',5000);
+  assert.deepEqual(first.events.map(e=>[e.id,e.type]),[['guest-12','called'],['guest-13','next']]);
+  assert.equal(called.guests.find(g=>g.id==='guest-13')?.nextAt,5000);
+  assert.deepEqual(statusChanges(called,structuredClone(called),'staff').events,[],'unchanged state sends nothing');
+  const cancelled=applyCommand(called,{action:'guest.status',id:'guest-13',status:'cancelled'},'r2');
+  const staff=statusChanges(called,cancelled,'staff',6000);
+  assert.deepEqual(staff.closed,[{kind:'guest',id:'guest-13',number:13,type:'cancelled'}]);
+  assert.deepEqual(staff.events.map(e=>[e.id,e.type]),[['guest-14','next']]);
+  assert.deepEqual(statusChanges(called,applyCommand(called,{action:'guest.status',id:'guest-13',status:'cancelled'},'r3'),'ticket:guest-13').closed,[]);
+});
+test('push messages are bilingual and only ready/called stay on screen',()=>{
+  assert.deepEqual(pushMessage('ready','A-001','en'),{title:'A-001 — Ready',body:'Open your ticket and tap “Noted, on my way”',urgent:1});
+  assert.equal(pushMessage('next','W-4','ar').title,'W-4 — إنت اللي عليك الدور');
+  assert.equal(pushMessage('started','W-4','en').urgent,0);
+  assert.equal(pushMessage('no_show','W-4','en').urgent,0);
 });

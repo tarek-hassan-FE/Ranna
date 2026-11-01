@@ -12,7 +12,8 @@ self.addEventListener("push", event => {
     body: String(data.body || ""), icon: "/icons/ranna-192.png", badge: "/icons/ranna-192.png",
     tag: `caller:${data.kind}:${data.id}:${data.readyAt}`, data: { id: data.id, kind: data.kind, access: data.access },
     lang: data.language, dir: data.language === "ar" ? "rtl" : "ltr",
-    vibrate: [200, 100, 200, 100, 400], requireInteraction: true,
+    // Ready/called stay on screen; progress updates (started, next, cancelled) behave like normal notifications.
+    vibrate: data.urgent === 0 ? [200] : [200, 100, 200, 100, 400], requireInteraction: data.urgent !== 0,
   }));
 });
 self.addEventListener("notificationclick", event => {
