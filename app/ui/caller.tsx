@@ -4,6 +4,8 @@ import {createRefreshQueue,startWorkspaceSync,liveViews} from "./workspace-sync"
 import { useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, Bell, Check, CheckCircle2, CarFront,Phone,RectangleEllipsis,ChevronDown, ChevronRight, Clock3, Coffee, Copy, ExternalLink, Gift, Globe2, LayoutDashboard, Loader2, Menu, Plus, ReceiptText, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Users, UtensilsCrossed, X } from "lucide-react";
 import {settingsPages,permittedSettings,type SettingsView} from "../../lib/settings-pages";
+import {paymentVisible} from "../../lib/payment";
+import {PaymentCard} from "./payment-instructions";
 import SettingsNavigation from "./settings-navigation";
 import {SettingsTitle} from "./settings-help";
 import Landing from "./landing";
@@ -174,7 +176,7 @@ export default function Ranna() {
         {view==="settings-roles"&&role==="owner"&&<RoleSettings t={t}/>}
         {view==="settings-team"&&role==="owner"&&<StaffSettings t={t}/>}
         {view==="settings-plan"&&role==="owner"&&<BusinessPlan t={t}/>}
-        {["settings-waiting","settings-loyalty","settings-promotions","settings-timing","settings-shifts"].includes(view)&&<VehicleSettings key={view} section={view.replace("settings-","") as "waiting"|"loyalty"|"promotions"|"timing"|"shifts"} state={workspace} t={t} run={run} busy={busy}/>}
+        {["settings-waiting","settings-loyalty","settings-promotions","settings-payments","settings-timing","settings-shifts"].includes(view)&&<VehicleSettings key={view} section={view.replace("settings-","") as "waiting"|"loyalty"|"promotions"|"payments"|"timing"|"shifts"} state={workspace} t={t} run={run} busy={busy}/>}
       </div>}
 
     </main><footer className="workspace-footer"><span>{t("A calmer counter. A clearer wait.", "كاونتر أهدى. وانتظار أوضح.")}</span><button onClick={() => go("home")}>{t("Visit landing page", "صفحة التعريف")}<ArrowUpRight size={13}/></button></footer></div>
@@ -263,6 +265,7 @@ function CustomerView({ state: s, id, kind, t, online, run, busy }: { state: Wor
     <TicketSummary business={s.business} entry={entry} kind={kind} ahead={ahead} online={online} t={t} estimate={(s as Workspace & {estimatedWait?:{min:number;max:number}|null}).estimatedWait} queue={(s as Workspace & {queue?:{position:number;ahead:number;reason:"queue"|"confirmation"|"busy"|"unavailable"}}).queue}/>
     {ready && readyAt && <div className="customer-acknowledgement" aria-live="polite">{entry.acknowledgedAt ? <div className="acknowledgement-saved"><CheckCircle2 size={24}/><b>{t("Noted. See you at the counter!", "تمام. مستنيينك!")}</b><p>{guest && status === "called" ? t("Reception knows you saw the alert. Please arrive before your deadline.","الاستقبال عرف إنك شفت التنبيه. اتوجّه قبل انتهاء المهلة.") : t("The team knows you saw the alert. Collect your order when you arrive.", "الفريق عرف إنك شفت التنبيه. استلم طلبك لما توصل.")}</p></div> : <><button className="btn primary full large" disabled={busy || !online} onClick={() => run({ action: "alert.acknowledge", kind, id, readyAt }, t("The team knows you’re on your way.", "الفريق عرف إنك جاي."))}>{busy ? <Loader2 size={18} className="spin"/> : <CheckCircle2 size={18}/>} {t("Noted, on my way", "تمام، جاي")}</button><small>{guest && status === "called" ? t("Acknowledging does not confirm arrival or start service.","التأكيد مش معناه إنك وصلت أو إن الخدمة بدأت.") : t("Let the team know you saw this. They’ll mark it collected at handoff.", "عرّف الفريق إنك شفت التنبيه. هيعلّموا الطلب مستلم عند التسليم.")}</small></>}</div>}
     {guest?.status === "called" && guest.deadlineAt && <p className="vehicle-note">{Date.now() >= guest.deadlineAt ? t("Your arrival allowance expired. Please check with reception.","مهلة الوصول انتهت. راجع الاستقبال.") : t("Please arrive before ","الوصول قبل ")+new Date(guest.deadlineAt).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit",timeZone:"Africa/Cairo"})}</p>}
+    {s.business.payment && paymentVisible(status) && <PaymentCard payment={s.business.payment} t={t}/>}
     {(s as Workspace & {customerCard?:{stamps:number;target:number;expiresAt?:number;expired:boolean}}).customerCard && <CustomerCard state={s} t={t}/>}
     {s.business.loyaltyEnrollmentEnabled && <aside className="guest-loyalty-invite"><Gift size={24}/><h2>{t("Make every visit count","خلّي كل زيارة ليها مكافأة")}</h2><p>{t("Create an account or sign in to join this centre’s loyalty program. Tracking your vehicle stays available without an account.","اعمل حساب أو سجّل دخولك علشان تشترك في برنامج ولاء المركز. متابعة العربية متاحة من غير حساب.")}</p><a className="btn secondary full" href={"/loyalty?access="+encodeURIComponent(typeof location!=="undefined"?new URLSearchParams(location.search).get("access")||"":"")}>{t("My loyalty membership","عضويتي في برنامج الولاء")}</a></aside>}
     <CustomerAlerts key={`${kind}:${id}`} kind={kind} id={id} readyAt={ready ? readyAt : undefined} acknowledgedAt={entry.acknowledgedAt} active={!complete && !cancelled} t={t}/>

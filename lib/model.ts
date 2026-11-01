@@ -1,6 +1,7 @@
 import { z } from "./validation.ts";
 import { businessTypeSchema, type BusinessType } from "./business.ts";
 import { serviceQueue, canStartVisit, joinSchema, vehicleFields, waitPolicySchema, programSchema, promotionSchema, isVehicleBusiness, activeGuest, guestPosition, employeeAssignment, employeeBusy, employeeOnShift, currentProgram, programOpen, cardExpired, type WaitPolicy, type Program, type Promotion, type Employee, type Shift } from "./vehicle.ts";
+import { paymentSchema, type PaymentInstructions } from "./payment.ts";
 
 export type TicketStatus = "preparing" | "ready" | "collected" | "cancelled";
 export type Ticket = { guestName?:string; detailsConfirmedAt?:number; intakePending?:boolean; id: string; number: number; reference: string; name: string; note: string; status: TicketStatus; createdAt: number; readyAt?: number; acknowledgedAt?: number; collectedAt?: number; memberId?: string; phone?: string; carModel?: string; plate?: string; guestId?: string; employeeId?: string; assignments?: {employeeId:string;at:number;reason:string}[]; loyaltyAward?:{memberId:string;programVersion:number;visit:number;note:string;at:number} };
@@ -8,13 +9,13 @@ export type Guest = { source?:"qr"; billedAt?:number; note?:string; reference?:s
 export type Member = { customerId?:string;linkRequestId?:string;consentAt?:number; id: string; name: string; stamps: number; redeemed: number; phone?:string; program?:Program; cycleStartedAt?:number; expiresAt?:number; history?:{stamps:number;program:Program;endedAt:number;reason:string}[] };
 export type Activity = { id: string; text: string; textAr: string; time: number; actor?:string };
 const onboardingSchema = z.strictObject({
-  step:z.number().int().min(0).max(7),waitlist:z.boolean(),completed:z.boolean(),
+  step:z.number().int().min(0).max(8),waitlist:z.boolean(),completed:z.boolean(),
   rolePresets:z.array(z.enum(["reception","service","operator","manager"])).max(4).optional(),
-  joinEnabled:z.boolean().optional(),waitPolicy:waitPolicySchema.optional(),
+  joinEnabled:z.boolean().optional(),waitPolicy:waitPolicySchema.optional(),payment:paymentSchema.optional(),
   operations:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)}).optional(),
 });
 
-export type Workspace = { business: { onboarding?:z.infer<typeof onboardingSchema>; rotation?:{mode:"round_robin"|"manual";shiftId:string|null}; operations?:{serviceMinutes:number;stalledMinutes:number;pickupMinutes:number}; type?: BusinessType; waitPolicy?:WaitPolicy; program?:Program; promotion?:Promotion; loyaltyEnrollmentEnabled?:boolean; joinEnabled?:boolean; joinVersion?:number; name: string; nameAr: string; branch: string; pickup: string; waitlist: boolean; loyalty: boolean; target: number; configured: boolean }; shifts?:Shift[]; employees?:Employee[]; tickets: Ticket[]; guests: Guest[]; members: Member[]; activities: Activity[]; nextTicket: number; nextGuest: number; requests: string[] };
+export type Workspace = { business: { onboarding?:z.infer<typeof onboardingSchema>; rotation?:{mode:"round_robin"|"manual";shiftId:string|null}; operations?:{serviceMinutes:number;stalledMinutes:number;pickupMinutes:number}; type?: BusinessType; waitPolicy?:WaitPolicy; program?:Program; promotion?:Promotion; payment?:PaymentInstructions; loyaltyEnrollmentEnabled?:boolean; joinEnabled?:boolean; joinVersion?:number; name: string; nameAr: string; branch: string; pickup: string; waitlist: boolean; loyalty: boolean; target: number; configured: boolean }; shifts?:Shift[]; employees?:Employee[]; tickets: Ticket[]; guests: Guest[]; members: Member[]; activities: Activity[]; nextTicket: number; nextGuest: number; requests: string[] };
 
 export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({action:z.literal("operations.configure"),policy:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)})}),
@@ -43,6 +44,7 @@ export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("loyalty.configure"), program:programSchema }),
   z.strictObject({ action: z.literal("member.renew"), id:z.string() }),
   z.strictObject({ action: z.literal("promotion.configure"), promotion:promotionSchema }),
+  z.strictObject({ action: z.literal("payment.configure"), payment:paymentSchema }),
   z.strictObject({ action: z.literal("employee.create"), name:z.string().trim().min(1).max(50), shiftIds:z.array(z.string().uuid()).max(20).default([]) }),
   z.strictObject({ action: z.literal("employee.update"), id:z.string(), name:z.string().trim().min(1).max(50), availability:z.enum(["available","break","off_duty"]), shiftIds:z.array(z.string().uuid()).max(20).optional() }),
   z.strictObject({ action: z.literal("employee.assign"), kind:z.enum(["ticket","guest"]), id:z.string(), employeeId:z.string(), reason:z.string().trim().max(160).default("") }),
@@ -233,6 +235,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
         ...(onboarding.joinEnabled!==undefined?{joinEnabled:onboarding.waitlist&&onboarding.joinEnabled}:{}),
         ...(onboarding.waitPolicy?{waitPolicy:onboarding.waitPolicy}:{}),
         ...(onboarding.operations?{operations:onboarding.operations}:{}),
+        ...(onboarding.payment?{payment:onboarding.payment}:{}),
       }:{}),
       type:details.type??s.business.type??"generic",
       configured:s.business.configured || !onboarding || onboarding.completed,
@@ -262,6 +265,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     record("Expired loyalty cycle archived and renewed", "اتحفظ دورة الولاء المنتهية وبدء دورة جديدة");
   }
   if (cmd.action === "promotion.configure") { s.business.promotion = cmd.promotion; record("Customer offer updated", "اتحدّث عرض العملاء"); }
+  if (cmd.action === "payment.configure") { s.business.payment = cmd.payment; record("Payment instructions updated", "اتحدّثت تعليمات الدفع"); }
   if (cmd.action === "guest.member") {
     const g = s.guests.find(g => g.id === cmd.id);
     if (!g || !["waiting","called"].includes(g.status)) throw new Error("Link a card before service starts.");
