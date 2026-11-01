@@ -22,7 +22,7 @@ test("shift rosters guide defaults and explicit busy overrides preserve audit/hi
  let s=emptyWorkspace("car_wash");const run=(c:Parameters<typeof applyCommand>[1])=>{s=applyCommand(s,c,crypto.randomUUID());};
  const legacy=()=>{s=applyCommand({...s,business:{...s.business,type:"generic"}},{action:"ticket.create"},crypto.randomUUID());s.business.type="car_wash";};
  run({action:"shift.create",name:"Night",start:"20:00",end:"04:00"});const shift=s.shifts![0].id;
- run({action:"employee.create",name:"Night worker",shiftIds:[shift]});run({action:"employee.create",name:"Other worker"});
+ run({action:"shift.create",name:"Day",start:"08:00",end:"16:00"});run({action:"employee.create",name:"Night worker",shiftIds:[shift]});run({action:"employee.create",name:"Other worker",shiftIds:[s.shifts![1].id]});
  run({action:"rotation.configure",mode:"round_robin",shiftId:shift});const worker=s.employees![0];assert.equal(employeeOnShift(s,worker),true);assert.equal(employeeOnShift(s,s.employees![1]),false);
  legacy();legacy();const [a,b]=s.tickets;
  run({action:"employee.assign",kind:"ticket",id:a.id,employeeId:worker.id});

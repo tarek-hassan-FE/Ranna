@@ -12,3 +12,16 @@ export function cairoBoundary(date:string,end=false) {
   while(low<high){const middle=Math.floor((low+high)/2);if(cairoDate(middle)<target)low=middle+1;else high=middle;}
   return end?low-1:low;
 }
+const clock = new Intl.DateTimeFormat("en-GB", {timeZone:"Africa/Cairo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+export function cairoMinutes(timestamp:number) {
+  const parts=Object.fromEntries(clock.formatToParts(timestamp).map(p=>[p.type,p.value]));
+  return Number(parts.hour)*60+Number(parts.minute);
+}
+const minutes=(time:string)=>Number(time.slice(0,2))*60+Number(time.slice(3,5));
+// The shift whose reference hours cover now (overnight aware), started most recently, when it isn't the active one.
+// Only a suggestion: the manager confirms the handover.
+export function dueShift<S extends {id:string;start:string;end:string;archivedAt?:number}>(shifts:readonly S[],activeId:string|null|undefined,now:number) {
+  const current=cairoMinutes(now);
+  const running=shifts.filter(s=>!s.archivedAt).map(s=>{const start=minutes(s.start),end=minutes(s.end);const elapsed=(current-start+1440)%1440;return {shift:s,elapsed,open:elapsed<((end-start+1440)%1440)};}).filter(x=>x.open).sort((a,b)=>a.elapsed-b.elapsed)[0];
+  return running && running.shift.id!==activeId ? running.shift : undefined;
+}

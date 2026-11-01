@@ -22,17 +22,17 @@ Automatic expiry is enforced by server transitions, not the browser clock. Live 
 
 Vehicle flow: `waiting → called → in_service → ready → completed`, with cancellation/no-show paths. Starting service creates a numbered pickup/service order linked to the original waiting entry. The customer keeps the original waiting link throughout. Service staff mark ready and confirm physical handover/completion. Legacy generic waiting entries retain their former served state.
 
-## Employee rotation — manager selects, Ranna maintains order
+## Employee rotation — assigned at service start
 
-The user specified a **dropdown sorted in employee rotation order**, with the manager selecting a worker for a car/order. There is no automatic assignment or shift-scheduling feature.
+Updated 1 November 2026 (user decisions: optional login links, just-in-time assignment, shift times suggest a handover the manager confirms). Earlier versions reserved a worker for a waiting car; that drained the rotation and is no longer offered.
 
-- Owners maintain up to 50 employee records separately from login accounts. Employees are available, on break or off duty.
-- Each waiting vehicle and preparing order has an owner-only assignment dropdown showing queue position, employee name and availability/current order. Busy/on-break/off-duty entries are disabled.
-- Assignment consumes the selected employee's turn immediately and moves them to the back. Choosing out of order or reassigning requires a reason. Server CAS protects simultaneous managers; the same employee cannot have two active assignments.
-- A waiting assignment transfers to the service order. A worker becomes available when the vehicle is marked ready, while the historical mapping remains. Cancellations/no-shows also release workers.
-- If a ready vehicle returns to preparation after its worker has taken a different vehicle, its old worker is cleared and it needs a new assignment. It cannot steal the worker back.
-- Assignment history, time and reason remain on the entry/order and its terminal archive. Live activity is bounded; the durable request ledger also records the actor/action.
-- Assignment is optional, supporting centers that are still setting up employees. Ranna never silently chooses a worker for a manager.
+- Up to 50 active employee records (archived ones keep history). Each may be linked to one staff login; linked workers see "Only my cars" and can set their own break.
+- **Start service → name:** when a car starts, Ranna assigns the first free worker on the active shift in rotation order. Staff with `employee_assign` can pick another free worker; out-of-turn needs a reason. Busy, on-break, off-shift and archived workers are never assignable. With no free worker the car waits.
+- Round robin moves the assigned worker to the back; fixed order always starts from the top. If a car is reassigned or cancelled before it is ready, the displaced worker's turn is restored.
+- In-service tickets can still be reassigned with a reason. A ready vehicle that returns to preparation drops a worker who is no longer free.
+- Workers with no shift ticked are floaters on every shift. The active shift is switched by a manager; when a shift's reference start time passes (Cairo), My shift suggests the handover with who arrives/leaves. Cars in service keep their worker.
+- Today's team strip on My shift shows free/busy/break per worker; service staff, `employee_assign` holders and the linked worker toggle breaks in one tap.
+- Assignment history, time, reason and actor remain on the order and its archive. Legacy reservations created before this change are still honoured at start.
 
 ## Loyalty
 

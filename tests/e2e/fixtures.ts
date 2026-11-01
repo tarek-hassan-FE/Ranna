@@ -3,7 +3,7 @@ import {test as base,expect,type Page} from '@playwright/test';
 import {emptyWorkspace,customerWorkspace} from '../../lib/access.ts';
 import {applyCommand,type Workspace} from '../../lib/model.ts';
 import {reportMonth,summarize,performanceCsv} from '../../lib/reports.ts';
-type State={workspace:Workspace;role:string;premium:boolean;used:number;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string};
+type State={workspace:Workspace;role:string;premium:boolean;used:number;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string;self?:{memberId:string;employeeId?:string}};
 export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>string;healthy:void}>({
  ar:async({},use,info)=>use(info.project.metadata.language==='ar'),
  t:async({ar},use)=>use((en,arabic)=>ar?arabic:en),
@@ -31,7 +31,7 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
    if(state.failNext===url.pathname){state.failNext='';return json({error:'Synthetic retryable failure'},503);}
    if(url.pathname==='/api/workspace'||url.pathname==='/api/ticket'){
     if(input){state.workspace=applyCommand(state.workspace,input.command,input.requestId);version++;}
-    return json({workspace:url.pathname==='/api/ticket'?customerWorkspace(state.workspace,{kind:'ticket',id:'ticket-one',workspace:'synthetic-workspace',exp:Date.now()/1000+3600}):state.workspace,version,role:url.pathname==='/api/ticket'?'customer':state.role,tokens:Object.fromEntries(state.workspace.tickets.map(ticket=>[ticket.id,'synthetic-capability'])),joinAccess:'synthetic-join',planAccess:{selected_plan:state.premium?'business':'starter',premium:state.premium,used:state.used,limit:state.premium?5000:750,staffLimit:state.premium?25:3,period:reportMonth(),resetsAt:'2026-12-01T00:00:00+02:00'}});
+    return json({workspace:url.pathname==='/api/ticket'?customerWorkspace(state.workspace,{kind:'ticket',id:'ticket-one',workspace:'synthetic-workspace',exp:Date.now()/1000+3600}):state.workspace,version,role:url.pathname==='/api/ticket'?'customer':state.role,self:url.pathname==='/api/ticket'?undefined:state.self,tokens:Object.fromEntries(state.workspace.tickets.map(ticket=>[ticket.id,'synthetic-capability'])),joinAccess:'synthetic-join',planAccess:{selected_plan:state.premium?'business':'starter',premium:state.premium,used:state.used,limit:state.premium?5000:750,staffLimit:state.premium?25:3,period:reportMonth(),resetsAt:'2026-12-01T00:00:00+02:00'}});
    }
    if(url.pathname==='/api/roles'){
     if(input?.action==='save'){
@@ -43,8 +43,9 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
     return json({roles:state.roles});
    }
    if(url.pathname==='/api/staff'){
-    if(input?.action==='add'){const permissions=new Set(state.roles.filter(r=>input.roles.includes(r.id)).flatMap(r=>r.permissions));state.members.push({id:crypto.randomUUID(),email:input.email,role:permissions.has('admin')?'admin':permissions.has('cashier')&&permissions.has('counter')?'operator':permissions.has('cashier')?'cashier':'counter',role_ids:input.roles,revoked_at:null});}
-    return json({members:state.members});
+    let memberId:string|undefined;
+    if(input?.action==='add'){const permissions=new Set(state.roles.filter(r=>input.roles.includes(r.id)).flatMap(r=>r.permissions));memberId=crypto.randomUUID();state.members.push({id:memberId,email:input.email,role:permissions.has('admin')?'admin':permissions.has('cashier')&&permissions.has('counter')?'operator':permissions.has('cashier')?'cashier':'counter',role_ids:input.roles,revoked_at:null});}
+    return json(input?{ok:true,memberId}:{members:state.members});
    }
    if(url.pathname==='/api/auth')return json({message:'Synthetic confirmation instructions'});
    if(url.pathname==='/api/alerts')return json({enabled:false,publicKey:null,event:null});

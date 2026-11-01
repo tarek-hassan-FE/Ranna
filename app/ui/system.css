@@ -338,3 +338,11 @@
 .app-shell .qr-review li input { width: 20px; height: 20px; margin: 0; flex-shrink: 0; }
 .app-shell .qr-review li span { overflow-wrap: anywhere; }
 .app-shell .qr-review small { display: block; margin-top: var(--rn-space-3); color: var(--rn-secondary); line-height: 1.8; }
+
+/* Team area tabs and access details. */
+.app-shell .team-tabs { display: flex; gap: var(--rn-space-2); overflow-x: auto; margin-bottom: var(--rn-space-4); }
+.app-shell .team-tabs button { min-height: 44px; padding: 0 var(--rn-space-4); border-radius: 999px; border: 1px solid var(--rn-line); background: var(--rn-ground); color: var(--rn-ink); font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.app-shell .team-tabs button[aria-current="page"] { background: var(--rn-ink); color: var(--rn-yellow); border-color: var(--rn-ink); }
+.app-shell .staff-seats { font-weight: 700; }
+.app-shell .staff-seats.full { color: var(--color-danger-700); }
+.app-shell .staff-link { margin: var(--rn-space-2) 0 0; font-size: var(--rn-type-small); }

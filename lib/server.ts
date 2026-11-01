@@ -71,7 +71,7 @@ export async function context() {
     if(rolesError)throw rolesError;
     permissions=[...new Set((roles??[]).flatMap(r=>r.permissions as string[]))];
   }
-  return { db, user, role: membership.role as Role, permissions, workspaceId: membership.workspace_id as string };
+  return { db, user, role: membership.role as Role, permissions, workspaceId: membership.workspace_id as string, memberId: membership.id as string };
 }
 export function ticketSecret() { const key = process.env.TICKET_SIGNING_SECRET; if (!key || key.length < 32) throw new Error("CONFIGURATION"); return key; }
 export async function publicContext(request: Request) {

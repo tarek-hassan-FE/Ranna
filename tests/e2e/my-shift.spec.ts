@@ -26,14 +26,12 @@ test('operator finds a vehicle, sees its status and does the next step from one 
  await expect(tabs.getByRole('tab',{name:new RegExp(t('Called','اتنادى'))})).toHaveAttribute('aria-selected','true');
  const called=page.locator('#shift-visit-guest-called');await expect(called).toBeFocused();
  await expect(called).toContainText(t('Arrival allowance expired','مهلة الوصول خلصت'));
- // Roster exists and nobody is assigned: the operator sees the queue-ordered dropdown.
- await expect(called).toContainText(t('Awaiting manager assignment','مستني تعيين المدير'));
- await expect(called.getByRole('combobox',{name:t('Employee in rotation order','الموظف حسب ترتيب الدور')})).toBeVisible();
- await called.getByRole('button',{name:t('Assign to this car/order','عيّن للعربية / الطلب')}).click();
- await expect.poll(()=>state.workspace.guests.find(g=>g.id==='guest-called')?.employeeId).toBe('worker-one');
- await expect(called).toContainText(t('Assigned: ','الموظف: ')+'أحمد');
- await called.getByRole('button',{name:t('Start service','ابدأ الخدمة'),exact:true}).click();
+ // Just-in-time: nobody is reserved; the start button names the next free worker.
+ await expect(called).toContainText(t('next free: ','عليه الدور: ')+'أحمد');
+ await expect(called.getByText(t('Change employee','غيّر الموظف'))).toBeVisible();
+ await called.getByRole('button',{name:t('Start service → أحمد','ابدأ الخدمة ← أحمد'),exact:true}).click();
  await expect.poll(()=>state.workspace.guests.find(g=>g.id==='guest-called')?.status).toBe('in_service');
+ expect(state.workspace.tickets.at(-1)!.employeeId).toBe('worker-one');
  // Selected tab survives a reload.
  await page.reload();await expect(tabs.getByRole('tab',{name:new RegExp(t('Called','اتنادى'))})).toHaveAttribute('aria-selected','true');
  await noOverflow(page);
@@ -49,10 +47,12 @@ test('handover shows the vehicle identity first and keeps acknowledgement separa
  await confirm.getByRole('button',{name:t('Confirm handover','أكّد التسليم'),exact:true}).click();
  await expect.poll(()=>state.workspace.tickets[0].status).toBe('collected');await noOverflow(page);
 });
-test('service-only staff cannot assign; reception-only staff see status without actions',async({page,t,state})=>{
+test('service-only staff start with the suggestion but cannot choose; reception-only staff see status without actions',async({page,t,state})=>{
  seed(state);state.role='counter';await page.goto('/?view=shift');await page.getByRole('tab',{name:new RegExp(t('Called','اتنادى'))}).click();
- const called=page.locator('#shift-visit-guest-called');await expect(called.locator('.shift-waiting-note')).toHaveText(t('Awaiting manager assignment','مستني تعيين المدير'));
- await expect(called.getByRole('combobox',{name:t('Employee in rotation order','الموظف حسب ترتيب الدور')})).toHaveCount(0);
+ const called=page.locator('#shift-visit-guest-called');
+ // Service staff start with the rotation suggestion but cannot choose another worker.
+ await expect(called.getByRole('button',{name:t('Start service → أحمد','ابدأ الخدمة ← أحمد'),exact:true})).toBeVisible();
+ await expect(called.getByText(t('Change employee','غيّر الموظف'))).toHaveCount(0);
  state.role='cashier';await page.reload();await page.getByRole('tab',{name:new RegExp(t('Waiting','مستني'))}).click();
  await expect(page.locator('#shift-visit-guest-waiting .shift-primary')).toHaveCount(0);await noOverflow(page);
 });
