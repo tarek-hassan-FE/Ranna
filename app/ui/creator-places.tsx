@@ -37,6 +37,7 @@ export default function CreatorPlaces() {
     } catch (e) { if (!signal?.aborted) setError(e instanceof Error ? e.message : "مقدرناش نحمّل الأماكن."); }
     finally { if (!signal?.aborted) setLoading(false); }
   }, [search, page, demos]);
+  useEffect(() => { const params = new URLSearchParams(window.location.search); setSearch(params.get("search")?.slice(0,80) || ""); setDemos(params.get("demos") === "1"); }, []);
   useEffect(() => {
     document.documentElement.lang = "ar"; document.documentElement.dir = "rtl";
     const controller = new AbortController(); const timer = setTimeout(() => void load(controller.signal), 250);

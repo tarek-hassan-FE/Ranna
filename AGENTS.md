@@ -416,6 +416,12 @@ Email delivery is **not verified**: no SMTP host/provider is configured, and con
 - Added explicit unit/browser coverage for invalidation → beforeunload → late focus → pagehide/pageshow. Browser error assertions, retries=0 and production CSP/CORS are unchanged.
 - Early-navigation fix validation: production build/TypeScript, eight synchronization lifecycle tests and48 targeted browser executions passed across Chromium/WebKit (three executions per affected/lifecycle scenario, no retries). No hosted schema/configuration change is part of this follow-up.
 
+## Creator control centre — 1 November 2026
+
+- `/creator` now groups pending trial reviews, place/payment/access management and operational health into action cards. Activity rate uses active places in the last 24h / all included places; setup readiness uses configured places. Existing aggregate counts remain available with scope/time definitions. List search/status do not filter aggregate KPIs.
+- Place and incident links open the existing `/creator/places` controls with search/demo parameters. The destination reads these after hydration. Payment/access confirmation, audit and server authorization remain unchanged. No new mutation powers, migration, deployment or environment changes.
+- Pending requests load independently; failures are explicit. Failed overview refreshes retain the previous snapshot with a stale-data warning, and superseded/aborted responses cannot replace current results. Refresh and visible-page minute polling update the data.
+- `scripts/creator-control-browser-check.mjs` imports the real component into an isolated host with synthetic API fixtures; checks desktop/mobile KPIs, request counts, management links, setup filtering, stale errors and overflow. No live business records are modified.
 ## Auth email cooldowns — 1 November 2026
 
 - Staff auth and customer loyalty forms share `app/ui/use-auth-cooldown.ts`: recovery and signup impose a 60-second email-send cooldown, retained in session storage without email/token data. Buttons show bilingual countdowns; synchronous refs guard duplicate submissions. HTTP 429 `Retry-After` extends the relevant action cooldown (including sign-in). These browser controls are UX only.
