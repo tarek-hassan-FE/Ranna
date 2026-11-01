@@ -3,7 +3,8 @@ import {workspaceEnabled} from "./workspace-access";
 import {recordIncident} from "./monitoring";
 import { admin } from "./supabase";
 import { readWorkspace } from "./server";
-import { pushConfigured, readyEvent, deliverPush } from "./push";
+import { code, waitCode } from "./model";
+import { pushConfigured, statusEvent, deliverPush, pushMessage, type ClosedEntry } from "./push";
 export async function drainJobs(workspaceId?:string) {
   const db=admin();
   const {data:jobs,error}=await db.rpc("ranna_claim_jobs",{only_workspace:workspaceId||null});
@@ -13,7 +14,7 @@ export async function drainJobs(workspaceId?:string) {
     try {
       if(!await workspaceEnabled(job.workspace_id))return;
       const {workspace}=await readWorkspace(job.workspace_id);
-      const event=readyEvent(workspace,job.kind,job.target_id);
+      const event=statusEvent(workspace,job.kind,job.target_id);
       if(!event || event.readyAt!==job.ready_at || Date.now()-event.readyAt>300000 || job.attempts>5){
         await db.from("ranna_push_jobs").update({completed_at:new Date().toISOString()}).eq("id",job.id);return;
       }
@@ -25,8 +26,7 @@ export async function drainJobs(workspaceId?:string) {
         if(row.last_ready_at===event.readyAt)continue;
         try {
           if(!pushConfigured(process.env))throw new Error("Push is not configured");
-          const ar=row.language==="ar";
-          const res=await deliverPush(process.env,row.subscription,{...event,access:row.token,title:ar?event.number+" — جاهز":event.number+" — Ready",body:ar?"افتح التذكرة واضغط «تمام، جاي»":"Open your ticket and tap “Noted, on my way”",language:row.language});
+          const res=await deliverPush(process.env,row.subscription,{...event,access:row.token,...pushMessage(event.type,event.number,row.language),language:row.language});
           if([404,410].includes(res.status))await db.from("ranna_subscriptions").delete().eq("id",row.id);
           else if(!res.ok)failed=true;
           else { const {error}=await db.from("ranna_subscriptions").update({last_ready_at:event.readyAt}).eq("id",row.id); if(error)failed=true; }
@@ -37,4 +37,17 @@ export async function drainJobs(workspaceId?:string) {
     }catch{failures++;await recordIncident(job.workspace_id,"push_delivery_failed","push-worker");}
   }));
   return failures;
+}
+
+/** Best-effort notice for a cancelled or skipped visit; its devices were removed when it closed. */
+export async function notifyClosed(workspaceId:string,closed:ClosedEntry[],rows:{kind:string;target_id:string;subscription:unknown;language:string;token:string}[]){
+  if(!pushConfigured(process.env))return;
+  const at=Date.now();
+  const results=await Promise.allSettled(rows.map(row=>{
+    const entry=closed.find(c=>c.id===row.target_id&&c.kind===row.kind);
+    if(!entry)return Promise.resolve(null);
+    const number=entry.kind==="ticket"?code(entry.number):waitCode(entry.number);
+    return deliverPush(process.env,row.subscription,{kind:entry.kind,id:entry.id,readyAt:at,number,type:entry.type,access:row.token,...pushMessage(entry.type,number,row.language),language:row.language});
+  }));
+  if(results.some(r=>r.status==="rejected"||r.value&&!r.value.ok&&![404,410].includes(r.value.status)))await recordIncident(workspaceId,"push_delivery_failed","push-closed");
 }
