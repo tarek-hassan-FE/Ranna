@@ -1,0 +1,75 @@
+import type {Guest,Ticket,Workspace} from "./model.ts";
+import {code,waitCode} from "./model.ts";
+import {ticketAttention} from "./operations.ts";
+import {canStartVisit,digits,serviceQueue} from "./vehicle.ts";
+
+// One active vehicle visit as the combined operator sees it. Linked guest/ticket
+// rows are one visit; legacy direct tickets have no guest.
+export type Stage="waiting"|"called"|"in_service"|"ready";
+export type Visit={id:string;stage:Stage;guest?:Guest;ticket?:Ticket;number:string;phone?:string;plate?:string;carModel?:string;name?:string;since:number;employeeId?:string};
+export type Attention="arrival_expired"|"missing_details"|"long_service"|"overdue_pickup";
+export type NextAction="call"|"start"|"ready"|"handover"|"assign"|"await_assignment"|"await_turn"|"await_details"|"none";
+export const stages:Stage[]=["waiting","called","in_service","ready"];
+
+export function shiftVisits(s:Workspace):Visit[]{
+ const queue=serviceQueue(s),order=new Map(queue.map((g,i)=>[g.id,i]));
+ const visits:Visit[]=[];
+ for(const g of s.guests){
+  const ticket=g.ticketId?s.tickets.find(t=>t.id===g.ticketId):undefined;
+  const stage:Stage|undefined=g.status==="waiting"||g.status==="called"?g.status:g.status==="in_service"&&ticket?.status==="preparing"?"in_service":g.status==="ready"&&ticket?.status==="ready"?"ready":undefined;
+  if(!stage)continue;
+  visits.push({id:g.id,stage,guest:g,ticket,number:waitCode(g.number),phone:g.phone,plate:g.plate,carModel:g.carModel,name:g.name,since:stage==="ready"?ticket?.readyAt??g.createdAt:stage==="in_service"?ticket?.createdAt??g.createdAt:stage==="called"?g.calledAt??g.createdAt:g.createdAt,employeeId:ticket?.employeeId??g.employeeId});
+ }
+ for(const t of s.tickets)if(!t.guestId&&(t.status==="preparing"||t.status==="ready"))
+  visits.push({id:t.id,stage:t.status==="ready"?"ready":"in_service",ticket:t,number:code(t.number),phone:t.phone,plate:t.plate,carModel:t.carModel,name:t.guestName||t.name,since:t.status==="ready"?t.readyAt??t.createdAt:t.createdAt,employeeId:t.employeeId});
+ const rank=(v:Visit)=>v.guest&&order.has(v.guest.id)?order.get(v.guest.id)!:v.since;
+ return visits.sort((a,b)=>stages.indexOf(a.stage)-stages.indexOf(b.stage)||rank(a)-rank(b)||a.id.localeCompare(b.id));
+}
+
+// Ticket numbers match with or without the W-/A- prefix and padding; phone and
+// plate match on normalized digits/characters so "٠١٠" and "ABC 123" work.
+const fold=(value:string)=>digits(value).toLowerCase().replace(/[\s\-_.()+]/g,"");
+export function searchVisits(visits:Visit[],query:string){
+ const q=fold(query);if(!q)return visits;
+ const n=/^[a-z]?0*(\d+)$/.exec(q);
+ return visits.filter(v=>{
+  if(n&&Number(v.number.replace(/\D/g,""))===Number(n[1])&&(!/^[a-z]/.test(q)||fold(v.number).startsWith(q[0])))return true;
+  if(n&&v.ticket&&v.guest&&v.ticket.number===Number(n[1])&&(!/^[a-z]/.test(q)||q[0]==="a"))return true;
+  const phone=fold(v.phone??"");
+  if(q.length>=3&&/^\d+$/.test(q)&&(phone.includes(q)||phone.includes(q.replace(/^0/,""))))return true;
+  return q.length>=2&&[v.plate,v.carModel,v.name].some(x=>x&&fold(x).includes(q));
+ });
+}
+
+export function visitAttention(s:Workspace,v:Visit,now=Date.now()):Attention[]{
+ const out:Attention[]=[];
+ if(v.stage==="called"&&v.guest?.deadlineAt!==undefined&&now>=v.guest.deadlineAt)out.push("arrival_expired");
+ if(v.ticket&&!v.ticket.phone&&v.ticket.status==="preparing")out.push("missing_details");
+ const flag=v.ticket?ticketAttention(s,v.ticket,now):null;
+ if(flag==="service")out.push("long_service");
+ if(flag==="pickup")out.push("overdue_pickup");
+ return out;
+}
+
+export type Abilities={manage:boolean;assign:boolean};
+export function abilities(role?:string,permissions?:readonly string[]):Abilities{
+ const manager=role==="owner"||role==="admin";
+ return {manage:manager||role==="counter"||role==="operator",assign:manager||(permissions?permissions.includes("employee_assign"):role==="operator")};
+}
+// The single action a compact card emphasizes. Everything else lives under Details.
+export function nextAction(s:Workspace,v:Visit,can:Abilities):NextAction{
+ if(!can.manage)return "none";
+ if(v.stage==="ready")return "handover";
+ if(v.stage==="in_service")return v.ticket?.phone?"ready":"await_details";
+ const g=v.guest!;
+ // Waiting visits are called first so the customer is notified; Details still
+ // offers an immediate start when queue order and an employee allow it.
+ if(v.stage==="waiting")return serviceQueue(s).find(x=>x.status==="waiting")?.id===g.id?"call":"await_turn";
+ if(canStartVisit(s,g.id))return "start";
+ return s.employees?.length&&!g.employeeId&&can.assign?"assign":"await_assignment";
+}
+export function assignmentLabel(s:Workspace,v:Visit){
+ if(!s.employees?.length||v.stage==="ready")return null;
+ const employee=s.employees.find(e=>e.id===v.employeeId);
+ return employee?{assigned:true as const,name:employee.name}:{assigned:false as const};
+}

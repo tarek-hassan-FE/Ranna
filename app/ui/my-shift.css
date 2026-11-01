@@ -1,0 +1,76 @@
+/* My shift: one phone-first board for check-in, queue and service.
+   Uses system.css tokens; status colours match shared badges. */
+.app-shell .my-shift { display: grid; gap: var(--rn-space-4); }
+.app-shell .my-shift-heading { margin-bottom: 0; }
+.app-shell .my-shift-heading .btn { flex-shrink: 0; }
+.app-shell .my-shift-intake .form-panel { max-width: 640px; }
+
+.app-shell .my-shift-search { position: relative; display: flex; align-items: center; }
+.app-shell .my-shift-search>svg { position: absolute; inset-inline-start: var(--rn-space-4); color: var(--rn-secondary); pointer-events: none; }
+.app-shell .my-shift-search input { margin: 0; width: 100%; padding-inline-start: 44px; padding-inline-end: 52px; font-size: var(--rn-type-body); }
+.app-shell .my-shift-search .icon-button { position: absolute; inset-inline-end: 2px; }
+.app-shell .my-shift-results { color: var(--rn-secondary); font-size: var(--rn-type-small); }
+
+.app-shell .attention-strip { border: 1px solid var(--color-danger-200); background: var(--color-danger-50); border-radius: var(--rn-radius-card); padding: var(--rn-space-3); }
+.app-shell .attention-strip h2 { display: flex; align-items: center; gap: var(--rn-space-2); font-size: var(--rn-type-small); color: var(--color-danger-800); margin-bottom: var(--rn-space-2); }
+.app-shell .attention-strip h2 span { background: var(--color-danger-700); color: #fff; border-radius: 999px; min-width: 22px; padding: 0 var(--rn-space-2); text-align: center; }
+.app-shell .attention-strip ul { display: flex; gap: var(--rn-space-2); overflow-x: auto; list-style: none; padding: 0 0 var(--rn-space-1); margin: 0; overscroll-behavior-x: contain; }
+.app-shell .attention-chip { display: grid; gap: 2px; min-height: 44px; min-width: 132px; text-align: start; padding: var(--rn-space-2) var(--rn-space-3); border-radius: var(--rn-radius-control); background: #fff; border: 1px solid var(--color-danger-200); color: var(--rn-ink); font-size: var(--rn-type-caption); }
+.app-shell .attention-chip b { font-size: var(--rn-type-small); }
+.app-shell .attention-chip:focus-visible { outline: 3px solid var(--rn-yellow); outline-offset: 2px; }
+
+.app-shell .shift-tabs { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: var(--rn-space-1); padding: var(--rn-space-1); background: var(--rn-soft); border-radius: var(--rn-radius-control); }
+.app-shell .shift-tabs button { display: grid; justify-items: center; gap: 2px; min-height: 52px; padding: var(--rn-space-1); border-radius: 10px; color: var(--rn-secondary); font-size: var(--rn-type-caption); font-weight: 600; }
+.app-shell .shift-tabs button b { font-size: var(--rn-type-section); line-height: 1; color: var(--rn-ink); }
+.app-shell .shift-tabs button[aria-selected="true"] { background: var(--rn-ink); color: var(--rn-yellow); }
+.app-shell .shift-tabs button[aria-selected="true"] b { color: var(--rn-yellow); }
+
+.app-shell .shift-list { display: grid; gap: var(--rn-space-3); align-content: start; }
+.app-shell .shift-card { display: grid; gap: var(--rn-space-2); padding: var(--rn-card-padding); background: #fff; border: 1px solid var(--rn-line); border-inline-start: 6px solid var(--rn-line-strong); border-radius: var(--rn-radius-card); scroll-margin-block: 120px; }
+.app-shell .shift-card:focus-visible { outline: 3px solid var(--rn-yellow); outline-offset: 2px; }
+.app-shell .shift-card.stage-called, .app-shell .shift-card.stage-ready { border-inline-start-color: var(--rn-yellow); }
+.app-shell .shift-card.stage-in_service { border-inline-start-color: var(--rn-blue); }
+.app-shell .shift-card.has-attention { border-color: var(--color-danger-200); border-inline-start-color: var(--color-danger-600); }
+.app-shell .shift-card header { display: flex; align-items: center; justify-content: space-between; gap: var(--rn-space-2); }
+.app-shell .shift-card h3 { font-size: 24px; letter-spacing: -.5px; margin: 0; }
+.app-shell .shift-card h3 small { font-size: var(--rn-type-small); color: var(--rn-secondary); font-weight: 500; }
+.app-shell .shift-vehicle { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rn-space-2); font-size: var(--rn-type-body); margin: 0; }
+.app-shell .shift-vehicle b { font-size: 18px; }
+.app-shell .shift-vehicle span { color: var(--rn-secondary); }
+.app-shell .shift-meta { display: flex; flex-wrap: wrap; gap: var(--rn-space-1) var(--rn-space-4); color: var(--rn-secondary); font-size: var(--rn-type-small); margin: 0; }
+.app-shell .shift-meta span, .app-shell .shift-assignment { display: inline-flex; align-items: center; gap: var(--rn-space-1); }
+.app-shell .shift-assignment { font-size: var(--rn-type-small); margin: 0; padding: var(--rn-space-1) var(--rn-space-2); border-radius: 8px; justify-self: start; }
+.app-shell .shift-assignment.is-assigned { background: var(--rn-success-soft); color: var(--rn-success); }
+.app-shell .shift-assignment.is-awaiting { background: var(--rn-soft); color: var(--rn-secondary); }
+.app-shell .shift-flags { display: flex; flex-wrap: wrap; gap: var(--rn-space-1); list-style: none; padding: 0; margin: 0; }
+.app-shell .shift-flags li { display: inline-flex; align-items: center; gap: 4px; font-size: var(--rn-type-caption); font-weight: 600; color: var(--color-danger-800); background: var(--color-danger-50); border-radius: 8px; padding: 2px var(--rn-space-2); }
+.app-shell .shift-hint { font-size: var(--rn-type-small); color: var(--rn-secondary); margin: 0; }
+.app-shell .shift-actions { display: flex; flex-wrap: wrap; gap: var(--rn-space-2); align-items: center; }
+.app-shell .shift-actions .btn { flex: 1 1 auto; }
+.app-shell .shift-primary { flex: 2 1 160px; font-size: var(--rn-type-body); }
+.app-shell .shift-waiting-note { margin: 0; color: var(--rn-secondary); font-size: var(--rn-type-small); font-weight: 600; }
+.app-shell .shift-saved { display: inline-flex; align-items: center; gap: 4px; color: var(--rn-success); font-size: var(--rn-type-small); margin: 0; }
+.app-shell .shift-failed { color: var(--color-danger-700); font-size: var(--rn-type-small); margin: 0; }
+
+.app-shell .shift-handover { display: grid; gap: var(--rn-space-3); padding: var(--rn-space-3); border-radius: var(--rn-radius-control); background: var(--rn-status-ready-bg); color: var(--rn-status-ready-text); }
+.app-shell .shift-handover-title { font-weight: 700; margin: 0; }
+.app-shell .shift-handover dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--rn-space-2); margin: 0; }
+.app-shell .shift-handover dt { font-size: var(--rn-type-caption); }
+.app-shell .shift-handover dd { margin: 0; font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+
+.app-shell .shift-details { border-top: 1px solid var(--rn-line); padding-top: var(--rn-space-2); }
+.app-shell .shift-details>summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; cursor: pointer; font-weight: 600; font-size: var(--rn-type-small); list-style: none; }
+.app-shell .shift-details>summary::-webkit-details-marker { display: none; }
+.app-shell .shift-details[open]>summary svg { transform: rotate(180deg); }
+.app-shell .shift-details>div { display: grid; gap: var(--rn-space-3); padding-top: var(--rn-space-2); font-size: var(--rn-type-small); }
+.app-shell .shift-details p { margin: 0; overflow-wrap: anywhere; }
+.app-shell .shift-history { display: grid; gap: var(--rn-space-1); }
+.app-shell .shift-cancel { color: var(--color-danger-700); }
+.app-shell .shift-empty { display: grid; justify-items: center; gap: var(--rn-space-2); text-align: center; padding: var(--rn-space-6) var(--rn-space-4); color: var(--rn-secondary); border: 1px dashed var(--rn-line-strong); border-radius: var(--rn-radius-card); }
+.app-shell .shift-empty h2 { font-size: var(--rn-type-section); color: var(--rn-ink); }
+
+@media(min-width:1024px) {
+  .app-shell .shift-list { grid-template-columns: repeat(auto-fill,minmax(340px,1fr)); }
+  .app-shell .shift-tabs { position: static; max-width: 640px; }
+}
+@media(prefers-reduced-motion: reduce) { .app-shell .shift-details[open]>summary svg { transform: none; } }

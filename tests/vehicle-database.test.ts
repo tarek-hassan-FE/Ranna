@@ -4,6 +4,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { emptyWorkspace } from "../lib/access.ts";
 import { applyCommand, type Workspace, type Command } from "../lib/model.ts";
+import { serviceQueue } from "../lib/vehicle.ts";
 
 test("vehicle SQL transactions protect join limits, rotation races, expiry and linked notifications",async t=>{
  const db=new PGlite();
@@ -38,6 +39,8 @@ test("vehicle SQL transactions protect join limits, rotation races, expiry and l
  });
  await t.test("expiry discovery is private and terminal transition archives the skipped entry",async()=>{
   await save({action:"waiting.configure",policy:{mode:"auto",graceMinutes:1},joinEnabled:true});const id=current.guests[1].id;
+  // Calling ahead requires an explicit, reasoned priority change first.
+  await save({action:"guest.reorder",id,position:1,reason:"Arrived early",expectedOrder:serviceQueue(current).filter(g=>g.status==="waiting").map(g=>g.id)});
   await save({action:"guest.status",id,status:"called"},owner,Date.now()-120000);
   assert.equal((await db.query<{id:string}>("select * from public.ranna_due_queues()")).rows[0].id,owner);
   await save({action:"queue.expire"},"system:queue");
@@ -45,7 +48,7 @@ test("vehicle SQL transactions protect join limits, rotation races, expiry and l
   await db.exec("set role anon");await assert.rejects(db.query("select * from public.ranna_due_queues()"),/permission denied/);await db.exec("reset role");
  });
  await t.test("both guest and order ready events are enqueued atomically; completion cleans both subscriptions",async()=>{
-  const id=current.guests[0].id;await save({action:"guest.status",id,status:"called"});await save({action:"guest.start",id});const ticket=current.tickets[0].id;
+  const id=serviceQueue(current)[0].id;await save({action:"guest.status",id,status:"called"});await save({action:"guest.start",id});const ticket=current.tickets[0].id;
   for(const [kind,target] of [["guest",id],["ticket",ticket]])await db.query("select public.ranna_subscribe($1,$2,$3,$4,$5,$6,$7)",[kind,owner,kind,target,"{}","en","test-only"]);
   const rid=crypto.randomUUID();const next=applyCommand(current,{action:"ticket.status",id:ticket,status:"ready"},rid);const readyAt=next.tickets[0].readyAt;
   const events=[{kind:"ticket",id:ticket,readyAt},{kind:"guest",id,readyAt}];assert.equal((await commit(next,owner,"ticket.status",rid,events)).rows[0].ranna_commit,true);current=next;version++;
@@ -62,9 +65,8 @@ test("vehicle SQL transactions protect join limits, rotation races, expiry and l
  await t.test("combined operator and customer intake commit with current membership checks",async()=>{
   const operator=crypto.randomUUID();await db.query("insert into auth.users values($1)",[operator]);
   await db.query("insert into public.ranna_members(workspace_id,email,user_id,role) values($1,'operator@example.test',$2,'operator')",[owner,operator]);
-  await save({action:"ticket.create",name:"Staff note"},operator);const id=current.tickets.at(-1)!.id;
-  await save({action:"ticket.details",id,details:{name:"Customer",phone:"01012345670",carModel:"Corolla",plate:"ABC123"}},"ticket:"+id);
-  await save({action:"ticket.status",id,status:"ready"},operator);
+  await save({action:"guest.create",name:"Customer",size:1,phone:"01012345670",carModel:"Corolla",plate:"ABC123",note:"Staff note"},operator);const id=current.guests.at(-1)!.id;
+  await save({action:"guest.status",id,status:"cancelled"},"ticket:"+id);
   await assert.rejects(commit(current,operator,"loyalty.configure"),/Membership revoked/);
   await db.query("update public.ranna_members set revoked_at=now() where user_id=$1",[operator]);
   await assert.rejects(commit(current,operator,"ticket.status"),/Membership revoked/);

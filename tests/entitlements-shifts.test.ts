@@ -9,7 +9,8 @@ import {usageWarning,type PlanAccess} from "../lib/entitlements.ts";
 
 test("required guest details, admin boundaries and exact 80% warning",()=>{
  const details={name:"Guest",phone:"01012345678",carModel:"Corolla",plate:"ABC123"};
- for(const key of Object.keys(details))assert.equal(joinSchema.safeParse({...details,[key]:""}).success,false,key);
+ assert.equal(joinSchema.safeParse({...details,phone:""}).success,false);assert.equal(joinSchema.safeParse({...details,carModel:"",plate:""}).success,false);
+ for(const key of ["name","carModel","plate"])assert.equal(joinSchema.safeParse({...details,[key]:""}).success,true,key);
  assert.equal(canCommand("admin",{action:"employee.create",name:"Worker"}),true);
  assert.equal(canCommand("admin",{action:"business.update",...emptyWorkspace().business}),true);
  assert.equal(canCommand("admin",{action:"demo.reset"}),false);
@@ -19,14 +20,16 @@ test("required guest details, admin boundaries and exact 80% warning",()=>{
 });
 test("shift rosters guide defaults and explicit busy overrides preserve audit/history",()=>{
  let s=emptyWorkspace("car_wash");const run=(c:Parameters<typeof applyCommand>[1])=>{s=applyCommand(s,c,crypto.randomUUID());};
+ const legacy=()=>{s=applyCommand({...s,business:{...s.business,type:"generic"}},{action:"ticket.create"},crypto.randomUUID());s.business.type="car_wash";};
  run({action:"shift.create",name:"Night",start:"20:00",end:"04:00"});const shift=s.shifts![0].id;
  run({action:"employee.create",name:"Night worker",shiftIds:[shift]});run({action:"employee.create",name:"Other worker"});
  run({action:"rotation.configure",mode:"round_robin",shiftId:shift});const worker=s.employees![0];assert.equal(employeeOnShift(s,worker),true);assert.equal(employeeOnShift(s,s.employees![1]),false);
- run({action:"ticket.create"});run({action:"ticket.create"});const [a,b]=s.tickets;
+ legacy();legacy();const [a,b]=s.tickets;
  run({action:"employee.assign",kind:"ticket",id:a.id,employeeId:worker.id});
- assert.throws(()=>run({action:"employee.assign",kind:"ticket",id:b.id,employeeId:worker.id}),/reason/);
- run({action:"employee.assign",kind:"ticket",id:b.id,employeeId:worker.id,reason:"Manager approved parallel work"});assert.equal(s.tickets[1].employeeId,worker.id);assert.equal(s.tickets[1].assignments?.[0].reason,"Manager approved parallel work");
- run({action:"rotation.configure",mode:"manual",shiftId:null});assert.doesNotThrow(()=>commandSchema.parse({action:"business.update",...s.business}));const order=employeeQueue(s).map(e=>e.id);run({action:"employee.assign",kind:"ticket",id:b.id,employeeId:s.employees![1].id,reason:"Handover"});assert.deepEqual(employeeQueue(s).map(e=>e.id),order);
+ // A reason no longer overrides capacity: a busy employee cannot take a second vehicle.
+ for(const reason of [undefined,"Manager approved parallel work"])assert.throws(()=>run({action:"employee.assign",kind:"ticket",id:b.id,employeeId:worker.id,reason}),/busy or unavailable/);
+ assert.equal(s.tickets[1].employeeId,undefined);
+ run({action:"rotation.configure",mode:"manual",shiftId:null});assert.doesNotThrow(()=>commandSchema.parse({action:"business.update",...s.business}));const order=employeeQueue(s).map(e=>e.id);run({action:"employee.assign",kind:"ticket",id:b.id,employeeId:s.employees![1].id,reason:"Handover"});assert.deepEqual(employeeQueue(s).map(e=>e.id),order);assert.equal(s.tickets[1].assignments?.[0].reason,"Handover");
  assert.throws(()=>run({action:"employee.create",name:"Bad roster",shiftIds:[crypto.randomUUID()]}),/Shift not found/);
  assert.equal(commandSchema.safeParse({action:"shift.create",name:"Bad",start:"25:00",end:"04:00"}).success,false);
 });
@@ -40,19 +43,18 @@ test("database enforces monthly intake, premium features, admin commits and staf
  await db.query("insert into public.ranna_members(workspace_id,user_id,email,role) values($1,$2,'admin@example.test','admin')",[owner,administrator]);
  let version=0;const commit=async(next:typeof s,action:string,rid=crypto.randomUUID(),actor=owner)=>{const result=await db.query<{ranna_commit:boolean}>("select public.ranna_commit($1,$2,$3,$4,$5,$6,null)",[owner,version,JSON.stringify(next),rid,actor,action]);if(result.rows[0].ranna_commit){version++;s=next;}return result;};
  const usage=async()=> (await db.query<{usage:PlanAccess}>("select public.ranna_plan_usage($1) usage",[owner])).rows[0].usage;
- const rid=crypto.randomUUID();await commit(applyCommand(s,{action:"ticket.create"},rid),"ticket.create",rid,administrator);assert.equal((await usage()).used,1);
- await commit(s,"ticket.create",rid,administrator);assert.equal((await usage()).used,1);
+ const visit=(phone:string,name="")=>({action:"guest.create" as const,name,size:1,phone,carModel:"Corolla",plate:"ABC123"});
+ const rid=crypto.randomUUID();await commit(applyCommand(s,visit("01012345678","Guest supplied name"),rid),"guest.create",rid,administrator);assert.equal((await usage()).used,1);
+ await commit(s,"guest.create",rid,administrator);assert.equal((await usage()).used,1);
  await commit(s,"guest.start");assert.equal((await usage()).used,1);
- const details=applyCommand(s,{action:"ticket.details",id:s.tickets[0].id,details:{name:"Guest supplied name",phone:"01012345678",carModel:"Corolla",plate:"ABC123"}},crypto.randomUUID());
- await commit(details,"ticket.details",crypto.randomUUID(),"ticket:"+s.tickets[0].id);
- assert.equal((await db.query<{name:string}>("select name from public.ranna_guest_profiles where workspace_id=$1",[owner])).rows[0].name,"Guest supplied name"); // linked service start is not another intake
+  assert.equal((await db.query<{name:string}>("select name from public.ranna_guest_profiles where workspace_id=$1",[owner])).rows[0].name,"Guest supplied name"); // linked service start is not another intake
  await assert.rejects(commit(applyCommand(s,{action:"employee.create",name:"Denied"},crypto.randomUUID()),"employee.create"),/Plan feature/);
  await assert.rejects(commit({...s,business:{...s.business,loyalty:true}},"module.toggle"),/Plan feature/);
  const stored=await db.query<{version:number}>("select version from public.ranna_workspaces where id=$1",[owner]);assert.equal(stored.rows[0].version,version);
  await db.query("insert into public.ranna_commands(workspace_id,request_id,actor,action) select $1,gen_random_uuid(),'fixture','guest.create' from generate_series(1,749)",[owner]);assert.equal((await usage()).used,750);
- await assert.rejects(commit(applyCommand(s,{action:"ticket.create"},crypto.randomUUID()),"ticket.create"),/Monthly ticket limit/);
- await commit(applyCommand(s,{action:"ticket.status",id:s.tickets[0].id,status:"cancelled"},crypto.randomUUID()),"ticket.status");assert.equal((await usage()).used,750);
- await db.query("update public.ranna_business_plans set selected_plan='growth' where workspace_id=$1",[owner]);await commit(applyCommand(s,{action:"ticket.create"},crypto.randomUUID()),"ticket.create");assert.equal((await usage()).used,751);
+ await assert.rejects(commit(applyCommand(s,visit("01012345671"),crypto.randomUUID()),"guest.create"),/Monthly ticket limit/);
+ await commit(applyCommand(s,{action:"guest.status",id:s.guests[0].id,status:"cancelled"},crypto.randomUUID()),"guest.status");assert.equal((await usage()).used,750);
+ await db.query("update public.ranna_business_plans set selected_plan='growth' where workspace_id=$1",[owner]);await commit(applyCommand(s,visit("01012345672"),crypto.randomUUID()),"guest.create");assert.equal((await usage()).used,751);
  await commit(applyCommand(s,{action:"employee.create",name:"Allowed"},crypto.randomUUID()),"employee.create",crypto.randomUUID(),administrator);
  await db.query("update public.ranna_business_plans set selected_plan='starter' where workspace_id=$1",[owner]);assert.equal((await usage()).used,751);
  for(let i=0;i<2;i++)await db.query("insert into public.ranna_members(workspace_id,email,role) values($1,$2,'cashier')",[owner,`staff${i}@example.test`]);

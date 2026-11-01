@@ -45,7 +45,9 @@ test("expanded setup saves draft QR, arrival and timing preferences, then applie
 test("waiting list can be off without removing check-in and entrance intake is safely disabled",()=>{
  const done=run(initial,{...details,onboarding:{step:6,waitlist:false,joinEnabled:true,completed:true}});
  assert.equal(done.business.waitlist,false);assert.equal(done.business.joinEnabled,false);
- assert.equal(run(done,{action:"ticket.create"}).tickets.length,1);
+ // Vehicle check-in is the waiting list: with it off, new vehicle check-ins pause.
+ assert.throws(()=>run(done,{action:"ticket.create"}),/unified check-in/);
+ assert.throws(()=>run(done,{action:"guest.create",name:"",size:1,phone:"01012345678",carModel:"Corolla",plate:"A1"}),/waiting list is disabled/);
  for(const fields of [{waitPolicy:{mode:"auto",graceMinutes:0}},{operations:{serviceMinutes:20,stalledMinutes:1,pickupMinutes:15}}]){
   assert.equal(commandSchema.safeParse({...details,onboarding:{step:6,waitlist:true,completed:true,...fields}}).success,false);
  }

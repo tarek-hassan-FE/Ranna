@@ -14,7 +14,7 @@ export const vehicleFields = {
   carModel: z.string().trim().max(60).default(""),
   plate: z.string().trim().max(24).transform(digits).default(""),
 };
-export const joinSchema = z.strictObject({ name: z.string().trim().min(1).max(50), phone: phoneSchema, carModel: z.string().trim().min(1).max(60), plate: z.string().trim().min(1).max(24).transform(digits) }).refine(v => Boolean(v.carModel || v.plate), "Enter a car model or license plate.");
+export const joinSchema = z.strictObject({ name: z.string().trim().max(50), phone: phoneSchema, carModel: z.string().trim().max(60), plate: z.string().trim().max(24).transform(digits) }).refine(v => Boolean(v.carModel || v.plate), "Enter a car model or license plate.");
 export const waitPolicySchema = z.strictObject({ graceMinutes: z.number().int().min(1).max(60), mode: z.enum(["manual", "auto"]) });
 export type WaitPolicy = z.infer<typeof waitPolicySchema>;
 export const programSchema = z.strictObject({
@@ -53,3 +53,24 @@ export function activePromotion(s: Workspace, now = Date.now()) {
   return p?.enabled && (!p.startAt || now >= p.startAt) && (!p.endAt || now < p.endAt) ? p : undefined;
 }
 export function dueQueue(s: Workspace, now = Date.now()) { return s.guests.some(g => g.status === "called" && g.skipMode === "auto" && g.deadlineAt !== undefined && g.deadlineAt <= now); }
+
+// Called visits keep their reservation ahead of the editable waiting queue.
+export function serviceQueue(s: Workspace) {
+  return s.guests.filter(g => ["waiting", "called"].includes(g.status)).sort((a,b) =>
+    Number(b.status === "called") - Number(a.status === "called") || guestPosition(a)-guestPosition(b) || a.id.localeCompare(b.id));
+}
+export function canStartVisit(s: Workspace, id: string) {
+  const g=s.guests.find(g=>g.id===id);
+  if(!g || !["waiting","called"].includes(g.status))return false;
+  if(g.status==="waiting" && serviceQueue(s)[0]?.id!==id)return false;
+  if(!s.employees?.length)return true;
+  const e=s.employees.find(e=>e.id===g.employeeId);
+  return Boolean(e && employeeOnShift(s,e) && e.availability==="available" && !employeeBusy(s,e.id,id));
+}
+export function queueInfo(s: Workspace, id: string) {
+  const queue=serviceQueue(s), index=queue.findIndex(g=>g.id===id);
+  const eligible=(s.employees??[]).filter(e=>employeeOnShift(s,e)&&e.availability==="available");
+  const free=eligible.some(e=>!employeeBusy(s,e.id,id));
+  const reason = index>0 ? "queue" : !s.employees?.length || free ? "confirmation" : eligible.length ? "busy" : "unavailable";
+  return {position:index<0?0:index+1,ahead:Math.max(0,index),reason} as {position:number;ahead:number;reason:"queue"|"confirmation"|"busy"|"unavailable"};
+}
