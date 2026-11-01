@@ -18,5 +18,5 @@ export async function readPlanAccess(workspaceId: string) {
 
 export async function publicPlanWorkspace(workspaceId:string, workspace:import("./model").Workspace) {
   const plan=await readBusinessPlan(workspaceId);
-  return plan.selected_plan==="starter"?{...workspace,business:{...workspace.business,loyalty:false,loyaltyEnrollmentEnabled:false,promotion:undefined}}:workspace;
+  return plan.selected_plan==="starter"?{...workspace,employees:[],business:{...workspace.business,loyalty:false,loyaltyEnrollmentEnabled:false,promotion:undefined}}:workspace;
 }

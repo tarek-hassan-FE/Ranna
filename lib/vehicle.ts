@@ -42,6 +42,11 @@ export function employeeBusy(s:Workspace,employeeId:string,exceptId?:string) {
   return s.tickets.some(t=>t.employeeId===employeeId && t.status==="preparing" && t.id!==exceptId && t.guestId!==exceptId)
     || s.guests.some(g=>g.employeeId===employeeId && ["waiting","called","in_service"].includes(g.status) && g.id!==exceptId && g.ticketId!==exceptId);
 }
+// Free for a new or resumed order: present, available, on the active shift and not holding another order.
+export function employeeUsable(s:Workspace,employeeId:string|undefined,exceptId?:string) {
+  const e=s.employees?.find(e=>e.id===employeeId);
+  return Boolean(e && e.availability==="available" && employeeOnShift(s,e) && !employeeBusy(s,e.id,exceptId));
+}
 export const employeeQueue = (s: Workspace) => [...(s.employees ?? [])].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
 export function currentProgram(s: Workspace): Program {
   return s.business.program ?? { version: 0, target: s.business.target, milestones: [], startAt: null, endAt: null, validityDays: null };
@@ -64,8 +69,7 @@ export function canStartVisit(s: Workspace, id: string) {
   if(!g || !["waiting","called"].includes(g.status))return false;
   if(g.status==="waiting" && serviceQueue(s)[0]?.id!==id)return false;
   if(!s.employees?.length)return true;
-  const e=s.employees.find(e=>e.id===g.employeeId);
-  return Boolean(e && employeeOnShift(s,e) && e.availability==="available" && !employeeBusy(s,e.id,id));
+  return employeeUsable(s,g.employeeId,id);
 }
 export function queueInfo(s: Workspace, id: string) {
   const queue=serviceQueue(s), index=queue.findIndex(g=>g.id===id);
