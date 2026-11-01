@@ -34,7 +34,7 @@ test('monthly reports paginate visit rows and download CSV with email disabled u
 test('combined staff can switch work tabs and cannot open owner team settings',async({page,t,state})=>{
  state.role='operator';await page.goto('/?view=cashier');const tabs=page.getByRole('navigation',{name:t('Work screens','شاشات العمل'),exact:true});
  await tabs.getByRole('button',{name:new RegExp(t('Service team','فريق الخدمة'))}).click();await expect(page.locator('.service-ticket').first()).toBeVisible();
- await page.goto('/?view=settings-team');await expect(page.locator('.staff-access-panel')).toHaveCount(0);await noOverflow(page);
+ await page.goto('/?view=settings-team');await expect(page.getByRole('heading',{name:t('Your work screen','شاشة عملك'),exact:true})).toBeVisible();await expect(page.locator('.staff-access-panel')).toHaveCount(0);await noOverflow(page);
 });
 test('new check-in renders the generated number and complete branded QR in view',async({page,t,state})=>{
  await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/?view=cashier');

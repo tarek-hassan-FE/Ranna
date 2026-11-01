@@ -53,12 +53,12 @@ try{
  await next();await page.locator('.onboarding-fields input').first().waitFor();
  for(const [i,value] of ['٣٠','60','20'].entries())await page.locator('.onboarding-fields input').nth(i).fill(value);
  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:844});await check(`Timing settings at ${width}px`);if(width===390){await page.evaluate(()=>Promise.all(document.querySelector(".onboarding-step").getAnimations().map(a=>a.finished.catch(()=>{}))));await page.screenshot({path:'artifacts/owner-onboarding/timing-ar-390.png',fullPage:true});}}
- await next();await page.locator('.onboarding-review').waitFor();assert.equal(await page.locator('h1').evaluate(el=>el===document.activeElement),true);
+ await next();await page.locator('.onboarding-choice').first().waitFor();await check('Predefined role permissions are visible');await next();await page.locator('.onboarding-review').waitFor();assert.equal(await page.locator('h1').evaluate(el=>el===document.activeElement),true);
  await page.reload();await page.locator('.onboarding-review').waitFor();assert.equal(state.business.onboarding.operations.serviceMinutes,30);assert.equal(state.business.onboarding.waitPolicy.graceMinutes,8);await check('New preferences resume after refresh without going live early');
  assert.equal(state.business.joinEnabled,undefined);
  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:844});await check(`Arabic review at ${width}px`);}
  mkdirSync('artifacts/owner-onboarding',{recursive:true});await page.setViewportSize({width:390,height:844});await page.evaluate(()=>Promise.all(document.querySelector(".onboarding-step").getAnimations().map(a=>a.finished.catch(()=>{}))));await page.screenshot({path:'artifacts/owner-onboarding/review-ar-390.png',fullPage:true});
- await page.locator('.onboarding-back').click();assert.equal(await page.locator('.onboarding-fields input').first().inputValue(),'30');await next();await page.locator('.onboarding-review').waitFor();
+ await page.locator('.onboarding-back').click();assert.equal(await page.locator('.onboarding-choice input:checked').count(),4);await next();await page.locator('.onboarding-review').waitFor();
  await page.locator('.language-button').click();assert.equal(await page.locator('.owner-onboarding').getAttribute('dir'),'ltr');await check('Language changes preserve setup answers');
  await page.setViewportSize({width:1440,height:900});await page.evaluate(()=>Promise.all(document.querySelector(".onboarding-step").getAnimations().map(a=>a.finished.catch(()=>{}))));await page.screenshot({path:'artifacts/owner-onboarding/review-en-desktop.png',fullPage:true});
  await next();await page.locator('.app-shell').waitFor();assert.equal(state.business.configured,true);assert.equal(state.business.waitlist,true);assert.equal(state.business.joinEnabled,true);assert.equal(state.business.operations.serviceMinutes,30);assert.equal(state.business.waitPolicy.mode,'auto');

@@ -1,5 +1,6 @@
 "use client";
 
+import {createRefreshQueue,startWorkspaceSync,liveViews} from "./workspace-sync";
 import { useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, Bell, Check, CheckCircle2, CarFront,Phone,RectangleEllipsis,ChevronDown, ChevronRight, Clock3, Coffee, Copy, ExternalLink, Gift, Globe2, LayoutDashboard, Loader2, Menu, Plus, ReceiptText, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Users, UtensilsCrossed, X } from "lucide-react";
 import {settingsPages,permittedSettings,type SettingsView} from "../../lib/settings-pages";
@@ -62,21 +63,51 @@ export default function Ranna() {
   const [language, setLanguage] = useState("ar"); const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [busy, setBusy] = useState(false); const [online, setOnline] = useState(true); const [auth, setAuth] = useState(false);
   const [error, setError] = useState(""); const [toast, setToast] = useState(""); const [menu, setMenu] = useState(false); const [info, setInfo] = useState(false);
+  const refreshQueue=useRef<ReturnType<typeof createRefreshQueue>|null>(null);
+  const [,setClock]=useState(0);
+  const clock=useCallback(()=>setClock(n=>n+1),[]);
   const version = useRef(-1); const pending = useRef(false); const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const t: T = (en, ar) => language === "ar" ? ar : en;
   const showToast = (message: string) => { setToast(message); if (toastTimer.current) clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(""), 3800); };
   const receive = useCallback((data: ApiData) => { if(data.planAccess)setPlanAccess(data.planAccess); if(data.tokens) ticketTokens=data.tokens; if(data.joinAccess) setJoinAccess(data.joinAccess); if(data.role) { setRole(data.role); const current=new URLSearchParams(location.search).get("view"); if(current==="overview" && !["owner","admin"].includes(data.role)) { const first=data.role==="counter"?"counter":"cashier";setView(first);history.replaceState({},"","/?view="+first); } } setAccessError(false); if (data.version >= version.current) { if(data.role === "owner" && !data.workspace.business.configured && new URLSearchParams(location.search).get("view") !== "setup") { setView("setup"); history.replaceState({}, "", "/?view=setup"); } version.current = data.version; setWorkspace(data.workspace); } setOnline(true); setAuth(false); setError(""); }, []);
-  const load = useCallback(async () => {
-    try { const response = await fetch(workspaceEndpoint(), { cache: "no-store" }); const data = await response.json() as ApiData; if ([401,403,404].includes(response.status)) { setWorkspace(null); version.current=-1; setAuth(response.status === 401); setAccessError(response.status !== 401); setError(data.error || "Access unavailable"); return; } if (!response.ok) throw new Error(data.error); receive(data); }
-    catch (e) { setOnline(false); setError(e instanceof Error ? e.message : "Unable to connect."); }
+  const load = useCallback(() => {
+    if(!refreshQueue.current)refreshQueue.current=createRefreshQueue(async signal=>{
+      const endpoint=workspaceEndpoint();
+      try {
+        const response=await fetch(endpoint,{cache:"no-store",signal});
+        const data=await response.json() as ApiData;
+        if(signal.aborted||endpoint!==workspaceEndpoint())return false;
+        if([401,403,404].includes(response.status)){
+          setWorkspace(null);version.current=-1;setAuth(response.status===401);setAccessError(response.status!==401);setError(data.error||"Access unavailable");return false;
+        }
+        if(!response.ok)throw new Error(data.error);
+        receive(data);return true;
+      }catch(error){if(!signal.aborted){setOnline(false);setError(error instanceof Error?error.message:"Unable to connect.");}return false;}
+    });
+    return refreshQueue.current.request();
   }, [receive]);
   useEffect(() => {
     const sync = () => { const p = new URLSearchParams(location.search); const next = p.get("view") as View; setView(views.includes(next) ? next : "home"); setSelected(p.get("id") || ""); if (views.includes(next) && next !== "home") void load(); };
     sync(); try { setLanguage(localStorage.getItem("ranna-language-v2") || "ar"); } catch {} setInitialized(true); window.addEventListener("popstate", sync);
-    const timer = setInterval(() => { if (document.visibilityState === "visible" && new URLSearchParams(location.search).has("view")) load(); }, 2500);
-    const visibility = () => { if (document.visibilityState === "visible" && new URLSearchParams(location.search).has("view")) load(); }; document.addEventListener("visibilitychange", visibility);
-    return () => { clearInterval(timer); window.removeEventListener("popstate", sync); document.removeEventListener("visibilitychange", visibility); };
+    const suspend=()=>{refreshQueue.current?.stop();refreshQueue.current=null;};
+    window.addEventListener("beforeunload",suspend);window.addEventListener("pagehide",suspend);
+    return () => { window.removeEventListener("popstate",sync);window.removeEventListener("beforeunload",suspend);window.removeEventListener("pagehide",suspend);suspend(); };
   }, [load]);
+  const hasWorkspace=Boolean(workspace);
+  const configured=workspace?.business.configured;
+  useEffect(()=>{
+    if(!initialized||!hasWorkspace||view==="home")return;
+    const customer=view==="ticket"||view==="guest";
+    const url=customer?`/api/events?access=${encodeURIComponent(new URLSearchParams(location.search).get("access")||"")}`:"/api/events";
+    return startWorkspaceSync({live:liveViews.has(view)&&(customer||configured===true),url,refresh:load,clock});
+  },[initialized,hasWorkspace,view,configured,load,clock]);
+  useEffect(()=>{
+    if(!workspace||!liveViews.has(view))return;
+    const next=Math.min(...workspace.guests.filter(g=>g.status==="called"&&g.deadlineAt&&g.deadlineAt>Date.now()).map(g=>g.deadlineAt!));
+    if(!Number.isFinite(next))return;
+    const timer=setTimeout(()=>{if(document.visibilityState==="visible")void load();},Math.min(2147483647,Math.max(0,next-Date.now()+100)));
+    return()=>clearTimeout(timer);
+  },[workspace,view,load]);
   useEffect(() => { if(!initialized)return; document.documentElement.lang = language; document.documentElement.dir = language === "ar" ? "rtl" : "ltr"; try { localStorage.setItem("ranna-language-v2", language); } catch {} }, [language,initialized]);
   const go = (next: View, id = "") => { setView(next); setSelected(id); setMenu(false); history.pushState({}, "", next === "home" ? "/" : `/?view=${next}${id ? `&id=${encodeURIComponent(id)}` : ""}`); window.scrollTo({ top: 0, behavior: "instant" }); if(next!=="home") void load(); };
   const run: Run = async (command, success) => {

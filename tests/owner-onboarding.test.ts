@@ -50,3 +50,13 @@ test("waiting list can be off without removing check-in and entrance intake is s
   assert.equal(commandSchema.safeParse({...details,onboarding:{step:6,waitlist:true,completed:true,...fields}}).success,false);
  }
 });
+
+test('role preset checkpoint resumes at the final review and validates preset identifiers',()=>{
+ const onboarding={step:7,waitlist:true,completed:false,rolePresets:['reception','operator']};
+ const command=commandSchema.parse({...details,onboarding});
+ const saved=run(initial,command);
+ assert.deepEqual(saved.business.onboarding?.rolePresets,['reception','operator']);
+ assert.equal(saved.business.onboarding?.step,7);
+ assert.equal(saved.business.configured,false);
+ assert.equal(commandSchema.safeParse({...details,onboarding:{...onboarding,rolePresets:['owner']}}).success,false);
+});

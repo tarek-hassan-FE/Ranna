@@ -34,7 +34,7 @@ test('guest directory filters start closed; paging, filtering and reset stay con
 test('plan gates support tap help and monthly usage starts at exactly eighty percent',async({page,t,state})=>{
  state.premium=false;state.used=599;await page.goto('/?view=settings-loyalty');await expect(page.getByRole('switch',{name:t('Enable loyalty program','تفعيل برنامج الولاء')})).toHaveCount(0);
  const upgrade=page.getByRole('button',{name:t('Upgrade to unlock','رقّي الباقة لفتح الميزة'),exact:true});await upgrade.click();await expect(upgrade).toHaveAttribute('aria-expanded','true');await expect(page.getByRole('tooltip')).toBeVisible();
- await page.goto('/?view=cashier');await expect(page.locator('.plan-usage')).toHaveCount(0);state.used=600;await page.reload();await expect(page.locator('.plan-usage')).toContainText('600 / 750');await noOverflow(page);
+ await page.goto('/?view=cashier');await expect(page.getByRole('button',{name:t('Create ticket','إنشاء التذكرة'),exact:true})).toBeVisible();await expect(page.locator('.plan-usage')).toHaveCount(0);state.used=600;await page.reload();await expect(page.locator('.plan-usage')).toContainText('600 / 750');await noOverflow(page);
 });
 test('shift and employee forms save overnight rosters and label-selected membership',async({page,t,state})=>{
  await page.goto('/?view=settings-shifts');

@@ -1,3 +1,4 @@
+import {rolePresets} from '../../lib/role-presets.ts';
 import {test as base,expect,type Page} from '@playwright/test';
 import {emptyWorkspace,customerWorkspace} from '../../lib/access.ts';
 import {applyCommand,type Workspace} from '../../lib/model.ts';
@@ -11,7 +12,16 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
   Object.assign(state.workspace.business,{configured:true,name:'Test centre',nameAr:'مركز الاختبار',branch:'Cairo',pickup:'Front desk',loyalty:true,joinEnabled:true});
   state.workspace.employees=[{id:'worker-one',name:'أحمد',order:1,availability:'available'},{id:'worker-two',name:'منى',order:2,availability:'available'}];
   state.workspace.tickets=[{id:'ticket-one',number:1,name:'',reference:'',note:'Staff-only note',status:'preparing',phone:'+201012345678',carModel:'Toyota Corolla',plate:'ABC123',createdAt:Date.now()-60000,detailsConfirmedAt:Date.now()-50000}];state.workspace.nextTicket=2;
-  await context.addInitScript(language=>localStorage.setItem('ranna-language-v2',language),ar?'ar':'en');
+  await context.addInitScript(language=>{
+   localStorage.setItem('ranna-language-v2',language);
+   const streams:EventTarget[]=[];
+   class SyntheticEventSource extends EventTarget{
+    url:string;closed=false;
+    constructor(url:string){super();this.url=url;streams.push(this);queueMicrotask(()=>{if(!this.closed)this.dispatchEvent(new Event('ready'));});}
+    close(){this.closed=true;}
+   }
+   Object.assign(window,{EventSource:SyntheticEventSource,__eventStreams:streams});
+  },ar?'ar':'en');
   await context.route('**/*',async route=>{
    const req=route.request(),url=new URL(req.url());if(url.origin!=='https://127.0.0.1:3011'){state.unexpected.push('External request: '+url.origin);return route.abort();}
    if(!url.pathname.startsWith('/api/'))return route.continue();
@@ -23,7 +33,15 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
     if(input){state.workspace=applyCommand(state.workspace,input.command,input.requestId);version++;}
     return json({workspace:url.pathname==='/api/ticket'?customerWorkspace(state.workspace,{kind:'ticket',id:'ticket-one',workspace:'synthetic-workspace',exp:Date.now()/1000+3600}):state.workspace,version,role:url.pathname==='/api/ticket'?'customer':state.role,tokens:Object.fromEntries(state.workspace.tickets.map(ticket=>[ticket.id,'synthetic-capability'])),joinAccess:'synthetic-join',planAccess:{selected_plan:state.premium?'business':'starter',premium:state.premium,used:state.used,limit:state.premium?5000:750,staffLimit:state.premium?25:3,period:reportMonth(),resetsAt:'2026-12-01T00:00:00+02:00'}});
    }
-   if(url.pathname==='/api/roles')return json({roles:state.roles});
+   if(url.pathname==='/api/roles'){
+    if(input?.action==='save'){
+     if(input.id){const role=state.roles.find(r=>r.id===input.id);if(role)Object.assign(role,{name:input.name,permissions:input.permissions});}
+     else state.roles.push({id:crypto.randomUUID(),name:input.name,permissions:input.permissions});
+    }
+    if(input?.action==='presets')for(const preset of rolePresets.filter(p=>input.presets.includes(p.id))){if(!state.roles.some(r=>r.name===preset.name))state.roles.push({id:crypto.randomUUID(),name:preset.name,permissions:[...preset.permissions]});}
+    if(input?.action==='delete')state.roles=state.roles.filter(r=>r.id!==input.id);
+    return json({roles:state.roles});
+   }
    if(url.pathname==='/api/staff'){
     if(input?.action==='add'){const permissions=new Set(state.roles.filter(r=>input.roles.includes(r.id)).flatMap(r=>r.permissions));state.members.push({id:crypto.randomUUID(),email:input.email,role:permissions.has('admin')?'admin':permissions.has('cashier')&&permissions.has('counter')?'operator':permissions.has('cashier')?'cashier':'counter',role_ids:input.roles,revoked_at:null});}
     return json({members:state.members});
@@ -48,6 +66,8 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
    state.unexpected.push(req.method()+' '+url.pathname);return json({error:'Unmocked API is blocked'},501);
   });
   await use(state);
+  // Keep interception installed until background work from this page is gone.
+  await page.close();
  },
  healthy:[async({page,state},use,info)=>{
   const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));page.on('crash',()=>errors.push('Browser renderer crashed'));

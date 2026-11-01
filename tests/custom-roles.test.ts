@@ -2,6 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,readdirSync} from "node:fs";
 import {PGlite} from "@electric-sql/pglite";
+import {rolePresets} from "../lib/role-presets.ts";
 import {emptyWorkspace} from "../lib/access.ts";
 test("workspace roles preserve access, compose permissions and update commit authorization",async()=>{
  const db=new PGlite();try{
@@ -27,16 +28,23 @@ test("workspace roles preserve access, compose permissions and update commit aut
  await db.query("update public.ranna_members set role_ids=$1 where user_id=$2",[[service],staff]);await db.query("delete from public.ranna_roles where id=$1",[reception]);
  for(const role of ['anon','authenticated']){await db.exec('set role '+role);await assert.rejects(db.query('select * from public.ranna_roles'),/permission denied/);await assert.rejects(db.query('select public.ranna_resolve_member_roles()'),/permission denied/);await db.exec('reset role');}
  await db.exec('set role service_role');assert.equal((await db.query('select * from public.ranna_roles where workspace_id=$1',[owner])).rows.length,2);
+ // Preset insertion uses the API's conflict policy as the actual service role.
+ await db.query("update public.ranna_roles set permissions=array['cashier'] where id=$1",[service]);
+ for(let retry=0;retry<2;retry++)for(const preset of rolePresets)await db.query("insert into public.ranna_roles(workspace_id,name,permissions) values($1,$2,$3) on conflict(workspace_id,name) do nothing",[owner,preset.name,[...preset.permissions]]);
+ assert.equal((await db.query('select * from public.ranna_roles where workspace_id=$1',[owner])).rows.length,4);
+ assert.deepEqual((await db.query<{permissions:string[]}>('select permissions from public.ranna_roles where id=$1',[service])).rows[0].permissions,['cashier']);
+ assert.equal((await db.query('select * from public.ranna_roles where workspace_id=$1',[other])).rows.length,3);
+
  }finally{await db.close();}
 });
 test("migration backfills existing staff without changing their effective access",async()=>{
  const db=new PGlite();try{
  await db.exec("create schema auth;create table auth.users(id uuid primary key);create role anon;create role authenticated;create role service_role bypassrls;grant usage on schema public to anon,authenticated,service_role;");
  const files=readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql')).sort();
- for(const f of files.filter(f=>f<'20261031210000'))await db.exec(readFileSync('supabase/migrations/'+f,'utf8'));
+ for(const f of files.filter(f=>f<'20261101005143'))await db.exec(readFileSync('supabase/migrations/'+f,'utf8'));
  const owner=crypto.randomUUID();await db.query('insert into auth.users values($1)',[owner]);await db.query("select public.ranna_provision_owner($1,'legacy@example.test',$2)",[owner,JSON.stringify({...emptyWorkspace(),registrationPlan:'growth'})]);
  for(const role of ['cashier','counter','operator','admin'])await db.query('insert into public.ranna_members(workspace_id,email,role) values($1,$2,$3)',[owner,role+'@example.test',role]);
- await db.exec(readFileSync('supabase/migrations/20261031210000_custom_team_roles.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20261101005143_custom_team_roles.sql','utf8'));
  const members=(await db.query<{role:string;role_ids:string[]}>('select role,role_ids from public.ranna_members where workspace_id=$1',[owner])).rows;
  for(const m of members)assert.equal(m.role_ids.length,m.role==='owner'?0:m.role==='operator'?2:1);
  await db.query('update public.ranna_members set role_ids=role_ids where workspace_id=$1',[owner]);assert.deepEqual((await db.query<{role:string}>('select role from public.ranna_members where workspace_id=$1 order by role',[owner])).rows.map(r=>r.role),['admin','cashier','counter','operator','owner']);
