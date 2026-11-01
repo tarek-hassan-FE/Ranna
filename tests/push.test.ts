@@ -30,17 +30,20 @@ test('delivery encrypts Web Push and forbids redirects',async t=>{
   const response=await deliverPush({VAPID_PUBLIC_KEY:pair.getPublicKey().toString('base64url'),VAPID_PRIVATE_KEY:pair.getPrivateKey().toString('base64url'),VAPID_SUBJECT:'https://example.com'},subscription,{access:'private-ticket-token',title:'Ready'});
   assert.equal(response.status,410);
 });
-test('service worker suppresses stale alerts and click only opens the correct ticket',async()=>{
-  const handlers:Record<string,Function>={}; const shown:unknown[]=[]; const opened:string[]=[];
-  const now=Date.now(); let current:unknown={readyAt:now};
-  const self={addEventListener:(name:string,handler:Function)=>{handlers[name]=handler;},location:{origin:'https://caller.example'},registration:{showNotification:async(...args:unknown[])=>shown.push(args)},clients:{matchAll:async()=>[],openWindow:async(url:string)=>opened.push(url)}};
-  vm.runInNewContext(readFileSync('public/sw.js','utf8'),{self,URL,Date,AbortSignal,fetch:async()=>({ok:true,json:async()=>({event:current})})});
+test('service worker always shows pushes (iPhone revokes silent ones) and clicks open the correct ticket',async()=>{
+  const handlers:Record<string,Function>={}; const shown:unknown[]=[]; const opened:string[]=[]; const navigated:string[]=[];
+  let windows:unknown[]=[];
+  const self={addEventListener:(name:string,handler:Function)=>{handlers[name]=handler;},location:{origin:'https://caller.example'},registration:{showNotification:async(...args:unknown[])=>shown.push(args)},clients:{matchAll:async()=>windows,openWindow:async(url:string)=>opened.push(url)}};
+  vm.runInNewContext(readFileSync('public/sw.js','utf8'),{self,URL,String});
   let pending:Promise<unknown>=Promise.resolve();
-  const data={id:'ticket-1',access:'signed.token',kind:'ticket',readyAt:now,title:'Ready',body:'Open your ticket',language:'en'};
-  const push=()=>handlers.push({data:{json:()=>data},waitUntil:(p:Promise<unknown>)=>{pending=p;}});
-  push(); await pending; assert.equal(shown.length,1);
-  current=null; push(); await pending; assert.equal(shown.length,1);
+  const data={id:'ticket-1',access:'signed.token',kind:'ticket',readyAt:Date.now()-600_000,title:'Ready',body:'Open your ticket',language:'en'};
+  const push=(payload:unknown)=>{pending=Promise.resolve();handlers.push({data:{json:()=>payload},waitUntil:(p:Promise<unknown>)=>{pending=p;}});};
+  push(data); await pending; push(data); await pending; assert.equal(shown.length,2);
+  push({...data,access:'x'.repeat(2000)}); await pending; assert.equal(shown.length,2);
+  const ticketUrl='https://caller.example/?view=ticket&id=ticket-1&access=signed.token';
   let closed=false;
-  handlers.notificationclick({notification:{data,close:()=>{closed=true;}},waitUntil:(p:Promise<unknown>)=>{pending=p;}});
-  await pending; assert.ok(closed); assert.deepEqual(opened,['https://caller.example/?view=ticket&id=ticket-1&access=signed.token']);
+  const click=()=>handlers.notificationclick({notification:{data,close:()=>{closed=true;}},waitUntil:(p:Promise<unknown>)=>{pending=p;}});
+  click(); await pending; assert.ok(closed); assert.deepEqual(opened,[ticketUrl]);
+  const app={url:'https://caller.example/',focus:async()=>app,navigate:async(url:string)=>navigated.push(url)};
+  windows=[app]; click(); await pending; assert.deepEqual(navigated,[ticketUrl]); assert.equal(opened.length,1);
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bell, BellRing, Check, Loader2, Smartphone } from "lucide-react";
+import { Bell, BellRing, Check, Copy, Loader2, Smartphone } from "lucide-react";
 const accessQuery = () => `access=${encodeURIComponent(new URLSearchParams(location.search).get("access") || "")}`;
 type Props = { id: string; kind: "ticket" | "guest"; readyAt?: number; acknowledgedAt?: number; active: boolean; t: (en: string, ar: string) => string };
 type Mode = "checking" | "available" | "enabled" | "blocked" | "unsupported" | "install" | "unavailable" | "error";
@@ -12,6 +12,7 @@ export default function CustomerAlerts({ id, kind, readyAt, acknowledgedAt, acti
   const [vibration, setVibration] = useState(false);
   const [canVibrate, setCanVibrate] = useState(false);
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
   const registration = useRef<ServiceWorkerRegistration | null>(null);
   const publicKey = useRef("");
   const lastVibration = useRef(0);
@@ -94,6 +95,10 @@ export default function CustomerAlerts({ id, kind, readyAt, acknowledgedAt, acti
     } catch { setMode("error"); setError(t("We couldn’t enable notifications. Keep this page open or try again.", "مقدرناش نفعّل الإشعارات. خلّي الصفحة مفتوحة أو حاول تاني.")); }
     finally { setWorking(false); }
   }
+  async function copyLink() {
+    try { await navigator.clipboard.writeText(location.href); setCopied(true); }
+    catch { setError(t("Copy the link from Safari’s address bar instead.", "انسخ الرابط من شريط العنوان في Safari.")); }
+  }
   async function disable() {
     setWorking(true); setError("");
     try {
@@ -111,7 +116,7 @@ export default function CustomerAlerts({ id, kind, readyAt, acknowledgedAt, acti
     {mode === "checking" && <p className="alert-detail"><Loader2 size={14} className="spin"/>{t("Checking notification support…", "بنتأكد من دعم الإشعارات…")}</p>}
     {(mode === "available" || mode === "error") && <button className="btn primary full" disabled={working || !registration.current} onClick={enable}>{working ? <Loader2 size={16} className="spin"/> : <Bell size={16}/>} {typeof Notification!=="undefined"&&Notification.permission==="granted"?t("Reconnect notifications","وصّل التنبيهات تاني"):t("Enable notifications", "فعّل الإشعارات")}</button>}
     {mode === "enabled" && <div className="alert-enabled"><span><Check size={15}/>{t("Notifications enabled", "الإشعارات مفعّلة")}</span><button disabled={working} onClick={disable}>{t("Mute this ticket", "إيقاف للتذكرة دي")}</button></div>}
-    {mode === "install" && <div className="alert-install"><Smartphone size={19}/><p>{t("On iPhone: open this ticket in Safari → Share → Add to Home Screen. Open the saved ticket, then enable notifications. Or keep this page open for live updates.", "على آيفون: افتح التذكرة في Safari ← مشاركة ← إضافة للشاشة الرئيسية. افتح التذكرة المحفوظة وفعّل الإشعارات. أو خلّي الصفحة مفتوحة للتحديث المباشر.")}</p></div>}
+    {mode === "install" && <div className="alert-install"><Smartphone size={19}/><div><p>{t("On iPhone, alerts work only from the Home Screen app: tap Share → Add to Home Screen, open Ranna from your Home Screen, then enable notifications. Or keep this page open for live updates.", "على آيفون التنبيهات بتشتغل من تطبيق الشاشة الرئيسية بس: اضغط مشاركة ← إضافة للشاشة الرئيسية، افتح رنّة من الشاشة الرئيسية وفعّل الإشعارات. أو خلّي الصفحة مفتوحة للتحديث المباشر.")}</p><p>{t("Already added Ranna? Copy this link, open the app, tap “Scan QR” → “Paste ticket link”.", "ضفت رنّة قبل كده؟ انسخ الرابط ده، افتح التطبيق واضغط «امسح الكود» ← «الصق رابط التذكرة».")}</p><button type="button" className="customer-copy-link" onClick={copyLink}><Copy size={14}/>{copied ? t("Link copied", "الرابط اتنسخ") : t("Copy ticket link", "انسخ رابط التذكرة")}</button></div></div>}
     {mode === "blocked" && <p className="alert-detail">{t("Notifications are blocked in your browser settings. Allow them there and reload, or keep this page open.", "الإشعارات محظورة في إعدادات المتصفح. اسمح بيها من الإعدادات وحدّث الصفحة، أو خلّي الصفحة مفتوحة.")}</p>}
     {["unsupported", "unavailable"].includes(mode) && <p className="alert-detail">{t("Background alerts aren’t available here. Keep this page open; your ticket will update automatically.", "التنبيهات خارج الصفحة مش متاحة هنا. خلّي الصفحة مفتوحة والتذكرة هتتحدّث لوحدها.")}</p>}
     {mode === "error" && !error && <p className="alert-detail">{t("Couldn’t connect notifications. Keep this page open, or reload to try again.", "مقدرناش نوصّل الإشعارات. خلّي الصفحة مفتوحة أو حدّثها للمحاولة تاني.")}</p>}
