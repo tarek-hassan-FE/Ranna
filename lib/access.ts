@@ -80,10 +80,21 @@ export function publicBusiness(s: Workspace): Workspace["business"] {
   return {type:b.type,name:b.name,nameAr:b.nameAr,branch:b.branch,pickup:b.pickup,waitlist:b.waitlist,loyaltyEnrollmentEnabled:b.loyalty,loyalty:false,target:0,configured:b.configured,promotion:activePromotion(s)};
 }
 const joinClaimsSchema = z.object({scope:z.literal("join"),workspace:z.string().uuid(),version:z.number().int().nonnegative()});
+// Compact entrance token: 16-byte workspace UUID + 4-byte version, 128-bit truncated MAC.
+// ~50 characters keeps the printed QR sparse enough for Android cameras to hold a lock.
 export function signJoin(workspace:string,version:number,secret:string) {
-  const payload=Buffer.from(JSON.stringify(joinClaimsSchema.parse({scope:"join",workspace,version}))).toString("base64url");
+  const claims=joinClaimsSchema.parse({scope:"join",workspace,version});
   if(secret.length<32)throw new Error("Invalid signing key");
-  return payload+"."+createHmac("sha256",secret).update("join:"+payload).digest("base64url");
+  const bytes=Buffer.alloc(20);Buffer.from(claims.workspace.replaceAll("-",""),"hex").copy(bytes);bytes.writeUInt32BE(claims.version,16);
+  const payload=bytes.toString("base64url");
+  return payload+"."+createHmac("sha256",secret).update("join2:"+payload).digest().subarray(0,16).toString("base64url");
+}
+function compactJoin(parts:string[],secret:string) {
+  const bytes=Buffer.from(parts[0],"base64url");if(bytes.length!==20||bytes.toString("base64url")!==parts[0])return null;
+  const expected=createHmac("sha256",secret).update("join2:"+parts[0]).digest().subarray(0,16);const actual=Buffer.from(parts[1],"base64url");
+  if(actual.length!==expected.length||!timingSafeEqual(actual,expected))return null;
+  const hex=bytes.subarray(0,16).toString("hex");
+  return joinClaimsSchema.parse({scope:"join",workspace:`${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`,version:bytes.readUInt32BE(16)});
 }
 // Per-browser marker for the entrance QR: one active visit per browser per business.
 // Domain-separated from ticket/join signatures; it grants no access by itself.
@@ -107,6 +118,8 @@ export function verifyJoin(token:string,secret:string) {
   try {
     if(secret.length<32||token.length>1024)return null;
     const parts=token.split(".");if(parts.length!==2)return null;
+    if(parts[0].length===27)return compactJoin(parts,secret);
+    // Legacy JSON tokens stay valid so already-printed entrance QRs keep working.
     const expected=createHmac("sha256",secret).update("join:"+parts[0]).digest();const actual=Buffer.from(parts[1],"base64url");
     if(actual.length!==expected.length||!timingSafeEqual(actual,expected))return null;
     return joinClaimsSchema.parse(JSON.parse(Buffer.from(parts[0],"base64url").toString()));

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import { emptyWorkspace, customerWorkspace, staffWorkspace, signJoin, verifyJoin, signTicket, verifyTicket, canCommand } from "../lib/access.ts";
 import { applyCommand, type Command, type Workspace } from "../lib/model.ts";
 import { joinSchema, employeeAssignment, employeeQueue, cardExpired, activePromotion } from "../lib/vehicle.ts";
@@ -93,6 +94,15 @@ test("entrance capabilities cannot impersonate private ticket capabilities",()=>
  assert.equal(verifyJoin(join,key)?.version,3);assert.equal(verifyJoin(join+"x",key),null);assert.equal(verifyTicket(join,key),null);
  const ticket=signTicket({workspace:wid,id:crypto.randomUUID(),kind:"guest",exp:now+1},key);assert.equal(verifyJoin(ticket,key),null);
  for(const action of [{action:"guest.join",id:crypto.randomUUID(),...details},{action:"queue.expire"}] as Command[])for(const role of ["owner","cashier","counter","display"] as const)assert.equal(canCommand(role,action),false);
+});
+test("entrance tokens stay short and old printed tokens still verify",()=>{
+ const key="test-only-capability-secret-at-least-32-characters";const wid=crypto.randomUUID();const join=signJoin(wid,4294967295,key);
+ assert.equal(join.length,50);assert.deepEqual(verifyJoin(join,key),{scope:"join",workspace:wid,version:4294967295});
+ assert.equal(verifyJoin(join,key+"!"),null);assert.equal(verifyJoin(signJoin(crypto.randomUUID(),0,key).split(".")[0]+"."+join.split(".")[1],key),null);
+ // Pre-compact JSON format, as already printed at entrances.
+ const payload=Buffer.from(JSON.stringify({scope:"join",workspace:wid,version:2})).toString("base64url");
+ const legacy=payload+"."+createHmac("sha256",key).update("join:"+payload).digest("base64url");
+ assert.equal(verifyJoin(legacy,key)?.version,2);assert.equal(verifyJoin(legacy.slice(0,-2),key),null);
 });
 test("offer dates hide inactive offers and Cairo dates respect seasonal offsets",()=>{
  let s=workspace();s=run(s,{action:"promotion.configure",promotion:{enabled:true,title:"Detailing",description:"Ask reception",url:"https://example.com/services",startAt:now,endAt:now+1000}});
