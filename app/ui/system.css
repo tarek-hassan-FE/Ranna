@@ -179,6 +179,15 @@
 .customer-page .guest-status-hero.done { background: var(--rn-status-done-bg); }
 .customer-page :is(.customer-alerts,.guest-loyalty-invite,.remembered-guest,.customer-offer) { padding: var(--rn-space-4); border-radius: var(--rn-radius-card); margin-block: var(--rn-space-5); }
 .customer-page .guest-journey { padding-block: var(--rn-space-5); }
+.customer-payment { display: grid; gap: var(--rn-space-3); padding: var(--rn-space-4); border: 1px solid var(--color-yellow-300); border-radius: var(--rn-radius-card); background: var(--rn-status-ready-bg); text-align: start; }
+.customer-page .customer-payment { margin-block: var(--rn-space-5); }
+.customer-payment .eyebrow { display: inline-flex; align-items: center; gap: var(--rn-space-2); }
+.customer-payment h2 { margin: 0; font-size: var(--rn-type-section); }
+.customer-payment-text { margin: 0; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.8; }
+.customer-payment small { color: var(--rn-secondary); font-size: var(--rn-type-caption); }
+.customer-payment .btn[aria-disabled="true"] { pointer-events: none; }
+.app-shell .payment-fields { display: grid; gap: var(--rn-space-4); }
+.app-shell .form-error { margin: 0; color: var(--color-danger-700); font-size: var(--rn-type-small); }
 .customer-page .guest-journey small { font-size: var(--rn-type-caption); }
 .creator-page :is(.creator-panel,.creator-filters,.creator-stats>article) { padding: var(--rn-space-4); border-color: var(--rn-line); border-radius: var(--rn-radius-card); }
 @media(min-width:640px) {

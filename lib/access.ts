@@ -4,6 +4,7 @@ import { z } from "./validation.ts";
 import type { Command, Workspace } from "./model.ts";
 import { queueInfo, activePromotion, cardExpired, currentProgram, programOpen } from "./vehicle.ts";
 import { initialBusinessType } from "./business.ts";
+import { activePayment } from "./payment.ts";
 
 export type Role = "owner" | "cashier" | "counter" | "operator" | "admin" | "display";
 export function canCommand(role: Role, command: Command, permissions?:readonly string[]): boolean {
@@ -54,7 +55,7 @@ export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { q
   const member = s.business.loyalty && s.members.find(m => m.id === (ticket?.memberId ?? guest?.memberId));
   const program = member ? member.program ?? currentProgram(s) : undefined;
   return {
-    ...emptyWorkspace(), business: publicBusiness(s),
+    ...emptyWorkspace(), business: {...publicBusiness(s), payment: activePayment(s.business.payment, (ticket ?? guest)!.status)},
     customerCard: member && program ? {stamps:member.stamps,target:program.target,expiresAt:member.expiresAt !== undefined || program.endAt !== null ? Math.min(member.expiresAt ?? Infinity,program.endAt ?? Infinity) : undefined,expired:cardExpired(member,Date.now()) || !programOpen(program,Date.now())} : undefined,
     tickets: ticket ? [{ id: ticket.id, number: ticket.number, status: ticket.status, createdAt: ticket.createdAt, readyAt: ticket.readyAt, acknowledgedAt: ticket.acknowledgedAt, collectedAt: ticket.collectedAt, intakePending: isVehicleBusinessForProjection(s) && !ticket.phone && ticket.status === "preparing", carModel:ticket.carModel,plate:ticket.plate, name: "", note: "", reference: "" }] : [],
     guests: guest ? [{ id: guest.id, number: guest.number, size: guest.size, name: "", status: guest.status, createdAt: guest.createdAt, calledAt: guest.calledAt, acknowledgedAt: guest.acknowledgedAt, deadlineAt:guest.deadlineAt, readyAt:guest.readyAt, completedAt:guest.completedAt, carModel:guest.carModel, plate:guest.plate }] : [],
