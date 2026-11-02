@@ -1,5 +1,6 @@
 import type { Workspace } from "./model.ts";
 import { employeeAssignment } from "./vehicle.ts";
+import { serviceSince } from "./operations.ts";
 import { cairoDate } from "./cairo-time.ts";
 
 export function dashboard(s:Workspace,now=Date.now()) {
@@ -8,7 +9,7 @@ export function dashboard(s:Workspace,now=Date.now()) {
   const vehicle=s.business.type==="car_wash"||s.business.type==="car_detailing";
   const confirmed=s.tickets.filter(t=>!vehicle||t.phone);
   const completed=confirmed.filter(t=>t.status==="collected"&&isToday(t.collectedAt));
-  const durations=confirmed.filter(t=>isToday(t.readyAt)).map(t=>(t.readyAt!-t.createdAt)/60000).sort((a,b)=>a-b);
+  const durations=confirmed.filter(t=>isToday(t.readyAt)).map(t=>(t.readyAt!-serviceSince(t))/60000).sort((a,b)=>a-b);
   const median=durations.length ? Math.round((durations[Math.floor((durations.length-1)/2)]+durations[Math.floor(durations.length/2)])/2) : null;
   const arrivals=[...s.guests.filter(g=>isToday(g.createdAt)),...confirmed.filter(t=>!t.guestId&&isToday(t.createdAt))];
   const hourFormat=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Cairo",hour:"2-digit",hourCycle:"h23"});
