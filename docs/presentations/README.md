@@ -15,10 +15,10 @@ Reviewed against repository state on 1 November 2026:
 - The deck distinguishes vehicle-specific loyalty/dashboard features, package restrictions, browser notification requirements and invited trial onboarding.
 - Commercial activation and support remain by arrangement. Do not describe online payment, SMS/WhatsApp delivery, guaranteed revenue or unconditional public signup as available features.
 
-Recheck these sources before quoting packages to clients. The Figtree OFL license is embedded in the HTML. No private screenshots, test identities or tokens are included. Two generated illustrations are embedded as data URLs; source PNGs are retained in `assets/`. Embedded Cairo and Figtree fonts include their OFL licenses.
+Recheck these sources before quoting packages to clients. The Figtree OFL license is embedded in the HTML. No private screenshots, test identities or tokens are included. The first slide uses a text-only layout. The loyalty illustration is embedded as a data URL. Source PNGs are retained in `assets/`, including the unused earlier cover image. Embedded Cairo and Figtree fonts include their OFL licenses.
 
 Validation: all 11 slides rendered in English and Arabic at 1440×900 and fit at 1366×768; no horizontal overflow at 390×844. Checked calculator, language/state preservation, saved language, RTL keys, overview and reduced motion. Arabic landscape print proof generated. Application runtime and dependencies are unchanged.
 
-Illustration entry and journey/status emphasis animations are finite, run in presentation mode, and are disabled for reduced motion and print. All text remains visible throughout.
+Loyalty illustration entry and journey/status emphasis animations are finite, run in presentation mode, and are disabled for reduced motion and print. All text remains visible throughout.
 
 Generation method: built-in image generation tool. Final prompts and source asset paths are in `assets/PROMPTS.md`. The art illustrates concepts, not actual customers or application screens.
