@@ -5,7 +5,12 @@ export const plans = [
 ] as const;
 export type PlanId = typeof plans[number]["id"];
 export type BillingCycle = "monthly" | "annual";
+export type PlanChangeRequest = {
+  id: string; selected_plan: PlanId; billing_cycle: BillingCycle;
+  status: "pending" | "approved" | "rejected"; requested_at: string;
+};
 export type BusinessPlan = {
+  change_request?: PlanChangeRequest | null;
   selected_plan: PlanId;
   billing_cycle: BillingCycle;
   access_mode: "trial" | "pilot";
