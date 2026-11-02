@@ -5,7 +5,7 @@ import {applyCommand} from "../lib/model.ts";
 import {recalledGuest,rememberGuest,forgetGuests} from "../lib/guest-memory.ts";
 const run=(s:ReturnType<typeof emptyWorkspace>,c:Parameters<typeof applyCommand>[1])=>applyCommand(s,c,crypto.randomUUID());
 test("customer loyalty enrollment links a registered identity and never claims another phone card",()=>{
- let s=emptyWorkspace("car_wash");Object.assign(s.business,{configured:true,joinEnabled:true,loyalty:true});s=run(s,{action:"guest.join",id:crypto.randomUUID(),name:"Customer",phone:"01012345678",carModel:"Car",plate:"ABC123"});const id=s.guests[0].id;const customerId=crypto.randomUUID();
+ let s=emptyWorkspace("car_wash");Object.assign(s.business,{configured:true,joinEnabled:true,loyalty:true});s=run(s,{action:"guest.join",keysHandedOver:true,id:crypto.randomUUID(),name:"Customer",phone:"01012345678",carModel:"Car",plate:"ABC123"});const id=s.guests[0].id;const customerId=crypto.randomUUID();
  const enroll={action:"member.enroll" as const,customerId,name:"Registered",phone:"01012345678",kind:"guest" as const,id};
  for(const role of ["owner","cashier","counter","operator","display"] as const)assert.equal(canCommand(role,enroll),false);
  s=run(s,enroll);assert.equal(s.members.length,1);assert.equal(s.members[0].customerId,customerId);assert.equal(s.guests[0].memberId,s.members[0].id);assert.equal(run(s,enroll).members.length,1);
@@ -21,7 +21,7 @@ test("remembered guests are normalized, scoped to browser storage and can be for
 
 test("repeat visits link only an authenticated enrolled customer with the matching phone",()=>{
  let s=emptyWorkspace("car_wash");Object.assign(s.business,{configured:true,joinEnabled:true,loyalty:true});const customerId=crypto.randomUUID();s.members=[{id:crypto.randomUUID(),customerId,phone:"+201012345678",name:"Registered",stamps:0,redeemed:0}];
- const command={action:"guest.join" as const,id:crypto.randomUUID(),name:"Customer",phone:"01012345678",carModel:"Car",plate:"ABC123"};
+ const command={action:"guest.join" as const,keysHandedOver:true,id:crypto.randomUUID(),name:"Customer",phone:"01012345678",carModel:"Car",plate:"ABC123"};
  assert.equal(applyCommand(s,command,command.id).guests[0].memberId,undefined);
  assert.equal(applyCommand(s,command,command.id,Date.now(),crypto.randomUUID()).guests[0].memberId,undefined);
  assert.equal(applyCommand(s,command,command.id,Date.now(),customerId).guests[0].memberId,s.members[0].id);

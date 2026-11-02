@@ -16,7 +16,7 @@ test("owner setup checkpoints survive serialization without completing or changi
 test("final setup atomically saves settings and completion; repeated request is idempotent and stale drafts cannot reopen it",()=>{
   const id=crypto.randomUUID();const command={...details,onboarding:{step:3,waitlist:false,completed:true}};
   const completed=run(run(),command,id);
-  assert.equal(completed.business.configured,true);assert.equal(completed.business.waitlist,false);
+  assert.equal(completed.business.configured,true);assert.equal(completed.business.waitlist,true);
   assert.deepEqual(run(completed,command,id),completed);
   assert.throws(()=>run(completed),/already complete/);
   const edited=run(completed,{...details,name:"New name"});
@@ -42,12 +42,12 @@ test("expanded setup saves draft QR, arrival and timing preferences, then applie
  assert.deepEqual(done.business.operations,preferences.operations);assert.deepEqual(done.business.waitPolicy,preferences.waitPolicy);
  assert.equal(done.business.loyalty,initial.business.loyalty);assert.equal(done.business.target,initial.business.target);
 });
-test("waiting list can be off without removing check-in and entrance intake is safely disabled",()=>{
+test("vehicle setup keeps the internal queue available",()=>{
  const done=run(initial,{...details,onboarding:{step:6,waitlist:false,joinEnabled:true,completed:true}});
- assert.equal(done.business.waitlist,false);assert.equal(done.business.joinEnabled,false);
+ assert.equal(done.business.waitlist,true);assert.equal(done.business.joinEnabled,true);
  // Vehicle check-in is the waiting list: with it off, new vehicle check-ins pause.
- assert.throws(()=>run(done,{action:"ticket.create"}),/unified check-in/);
- assert.throws(()=>run(done,{action:"guest.create",name:"",size:1,phone:"01012345678",carModel:"Corolla",plate:"A1"}),/waiting list is disabled/);
+ assert.doesNotThrow(()=>run(done,{action:"ticket.create"}));
+ assert.doesNotThrow(()=>run(done,{action:"guest.create",name:"",size:1,phone:"01012345678",carModel:"Corolla",plate:"A1"}));
  for(const fields of [{waitPolicy:{mode:"auto",graceMinutes:0}},{operations:{serviceMinutes:20,stalledMinutes:1,pickupMinutes:15}}]){
   assert.equal(commandSchema.safeParse({...details,onboarding:{step:6,waitlist:true,completed:true,...fields}}).success,false);
  }

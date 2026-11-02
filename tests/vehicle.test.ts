@@ -18,10 +18,10 @@ test("vehicle intake normalizes local and Arabic phones and requires a vehicle i
  assert.equal(joinSchema.parse({...details,phone:"00201012345678",plate:"أ ب ١٢٣"}).plate,"أ ب 123");
  for(const phone of ["abc","+00123","12345",""])assert.equal(joinSchema.safeParse({...details,phone}).success,false);
  assert.equal(joinSchema.safeParse({...details,carModel:"",plate:""}).success,false);
- assert.throws(()=>run(workspace(),{action:"ticket.create"}),/unified check-in/);
+ assert.doesNotThrow(()=>run(workspace(),{action:"ticket.create"}));
 });
 test("QR joins enforce closed lists, duplicate active phones, caps and retry idempotency",()=>{
- let s=workspace();const request=crypto.randomUUID();const cmd={action:"guest.join" as const,id:request,...details};
+ let s=workspace();const request=crypto.randomUUID();const cmd={action:"guest.join" as const,keysHandedOver:true,id:request,...details};
  s=applyCommand(s,cmd,request,now);assert.equal(applyCommand(s,cmd,request,now+1).guests.length,1);
  assert.throws(()=>run(s,{...cmd,id:crypto.randomUUID()}),/Unable to add/);
  const closed=workspace();closed.business.joinEnabled=false;assert.throws(()=>run(closed,cmd),/unavailable/);
@@ -93,7 +93,7 @@ test("entrance capabilities cannot impersonate private ticket capabilities",()=>
  const key="test-only-capability-secret-at-least-32-characters";const wid=crypto.randomUUID();const join=signJoin(wid,3,key);
  assert.equal(verifyJoin(join,key)?.version,3);assert.equal(verifyJoin(join+"x",key),null);assert.equal(verifyTicket(join,key),null);
  const ticket=signTicket({workspace:wid,id:crypto.randomUUID(),kind:"guest",exp:now+1},key);assert.equal(verifyJoin(ticket,key),null);
- for(const action of [{action:"guest.join",id:crypto.randomUUID(),...details},{action:"queue.expire"}] as Command[])for(const role of ["owner","cashier","counter","display"] as const)assert.equal(canCommand(role,action),false);
+ for(const action of [{action:"guest.join",keysHandedOver:true,id:crypto.randomUUID(),...details},{action:"queue.expire"}] as Command[])for(const role of ["owner","cashier","counter","display"] as const)assert.equal(canCommand(role,action),false);
 });
 test("entrance tokens stay short and old printed tokens still verify",()=>{
  const key="test-only-capability-secret-at-least-32-characters";const wid=crypto.randomUUID();const join=signJoin(wid,4294967295,key);
@@ -106,6 +106,7 @@ test("entrance tokens stay short and old printed tokens still verify",()=>{
 });
 test("offer dates hide inactive offers and Cairo dates respect seasonal offsets",()=>{
  let s=workspace();s=run(s,{action:"promotion.configure",promotion:{enabled:true,title:"Detailing",description:"Ask reception",url:"https://example.com/services",startAt:now,endAt:now+1000}});
+ s=run(s,{action:"feature.toggle",feature:"promotions",enabled:true});
  assert.ok(activePromotion(s,now));assert.equal(activePromotion(s,now-1),undefined);assert.equal(activePromotion(s,now+1000),undefined);
  assert.throws(()=>run(s,{action:"promotion.configure",promotion:{...s.business.promotion!,url:"javascript:alert(1)"}}));
  for(const date of ["2026-01-15","2026-07-15","2026-10-30"]){const start=cairoBoundary(date);const end=cairoBoundary(date,true);assert.equal(cairoDate(start),date);assert.notEqual(cairoDate(start-1),date);assert.equal(cairoDate(end),date);assert.notEqual(cairoDate(end+1),date);}

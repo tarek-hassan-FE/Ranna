@@ -9,6 +9,7 @@ export function ticketAttention(s:Workspace,t:Ticket,now=Date.now()){
 }
 export function estimatedWait(s:Workspace,id:string,now=Date.now()):{min:number;max:number}|null{
  const guest=s.guests.find(g=>g.id===id);if(!guest||!["waiting","called"].includes(guest.status))return null;
+ if(s.business.assignmentEnabled===false)return null;
  const workers=(s.employees??[]).filter(e=>e.availability==="available"&&employeeOnShift(s,e));if(!workers.length)return null;
  const samples=s.tickets.filter(t=>["ready","collected"].includes(t.status)&&t.readyAt&&t.readyAt>=t.createdAt).slice(-20).map(t=>(t.readyAt!-t.createdAt)/60000).filter(n=>n>=1&&n<=240).sort((a,b)=>a-b);
  const duration=samples.length>=3?samples[Math.floor(samples.length/2)]:(s.business.operations??operationDefaults).serviceMinutes;

@@ -8,7 +8,7 @@ import {activeEmployees,canStartVisit,digits,employeeAssignment,employeeOnShift,
 export type Stage="waiting"|"called"|"in_service"|"ready";
 export type Visit={id:string;stage:Stage;guest?:Guest;ticket?:Ticket;number:string;phone?:string;plate?:string;carModel?:string;name?:string;since:number;employeeId?:string};
 export type Attention="arrival_expired"|"missing_details"|"long_service"|"overdue_pickup";
-export type NextAction="call"|"start"|"ready"|"handover"|"await_assignment"|"await_turn"|"await_details"|"none";
+export type NextAction="call"|"start"|"ready"|"handover"|"await_assignment"|"await_return"|"await_turn"|"await_details"|"none";
 export const stages:Stage[]=["waiting","called","in_service","ready"];
 
 export function shiftVisits(s:Workspace):Visit[]{
@@ -62,15 +62,16 @@ export function nextAction(s:Workspace,v:Visit,can:Abilities):NextAction{
  if(v.stage==="ready")return "handover";
  if(v.stage==="in_service")return v.ticket?.phone?"ready":"await_details";
  const g=v.guest!;
- // Waiting visits are called first so the customer is notified; Details still
- // offers an immediate start when queue order and an employee allow it.
+ // Cars already handed over can start directly. Guests keeping their keys are called back.
+ if(g.keysHandedOver===true)return canStartVisit(s,g.id)?"start":serviceQueue(s)[0]?.id!==g.id?"await_turn":"await_assignment";
+ if(v.stage==="called"&&g.keysHandedOver===false)return "await_return";
  if(v.stage==="waiting")return serviceQueue(s).find(x=>x.status==="waiting")?.id===g.id?"call":"await_turn";
  if(canStartVisit(s,g.id))return "start";
  // Workers are assigned at start, so the only blocker left is no free worker on shift.
  return "await_assignment";
 }
 export function assignmentLabel(s:Workspace,v:Visit){
- if(!s.employees?.length||v.stage==="ready")return null;
+ if(s.business.assignmentEnabled===false||!s.employees?.length||v.stage==="ready")return null;
  const employee=s.employees.find(e=>e.id===v.employeeId);
  return employee?{assigned:true as const,name:employee.name}:{assigned:false as const};
 }

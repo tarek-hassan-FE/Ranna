@@ -19,15 +19,15 @@ test("vehicle SQL transactions protect join limits, rotation races, expiry and l
  await t.test("join actors cannot cross businesses, write staff actions or revive a closed QR",async()=>{
   await assert.rejects(commit(current,"join:"+crypto.randomUUID()+":0","guest.join"),/unavailable/);
   await assert.rejects(commit(current,joinActor,"employee.assign"),/unavailable/);
-  await save({action:"waiting.configure",policy:{mode:"manual",graceMinutes:5},joinEnabled:false});
+  await save({action:"feature.toggle",feature:"join",enabled:false});
   const forged=structuredClone(current);forged.business.joinEnabled=true;
   await assert.rejects(commit(forged,joinActor,"guest.join"),/unavailable/);
-  await save({action:"waiting.configure",policy:{mode:"manual",graceMinutes:5},joinEnabled:true});
+  await save({action:"feature.toggle",feature:"join",enabled:true});
  });
  await t.test("public joins commit once and a rotated QR is rejected under the row lock",async()=>{
   // A car is already waiting, so this QR visit waits too.
   await save({action:"guest.create",name:"Desk",size:1,phone:"01012345600",carModel:"Accent",plate:"",note:"",reference:""});
-  const rid=crypto.randomUUID();const next=applyCommand(current,{action:"guest.join",id:rid,name:"Customer",phone:"01012345678",carModel:"Corolla",plate:"ABC123"},rid);
+  const rid=crypto.randomUUID();const next=applyCommand(current,{action:"guest.join",keysHandedOver:false,id:rid,name:"Customer",phone:"01012345678",carModel:"Corolla",plate:"ABC123"},rid);
   assert.equal(next.guests[1].status,"waiting");
   assert.equal((await commit(next,joinActor,"guest.join",rid)).rows[0].ranna_commit,true);current=next;version++;
   assert.equal((await commit(next,joinActor,"guest.join",rid)).rows[0].ranna_commit,false);
@@ -80,11 +80,12 @@ test("vehicle SQL transactions protect join limits, rotation races, expiry and l
   const clean=structuredClone(current);clean.employees=[];for(const g of clean.guests)if(["waiting","called"].includes(g.status))g.status="cancelled";
   assert.equal((await commit(clean,owner,"guest.status")).rows[0].ranna_commit,true);current=clean;version++;
   const join="join:"+owner+":"+(current.business.joinVersion??0),before=await used();
-  // Nobody ahead: the QR visit starts service at once and is charged by the join itself.
-  await save({action:"guest.join",id:crypto.randomUUID(),name:"QR",phone:"01012345690",carModel:"Rio",plate:""},join);
-  assert.equal(current.guests.at(-1)!.status,"in_service");assert.equal(await used(),before+1);
+  // A QR visit waits for staff confirmation, then is billed at first service start.
+  await save({action:"guest.join",keysHandedOver:true,id:crypto.randomUUID(),name:"QR",phone:"01012345690",carModel:"Rio",plate:""},join);
+  assert.equal(current.guests.at(-1)!.status,"waiting");assert.equal(await used(),before);
+  await save({action:"guest.start",id:current.guests.at(-1)!.id});assert.equal(await used(),before+1);
   await save({action:"guest.create",name:"Desk",size:1,phone:"01012345691",carModel:"Rio",plate:"",note:"",reference:""});assert.equal(await used(),before+2);
-  await save({action:"guest.join",id:crypto.randomUUID(),name:"Spam",phone:"01012345692",carModel:"X",plate:""},join);const spam=current.guests.at(-1)!.id;
+  await save({action:"guest.join",keysHandedOver:true,id:crypto.randomUUID(),name:"Spam",phone:"01012345692",carModel:"X",plate:""},join);const spam=current.guests.at(-1)!.id;
   const cashier=crypto.randomUUID();await db.query("insert into auth.users values($1)",[cashier]);
   await db.query("insert into public.ranna_members(workspace_id,email,user_id,role) values($1,'cashier@example.test',$2,'cashier')",[owner,cashier]);
   const cancel=applyCommand(current,{action:"guest.cancelQr",ids:[spam]},crypto.randomUUID());
@@ -93,9 +94,9 @@ test("vehicle SQL transactions protect join limits, rotation races, expiry and l
   await save({action:"guest.cancelQr",ids:[spam]});assert.equal(current.guests.find(g=>g.id===spam)!.status,"cancelled");assert.equal(await used(),before+2);
   // The database refuses a join that skips cars already waiting.
   const empty=structuredClone(current);for(const g of empty.guests)if(["waiting","called"].includes(g.status))g.status="cancelled";
-  const jump=applyCommand(empty,{action:"guest.join",id:crypto.randomUUID(),name:"Jump",phone:"01012345693",carModel:"X",plate:""},crypto.randomUUID());
-  jump.guests=[...current.guests,jump.guests.at(-1)!];assert.equal(jump.guests.at(-1)!.status,"in_service");
-  await assert.rejects(commit(jump,join,"guest.join"),/Follow queue order/);
+  const jump=applyCommand(empty,{action:"guest.join",keysHandedOver:true,id:crypto.randomUUID(),name:"Jump",phone:"01012345693",carModel:"X",plate:""},crypto.randomUUID());
+  jump.guests=[...current.guests,jump.guests.at(-1)!];assert.equal(jump.guests.at(-1)!.status,"waiting");jump.guests.at(-1)!.status="in_service";
+  await assert.rejects(commit(jump,join,"guest.join"),/registration|Follow queue order/);
  });
  await db.close();
 });

@@ -74,7 +74,8 @@ export function canStartVisit(s: Workspace, id: string) {
   const g=s.guests.find(g=>g.id===id);
   if(!g || !["waiting","called"].includes(g.status))return false;
   if(g.status==="waiting" && serviceQueue(s)[0]?.id!==id)return false;
-  if(!activeEmployees(s).length)return true;
+  if(g.keysHandedOver===false)return false;
+  if(s.business.assignmentEnabled===false||!activeEmployees(s).length)return true;
   // Assignment happens at start: a usable reservation, or any free worker on shift.
   return employeeUsable(s,g.employeeId,id) || Boolean(suggestedEmployee(s,id));
 }
@@ -82,6 +83,6 @@ export function queueInfo(s: Workspace, id: string) {
   const queue=serviceQueue(s), index=queue.findIndex(g=>g.id===id);
   const eligible=activeEmployees(s).filter(e=>employeeOnShift(s,e)&&e.availability==="available");
   const free=eligible.some(e=>!employeeBusy(s,e.id,id));
-  const reason = index>0 ? "queue" : !activeEmployees(s).length || free ? "confirmation" : eligible.length ? "busy" : "unavailable";
+  const reason = index>0 ? "queue" : s.business.assignmentEnabled===false || !activeEmployees(s).length || free ? "confirmation" : eligible.length ? "busy" : "unavailable";
   return {position:index<0?0:index+1,ahead:Math.max(0,index),reason} as {position:number;ahead:number;reason:"queue"|"confirmation"|"busy"|"unavailable"};
 }
