@@ -9,8 +9,8 @@ test("customer loyalty enrollment links a registered identity and never claims a
  const enroll={action:"member.enroll" as const,customerId,name:"Registered",phone:"01012345678",kind:"guest" as const,id};
  for(const role of ["owner","cashier","counter","operator","display"] as const)assert.equal(canCommand(role,enroll),false);
  s=run(s,enroll);assert.equal(s.members.length,1);assert.equal(s.members[0].customerId,customerId);assert.equal(s.guests[0].memberId,s.members[0].id);assert.equal(run(s,enroll).members.length,1);
- assert.throws(()=>run(s,{...enroll,customerId:crypto.randomUUID()}),/القديم/);
- assert.throws(()=>run(s,{...enroll,phone:"01012345679"}),/مطابقة/);
+ assert.throws(()=>run(s,{...enroll,customerId:crypto.randomUUID()}),/حساب ولاء تاني/);
+ s=run(s,{action:"guest.status",id,status:"cancelled"});assert.throws(()=>run(s,{...enroll,customerId:crypto.randomUUID()}),/خلصت/);
  const projection=customerWorkspace(s,{workspace:crypto.randomUUID(),id,kind:"guest",exp:Date.now()+10000});assert.equal(projection.business.loyaltyEnrollmentEnabled,true);assert.equal(JSON.stringify(projection).includes(customerId),false);
  s.business.loyalty=false;assert.throws(()=>run(s,enroll),/متوقف/);
 });

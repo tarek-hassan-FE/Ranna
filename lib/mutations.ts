@@ -22,6 +22,10 @@ export async function mutate(wid: string, command: Command, requestId: string, a
       next = applyCommand(source,command,requestId,Date.now(),customerId);
       if(["guest.reorder","employee.assign","employee.status","guest.start","guest.keysReceived"].includes(command.action)&&next.activities[0]?.id!==snapshot.workspace.activities[0]?.id)next.activities[0].actor=actor;
       if(command.action==="guest.keysReceived")next.guests.find(g=>g.id===command.id)!.keysReceivedBy=actor;
+      // Loyalty records keep the verified staff member who handed over, redeemed or voided.
+      if(command.action==="ticket.status"&&command.status==="collected"){const award=next.tickets.find(t=>t.id===command.id)?.loyaltyAward;if(award&&!snapshot.workspace.tickets.find(t=>t.id===command.id)?.loyaltyAward)award.by=actor;}
+      if(command.action==="visit.redeem")next.tickets.find(t=>t.id===command.id)!.loyaltyRedeem!.by=actor;
+      if(command.action==="loyalty.void")next.tickets.find(t=>t.id===command.id)!.loyaltyAward!.voidedBy=actor;
       if(!premium)next.employees=snapshot.workspace.employees;
       if(!premium && command.action!=="business.update" && !(command.action==="module.toggle"&&command.module==="loyalty") && !(command.action==="feature.toggle"&&command.feature==="loyalty"))next.business.loyalty=snapshot.workspace.business.loyalty; }
     catch (error) { throw new HttpError(409,error instanceof Error ? error.message : "Order has changed."); }

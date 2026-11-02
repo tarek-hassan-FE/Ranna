@@ -1,0 +1,19 @@
+/* Loyalty reward at handover and the owner's loyalty activity. Uses shared system tokens. */
+.app-shell .loyalty-redeem { display: grid; gap: var(--rn-space-2); padding: var(--rn-space-3); border-radius: var(--rn-radius-control); background: var(--rn-status-ready-bg); color: var(--rn-status-ready-text); }
+.app-shell .loyalty-redeem p { display: flex; align-items: center; gap: var(--rn-space-2); margin: 0; }
+.app-shell .loyalty-redeem small { font-size: var(--rn-type-caption); }
+.app-shell .loyalty-redeem.done { display: flex; align-items: center; gap: var(--rn-space-2); background: var(--rn-status-done-bg); color: var(--rn-status-done-text); margin: 0; }
+.app-shell .loyalty-activity, .app-shell .loyalty-members { display: grid; gap: var(--rn-space-4); }
+.app-shell .loyalty-activity h2, .app-shell .loyalty-members h2 { margin: 0; font-size: var(--rn-type-section); }
+.app-shell .loyalty-today { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--rn-space-3); margin: 0; }
+.app-shell .loyalty-today div { padding: var(--rn-space-3); border-radius: var(--rn-radius-control); background: var(--rn-soft); }
+.app-shell .loyalty-today dt { font-size: var(--rn-type-caption); }
+.app-shell .loyalty-today dd { margin: 0; font-size: var(--rn-type-section); font-weight: 700; }
+.app-shell .loyalty-workers { display: flex; flex-wrap: wrap; gap: var(--rn-space-2); margin: 0; padding: 0; list-style: none; }
+.app-shell .loyalty-workers li { display: inline-flex; align-items: center; gap: var(--rn-space-1); font-size: var(--rn-type-small); }
+.app-shell :is(.loyalty-events, .loyalty-members ul) { display: grid; gap: var(--rn-space-2); margin: 0; padding: 0; list-style: none; }
+.app-shell :is(.loyalty-events, .loyalty-members ul) li { display: grid; gap: var(--rn-space-1); padding: var(--rn-space-3) 0; border-bottom: 1px solid var(--rn-line); font-size: var(--rn-type-small); overflow-wrap: anywhere; }
+.app-shell .loyalty-events li.voided > span:not(.loyalty-kind) { text-decoration: line-through; }
+.app-shell .loyalty-kind { justify-self: start; padding: 2px var(--rn-space-2); border-radius: 999px; font-size: var(--rn-type-caption); font-weight: 700; background: var(--rn-status-done-bg); color: var(--rn-status-done-text); }
+.app-shell .loyalty-kind.redeem { background: var(--rn-status-ready-bg); color: var(--rn-status-ready-text); }
+.app-shell :is(.loyalty-events, .loyalty-members ul) button { justify-self: start; display: inline-flex; align-items: center; gap: var(--rn-space-1); min-height: 44px; }
