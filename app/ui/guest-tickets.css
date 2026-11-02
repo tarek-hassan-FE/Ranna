@@ -1,0 +1,5 @@
+.resume-ticket { position: fixed; z-index: 70; inset-inline: var(--rn-space-4); bottom: calc(var(--rn-space-4) + env(safe-area-inset-bottom)); max-width: 460px; margin-inline: auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--rn-space-3); padding: var(--rn-space-3); border: 1px solid var(--rn-line); border-radius: var(--rn-radius-card); background: white; box-shadow: 0 16px 40px -18px #0c111d66; }
+.resume-ticket > a.btn { flex: 1 1 200px; display: inline-flex; align-items: center; justify-content: center; gap: var(--rn-space-2); min-height: 48px; }
+.resume-ticket > p { flex: 1 1 200px; margin: 0; font-size: var(--rn-type-small); line-height: 1.7; color: var(--rn-secondary); }
+.customer-page > header .customer-header-actions { display: flex; align-items: center; gap: var(--rn-space-2); }
+.other-ticket { display: flex; align-items: center; justify-content: center; gap: var(--rn-space-2); width: 100%; max-width: 460px; margin-top: var(--rn-space-4); }
