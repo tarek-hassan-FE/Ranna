@@ -18,8 +18,9 @@ test('positive fields normalize Arabic digits and reject zero/out-of-range befor
  await minutes.fill('15');await save.click();await expect.poll(()=>state.posts.length).toBe(1);expect(state.posts[0].body.command).toMatchObject({action:'operations.configure',policy:{serviceMinutes:15}});
 });
 test('loyalty toggle changes state and controlled milestone fields track the target',async({page,t,state})=>{
- await page.goto('/?view=settings-loyalty');const toggle=page.getByRole('switch',{name:t('Enable loyalty program','تفعيل برنامج الولاء'),exact:true});await expect(toggle).toHaveAttribute('aria-checked','true');await toggle.click();await expect(toggle).toHaveAttribute('aria-checked','false');
- expect(state.posts[0].body.command).toMatchObject({action:'module.toggle',module:'loyalty',enabled:false});
+ await page.goto('/?view=settings');const toggle=page.getByRole('switch',{name:t('Loyalty program','برنامج الولاء'),exact:true});await expect(toggle).toHaveAttribute('aria-checked','true');await toggle.click();await expect(toggle).toHaveAttribute('aria-checked','false');
+ expect(state.posts[0].body.command).toMatchObject({action:'feature.toggle',feature:'loyalty',enabled:false});
+ await page.goto('/?view=settings-loyalty');
  const target=page.getByLabel(t('Completed visits per cycle','عدد الزيارات في كل دورة'),{exact:true});await target.fill('3');
  for(let i=1;i<=3;i++)await expect(page.getByLabel(t(`Visit ${i} note`,`ملاحظة الزيارة ${i}`),{exact:true})).toBeVisible();
  await expect(page.getByLabel(t('Visit 4 note','ملاحظة الزيارة 4'),{exact:true})).toHaveCount(0);await noOverflow(page);
