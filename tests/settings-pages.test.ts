@@ -17,10 +17,10 @@ test("saving basic details cannot overwrite live module/program/rotation setting
  assert.equal(commandSchema.safeParse({...cmd,loyalty:false}).success,false);
  assert.equal(canCommand('admin',cmd),true);assert.equal(canCommand('cashier',cmd),false);
 });
-test("waiting configuration changes enabled state and policy atomically; old clients preserve enabled state",()=>{
- const s=emptyWorkspace('car_wash');s.business.configured=true;s.business.waitlist=true;s.business.joinEnabled=true;
- const cmd={action:'waiting.configure' as const,policy:{graceMinutes:8,mode:'manual' as const},joinEnabled:true};
- assert.equal(applyCommand(s,cmd,crypto.randomUUID()).business.waitlist,true);
- const next=applyCommand(s,{...cmd,enabled:false},crypto.randomUUID());assert.equal(next.business.waitlist,false);assert.equal(next.business.waitPolicy?.graceMinutes,8);
- assert.throws(()=>applyCommand(next,{action:'guest.join',id:crypto.randomUUID(),name:'Guest',phone:'+12025550100',carModel:'Corolla',plate:'ABC123'},crypto.randomUUID()),/disabled/);
+test("waiting rules preserve central switches and the internal vehicle queue",()=>{
+ const s=emptyWorkspace('car_wash');Object.assign(s.business,{configured:true,waitlist:true,joinEnabled:true});
+ const cmd={action:'waiting.configure' as const,policy:{graceMinutes:8,mode:'manual' as const},joinEnabled:false,enabled:false};
+ const next=applyCommand(s,cmd,crypto.randomUUID());assert.equal(next.business.waitlist,true);assert.equal(next.business.joinEnabled,true);assert.equal(next.business.waitPolicy?.graceMinutes,8);
+ const closed=applyCommand(next,{action:'feature.toggle',feature:'join',enabled:false},crypto.randomUUID());
+ assert.throws(()=>applyCommand(closed,{action:'guest.join',keysHandedOver:true,id:crypto.randomUUID(),name:'Guest',phone:'+12025550100',carModel:'Corolla',plate:'ABC123'},crypto.randomUUID()),/unavailable/);
 });

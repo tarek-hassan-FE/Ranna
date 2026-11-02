@@ -27,6 +27,7 @@ export const subscriptionSchema = z.strictObject({
 export function readyEvent(workspace: Workspace, kind: AlertKind, id: string) {
   const ticket = kind === "ticket" ? workspace.tickets.find(t => t.id === id) : undefined;
   const guest = kind === "guest" ? workspace.guests.find(g => g.id === id) : undefined;
+  if(guest?.status==="called"&&guest.keysHandedOver===true)return null;
   if (guest?.status === "called" && guest.skipMode === "auto" && guest.deadlineAt !== undefined && guest.deadlineAt <= Date.now()) return null;
   const entry = ticket || guest;
   const readyAt = ticket?.readyAt ?? (guest?.status === "ready" ? guest.readyAt : guest?.calledAt);
