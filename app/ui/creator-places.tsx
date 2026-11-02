@@ -2,16 +2,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Brand from "./ranna-brand";
 import Pagination from "./pagination";
-import { plans, type PlanId, type BillingCycle } from "../../lib/plans";
+import { plans, type PlanId, type BillingCycle, type PlanChangeRequest } from "../../lib/plans";
 
 type Place = {
+  plan_request?: Pick<PlanChangeRequest, "id" | "selected_plan" | "billing_cycle" | "requested_at"> | null;
   id: string; name: string; owner_email: string | null; demo: boolean;
   selected_plan: PlanId | null; billing_cycle: BillingCycle | null; access_mode: string | null; access_enabled: boolean; access_version: number; trial_ends_at: string | null;
   last_payment_id: string | null; recent_receipt_id: string | null; last_paid_on: string | null; last_paid_plan: PlanId | null;
   last_paid_cycle: BillingCycle | null; last_recorded_at: string | null; last_payment_note: string | null;
 };
 type Data = { places: Place[]; total: number; page: number; pages: number };
-type Draft = { action: "payment" | "access"; place: Place; id: string; paid_on: string; note: string };
+type Draft = { action: "payment" | "access" | "approve" | "reject"; place: Place; id: string; paid_on: string; note: string };
 const t = (_: string, ar: string) => ar;
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const date = (value: string) => new Date(value.length === 10 ? value + "T12:00:00Z" : value).toLocaleString("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", dateStyle: "medium", ...(value.length === 10 ? {} : { timeStyle: "short" as const }) });
@@ -43,21 +44,27 @@ export default function CreatorPlaces() {
     const controller = new AbortController(); const timer = setTimeout(() => void load(controller.signal), 250);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [load]);
-  useEffect(() => { if (draft && !dialog.current?.open) dialog.current?.showModal(); }, [draft]);
+  useEffect(() => {
+    if (draft && !dialog.current?.open) {
+      dialog.current?.showModal();
+      if (draft.action !== "payment") dialog.current?.querySelector<HTMLButtonElement>("[data-dialog-cancel]")?.focus();
+    }
+  }, [draft]);
   useEffect(() => { if (notice) noticeRef.current?.focus(); }, [notice]);
   function close() { if (inFlight.current) return; dialog.current?.close(); setDraft(undefined); setError(""); trigger.current?.focus(); }
   async function save() {
     if (!draft || inFlight.current) return;
     inFlight.current = true; setSaving(true); setError("");
     try {
-      const r = await fetch(draft.action === "access" ? "/api/creator/places/access" : "/api/creator/places", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draft.action === "access" ? { workspace: draft.place.id, enabled: !draft.place.access_enabled, version: draft.place.access_version } : {
+      const reviewing = draft.action === "approve" || draft.action === "reject";
+      const r = await fetch(reviewing ? "/api/creator/places/plan" : draft.action === "access" ? "/api/creator/places/access" : "/api/creator/places", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(reviewing ? { workspace: draft.place.id, id: draft.place.plan_request!.id, decision: draft.action === "approve" ? "approved" : "rejected" } : draft.action === "access" ? { workspace: draft.place.id, enabled: !draft.place.access_enabled, version: draft.place.access_version } : {
         id: draft.id, workspace: draft.place.id, selected_plan: draft.place.selected_plan, billing_cycle: draft.place.billing_cycle,
         previous_payment: draft.place.recent_receipt_id, paid_on: draft.paid_on, note: draft.note,
       }) });
       const result = await r.json(); if (!r.ok) throw new Error(result.error);
-      setNotice(draft.action === "access" ? `ات${draft.place.access_enabled ? "وقف" : "فعّل"} وصول ${draft.place.name}.` : `اتسجّل دفع ${draft.place.name} بتاريخ ${date(draft.paid_on)}.`);
+      setNotice(reviewing ? `تم ${draft.action === "approve" ? "قبول" : "رفض"} طلب تغيير باقة ${draft.place.name}.` : draft.action === "access" ? `ات${draft.place.access_enabled ? "وقف" : "فعّل"} وصول ${draft.place.name}.` : `اتسجّل دفع ${draft.place.name} بتاريخ ${date(draft.paid_on)}.`);
       dialog.current?.close(); setDraft(undefined); trigger.current?.focus(); await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "مقدرناش نسجّل الدفعة. حاول تاني بنفس البيانات."); }
+    } catch (e) { setError(e instanceof Error ? e.message : "مقدرناش نحفظ التغيير. حاول تاني بنفس البيانات."); }
     finally { inFlight.current = false; setSaving(false); }
   }
   return <main className="creator-page creator-requests creator-places">
@@ -80,6 +87,7 @@ export default function CreatorPlaces() {
           <div><dt>وقت تسجيل آخر دفعة معروضة</dt><dd>{place.last_recorded_at ? date(place.last_recorded_at) : "—"}</dd></div>
           {place.last_payment_note && <div><dt>ملاحظة الدفعة</dt><dd>{place.last_payment_note}</dd></div>}
         </dl>
+        {place.plan_request && <section className="creator-note" aria-label="طلب تغيير الباقة"><h3>طلب تغيير الباقة في انتظار المراجعة</h3><p>{packageName(place.plan_request.selected_plan)} · {cycleName(place.plan_request.billing_cycle)}<br/>تاريخ الطلب: {date(place.plan_request.requested_at)}</p><p>الباقة الحالية مستمرة لحد الموافقة. الموافقة مش بتسجّل دفعة أو تمدّ التجربة.</p><div className="trial-request-actions">{(["approve", "reject"] as const).map(action => <button key={action} type="button" className="btn secondary" disabled={loading || saving || !!draft} onClick={e => { trigger.current = e.currentTarget; setError(""); setNotice(""); setDraft({ action, place, id: place.plan_request!.id, paid_on: today(), note: "" }); }}>{action === "approve" ? "وافق على تغيير الباقة" : "ارفض الطلب"}</button>)}</div></section>}
         <div className="trial-request-actions"><button className="btn primary" disabled={loading || saving || !!draft || !place.selected_plan} onClick={e => { trigger.current = e.currentTarget; setError(""); setNotice(""); setDraft({ action: "payment", place, id: crypto.randomUUID(), paid_on: today(), note: "" }); }}>سجّل إن المكان دفع</button><button className="btn secondary" disabled={loading || saving || !!draft || !place.selected_plan} onClick={e => { trigger.current = e.currentTarget; setError(""); setNotice(""); setDraft({ action: "access", place, id: crypto.randomUUID(), paid_on: today(), note: "" }); }}>{place.access_enabled ? "وقّف الوصول" : "فعّل الوصول"}</button></div>
       </article>)}
       {data && <Pagination page={page} total={data.pages} onChange={setPage} t={t} />}
@@ -93,12 +101,12 @@ export default function CreatorPlaces() {
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
       if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     }}>
-      {draft && <form onSubmit={e => { e.preventDefault(); void save(); }}><h2 id="payment-title">{draft.action === "payment" ? "تأكيد تسجيل الدفع" : draft.place.access_enabled ? "توقّف وصول المكان؟" : "تفعّل وصول المكان؟"}</h2><p><b>{draft.place.name}</b><br />{packageName(draft.place.selected_plan)} · {cycleName(draft.place.billing_cycle)}</p>
-        {draft.action === "payment" ? <><p>أكّد إنك استلمت الدفع خارج رنّة. هنحفظ التاريخ والباقة وحسابك في سجل خاص.</p>
+      {draft && <form onSubmit={e => { e.preventDefault(); void save(); }}><h2 id="payment-title">{draft.action === "approve" ? "توافق على تغيير الباقة؟" : draft.action === "reject" ? "ترفض طلب تغيير الباقة؟" : draft.action === "payment" ? "تأكيد تسجيل الدفع" : draft.place.access_enabled ? "توقّف وصول المكان؟" : "تفعّل وصول المكان؟"}</h2><p><b>{draft.place.name}</b><br />{packageName(draft.place.selected_plan)} · {cycleName(draft.place.billing_cycle)}</p>
+        {draft.action === "approve" || draft.action === "reject" ? <p>الباقة المطلوبة: <b>{packageName(draft.place.plan_request!.selected_plan)} · {cycleName(draft.place.plan_request!.billing_cycle)}</b><br/>{draft.action === "approve" ? "الموافقة هتطبّق الباقة وحدودها فورًا. مش هتسجّل دفعة أو تمدّ التجربة أو تصفّر الاستهلاك." : "الرفض هيحتفظ بالباقة الحالية، وصاحب النشاط يقدر يبعت طلب جديد."}</p> : draft.action === "payment" ? <><p>أكّد إنك استلمت الدفع خارج رنّة. هنحفظ التاريخ والباقة وحسابك في سجل خاص.</p>
         <label>تاريخ الدفع<input autoFocus type="date" required min="2000-01-01" max={today()} value={draft.paid_on} disabled={saving} onChange={e => setDraft({ ...draft, paid_on: e.target.value })} /></label>
         <label>ملاحظة اختيارية<textarea maxLength={300} value={draft.note} disabled={saving} onChange={e => setDraft({ ...draft, note: e.target.value })} /></label></> : <p>{draft.place.access_enabled ? "هنوقف وصول صاحب النشاط والفريق وروابط العملاء والتسجيل بالـQR والإشعارات والتقارير المجدولة. بيانات المكان هتفضل محفوظة وتقدر تفعّله تاني من هنا." : "هنرجّع وصول المكان بنفس حساباته وروابطه. تاريخ التجربة وحدود الباقة هيفضلوا زي ما هم؛ التفعيل مش بيسجّل دفعة أو يمدّ التجربة."}</p>}
         {error && <p role="alert" className="creator-error">{error}</p>}
-        <div className="trial-request-actions"><button className="btn primary" type="submit" disabled={saving}>{saving ? "جاري الحفظ…" : draft.action === "payment" ? "أكّد استلام الدفع" : draft.place.access_enabled ? "أكّد إيقاف الوصول" : "أكّد تفعيل الوصول"}</button><button className="btn secondary" type="button" autoFocus={draft.action === "access"} disabled={saving} onClick={close}>رجوع</button></div>
+        <div className="trial-request-actions"><button className="btn primary" type="submit" disabled={saving}>{saving ? "جاري الحفظ…" : draft.action === "approve" ? "أكّد الموافقة وتطبيق الباقة" : draft.action === "reject" ? "أكّد رفض الطلب" : draft.action === "payment" ? "أكّد استلام الدفع" : draft.place.access_enabled ? "أكّد إيقاف الوصول" : "أكّد تفعيل الوصول"}</button><button className="btn secondary" type="button" data-dialog-cancel autoFocus={draft.action !== "payment"} disabled={saving} onClick={close}>رجوع</button></div>
       </form>}
     </dialog>
   </main>;
