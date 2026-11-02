@@ -17,7 +17,7 @@ async function joinContext(request:Request) {
   if(!claims)throw new HttpError(404,"Check-in link unavailable. Ask reception. رابط التسجيل مش متاح؛ اسأل الاستقبال.");
   await rateLimit(request,request.method==="GET"?"join-read":"join-write",claims.workspace,request.method==="GET"?1200:30);
   const s=await readWorkspace(claims.workspace);
-  if(claims.version!==(s.workspace.business.joinVersion ?? 0)||!s.workspace.business.joinEnabled||!s.workspace.business.waitlist||!s.workspace.business.configured||!isVehicleBusiness(s.workspace))throw new HttpError(404,"Online check-in is closed. Please ask reception. التسجيل مغلق؛ اسأل الاستقبال.");
+  if(claims.version!==(s.workspace.business.joinVersion ?? 0)||!s.workspace.business.joinEnabled||!s.workspace.business.configured||!isVehicleBusiness(s.workspace))throw new HttpError(404,"Online check-in is closed. Please ask reception. التسجيل مغلق؛ اسأل الاستقبال.");
   const usage=await readPlanAccess(claims.workspace);
   if(request.method==="GET"&&usage.used>=usage.limit)throw new HttpError(403,"This centre cannot accept new check-ins right now. Please ask reception. التسجيلات الجديدة واقفة دلوقتي؛ اسأل الاستقبال.");
   return {claims,workspace:s.workspace};
@@ -35,12 +35,12 @@ export async function GET(request:Request) {let monitoringWorkspace:string|undef
 }
 export async function POST(request:Request) {let monitoringWorkspace:string|undefined;
   try {
-    const {requestId,details}=z.strictObject({requestId:z.string().uuid(),details:joinSchema}).parse(await body(request));
+    const {requestId,details,keysHandedOver}=z.strictObject({requestId:z.string().uuid(),details:joinSchema,keysHandedOver:z.boolean()}).parse(await body(request));
     const {claims,workspace}=await joinContext(request);monitoringWorkspace=claims.workspace;
     // One active visit per browser: send it back to its current visit instead of adding another.
     const existing=await deviceVisit(claims.workspace,workspace);
     if(existing)return json({url:existing,existing:true});
-    const s=await mutate(claims.workspace,{action:"guest.join",id:requestId,...details},requestId,"join:"+claims.workspace+":"+claims.version,(await customerAccount())?.user.id);
+    const s=await mutate(claims.workspace,{action:"guest.join",id:requestId,...details,keysHandedOver},requestId,"join:"+claims.workspace+":"+claims.version,(await customerAccount())?.user.id);
     const guest=s.workspace.guests.find(g=>g.id===requestId);
     if(!guest)throw new HttpError(409,"Check-in unavailable. Please ask reception.");
     const site=process.env.NEXT_PUBLIC_SITE_URL;

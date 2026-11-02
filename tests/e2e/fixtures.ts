@@ -48,6 +48,7 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
     return json(input?{ok:true,memberId}:{members:state.members});
    }
    if(url.pathname==='/api/auth')return json({message:'Synthetic confirmation instructions'});
+   if(url.pathname==='/api/alerts/pair')return json({paired:false,enabled:false});
    if(url.pathname==='/api/alerts')return json({enabled:false,publicKey:null,event:null});
    if(url.pathname==='/api/manifest')return json({name:'Ranna E2E',start_url:'/',display:'standalone'});
    if(url.pathname==='/api/plan')return json({plan:{selected_plan:state.premium?'business':'starter',billing_cycle:'monthly',access_mode:'pilot',trial_started_at:null,trial_ends_at:null}});

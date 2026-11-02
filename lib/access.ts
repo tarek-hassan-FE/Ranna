@@ -8,6 +8,8 @@ import { activePayment } from "./payment.ts";
 
 export type Role = "owner" | "cashier" | "counter" | "operator" | "admin" | "display";
 export function canCommand(role: Role, command: Command, permissions?:readonly string[]): boolean {
+  if(command.action==="feature.toggle")return role==="owner";
+  if(command.action==="guest.keys")return false;
   // Choosing a specific worker at start is an assignment; without one, Ranna takes the rotation suggestion.
   if(command.action==="guest.start" && command.employeeId) return canCommand(role,{action:"guest.start",id:command.id,reason:""},permissions) && canCommand(role,{action:"employee.assign",kind:"guest",id:command.id,employeeId:command.employeeId,reason:""},permissions);
   if(command.action==="employee.status") return ["owner","admin","counter","operator"].includes(role) || Boolean(permissions?.includes("employee_assign"));
@@ -30,7 +32,8 @@ export function emptyWorkspace(businessType?: unknown): Workspace {
 const claimsSchema = z.object({ workspace: z.string().uuid(), id: z.string().uuid(), kind: z.enum(["ticket", "guest"]), exp: z.number().int() });
 export type Claims = z.infer<typeof claimsSchema>;
 export function canCustomerCommand(claims: Claims, command: Command) {
-  return (command.action === "ticket.details" && claims.kind === "ticket" && command.id === claims.id)
+  return (command.action === "guest.keys" && claims.kind === "guest" && command.id === claims.id)
+    || (command.action === "ticket.details" && claims.kind === "ticket" && command.id === claims.id)
     || (command.action === "alert.acknowledge" && command.kind === claims.kind && command.id === claims.id)
     || (command.action === "guest.status" && claims.kind === "guest" && command.id === claims.id && command.status === "cancelled");
 }
@@ -62,7 +65,7 @@ export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { q
     ...emptyWorkspace(), business: {...publicBusiness(s), payment: activePayment(s.business.payment, (ticket ?? guest)!.status)},
     customerCard: member && program ? {stamps:member.stamps,target:program.target,expiresAt:member.expiresAt !== undefined || program.endAt !== null ? Math.min(member.expiresAt ?? Infinity,program.endAt ?? Infinity) : undefined,expired:cardExpired(member,Date.now()) || !programOpen(program,Date.now())} : undefined,
     tickets: ticket ? [{ id: ticket.id, number: ticket.number, status: ticket.status, createdAt: ticket.createdAt, readyAt: ticket.readyAt, acknowledgedAt: ticket.acknowledgedAt, collectedAt: ticket.collectedAt, intakePending: isVehicleBusinessForProjection(s) && !ticket.phone && ticket.status === "preparing", carModel:ticket.carModel,plate:ticket.plate, name: "", note: "", reference: "" }] : [],
-    guests: guest ? [{ id: guest.id, number: guest.number, size: guest.size, name: "", status: guest.status, createdAt: guest.createdAt, calledAt: guest.calledAt, acknowledgedAt: guest.acknowledgedAt, deadlineAt:guest.deadlineAt, readyAt:guest.readyAt, completedAt:guest.completedAt, carModel:guest.carModel, plate:guest.plate }] : [],
+    guests: guest ? [{ id: guest.id, number: guest.number, size: guest.size, name: "", status: guest.status, keysHandedOver:guest.keysHandedOver, createdAt: guest.createdAt, calledAt: guest.calledAt, acknowledgedAt: guest.acknowledgedAt, deadlineAt:guest.deadlineAt, readyAt:guest.readyAt, completedAt:guest.completedAt, carModel:guest.carModel, plate:guest.plate }] : [],
     estimatedWait:guest?estimatedWait(s,guest.id):undefined,
     queue:guest&&isVehicleBusinessForProjection(s)?queueInfo(s,guest.id):undefined,
     ahead: guest ? (isVehicleBusinessForProjection(s)?queueInfo(s,guest.id).ahead:s.guests.filter(g=>g.status==="waiting"&&(g.queueOrder??g.number)<(guest.queueOrder??guest.number)).length) : 0,
@@ -77,7 +80,7 @@ export function staffWorkspace(s: Workspace, role: Role): Workspace {
 // Public projections deliberately omit internal program notes and employee configuration.
 export function publicBusiness(s: Workspace): Workspace["business"] {
   const b = s.business;
-  return {type:b.type,name:b.name,nameAr:b.nameAr,branch:b.branch,pickup:b.pickup,waitlist:b.waitlist,loyaltyEnrollmentEnabled:b.loyalty,loyalty:false,target:0,configured:b.configured,promotion:activePromotion(s)};
+  return {returnEnabled:b.returnEnabled,type:b.type,name:b.name,nameAr:b.nameAr,branch:b.branch,pickup:b.pickup,waitlist:b.waitlist,loyaltyEnrollmentEnabled:b.loyalty,loyalty:false,target:0,configured:b.configured,promotion:activePromotion(s)};
 }
 const joinClaimsSchema = z.object({scope:z.literal("join"),workspace:z.string().uuid(),version:z.number().int().nonnegative()});
 // Compact entrance token: 16-byte workspace UUID + 4-byte version, 128-bit truncated MAC.

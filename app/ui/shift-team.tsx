@@ -15,9 +15,9 @@ const write=(key:string,value:string)=>{try{sessionStorage.setItem(key,value);}c
 // rotation suggestion is used; managers may pick someone else with a reason.
 export function StartService({state:s,t,guest:g,can,busy,working,act,secondary}:{state:Workspace;t:T;guest:Guest;can:Abilities;busy:boolean;working:boolean;act:Act;secondary?:boolean}){
  const [chosen,setChosen]=useState("");
- const roster=activeEmployees(s).length>0;
- const suggested=suggestedEmployee(s,g.id);
- const reserved=employeeUsable(s,g.employeeId,g.id)?g.employeeId:undefined;
+ const roster=s.business.assignmentEnabled!==false&&activeEmployees(s).length>0;
+ const suggested=roster?suggestedEmployee(s,g.id):undefined;
+ const reserved=roster&&employeeUsable(s,g.employeeId,g.id)?g.employeeId:undefined;
  const fallback=reserved??suggested?.id;
  const employeeId=chosen||fallback;
  const employee=s.employees?.find(e=>e.id===employeeId);
@@ -37,7 +37,7 @@ export function StartService({state:s,t,guest:g,can,busy,working,act,secondary}:
 // Today's team: who is free, busy or on break on the active shift. One tap toggles a break.
 export function TeamStrip({state:s,t,run,busy,canStatus,selfEmployeeId}:{state:Workspace;t:T;run:(command:Command,message?:string)=>Promise<Workspace|null>;busy:boolean;canStatus:boolean;selfEmployeeId?:string}){
  const team=teamToday(s);
- if(!activeEmployees(s).length)return null;
+ if(s.business.assignmentEnabled===false||!activeEmployees(s).length)return null;
  const text={free:t("Free","فاضي"),busy:t("On ","ماسك "),break:t("Break","استراحة"),off:t("Off","خارج الشغل")};
  async function toggle(id:string,name:string,availability:"available"|"break"|"off_duty",holding?:string){
   const next=availability==="available"?"break":"available";
@@ -58,7 +58,7 @@ export function HandoverBanner({state:s,t,run,busy}:{state:Workspace;t:T;run:(co
  const due=dueShift(activeShifts(s),s.business.rotation?.shiftId,Date.now());
  const key=due?`ranna-shift-snooze:${due.id}:${cairoDate(Date.now())}`:"";
  const [snoozed,setSnoozed]=useState(()=>key?read(key)==="1":false);
- if(!due||snoozed||(key&&read(key)==="1")||!activeEmployees(s).length)return null;
+ if(s.business.assignmentEnabled===false||!due||snoozed||(key&&read(key)==="1")||!activeEmployees(s).length)return null;
  const plan=handoverPlan(s,due.id);
  const names=(list:{name:string}[])=>list.map(e=>e.name).join("، ");
  return <section className="handover-banner" role="status" aria-label={t("Shift change","تغيير الوردية")}>
