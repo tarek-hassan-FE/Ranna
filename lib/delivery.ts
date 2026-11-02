@@ -27,7 +27,14 @@ export async function drainJobs(workspaceId?:string) {
         try {
           if(!pushConfigured(process.env))throw new Error("Push is not configured");
           const res=await deliverPush(process.env,row.subscription,{...event,access:row.token,...pushMessage(event.type,event.number,row.language),language:row.language});
-          if([404,410].includes(res.status))await db.from("ranna_subscriptions").delete().eq("id",row.id);
+          if([404,410].includes(res.status)) {
+            await db.from("ranna_subscriptions").delete().eq("id",row.id);
+            // Stop new browser enrollments against a revoked/expired installed-app endpoint.
+            if(row.id.startsWith("pair:")) {
+              const {error}=await db.from("ranna_alert_pairs").update({subscription:null}).eq("subscription->>endpoint",row.subscription.endpoint);
+              if(error)throw error;
+            }
+          }
           else if(!res.ok)failed=true;
           else { const {error}=await db.from("ranna_subscriptions").update({last_ready_at:event.readyAt}).eq("id",row.id); if(error)failed=true; }
         }catch{failed=true;}

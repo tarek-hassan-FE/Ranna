@@ -27,7 +27,8 @@ import OwnerDashboard from "./owner-dashboard";
 import Brand from "./ranna-brand";
 import LegalLinks from "./legal-links";
 import CustomerAlerts from "./customer-alerts";
-import { GuestScan, OtherTicket, ResumeTicket, useStandalone } from "./guest-scan";
+import { OtherTicket, ResumeTicket, useStandalone } from "./guest-tickets";
+import { AppPairing } from "./notification-pairing";
 import { rememberTicket } from "../../lib/guest-tickets";
 import RoleSettings from "./role-settings";
 import StaffSettings from "./staff-settings";
@@ -151,10 +152,10 @@ export default function Ranna() {
 
   if (view === "home") return <><Landing t={t} language={language} languageButton={languageButton} enter={enter} showInfo={() => setInfo(true)}/><ResumeTicket t={t}/>{notices}</>;
 
-  if (accessError && (view === "ticket" || view === "guest")) return <div className="loading-screen"><Brand/><h1>{t("This ticket isn’t available","التذكرة مش متاحة")}</h1><p role="alert">{error}</p><OtherTicket t={t} currentId={selected} closed/>{standalone ? <GuestScan t={t}/> : <Button onClick={load}>{t("Retry","حاول تاني")}</Button>}</div>;
+  if (accessError && (view === "ticket" || view === "guest")) return <div className="loading-screen"><Brand/><h1>{t("This ticket isn’t available","التذكرة مش متاحة")}</h1><p role="alert">{error}</p><OtherTicket t={t} currentId={selected} closed/>{standalone ? <AppPairing t={t}/> : <Button onClick={load}>{t("Retry","حاول تاني")}</Button>}</div>;
   if (accessError) return <div className="loading-screen"><Brand/><h1>{t("Access unavailable","الدخول مش متاح")}</h1><p role="alert">{error}</p><Button onClick={load}>{t("Retry","حاول تاني")}</Button><a href="/auth">{t("Sign in","تسجيل الدخول")}</a><button onClick={signOut}>{t("Sign out","تسجيل الخروج")}</button></div>;
   if (!workspace) return <div className="loading-screen"><Brand onClick={() => go("home")}/>{auth ? <><ShieldCheck size={44}/><h1>{t("Your workspace awaits.", "مساحة عملك مستنياك.")}</h1><p>{t("Sign in to open your business workspace.", "سجّل الدخول علشان تفتح مساحة نشاطك.")}</p><a className="btn primary" href={"/auth"} target="_top">{t("Sign in", "تسجيل الدخول")}</a></> : <><Loader2 className="spin" size={30}/><h2>{error || t("Getting your counter ready…", "بنجهّز الكاونتر…")}</h2>{error && <Button onClick={load}>{t("Retry", "حاول تاني")}</Button>}</>}</div>;
-  if (view === "ticket" || view === "guest") return <div className="customer-page"><header><Brand onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}/><div className="customer-header-actions">{standalone && <GuestScan t={t}/>}{languageButton}</div></header><CustomerView state={workspace} id={selected} kind={view} t={t} online={online} run={run} busy={busy}/><CurrentVisit state={workspace} id={selected} kind={view} t={t}/><LegalLinks t={t}/><p className="customer-demo-note">{t("Private ticket link · do not share it with others", "رابط خاص بتذكرتك · متشاركوش مع حد")}</p>{notices}</div>;
+  if (view === "ticket" || view === "guest") return <div className="customer-page"><header><Brand onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}/><div className="customer-header-actions">{standalone && <AppPairing t={t}/>}{languageButton}</div></header><CustomerView state={workspace} id={selected} kind={view} t={t} online={online} run={run} busy={busy}/><CurrentVisit state={workspace} id={selected} kind={view} t={t}/><LegalLinks t={t}/><p className="customer-demo-note">{t("Private ticket link · do not share it with others", "رابط خاص بتذكرتك · متشاركوش مع حد")}</p>{notices}</div>;
   if (role === "owner" && !workspace.business.configured) return <OwnerOnboarding state={workspace} t={t} run={command=>{setToast("");return run(command);}} busy={busy} languageButton={languageButton} signOut={signOut} finish={()=>go("overview")}/>;
   if (role && !["ticket","guest"].includes(view) && !allowedViews.includes(view)) return <div className="loading-screen"><Brand/><h1>{t("Your work screen","شاشة عملك")}</h1><p>{t("Your role does not include this screen.","دورك لا يشمل الشاشة دي.")}</p><Button onClick={()=>go(allowedViews[0] as View)}>{t("Open my screen","افتح شاشتي")}</Button><button onClick={signOut}>{t("Sign out","تسجيل الخروج")}</button></div>;
 
