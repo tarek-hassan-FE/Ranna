@@ -1,6 +1,6 @@
 import type {Guest,Ticket,Workspace} from "./model.ts";
 import {code,waitCode} from "./model.ts";
-import {ticketAttention} from "./operations.ts";
+import {ticketAttention,serviceSince} from "./operations.ts";
 import {activeEmployees,canStartVisit,digits,employeeAssignment,employeeOnShift,employeeQueue,serviceQueue,type Employee} from "./vehicle.ts";
 
 // One active vehicle visit as the combined operator sees it. Linked guest/ticket
@@ -21,7 +21,7 @@ export function shiftVisits(s:Workspace):Visit[]{
   visits.push({id:g.id,stage,guest:g,ticket,number:waitCode(g.number),phone:g.phone,plate:g.plate,carModel:g.carModel,name:g.name,since:stage==="ready"?ticket?.readyAt??g.createdAt:stage==="in_service"?ticket?.createdAt??g.createdAt:stage==="called"?g.calledAt??g.createdAt:g.createdAt,employeeId:ticket?.employeeId??g.employeeId});
  }
  for(const t of s.tickets)if(!t.guestId&&(t.status==="preparing"||t.status==="ready"))
-  visits.push({id:t.id,stage:t.status==="ready"?"ready":"in_service",ticket:t,number:code(t.number),phone:t.phone,plate:t.plate,carModel:t.carModel,name:t.guestName||t.name,since:t.status==="ready"?t.readyAt??t.createdAt:t.createdAt,employeeId:t.employeeId});
+  visits.push({id:t.id,stage:t.status==="ready"?"ready":"in_service",ticket:t,number:code(t.number),phone:t.phone,plate:t.plate,carModel:t.carModel,name:t.guestName||t.name,since:t.status==="ready"?t.readyAt??t.createdAt:serviceSince(t),employeeId:t.employeeId});
  const rank=(v:Visit)=>v.guest&&order.has(v.guest.id)?order.get(v.guest.id)!:v.since;
  return visits.sort((a,b)=>stages.indexOf(a.stage)-stages.indexOf(b.stage)||rank(a)-rank(b)||a.id.localeCompare(b.id));
 }
