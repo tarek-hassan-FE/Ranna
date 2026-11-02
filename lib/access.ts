@@ -1,4 +1,5 @@
 import {estimatedWait} from "./operations.ts";
+import { cairoDate } from "./cairo-time.ts";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "./validation.ts";
 import type { Command, Workspace } from "./model.ts";
@@ -19,10 +20,11 @@ export function canCommand(role: Role, command: Command, permissions?:readonly s
   if (["demo.reset","guest.join","queue.expire","ticket.details","member.enroll","member.link"].includes(command.action)) return false;
   if (command.action === "alert.acknowledge") return false;
   if(command.action === "business.details" && command.onboarding) return role === "owner";
+  if(command.action === "loyalty.void") return role === "owner";
   if (role === "owner" || role === "admin") return true;
   if(role === "operator") return canCommand("cashier",command) || canCommand("counter",command);
-  if (role === "cashier") return command.action === "ticket.create" || command.action === "guest.create" || command.action === "guest.member" || command.action === "member.create" || command.action === "member.redeem" || command.action === "member.renew";
-  if (role === "counter") return command.action === "ticket.status" || command.action === "guest.status" || command.action === "guest.start" || command.action === "guest.extend";
+  if (role === "cashier") return command.action === "ticket.create" || command.action === "guest.create" || command.action === "visit.redeem" || command.action === "member.renew";
+  if (role === "counter") return command.action === "ticket.status" || command.action === "guest.status" || command.action === "guest.start" || command.action === "guest.extend" || command.action === "visit.redeem";
   return false;
 }
 export function emptyWorkspace(businessType?: unknown): Workspace {
@@ -56,15 +58,16 @@ export function verifyTicket(token: string, secret: string, now = Date.now()): C
   } catch { return null; }
 }
 const isVehicleBusinessForProjection = (s:Workspace)=>s.business.type === "car_wash" || s.business.type === "car_detailing";
-export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { queue?:ReturnType<typeof queueInfo>; estimatedWait?:{min:number;max:number}|null; ahead: number; customerCard?: { stamps:number;target:number;expiresAt?:number;expired:boolean } } {
+export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { queue?:ReturnType<typeof queueInfo>; estimatedWait?:{min:number;max:number}|null; ahead: number; customerCard?: { stamps:number;target:number;expiresAt?:number;expired:boolean;rewardReady:boolean;countedToday:boolean;redeemed:boolean } } {
   const ticket = claims.kind === "ticket" ? s.tickets.find(t => t.id === claims.id) : undefined;
   const guest = claims.kind === "guest" ? s.guests.find(g => g.id === claims.id) : undefined;
   if (!ticket && !guest) throw new Error("Ticket not found.");
-  const member = s.business.loyalty && s.members.find(m => m.id === (ticket?.memberId ?? guest?.memberId));
+  const member = s.business.loyalty && s.members.find(m => m.id === (ticket?.memberId ?? guest?.memberId) && m.customerId);
+  const serviceTicket = ticket ?? (guest?.ticketId ? s.tickets.find(t => t.id === guest.ticketId) : undefined);
   const program = member ? member.program ?? currentProgram(s) : undefined;
   return {
     ...emptyWorkspace(), business: {...publicBusiness(s), payment: activePayment(s.business.payment, (ticket ?? guest)!.status)},
-    customerCard: member && program ? {stamps:member.stamps,target:program.target,expiresAt:member.expiresAt !== undefined || program.endAt !== null ? Math.min(member.expiresAt ?? Infinity,program.endAt ?? Infinity) : undefined,expired:cardExpired(member,Date.now()) || !programOpen(program,Date.now())} : undefined,
+    customerCard: member && program ? {stamps:member.stamps,target:program.target,expiresAt:member.expiresAt !== undefined || program.endAt !== null ? Math.min(member.expiresAt ?? Infinity,program.endAt ?? Infinity) : undefined,expired:cardExpired(member,Date.now()) || !programOpen(program,Date.now()),rewardReady:member.stamps>=program.target && !cardExpired(member,Date.now()) && programOpen(program,Date.now()),countedToday:member.lastEarnedDay===cairoDate(Date.now()),redeemed:Boolean(serviceTicket?.loyaltyRedeem)} : undefined,
     tickets: ticket ? [{ id: ticket.id, number: ticket.number, status: ticket.status, createdAt: ticket.createdAt, readyAt: ticket.readyAt, acknowledgedAt: ticket.acknowledgedAt, collectedAt: ticket.collectedAt, intakePending: isVehicleBusinessForProjection(s) && !ticket.phone && ticket.status === "preparing", carModel:ticket.carModel,plate:ticket.plate, name: "", note: "", reference: "" }] : [],
     guests: guest ? [{ id: guest.id, number: guest.number, size: guest.size, name: "", status: guest.status, keysHandedOver:guest.keysHandedOver, createdAt: guest.createdAt, calledAt: guest.calledAt, acknowledgedAt: guest.acknowledgedAt, deadlineAt:guest.deadlineAt, readyAt:guest.readyAt, completedAt:guest.completedAt, carModel:guest.carModel, plate:guest.plate }] : [],
     estimatedWait:guest?estimatedWait(s,guest.id):undefined,

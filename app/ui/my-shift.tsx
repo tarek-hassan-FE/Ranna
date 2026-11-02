@@ -5,9 +5,10 @@ import type {Command,Workspace} from "../../lib/model";
 import {code} from "../../lib/model";
 import {activeEmployees,canStartVisit,queueInfo,serviceQueue,suggestedEmployee} from "../../lib/vehicle";
 import {abilities,assignmentLabel,nextAction,searchVisits,shiftVisits,stages,visitAttention,type Abilities,type Attention,type Stage,type Visit} from "../../lib/shift-board";
-import {AssignmentControl,LoyaltyInstruction,LoyaltyLink,QueuePriority,QrCheckinReview,StaffVehicleIntake,canManageQueue} from "./vehicle-workspace";
+import {AssignmentControl,LoyaltyInstruction,QueuePriority,QrCheckinReview,StaffVehicleIntake,canManageQueue} from "./vehicle-workspace";
 import {FeatureGate} from "./plan-access";
 import {HandoverBanner,StartService,TeamStrip} from "./shift-team";
+import {RewardRedeem} from "./loyalty-visit";
 import BrandedQR from "./branded-qr";
 import LoyaltyLinkReview from "./loyalty-link-review";
 import "./my-shift.css";
@@ -104,6 +105,7 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
    <p className="shift-handover-title">{t("Check before handing over","راجع قبل التسليم")}</p>
    <dl><div><dt>{t("Ticket","التذكرة")}</dt><dd dir="ltr">{v.number}{g?" · "+code(ticket.number):""}</dd></div><div><dt>{t("Plate","اللوحة")}</dt><dd dir="auto">{v.plate||"—"}</dd></div><div><dt>{t("Car","العربية")}</dt><dd dir="auto">{v.carModel||"—"}</dd></div>{v.phone&&<div><dt>{t("Phone ends","آخر الموبايل")}</dt><dd dir="ltr">…{v.phone.slice(-4)}</dd></div>}</dl>
    <p className="shift-hint">{t("Hand over only when the customer is here and matches this vehicle.","سلّم بس لما العميل يكون موجود ومطابق للعربية دي.")}</p>
+   <RewardRedeem state={s} ticket={ticket} t={t} run={run} busy={busy}/>
    <div className="shift-actions"><button type="button" className="btn primary shift-primary" disabled={busy} onClick={async()=>{if(await act(v,{action:"ticket.status",id:ticket.id,status:"collected"},t("Vehicle handed over","العربية اتسلّمت")))setHandover(false);}}>{working?<><Loader2 className="spin" size={17} aria-hidden/>{t("Saving…","بنحفظ…")}</>:t("Confirm handover","أكّد التسليم")}</button><button type="button" className="btn secondary" onClick={()=>setHandover(false)}>{t("Not yet","لسه")}</button></div>
   </div>:<div className="shift-actions">
    {action==="call"&&primary(t("Call","نادي"),{action:"guest.status",id:g!.id,status:"called"},t("Customer called","اتنادى العميل"))}
@@ -127,7 +129,6 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
    {can.manage&&g&&v.stage==="waiting"&&canStartVisit(s,g.id)&&start(true)}
    {can.manage&&g&&v.stage==="called"&&g.keysHandedOver!==true&&!expired&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>void act(v,{action:"guest.extend",id:g.id,minutes:5},t("Allowance extended","المهلة اتمدّت"))}>{t("Extend 5 min","مدّد 5 د")}</button>}
    {priority&&g&&v.stage==="waiting"&&serviceQueue(s).filter(x=>x.status==="waiting").length>1&&<QueuePriority guest={g} state={s} t={t} run={run} busy={busy}/>}
-   {s.business.loyalty&&g&&["owner","admin","cashier","operator"].includes(role||"")&&(v.stage==="waiting"||v.stage==="called")&&<LoyaltyLink guest={g} state={s} t={t} run={run} busy={busy}/>}
    {can.assign&&ticket&&v.stage==="in_service"&&<FeatureGate t={t}><AssignmentControl state={s} t={t} run={run} busy={busy} kind="ticket" id={ticket.id}/></FeatureGate>}
    {action==="await_details"&&ticket&&<BrandedQR value={link(ticket.id)} caption="CHECK IN" label={t("Customer scans to add details","العميل يمسح الكود ويكمّل بياناته")} loading={t("Preparing QR…","بنجهّز الكود…")} error={t("Use the customer link","استخدم رابط العميل")}/>}
    {(g?.assignments??ticket?.assignments)?.length?<div className="shift-history"><b>{t("Assignment history","سجل التعيين")}</b>{(g?.assignments??ticket?.assignments)!.map((a,i)=><p key={i}>{s.employees?.find(e=>e.id===a.employeeId)?.name||a.employeeId} · {new Date(a.at).toLocaleString(t("en-GB","ar-EG-u-nu-latn"),{timeZone:"Africa/Cairo"})}{a.reason?" · "+a.reason:""}</p>)}</div>:null}

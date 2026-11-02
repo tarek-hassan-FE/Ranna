@@ -9,6 +9,8 @@ import { readyEvent } from "../lib/push.ts";
 const now=1_800_000_000_000;
 const details={name:"Customer",phone:"01012345678",carModel:"Corolla",plate:"ABC123"};
 const run=(s:Workspace,command:Command,time=now)=>applyCommand(s,command,crypto.randomUUID(),time);
+const customerId="7d3b8f0e-5b8a-4a1f-9e3c-2f6f2d9a1c11";
+const enroll=(s:Workspace,kind:"guest"|"ticket",id:string,time=now)=>run(s,{action:"member.enroll",customerId,name:"Customer",phone:details.phone,kind,id},time);
 function workspace(){const s=emptyWorkspace("car_wash");s.business.configured=true;s.business.joinEnabled=true;s.business.loyalty=true;return s;}
 // Staff-created visits wait for a manual start (entrance-QR joins can start immediately).
 function joined(){return run(workspace(),{action:"guest.create",size:1,note:"",reference:"",...details});}
@@ -63,8 +65,7 @@ test("returning a ready vehicle to service cannot reclaim an employee working on
  assert.equal(s.tickets[0].employeeId,undefined);assert.equal(s.guests[0].employeeId,undefined);assert.equal(employeeAssignment(s,employeeId)?.id,s.guests[1].id);
 });
 test("service lifecycle earns once at completion and retains the original private guest link",()=>{
- let s=joined();s=run(s,{action:"member.create",name:"Customer",phone:details.phone});const member=s.members[0].id;const guest=s.guests[0].id;
- s=run(s,{action:"guest.member",id:guest,memberId:member});s=run(s,{action:"guest.status",id:guest,status:"called"});s=run(s,{action:"guest.start",id:guest});
+ let s=joined();const guest=s.guests[0].id;s=enroll(s,"guest",guest);s=run(s,{action:"guest.status",id:guest,status:"called"});s=run(s,{action:"guest.start",id:guest});
  const ticket=s.tickets[0].id;s=run(s,{action:"ticket.status",id:ticket,status:"ready"});s=run(s,{action:"alert.acknowledge",kind:"guest",id:guest,readyAt:now});assert.equal(s.members[0].stamps,0);
  s=run(s,{action:"ticket.status",id:ticket,status:"collected"});assert.equal(s.guests[0].status,"completed");assert.equal(s.members[0].stamps,1);assert.equal(s.tickets[0].loyaltyAward?.visit,1);
  assert.throws(()=>run(s,{action:"ticket.status",id:ticket,status:"collected"}));
@@ -72,13 +73,15 @@ test("service lifecycle earns once at completion and retains the original privat
 });
 test("loyalty changes preserve earned cycles; expired cycles retain history and can be renewed",()=>{
  let s=workspace();const program={target:2,milestones:[{visit:1,note:"Offer interior clean"}],startAt:null,endAt:null,validityDays:1};
- s=run(s,{action:"loyalty.configure",program});s=run(s,{action:"member.create",name:"Customer",phone:details.phone});const id=s.members[0].id;
- const complete=(state:Workspace,time:number)=>{let x=applyCommand({...state,business:{...state.business,type:"generic"}},{action:"ticket.create",...details,memberId:id},crypto.randomUUID(),time);x.business.type=state.business.type;const tid=x.tickets.at(-1)!.id;x=run(x,{action:"ticket.status",id:tid,status:"ready"},time);return run(x,{action:"ticket.status",id:tid,status:"collected"},time);};
- s=complete(s,now);assert.equal(s.tickets[0].loyaltyAward?.note,"Offer interior clean");assert.equal(s.members[0].expiresAt,now+86400000);
+ const day=86400000;s=run(s,{action:"loyalty.configure",program:{...program,validityDays:3}});
+ const complete=(state:Workspace,time:number)=>{let x=applyCommand({...state,business:{...state.business,type:"generic"}},{action:"ticket.create",...details},crypto.randomUUID(),time);x.business.type=state.business.type;const tid=x.tickets.at(-1)!.id;x=enroll(x,"ticket",tid,time);x=run(x,{action:"ticket.status",id:tid,status:"ready"},time);return run(x,{action:"ticket.status",id:tid,status:"collected"},time);};
+ const redeem=(state:Workspace,time:number)=>{let x=applyCommand({...state,business:{...state.business,type:"generic"}},{action:"ticket.create",...details},crypto.randomUUID(),time);x.business.type=state.business.type;const tid=x.tickets.at(-1)!.id;x=enroll(x,"ticket",tid,time);x=run(x,{action:"visit.redeem",id:tid},time);x=run(x,{action:"ticket.status",id:tid,status:"ready"},time);return run(x,{action:"ticket.status",id:tid,status:"collected"},time);};
+ s=complete(s,now);const id=s.members[0].id;assert.equal(s.tickets[0].loyaltyAward?.note,"Offer interior clean");assert.equal(s.members[0].expiresAt,now+3*day);
  s=run(s,{action:"loyalty.configure",program:{...program,target:5,validityDays:90}},now+1);assert.equal(s.members[0].program?.target,2);
- s=complete(s,now+2);s=run(s,{action:"member.redeem",id},now+3);assert.equal(s.members[0].stamps,0);
- s=complete(s,now+4);assert.equal(s.members[0].program?.target,5);
- const expiry=s.members[0].expiresAt!;assert.equal(cardExpired(s.members[0],expiry),true);assert.throws(()=>run(s,{action:"member.redeem",id},expiry));
+ s=complete(s,now+2);assert.equal(s.members[0].stamps,1,"one visit per Cairo day");
+ s=complete(s,now+day);s=redeem(s,now+day+1);assert.equal(s.members[0].stamps,0);
+ s=complete(s,now+2*day);assert.equal(s.members[0].program?.target,5);
+ const expiry=s.members[0].expiresAt!;assert.equal(cardExpired(s.members[0],expiry),true);assert.throws(()=>redeem(s,expiry));
  s=complete(s,expiry);assert.equal(s.members[0].stamps,1);
  s=run(s,{action:"member.renew",id},expiry+1);assert.equal(s.members[0].history?.[0].stamps,1);assert.equal(s.members[0].stamps,0);
 });

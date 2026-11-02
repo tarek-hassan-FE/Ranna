@@ -30,7 +30,6 @@ export async function POST(request:Request) {let monitoringWorkspace:string|unde
     const command=input.command;const self=command.action==="employee.status"&&(await readWorkspace(ctx.workspaceId)).workspace.employees?.some(e=>e.id===command.id&&!e.archivedAt&&e.memberId===ctx.memberId);
     if(!self&&!canCommand(ctx.role,input.command,ctx.permissions)) throw new HttpError(403,"You do not have permission for this action. الصلاحية دي مش معاك.");
     if(input.command.action==="employee.link"&&input.command.memberId){const {data,error}=await ctx.db.from("ranna_members").select("id").eq("id",input.command.memberId).eq("workspace_id",ctx.workspaceId).is("revoked_at",null).maybeSingle();if(error)throw error;if(!data)throw new HttpError(409,"Choose an active team login from this business. اختار حساب فريق شغال في النشاط ده.");}
-    if(input.command.action==="member.create") {const snapshot=await readWorkspace(ctx.workspaceId);if(["car_wash","car_detailing"].includes(snapshot.workspace.business.type||""))throw new HttpError(403,"العميل لازم يعمل حساب ويشترك بنفسه في برنامج الولاء.");}
     const result=await mutate(ctx.workspaceId,input.command,input.requestId,ctx.user.id);
     let alertWarning=false;
     try { alertWarning=(await drainJobs(ctx.workspaceId))>0; } catch { alertWarning=true; }

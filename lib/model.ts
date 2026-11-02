@@ -2,11 +2,12 @@ import { z } from "./validation.ts";
 import { businessTypeSchema, type BusinessType } from "./business.ts";
 import { serviceQueue, canStartVisit, joinSchema, vehicleFields, waitPolicySchema, programSchema, promotionSchema, isVehicleBusiness, activeGuest, guestPosition, employeeAssignment, employeeBusy, employeeOnShift, employeeUsable, currentProgram, programOpen, cardExpired, type WaitPolicy, type Program, type Promotion, type Employee, type Shift, activeEmployees, activeShifts, suggestedEmployee, employeeQueue } from "./vehicle.ts";
 import { paymentSchema, type PaymentInstructions } from "./payment.ts";
+import { cairoDate } from "./cairo-time.ts";
 
 export type TicketStatus = "preparing" | "ready" | "collected" | "cancelled";
-export type Ticket = { guestName?:string; detailsConfirmedAt?:number; intakePending?:boolean; id: string; number: number; reference: string; name: string; note: string; status: TicketStatus; createdAt: number; readyAt?: number; acknowledgedAt?: number; collectedAt?: number; memberId?: string; phone?: string; carModel?: string; plate?: string; guestId?: string; employeeId?: string; assignments?: {employeeId:string;at:number;reason:string;prevOrder?:number;movedTo?:number}[]; loyaltyAward?:{memberId:string;programVersion:number;visit:number;note:string;at:number} };
+export type Ticket = { guestName?:string; detailsConfirmedAt?:number; intakePending?:boolean; id: string; number: number; reference: string; name: string; note: string; status: TicketStatus; createdAt: number; readyAt?: number; acknowledgedAt?: number; collectedAt?: number; memberId?: string; phone?: string; carModel?: string; plate?: string; guestId?: string; employeeId?: string; assignments?: {employeeId:string;at:number;reason:string;prevOrder?:number;movedTo?:number}[]; loyaltyAward?:{memberId:string;programVersion:number;visit:number;note:string;at:number;by?:string;voidedAt?:number;voidedBy?:string;voidReason?:string}; loyaltyRedeem?:{memberId:string;programVersion:number;at:number;by?:string} };
 export type Guest = { keysHandedOver?:boolean; keysUpdatedAt?:number; keysReceivedBy?:string; source?:"qr"; billedAt?:number; note?:string; reference?:string; id: string; number: number; name: string; size: number; status: "waiting" | "called" | "seated" | "no_show" | "cancelled" | "in_service" | "ready" | "completed"; createdAt: number; calledAt?: number; acknowledgedAt?: number; phone?:string; carModel?:string; plate?:string; queueOrder?:number; nextAt?:number; deadlineAt?:number; skipMode?:"manual"|"auto"; readyAt?:number; completedAt?:number; ticketId?:string; memberId?:string; employeeId?:string; assignments?:{employeeId:string;at:number;reason:string}[] };
-export type Member = { customerId?:string;linkRequestId?:string;consentAt?:number; id: string; name: string; stamps: number; redeemed: number; phone?:string; program?:Program; cycleStartedAt?:number; expiresAt?:number; history?:{stamps:number;program:Program;endedAt:number;reason:string}[] };
+export type Member = { lastEarnedDay?:string;customerId?:string;linkRequestId?:string;consentAt?:number; id: string; name: string; stamps: number; redeemed: number; phone?:string; program?:Program; cycleStartedAt?:number; expiresAt?:number; history?:{stamps:number;program:Program;endedAt:number;reason:string}[] };
 export type Activity = { id: string; text: string; textAr: string; time: number; actor?:string };
 const onboardingSchema = z.strictObject({
   step:z.number().int().min(0).max(8),waitlist:z.boolean(),completed:z.boolean(),
@@ -26,12 +27,13 @@ export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({action:z.literal("member.enroll"),customerId:z.string().uuid(),name:z.string().trim().min(1).max(50),phone:vehicleFields.phone,kind:z.enum(["ticket","guest"]),id:z.string().uuid()}),
   z.strictObject({ action:z.literal("ticket.details"), id:z.string().uuid(), details:joinSchema }),
   z.strictObject({ action: z.literal("alert.acknowledge"), kind: z.enum(["ticket", "guest"]), id: z.string(), readyAt: z.number().int().positive() }),
-  z.strictObject({ action: z.literal("ticket.create"), reference: z.string().trim().max(40).default(""), name: z.string().trim().max(50).default(""), note: z.string().trim().max(160).default(""), memberId: z.string().max(100).optional(), ...vehicleFields }),
+  z.strictObject({ action: z.literal("ticket.create"), reference: z.string().trim().max(40).default(""), name: z.string().trim().max(50).default(""), note: z.string().trim().max(160).default(""), ...vehicleFields }),
   z.strictObject({ action: z.literal("ticket.status"), id: z.string(), status: z.enum(["preparing", "ready", "collected", "cancelled"]) }),
   z.strictObject({ action: z.literal("guest.create"), note:z.string().trim().max(160).default(""),reference:z.string().trim().max(40).default(""), name: z.string().trim().max(50), size: z.number().int().min(1).max(20), ...vehicleFields }),
   z.strictObject({ action: z.literal("guest.status"), id: z.string(), status: z.enum(["waiting", "called", "seated", "no_show", "cancelled"]) }),
-  z.strictObject({ action: z.literal("member.create"), name: z.string().trim().min(1).max(50), phone: vehicleFields.phone }),
-  z.strictObject({ action: z.literal("member.redeem"), id: z.string() }),
+  // Rewards are redeemed only inside the card owner's own visit; stamps are voided only by the owner.
+  z.strictObject({ action: z.literal("visit.redeem"), id: z.string() }),
+  z.strictObject({ action: z.literal("loyalty.void"), id: z.string(), reason: z.string().trim().min(3).max(160) }),
   z.strictObject({action:z.literal("business.details"),onboarding:onboardingSchema.optional(),type:businessTypeSchema.optional(),name:z.string().trim().min(1).max(60),nameAr:z.string().trim().max(60),branch:z.string().trim().min(1).max(70),pickup:z.string().trim().min(1).max(100)}),
   z.strictObject({ action: z.literal("business.update"), onboarding:onboardingSchema.optional(), rotation:z.strictObject({mode:z.enum(["round_robin","manual"]),shiftId:z.string().uuid().nullable()}).optional(), configured:z.boolean().optional(), operations:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)}).optional(), waitPolicy:waitPolicySchema.optional(), program:programSchema.safeExtend({version:z.number().int().nonnegative()}).optional(), promotion:promotionSchema.optional(), loyaltyEnrollmentEnabled:z.boolean().optional(), joinEnabled:z.boolean().optional(), joinVersion:z.number().int().nonnegative().optional(), type: businessTypeSchema.optional(), name: z.string().trim().min(1).max(60), nameAr: z.string().trim().max(60), branch: z.string().trim().min(1).max(70), pickup: z.string().trim().min(1).max(100), waitlist: z.boolean(), loyalty: z.boolean(), target: z.number().int().min(1).max(30) }).transform(({onboarding,rotation,configured,operations,waitPolicy,program,promotion,loyaltyEnrollmentEnabled,joinEnabled,joinVersion,...settings})=>settings),
   z.strictObject({ action: z.literal("module.toggle"), module: z.enum(["waitlist", "loyalty"]), enabled: z.boolean() }),
@@ -40,7 +42,6 @@ export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({action:z.literal("guest.reorder"),id:z.string(),position:z.number().int().min(1).max(100),reason:z.string().trim().min(3).max(160),expectedOrder:z.array(z.string()).max(100)}),
   z.strictObject({ action: z.literal("guest.start"), id:z.string(), employeeId:z.string().optional(), reason:z.string().trim().max(160).default("") }),
   z.strictObject({ action: z.literal("guest.extend"), id:z.string(), minutes:z.number().int().min(1).max(60) }),
-  z.strictObject({ action: z.literal("guest.member"), id:z.string(), memberId:z.string().optional() }),
   z.strictObject({ action: z.literal("queue.expire") }),
   z.strictObject({ action: z.literal("waiting.configure"), enabled:z.boolean().optional(), policy:waitPolicySchema, joinEnabled:z.boolean() }),
   z.strictObject({ action: z.literal("join.rotate") }),
@@ -144,20 +145,17 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if(!isVehicleBusiness(s) || !ticket || ticket.status!=="preparing" || ticket.phone) throw new Error("Vehicle details are already submitted or this ticket is closed. بيانات العربية اتسجلت أو التذكرة اتقفلت.");
     const details=joinSchema.parse(cmd.details);
     if(s.guests.some(g=>g.phone===details.phone && activeGuest(g.status)) || s.tickets.some(t=>t.id!==ticket.id && t.phone===details.phone && ["preparing","ready"].includes(t.status))) throw new Error("An active visit already uses this phone. الرقم مرتبط بزيارة حالية.");
-    if(ticket.memberId){const card=s.members.find(m=>m.id===ticket.memberId);if(card?.phone && card.phone!==details.phone)ticket.memberId=undefined;}
     ticket.detailsConfirmedAt=now;ticket.guestName=details.name;ticket.phone=details.phone;ticket.carModel=details.carModel;ticket.plate=details.plate;
-    const registered=s.business.loyalty&&customerId&&s.members.find(m=>m.customerId===customerId&&m.phone===details.phone);if(registered)ticket.memberId=registered.id;
+    const registered=s.business.loyalty&&customerId&&s.members.find(m=>m.customerId===customerId);if(registered)ticket.memberId=registered.id;
     record(`${code(ticket.number)}: vehicle details received`,`${code(ticket.number)}: اتسلّم بيانات العربية`);
   }
   if (cmd.action === "ticket.create") {
     if(s.business.pickupEnabled===false)throw new Error("Direct pickup tickets are disabled. التذاكر المباشرة متوقفة.");
     if (s.tickets.filter(t => t.status === "preparing" || t.status === "ready").length >= 100) throw new Error("Finish some active tickets first. The active ticket limit is 100.");
     if (cmd.reference && s.tickets.some(t => t.reference === cmd.reference && ["preparing", "ready"].includes(t.status))) throw new Error("That receipt reference already has an active ticket.");
-    if (cmd.memberId && (!s.business.loyalty || !s.members.some(m => m.id === cmd.memberId))) throw new Error("Choose an available loyalty card.");
     if (isVehicleBusiness(s) && (cmd.phone || cmd.carModel || cmd.plate) && (!cmd.phone || !cmd.carModel && !cmd.plate)) throw new Error("Enter a phone number and car model or plate.");
-    if (cmd.memberId && cmd.phone) { const card=s.members.find(m=>m.id===cmd.memberId); if(card?.phone && card.phone !== cmd.phone) throw new Error("Choose the customer's matching loyalty card."); }
     if (cmd.phone && (s.guests.some(g=>g.phone===cmd.phone && activeGuest(g.status)) || s.tickets.some(t=>t.phone===cmd.phone && ["preparing","ready"].includes(t.status)))) throw new Error("An active visit already uses this phone. Open it instead.");
-    const ticket: Ticket = { id: crypto.randomUUID(), number: s.nextTicket++, reference: cmd.reference, name: cmd.name, note: cmd.note, status: "preparing", createdAt: now, memberId: cmd.memberId, phone:cmd.phone, carModel:cmd.carModel, plate:cmd.plate };
+    const ticket: Ticket = { id: crypto.randomUUID(), number: s.nextTicket++, reference: cmd.reference, name: cmd.name, note: cmd.note, status: "preparing", createdAt: now, phone:cmd.phone, carModel:cmd.carModel, plate:cmd.plate };
     s.tickets.push(ticket);
     record(`${code(ticket.number)} joined the queue`, `اتضاف الطلب ${code(ticket.number)}`);
   }
@@ -173,12 +171,14 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if (cmd.status === "preparing") { if(ticket.employeeId && !employeeUsable(s,ticket.employeeId,ticket.id)) ticket.employeeId=undefined; ticket.readyAt = undefined; ticket.acknowledgedAt = undefined; }
     if (cmd.status === "collected") {
       ticket.collectedAt = now;
-      const member = s.members.find(m => m.id === ticket.memberId);
+      // Only cards owned by a verified customer account earn, at most once per Cairo day.
+      const member = s.members.find(m => m.id === ticket.memberId && m.customerId);
       if (member && s.business.loyalty) {
         const p = member.program ?? currentProgram(s);
-        if (!cardExpired(member, now) && programOpen(p, now)) {
+        if (member.lastEarnedDay === cairoDate(now)) record("Service completed; today's loyalty visit was already counted", "الخدمة خلصت؛ زيارة النهارده اتحسبت قبل كده في الولاء");
+        else if (!cardExpired(member, now) && programOpen(p, now)) {
           if (!member.program) { member.program = structuredClone(p); member.cycleStartedAt = now; member.expiresAt = p.validityDays ? now + p.validityDays * 86400000 : undefined; }
-          member.stamps += 1;
+          member.stamps += 1; member.lastEarnedDay = cairoDate(now);
           ticket.loyaltyAward = {memberId:member.id,programVersion:p.version,visit:member.stamps,note:p.milestones.find(n=>n.visit===member.stamps)?.note ?? "",at:now};
         } else record("Service completed; loyalty card expired or program closed", "الخدمة خلصت؛ كارت الولاء منتهي أو البرنامج مغلق");
       }
@@ -196,7 +196,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if (cmd.action === "guest.join" && (!s.business.joinEnabled || !s.business.configured || !isVehicleBusiness(s))) throw new Error("Online check-in is unavailable. Please ask reception.");
     if (cmd.phone && (s.guests.some(g => g.phone === cmd.phone && activeGuest(g.status)) || s.tickets.some(t => t.phone === cmd.phone && !t.guestId && ["preparing","ready"].includes(t.status)))) throw new Error("Unable to add this check-in. Please ask reception.");
     s.guests.push({ id: cmd.action === "guest.join" ? cmd.id : crypto.randomUUID(), number: s.nextGuest++, name: cmd.name || "Customer", size: cmd.action === "guest.join" ? 1 : cmd.size, status: "waiting", createdAt: now, phone:cmd.phone, carModel:cmd.carModel, plate:cmd.plate, ...cmd.action==="guest.create"?{note:cmd.note,reference:cmd.reference}:{source:"qr" as const,keysHandedOver:cmd.keysHandedOver,keysUpdatedAt:now}, queueOrder: Math.max(0,...s.guests.map(guestPosition)) + 1 });
-    const registered=s.business.loyalty&&customerId&&s.members.find(m=>m.customerId===customerId&&m.phone===cmd.phone);if(registered)s.guests.at(-1)!.memberId=registered.id;
+    const registered=s.business.loyalty&&customerId&&s.members.find(m=>m.customerId===customerId);if(registered)s.guests.at(-1)!.memberId=registered.id;
     record(`${cmd.name} joined the waiting list`, `انضم ${cmd.name} لقائمة الانتظار`);
     // Registration never starts service; staff explicitly confirm the start.
 
@@ -266,34 +266,38 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     record("Legacy card linked after staff identity check: "+cmd.reason,"تم ربط كارت قديم بعد تأكيد الهوية: "+cmd.reason);
   }
   if(cmd.action==="member.enroll"){
-    if(!s.business.loyalty || !cmd.phone)throw new Error("برنامج الولاء متوقف أو بيانات الزيارة ناقصة.");
+    // The verified account is the identity; the visit capability proves this guest holds the visit.
+    if(!s.business.loyalty)throw new Error("برنامج الولاء متوقف في المكان ده.");
     const entry=cmd.kind==="ticket"?s.tickets.find(t=>t.id===cmd.id):s.guests.find(g=>g.id===cmd.id);
-    if(!entry || entry.phone!==cmd.phone)throw new Error("بيانات الحساب مش مطابقة للزيارة.");
+    if(!entry || !["preparing","ready","waiting","called","in_service"].includes(entry.status))throw new Error("الزيارة خلصت أو اتقفلت. اشترك من زيارتك الجاية قبل التسليم.");
+    if(isVehicleBusiness(s) && !entry.phone)throw new Error("سجّل بيانات عربيتك من التذكرة الأول.");
     let member=s.members.find(m=>m.customerId===cmd.customerId);
-    const phoneCard=s.members.find(m=>m.phone===cmd.phone);
-    if(phoneCard && phoneCard.customerId!==cmd.customerId)throw new Error("الكارت القديم محتاج تأكيد من الاستقبال قبل ربطه بالحساب.");
-    if(member && member.phone!==cmd.phone)throw new Error("الحساب مرتبط برقم مختلف. راجع الاستقبال.");
+    if(entry.memberId && entry.memberId!==member?.id)throw new Error("الزيارة دي مرتبطة بحساب ولاء تاني.");
     if(!member){if(s.members.length>=100)throw new Error("تم الوصول لحد أعضاء البرنامج في النسخة الحالية.");member={id:crypto.randomUUID(),name:cmd.name,phone:cmd.phone,customerId:cmd.customerId,consentAt:now,stamps:0,redeemed:0};s.members.push(member);}
     entry.memberId=member.id;
     if(cmd.kind==="guest"){const ticket=s.tickets.find(t=>t.guestId===entry.id);if(ticket)ticket.memberId=member.id;}else {const guest=s.guests.find(g=>g.ticketId===entry.id);if(guest)guest.memberId=member.id;}
     record("Registered customer joined loyalty","عميل مسجّل اشترك في برنامج الولاء");
   }
-  if (cmd.action === "member.create") {
+  if (cmd.action === "visit.redeem") {
     if (!s.business.loyalty) throw new Error("Enable loyalty first.");
-    if (s.members.length >= 100) throw new Error("The loyalty card limit is 100.");
-    if (isVehicleBusiness(s) && !cmd.phone) throw new Error("Enter the customer's phone number.");
-    if (cmd.phone && s.members.some(m => m.phone === cmd.phone)) throw new Error("A card already exists for this phone number.");
-    s.members.push({ id: crypto.randomUUID(), name: cmd.name, phone:cmd.phone, stamps: 0, redeemed: 0 });
-    record(`A loyalty card was created for ${cmd.name}`, `اتعمل كارت ولاء لـ ${cmd.name}`);
-  }
-  if (cmd.action === "member.redeem") {
-    if (!s.business.loyalty) throw new Error("Enable loyalty first.");
-    const m = s.members.find(m => m.id === cmd.id);
+    const ticket = s.tickets.find(t => t.id === cmd.id);
+    const m = ticket && s.members.find(m => m.id === ticket.memberId && m.customerId);
     const p = m?.program ?? currentProgram(s);
+    if (!ticket || !["preparing","ready"].includes(ticket.status) || ticket.loyaltyRedeem) throw new Error("Redeem the reward during the customer's active visit. الاستبدال بيتم أثناء زيارة العميل.");
     if (!m || cardExpired(m, now) || !programOpen(p, now) || m.stamps < p.target) throw new Error("This card does not have enough stamps.");
     m.stamps -= p.target; m.redeemed += 1;
+    ticket.loyaltyRedeem = {memberId:m.id,programVersion:p.version,at:now};
     if (m.stamps === 0) { m.program = undefined; m.cycleStartedAt = undefined; m.expiresAt = undefined; }
-    record(`${m.name} redeemed a reward`, `استبدل ${m.name} المكافأة`);
+    record(`${code(ticket.number)}: loyalty reward redeemed`, `${code(ticket.number)}: اتصرفت مكافأة الولاء`);
+  }
+  if (cmd.action === "loyalty.void") {
+    const ticket = s.tickets.find(t => t.id === cmd.id);
+    const award = ticket?.loyaltyAward;
+    const m = award && s.members.find(m => m.id === award.memberId);
+    if (!ticket || !award || award.voidedAt || !m) throw new Error("This loyalty visit can't be cancelled. زيارة الولاء دي مش قابلة للإلغاء.");
+    if (m.stamps < 1) throw new Error("The stamp was already used for a reward. الختم اتستخدم في مكافأة.");
+    m.stamps -= 1; award.voidedAt = now; award.voidReason = cmd.reason;
+    record(`${code(ticket.number)}: loyalty visit cancelled — ${cmd.reason}`, `${code(ticket.number)}: اتلغت زيارة الولاء — ${cmd.reason}`);
   }
   if(cmd.action==="business.details") {
     const {action,onboarding,...details}=cmd;
@@ -339,12 +343,6 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
   }
   if (cmd.action === "promotion.configure") { s.business.promotion = promotionSchema.parse({...cmd.promotion,enabled:s.business.promotion?.enabled??false}); record("Customer offer updated", "اتحدّث عرض العملاء"); }
   if (cmd.action === "payment.configure") { s.business.payment = cmd.payment; record("Payment instructions updated", "اتحدّثت تعليمات الدفع"); }
-  if (cmd.action === "guest.member") {
-    const g = s.guests.find(g => g.id === cmd.id);
-    if (!g || !["waiting","called"].includes(g.status)) throw new Error("Link a card before service starts.");
-    if (cmd.memberId && (!s.business.loyalty || !s.members.some(m => m.id === cmd.memberId && (!g.phone || !m.phone || m.phone === g.phone)))) throw new Error("Choose the customer's matching loyalty card.");
-    g.memberId = cmd.memberId;
-  }
   if (cmd.action === "guest.extend") {
     const g = s.guests.find(g => g.id === cmd.id);
     if (!g || g.status !== "called" || g.keysHandedOver===true) throw new Error("This turn is no longer called.");
