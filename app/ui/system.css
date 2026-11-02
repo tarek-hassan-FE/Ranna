@@ -228,21 +228,6 @@
 .customer-page .customer-acknowledgement { margin: 0 0 var(--rn-space-4); }
 .customer-page .customer-acknowledgement>small { margin: var(--rn-space-3) 0 0; }
 
-.app-shell .business-plan details { margin-top: var(--rn-space-4); }
-.app-shell .business-plan summary { cursor: pointer; font-weight: 700; padding-block: var(--rn-space-3); min-height: 44px; }
-.app-shell .plan-heading p { color: var(--rn-secondary); font-size: var(--rn-type-small); margin: 0; }
-.app-shell .plan-compact { padding: var(--rn-space-4); margin: 0 0 var(--rn-space-5); }
-.app-shell .plan-compact .plan-heading>svg { display: none; }
-.app-shell .plan-compact .settings-section-title { margin: 0; }
-.app-shell .plan-compact .settings-section-title h2 { font-size: var(--rn-type-body); }
-.app-shell .plan-compact .plan-heading p { font-size: var(--rn-type-caption); }
-.app-shell .plan-compact summary { font-size: var(--rn-type-small); }
-@media(min-width:640px) {
-  .app-shell .plan-compact { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: var(--rn-space-4); }
-  .app-shell .plan-compact:has(details[open]) { grid-template-columns: minmax(0,1fr); }
-  .app-shell .plan-compact details { margin: 0; }
-  .app-shell .plan-compact .settings-section-title { justify-content: flex-start; }
-}
 @media(max-width:639px) {
   /* In-flow expansion keeps every role reachable above fixed phone navigation. */
   .app-shell .role-select-menu { position: relative; inset: auto; margin-top: var(--rn-space-2); max-height: none; box-shadow: none; }

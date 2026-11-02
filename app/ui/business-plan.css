@@ -1,0 +1,28 @@
+/* Owner package summary and status notices. Tokens come from system.css. */
+.app-shell .plan-alerts { display: grid; gap: var(--rn-space-3); margin: 0 0 var(--rn-space-5); }
+.app-shell .plan-notice { display: flex; align-items: center; gap: var(--rn-space-3); padding: var(--rn-space-3) var(--rn-space-4); border-radius: var(--rn-radius-card); border: 1px solid transparent; }
+.app-shell .plan-notice>svg { flex-shrink: 0; }
+.app-shell .plan-notice>div { flex: 1; min-width: 0; }
+.app-shell .plan-notice b { display: block; font-size: var(--rn-type-small); line-height: 1.6; }
+.app-shell .plan-notice p { margin: 0; font-size: var(--rn-type-caption); line-height: 1.7; opacity: .85; }
+.app-shell .plan-notice.is-pending { background: var(--rn-status-ready-bg); color: var(--rn-status-ready-text); border-color: var(--color-yellow-300); }
+.app-shell .plan-notice.is-approved { background: var(--rn-status-done-bg); color: var(--rn-status-done-text); border-color: currentColor; }
+.app-shell .plan-notice.is-rejected { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
+.app-shell .plan-notice-action { display: inline-flex; align-items: center; gap: var(--rn-space-2); flex-shrink: 0; min-height: 44px; padding: 0 var(--rn-space-3); border: 1px solid currentColor; border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: var(--rn-type-caption); font-weight: 700; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.app-shell .plan-notice-action:disabled { opacity: .55; cursor: progress; }
+.app-shell .plan-notice-close { display: inline-grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; margin-inline-end: calc(-1 * var(--rn-space-2)); border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+.app-shell .plan-summary { display: flex; align-items: center; justify-content: space-between; gap: var(--rn-space-3); flex-wrap: wrap; padding: var(--rn-space-4); border: 1px solid var(--rn-line); border-radius: var(--rn-radius-card); background: var(--rn-ground); }
+.app-shell .plan-summary>div { display: grid; gap: 2px; min-width: 0; }
+.app-shell .plan-summary small { color: var(--rn-secondary); font-size: var(--rn-type-caption); }
+.app-shell .plan-summary strong { font-size: var(--rn-type-section); line-height: 1.4; }
+.app-shell .plan-summary span:not(.plan-badge) { color: var(--rn-secondary); font-size: var(--rn-type-small); }
+.app-shell .plan-badge { padding: var(--rn-space-1) var(--rn-space-3); border-radius: 999px; background: var(--rn-status-done-bg); color: var(--rn-status-done-text); font-size: var(--rn-type-caption); font-weight: 700; }
+.app-shell .plan-badge.is-ended { background: #fef2f2; color: #991b1b; }
+.app-shell .business-plan>.plan-trial-end { margin: var(--rn-space-3) 0 0; font-size: var(--rn-type-caption); }
+.app-shell .business-plan>.plan-notice { margin-top: var(--rn-space-4); }
+.app-shell .plan-change-title { margin: var(--rn-space-6) 0 0; font-size: var(--rn-type-body); }
+.app-shell .business-plan .pricing-switch { margin: var(--rn-space-4) 0 var(--rn-space-5); }
+@media(max-width:479px) {
+  .app-shell .plan-notice:has(.plan-notice-action) { flex-wrap: wrap; }
+  .app-shell .plan-notice:has(.plan-notice-action) .plan-notice-action { margin-inline-start: calc(20px + var(--rn-space-3)); }
+}
