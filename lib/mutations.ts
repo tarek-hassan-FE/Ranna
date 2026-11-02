@@ -20,7 +20,8 @@ export async function mutate(wid: string, command: Command, requestId: string, a
     let next;
     try { const source=!premium?rosterForPlan({...snapshot.workspace,business:{...snapshot.workspace.business,loyalty:false}},false):snapshot.workspace;
       next = applyCommand(source,command,requestId,Date.now(),customerId);
-      if(["guest.reorder","employee.assign","employee.status","guest.start"].includes(command.action)&&next.activities[0]?.id!==snapshot.workspace.activities[0]?.id)next.activities[0].actor=actor;
+      if(["guest.reorder","employee.assign","employee.status","guest.start","guest.keysReceived"].includes(command.action)&&next.activities[0]?.id!==snapshot.workspace.activities[0]?.id)next.activities[0].actor=actor;
+      if(command.action==="guest.keysReceived")next.guests.find(g=>g.id===command.id)!.keysReceivedBy=actor;
       if(!premium)next.employees=snapshot.workspace.employees;
       if(!premium && command.action!=="business.update" && !(command.action==="module.toggle"&&command.module==="loyalty") && !(command.action==="feature.toggle"&&command.feature==="loyalty"))next.business.loyalty=snapshot.workspace.business.loyalty; }
     catch (error) { throw new HttpError(409,error instanceof Error ? error.message : "Order has changed."); }
