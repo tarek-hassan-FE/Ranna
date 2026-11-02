@@ -2,10 +2,11 @@
 import {useContext} from "react";
 import {PlanContext} from "./plan-access";
 import OperationalAlerts from "./operational-alerts";
+import GuestInsights from "./guest-insights";
 import type { Workspace } from "../../lib/model";
 import { dashboard } from "../../lib/dashboard";
 type T=(en:string,ar:string)=>string;
-export default function OwnerDashboard({state:s,t,go,owner=false}:{state:Workspace;t:T;owner?:boolean;go:(view:"cashier"|"counter"|"waitlist"|"settings-team"|"settings-shifts")=>void}) {
+export default function OwnerDashboard({state:s,t,go,owner=false}:{state:Workspace;t:T;owner?:boolean;go:(view:"cashier"|"counter"|"waitlist"|"settings-team"|"settings-shifts"|"guests")=>void}) {
   const premium=useContext(PlanContext)?.premium;
   const d=dashboard(s);const format=(n:number)=>n.toLocaleString(t("en-GB","ar-EG-u-nu-latn"));
   const max=Math.max(1,...d.buckets.flatMap(b=>[b.arrivals,b.completed]));
@@ -22,5 +23,6 @@ export default function OwnerDashboard({state:s,t,go,owner=false}:{state:Workspa
     <section className="panel owner-actions"><h2>{t("Needs attention","محتاج متابعة")}</h2><div><button className="btn secondary" onClick={()=>go("cashier")}>{t("Awaiting customer details","مستنيين بيانات العميل")}: {format(d.pending)}</button><button className="btn secondary" onClick={()=>go("waitlist")}>{t("Overdue arrivals","تأخروا عن مهلة الوصول")}: {format(d.overdue)}</button><button className="btn primary" onClick={()=>go("counter")}>{t("Ready to hand over","جاهز للتسليم")}: {format(d.ready)}</button></div><p>{t("Arrivals today","تسجيلات اليوم")}: {format(d.arrivals)} · {t("No-shows today","مجاش اليوم")}: {format(d.noShows)}</p></section>
     <OperationalAlerts state={s} t={t}/><div className="owner-insights"><section className="panel owner-chart"><h2>{t("Arrivals and handovers today","التسجيلات والتسليمات النهارده")}</h2><p>{t("Arrivals","التسجيلات")} <i className="chart-key arrivals"/> · {t("Handovers","التسليمات")} <i className="chart-key completed"/></p><div className="bar-chart">{d.buckets.map(b=><div className="chart-bucket" key={b.hour}><div className="bar-pair" aria-hidden="true"><i className="arrivals" style={{height:`${b.arrivals/max*100}%`}}/><i className="completed" style={{height:`${b.completed/max*100}%`}}/></div><b dir="ltr">{format(b.hour)}–{format(b.hour+4)}</b><small>{format(b.arrivals)} / {format(b.completed)}</small><span className="sr-only">{t("Arrivals / handovers","التسجيلات / التسليمات")}</span></div>)}</div>{!d.arrivals&&!d.completed&&<p>{t("Activity will appear when customers check in.","الحركة هتظهر لما العملاء يسجلوا بياناتهم.")}</p>}</section>
     <section className="panel employee-summary"><h2>{t("Employee workload","توزيع شغل الموظفين")}</h2>{!d.employees.length&&<p>{t("Add employees in Settings to see their workload.","ضيف الموظفين من الإعدادات علشان تتابع توزيع الشغل.")}</p>}{d.employees.map(e=><div key={e.id}><b>{e.name}</b><span>{e.busy?t("In service","مشغول"):e.availability==="available"?t("Available","متاح"):e.availability==="break"?t("On break","استراحة"):t("Off duty","خارج العمل")}</span><small>{t("Handovers today","تسليمات اليوم")}: {format(e.completed)}</small></div>)}</section></div>
+    {owner&&<GuestInsights t={t} openDirectory={()=>go("guests")}/>}
     <p className="subtle-note">{t("Daily totals and timings use the recent operational history retained in this workspace, not a complete historical report. Linked waiting entries and service orders count as one arrival.","إحصائيات اليوم والمدد محسوبة من سجل التشغيل الأخير الموجود في مساحة العمل، مش تقرير تاريخي كامل. تسجيل الانتظار وطلب الخدمة المرتبط بيه بيتحسبوا زيارة واحدة.")}</p></>;
 }

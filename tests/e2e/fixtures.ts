@@ -59,6 +59,11 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
     const page=Number(url.searchParams.get('page')||1);const all=Array.from({length:25},(_,i)=>({name:'Guest '+i,phone:'+20101234'+String(i).padStart(4,'0'),car_model:'Toyota',plate:'ABC'+i,visits:i+1,last_seen:new Date().toISOString()}));
     const matched=all.filter(g=>g.name.includes(url.searchParams.get('name')||''));return json({guests:matched.slice((page-1)*20,page*20),total:Math.max(1,Math.ceil(matched.length/20)),count:matched.length});
    }
+   if(url.pathname==='/api/guest-insights'){
+    const days=Number(url.searchParams.get('days')||60),page=Number(url.searchParams.get('page')||1);
+    const lapsed=Array.from({length:days===30?11:days===60?9:2},(_,i)=>({name:'Regular '+i,phone:'+20102222'+String(i).padStart(4,'0'),car_model:'Hyundai',plate:'XYZ'+i,visits:12-i,last_seen:new Date(Date.now()-(days+3+i)*86400000).toISOString()}));
+    return json({total:40,active:18,frequency:{once:16,few:12,regular:8,loyal:4},days,lapsed:lapsed.length,neverReturned:7,guests:lapsed.slice((page-1)*8,page*8),page,pages:Math.max(1,Math.ceil(lapsed.length/8))});
+   }
    if(url.pathname==='/api/reports'){
     const month=url.searchParams.get('month')||reportMonth(),page=Number(url.searchParams.get('page')||1);
     const visits=Array.from({length:25},(_,i)=>({visitId:'visit-'+i,kind:'ticket' as const,number:i+1,createdAt:Date.parse(month+'-01T09:00:00Z'),phone:'+201012345678',carModel:'Toyota',plate:'ABC'+i,status:'collected',employeeName:'أحمد',employeeId:'worker-one',returning:i>10}));
