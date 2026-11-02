@@ -5,7 +5,7 @@ import { paymentSchema, type PaymentInstructions } from "./payment.ts";
 
 export type TicketStatus = "preparing" | "ready" | "collected" | "cancelled";
 export type Ticket = { guestName?:string; detailsConfirmedAt?:number; intakePending?:boolean; id: string; number: number; reference: string; name: string; note: string; status: TicketStatus; createdAt: number; readyAt?: number; acknowledgedAt?: number; collectedAt?: number; memberId?: string; phone?: string; carModel?: string; plate?: string; guestId?: string; employeeId?: string; assignments?: {employeeId:string;at:number;reason:string;prevOrder?:number;movedTo?:number}[]; loyaltyAward?:{memberId:string;programVersion:number;visit:number;note:string;at:number} };
-export type Guest = { keysHandedOver?:boolean; keysUpdatedAt?:number; source?:"qr"; billedAt?:number; note?:string; reference?:string; id: string; number: number; name: string; size: number; status: "waiting" | "called" | "seated" | "no_show" | "cancelled" | "in_service" | "ready" | "completed"; createdAt: number; calledAt?: number; acknowledgedAt?: number; phone?:string; carModel?:string; plate?:string; queueOrder?:number; nextAt?:number; deadlineAt?:number; skipMode?:"manual"|"auto"; readyAt?:number; completedAt?:number; ticketId?:string; memberId?:string; employeeId?:string; assignments?:{employeeId:string;at:number;reason:string}[] };
+export type Guest = { keysHandedOver?:boolean; keysUpdatedAt?:number; keysReceivedBy?:string; source?:"qr"; billedAt?:number; note?:string; reference?:string; id: string; number: number; name: string; size: number; status: "waiting" | "called" | "seated" | "no_show" | "cancelled" | "in_service" | "ready" | "completed"; createdAt: number; calledAt?: number; acknowledgedAt?: number; phone?:string; carModel?:string; plate?:string; queueOrder?:number; nextAt?:number; deadlineAt?:number; skipMode?:"manual"|"auto"; readyAt?:number; completedAt?:number; ticketId?:string; memberId?:string; employeeId?:string; assignments?:{employeeId:string;at:number;reason:string}[] };
 export type Member = { customerId?:string;linkRequestId?:string;consentAt?:number; id: string; name: string; stamps: number; redeemed: number; phone?:string; program?:Program; cycleStartedAt?:number; expiresAt?:number; history?:{stamps:number;program:Program;endedAt:number;reason:string}[] };
 export type Activity = { id: string; text: string; textAr: string; time: number; actor?:string };
 const onboardingSchema = z.strictObject({
@@ -19,6 +19,7 @@ export type Workspace = { business: { pickupEnabled?:boolean; assignmentEnabled?
 
 export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({action:z.literal("feature.toggle"),feature:z.enum(["pickup","join","return","assignment","loyalty","promotions"]),enabled:z.boolean()}),
+  z.strictObject({action:z.literal("guest.keysReceived"),id:z.string().uuid()}),
   z.strictObject({action:z.literal("guest.keys"),id:z.string().uuid(),handedOver:z.boolean()}),
   z.strictObject({action:z.literal("operations.configure"),policy:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)})}),
   z.strictObject({action:z.literal("member.link"),id:z.string().uuid(),customerId:z.string().uuid(),phone:vehicleFields.phone,linkRequestId:z.string().uuid(),reason:z.string().trim().min(3).max(160),kind:z.enum(["ticket","guest"]),entryId:z.string().uuid()}),
@@ -200,14 +201,15 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     // Registration never starts service; staff explicitly confirm the start.
 
   }
-  if(cmd.action==="guest.keys") {
+  if(cmd.action==="guest.keys" || cmd.action==="guest.keysReceived") {
+    const handedOver=cmd.action==="guest.keysReceived" || cmd.handedOver;
     const g=s.guests.find(g=>g.id===cmd.id);
     if(!isVehicleBusiness(s)||!g||!["waiting","called"].includes(g.status))throw new Error("This visit can no longer change its keys status. الزيارة اتغيّرت؛ حدّث الصفحة.");
-    if(g.keysHandedOver===true || (!cmd.handedOver && g.keysHandedOver!==undefined))throw new Error("Keys status already recorded. حالة المفتاح اتسجلت بالفعل.");
-    if(!cmd.handedOver && s.business.returnEnabled===false)throw new Error("Hand over your keys before joining. سلّم المفتاح للفريق.");
-    g.keysHandedOver=cmd.handedOver;g.keysUpdatedAt=now;
-    if(cmd.handedOver){g.calledAt=undefined;g.acknowledgedAt=undefined;g.deadlineAt=undefined;g.skipMode=undefined;}
-    record(cmd.handedOver?"Guest declared keys handed over":"Guest will return with their car",cmd.handedOver?"العميل أكّد تسليم المفتاح":"العميل هيرجع بالعربية");
+    if(g.keysHandedOver===true || (!handedOver && g.keysHandedOver!==undefined))throw new Error("Keys status already recorded. حالة المفتاح اتسجلت بالفعل.");
+    if(!handedOver && s.business.returnEnabled===false)throw new Error("Hand over your keys before joining. سلّم المفتاح للفريق.");
+    g.keysHandedOver=handedOver;g.keysUpdatedAt=now;
+    if(handedOver){g.calledAt=undefined;g.acknowledgedAt=undefined;g.deadlineAt=undefined;g.skipMode=undefined;}
+    record(cmd.action==="guest.keysReceived"?"Staff confirmed keys received":handedOver?"Guest declared keys handed over":"Guest will return with their car",cmd.action==="guest.keysReceived"?"الفريق أكّد استلام المفتاح":handedOver?"العميل أكّد تسليم المفتاح":"العميل هيرجع بالعربية");
   }
   if(cmd.action==="feature.toggle") {
     const fields={pickup:"pickupEnabled",join:"joinEnabled",return:"returnEnabled",assignment:"assignmentEnabled",loyalty:"loyalty"} as const;

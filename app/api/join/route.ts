@@ -18,8 +18,6 @@ async function joinContext(request:Request) {
   await rateLimit(request,request.method==="GET"?"join-read":"join-write",claims.workspace,request.method==="GET"?1200:30);
   const s=await readWorkspace(claims.workspace);
   if(claims.version!==(s.workspace.business.joinVersion ?? 0)||!s.workspace.business.joinEnabled||!s.workspace.business.configured||!isVehicleBusiness(s.workspace))throw new HttpError(404,"Online check-in is closed. Please ask reception. التسجيل مغلق؛ اسأل الاستقبال.");
-  const usage=await readPlanAccess(claims.workspace);
-  if(request.method==="GET"&&usage.used>=usage.limit)throw new HttpError(403,"This centre cannot accept new check-ins right now. Please ask reception. التسجيلات الجديدة واقفة دلوقتي؛ اسأل الاستقبال.");
   return {claims,workspace:s.workspace};
 }
 const deviceCookie="ranna-join-visit";
@@ -31,7 +29,17 @@ async function deviceVisit(workspaceId:string,s:Workspace){
   return guest?visitUrl(workspaceId,guest):undefined;
 }
 export async function GET(request:Request) {let monitoringWorkspace:string|undefined;
-  try {const {claims}=await joinContext(request);monitoringWorkspace=claims.workspace;const s=await settleQueue(claims.workspace);return json({business:publicBusiness(await publicPlanWorkspace(claims.workspace,s.workspace)),activeVisit:await deviceVisit(claims.workspace,s.workspace)});}catch(e){return failure(e,{workspaceId:monitoringWorkspace,route:"/api/join"});}
+  try {
+    const {claims}=await joinContext(request);monitoringWorkspace=claims.workspace;
+    const s=await settleQueue(claims.workspace);
+    const activeVisit=await deviceVisit(claims.workspace,s.workspace);
+    // Recover a current visit even when the business cannot admit a new one.
+    if(!activeVisit){
+      const usage=await readPlanAccess(claims.workspace);
+      if(usage.used>=usage.limit)throw new HttpError(403,"This centre cannot accept new check-ins right now. Please ask reception. التسجيلات الجديدة واقفة دلوقتي؛ اسأل الاستقبال.");
+    }
+    return json({business:publicBusiness(await publicPlanWorkspace(claims.workspace,s.workspace)),activeVisit});
+  }catch(e){return failure(e,{workspaceId:monitoringWorkspace,route:"/api/join"});}
 }
 export async function POST(request:Request) {let monitoringWorkspace:string|undefined;
   try {

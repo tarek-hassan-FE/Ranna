@@ -10,6 +10,7 @@ export type Role = "owner" | "cashier" | "counter" | "operator" | "admin" | "dis
 export function canCommand(role: Role, command: Command, permissions?:readonly string[]): boolean {
   if(command.action==="feature.toggle")return role==="owner";
   if(command.action==="guest.keys")return false;
+  if(command.action==="guest.keysReceived")return ["owner","admin","cashier","counter","operator"].includes(role);
   // Choosing a specific worker at start is an assignment; without one, Ranna takes the rotation suggestion.
   if(command.action==="guest.start" && command.employeeId) return canCommand(role,{action:"guest.start",id:command.id,reason:""},permissions) && canCommand(role,{action:"employee.assign",kind:"guest",id:command.id,employeeId:command.employeeId,reason:""},permissions);
   if(command.action==="employee.status") return ["owner","admin","counter","operator"].includes(role) || Boolean(permissions?.includes("employee_assign"));
