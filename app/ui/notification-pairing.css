@@ -1,0 +1,15 @@
+.notification-pair-trigger { display: inline-flex; justify-content: center; align-items: center; gap: 6px; min-height: 44px; }
+.notification-pairing p,.notification-pairing small,.notification-pair-dialog p,.notification-pair-dialog small { line-height: 1.8; }
+.notification-pairing small,.notification-pair-dialog small { display: block; margin-block: 12px; color: var(--rn-secondary); }
+.notification-pairing .btn,.notification-pair-dialog .btn { display: flex; align-items: center; justify-content: center; gap: 8px; white-space: normal; }
+.notification-pairing label,.notification-pair-dialog label { display: grid; gap: 8px; margin-block: 12px; font-size: 14px; }
+.notification-pairing input,.notification-pair-dialog input { box-sizing: border-box; width: 100%; min-width: 0; padding: 12px; border: 1px solid var(--rn-line); border-radius: 10px; background: white; color: var(--rn-ink); font-size: 16px; }
+.notification-pair-dialog { position: fixed; inset: 0; margin: auto; width: min(460px,calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow: auto; box-sizing: border-box; padding: var(--rn-space-5); border: 1px solid var(--rn-line); border-radius: var(--rn-radius-dialog); background: white; color: var(--rn-ink); }
+.notification-pair-dialog::backdrop { background: #05091499; backdrop-filter: blur(4px); }
+.notification-pair-dialog header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.notification-pair-dialog h2 { margin: 0; font-size: var(--rn-type-section); }
+.notification-pair-dialog .icon-button { min-width: 44px; min-height: 44px; }
+.notification-pair-dialog .pair-error { color: #b42318; }
+.customer-page > header .notification-pair-trigger { padding: 8px 12px; border-radius: 999px; }
+.resume-ticket .notification-pair-trigger { flex: 1 1 140px; }
+@media(max-width:389px) { .customer-page > header .notification-pair-trigger { width:44px; padding:0; } .customer-page > header .notification-pair-trigger span { display:none; } }

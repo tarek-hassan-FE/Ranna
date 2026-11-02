@@ -23,15 +23,16 @@ export default function Pricing({ t, selected, cycle: initialCycle = "monthly", 
         ...(plan.id !== "starter" ? [t("Loyalty, employee rotation & banners", "الولاء، دور الموظفين والبنرات")] : []),
         ...(plan.id === "business" ? [t("Monthly records, CSV exports & optional email reports", "سجلات شهرية، ملفات CSV وإيميل تقارير اختياري"),t("Assisted onboarding & priority support", "مساعدة في الإعداد وأولوية الدعم")] : []),
       ];
-      const label = onSelect ? t("Select package", "اختار الباقة") : t("Try free for 7 days", "جرّب مجانًا 7 أيام");
+      const current = selected === plan.id && initialCycle === cycle;
+      const label = onSelect && current ? t("Current package", "الباقة الحالية") : onSelect ? t("Request package change", "اطلب تغيير الباقة") : t("Try free for 7 days", "جرّب مجانًا 7 أيام");
       return <article className={`pricing-card ${plan.id === "growth" ? "featured" : ""}`} key={plan.id}>
-        <div className="pricing-card-top"><span className="pricing-number">0{plans.indexOf(plan) + 1} / RANNA</span><span className="pricing-tag">{selected === plan.id ? t("Your selection", "اختيارك") : plan.id === "growth" ? t("Our recommendation", "ترشيحنا ليك") : t("One location", "فرع واحد")}</span></div>
+        <div className="pricing-card-top"><span className="pricing-number">0{plans.indexOf(plan) + 1} / RANNA</span><span className="pricing-tag">{current ? t("Current package", "الباقة الحالية") : plan.id === "growth" ? t("Our recommendation", "ترشيحنا ليك") : t("One location", "فرع واحد")}</span></div>
         <h3>{t(plan.name, plan.ar)}</h3><p className="pricing-price"><strong>{format(amount)}</strong><span>{t("EGP", "ج.م")} / {cycle === "annual" ? t("year", "سنة") : t("month", "شهر")}</span></p>
         <small>{t("Before applicable VAT · per location", "قبل ضريبة القيمة المضافة المطبقة · لكل فرع")}</small>
         <div className="pricing-perforation"/><ul>{features.map(feature => <li key={feature}><Check size={17} aria-hidden="true"/><span>{feature}</span></li>)}</ul>
-        {onSelect ? <button type="button" className={`rnp-btn ${plan.id === "growth" ? "yellow" : "ink"}`} disabled={busy} onClick={() => onSelect(plan.id, cycle)}>{label}<Check size={17}/></button> : <a className={`rnp-btn ${plan.id === "growth" ? "yellow" : "ink"}`} href={`/auth?signup=1&plan=${plan.id}&cycle=${cycle}`}>{label}<ArrowUpRight size={17}/></a>}
+        {onSelect ? <button type="button" className={`rnp-btn ${plan.id === "growth" ? "yellow" : "ink"}`} disabled={busy || current} onClick={() => onSelect(plan.id, cycle)}>{label}<Check size={17}/></button> : <a className={`rnp-btn ${plan.id === "growth" ? "yellow" : "ink"}`} href={`/auth?signup=1&plan=${plan.id}&cycle=${cycle}`}>{label}<ArrowUpRight size={17}/></a>}
       </article>;
     })}</div>
-    <p className="pricing-disclosure">{t("7 days to try your selected package. No card, no charge, no automatic renewal. Online payments are not active. Feature, team and monthly visit limits apply now. Changing packages does not restart the trial or reset monthly usage.", "7 أيام لتجربة باقتك المختارة. من غير بطاقة أو رسوم أو تجديد تلقائي. الدفع الإلكتروني مش مفعّل. حدود المميزات والفريق والزيارات الشهرية بتتطبق دلوقتي. تغيير الباقة مش بيعيد التجربة أو يصفر الاستهلاك.")}</p>
+    <p className="pricing-disclosure">{t("7 days to try your selected package. No card, no charge, no automatic renewal. Online payments are not active. Feature, team and monthly visit limits apply now. Package changes require creator approval. Your current package stays active until approved. Approval does not restart the trial or reset monthly usage.", "7 أيام لتجربة باقتك المختارة. من غير بطاقة أو رسوم أو تجديد تلقائي. الدفع الإلكتروني مش مفعّل. حدود المميزات والفريق والزيارات الشهرية بتتطبق دلوقتي. تغيير الباقة محتاج موافقة صاحب المنتج. الباقة الحالية مستمرة لحد الموافقة، والموافقة مش بتعيد التجربة أو تصفر الاستهلاك.")}</p>
   </div>;
 }

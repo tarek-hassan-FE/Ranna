@@ -34,8 +34,17 @@ test('monthly reports paginate visit rows and download CSV with email disabled u
  const download=page.waitForEvent('download');await page.getByRole('link',{name:t('Monthly performance','أداء الشهر'),exact:true}).click();const file=await download;expect(file.suggestedFilename()).toBe('performance.csv');const content=await readFile((await file.path())!,'utf8');expect(content).toContain('Date (Africa/Cairo)');expect(content).toContain('Confirmed visits');expect(content).not.toContain('Service unavailable');await noOverflow(page);
 });
 test('combined staff land on My shift instead of separate vehicle screens and cannot open owner team settings',async({page,t,state})=>{
- state.role='operator';await page.goto('/?view=cashier');await expect(page).toHaveURL(/view=shift/);await expect(page.getByRole('tablist',{name:t('Visit status','حالة الزيارة')})).toBeVisible();
- await page.goto('/?view=counter');await expect(page).toHaveURL(/view=shift/);
+ state.role='operator';
+ // WebKit can report a native access-control error when document navigation
+ // interrupts an intercepted response. Finish each screen's background read
+ // before navigating again; keep the fixture's strict page-error checks intact.
+ const openShift=async(view:string)=>{
+  const loaded=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/loyalty-links'&&response.request().method()==='GET');
+  await page.goto('/?view='+view);await expect(page).toHaveURL(/view=shift/);
+  expect(await (await loaded).finished()).toBeNull();
+ };
+ await openShift('cashier');await expect(page.getByRole('tablist',{name:t('Visit status','حالة الزيارة')})).toBeVisible();
+ await openShift('counter');
  await page.goto('/?view=settings-team');await expect(page.getByRole('heading',{name:t('Your work screen','شاشة عملك'),exact:true})).toBeVisible();await expect(page.locator('.staff-access-panel')).toHaveCount(0);await noOverflow(page);
 });
 test('new check-in renders the generated number and complete branded QR in view',async({page,t,state})=>{
