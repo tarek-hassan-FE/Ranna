@@ -10,6 +10,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Ranna — generic production migration handoff
 
+## Private client presentation — 4 November 2026
+
+- Existing presentation PR #23 (`codex/client-pitch-deck`) now includes the creator-only `/creator/presentation` route; no navbar entry. `creatorContext()` verifies the confirmed configured creator before reading the HTML. Anonymous access redirects to `/auth?next=presentation`, sign-in returns to the deck, and other accounts get 404. Responses use private/no-store, noindex and a fresh script nonce. Embedded fonts are allowed only in this route's CSP. No new account, secret, environment variable, migration or dependency.
+- Canonical deck: `docs/presentations/ranna-client-pitch.html`, outside `public/`, explicitly included by Next file tracing. The ignored original `artifacts/presentation/ranna-client-pitch.html` is updated too. Preserve bilingual copy, self-contained fonts/art, native phone swipe/vertical reading, presentation controls and reduced motion.
+- Packages match the current catalog: Starter core; Growth loyalty/assignment/shifts/rotation/offers; Business reports/visit records/CSV and optional report email requiring setup. Removed old support/onboarding promises, added annual totals and creator-approved package changes, corrected account-only daily loyalty eligibility. Final CTA reads “Book a demo” and retains the approved public mailto contact.
+- Validation: production build/typecheck, creator identity test, route tests with a substituted verified-auth boundary (denials, no deck leakage, authorized content, fresh nonce/private headers/catalog), local production anonymous redirect, bilingual desktop/phone package and CTA checks. No real creator session or client data was changed. Release follows the existing PR workflow; production requires merge approval.
+
 ## Branded QR and regular Chrome follow-up — 30 October 2026
 
 - Shared `app/ui/branded-qr.tsx` / `.css` now render pickup, generic waiting-list and vehicle entrance QRs in a rounded near-black/yellow Ranna card. `lib/qr.ts` keeps standard dark modules on yellow, four-module quiet zone, M correction and 720px source images; no overlay or illustration replaces the real QR. Labels/loading/errors are bilingual; links and signing are unchanged. Ticket card padding preserves code space on small screens. Temporary local preview route was removed.
