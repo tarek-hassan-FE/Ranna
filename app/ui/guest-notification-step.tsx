@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Download, Check } from "lucide-react";
+import { Download, Check, Bell } from "lucide-react";
 import { isStandalone } from "../../lib/alert-pairing";
 import CustomerAlerts from "./customer-alerts";
 import { GuestStepProgress } from "./guest-intake-steps";
@@ -52,14 +52,21 @@ function InstallRanna({t, state}: {t: T; state: ReturnType<typeof useGuestInstal
 
 export default function GuestNotificationStep({ t, id, kind, onDone, install }: { t: T; id: string; kind: "ticket" | "guest"; onDone: () => void; install: ReturnType<typeof useGuestInstall> }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const [expanded, setExpanded] = useState(false);
   useLayoutEffect(() => { heading.current?.focus({preventScroll: true}); window.scrollTo({top: 0, behavior: "instant"}); }, []);
   return <section className="customer-ticket guest-notification-step">
     <GuestStepProgress step={kind === "guest" ? 3 : 2} withKeys={kind === "guest"} t={t}/>
-    <h1 tabIndex={-1} ref={heading}>{t("You’re checked in", "تم تسجيل وصولك")}</h1>
-    <p>{t("One optional step: install Ranna and enable notifications for updates. Installation alone does not enable alerts.", "خطوة أخيرة اختيارية: ضيف رنّة وفعّل التنبيهات علشان تتابع التحديثات. التثبيت لوحده مش بيفعّل الإشعارات.")}</p>
-    <button type="button" className="btn secondary guest-notification-skip" onClick={onDone}>{t("Skip — open my ticket", "تخطّي وافتح تذكرتي")}</button>
-    <InstallRanna t={t} state={install}/>
-    <CustomerAlerts kind={kind} id={id} active t={t}/>
-    <button type="button" className="btn primary guest-notification-skip" onClick={onDone}>{t("Continue to my ticket", "كمّل لتذكرتي")}</button>
+    <div className="guest-notification-intro">
+      <span className="guest-notification-icon"><Bell size={28} strokeWidth={1.5} aria-hidden="true"/></span>
+      <p className="guest-optional-label">{t("Checked in · Optional", "تم التسجيل · اختياري")}</p>
+      <h1 tabIndex={-1} ref={heading}>{t("Stay updated.", "خليك متابع.")}</h1>
+      <p>{t("Get an alert when your car is ready.", "يوصلك تنبيه أول ما عربيتك تجهز.")}</p>
+    </div>
+    {expanded ? <div className="guest-notification-options">
+      <InstallRanna t={t} state={install}/>
+      <CustomerAlerts kind={kind} id={id} active compact t={t}/>
+      <button type="button" className="btn primary guest-notification-skip" onClick={onDone}>{t("Continue to my ticket", "كمّل لتذكرتي")}</button>
+    </div> : <button type="button" className="btn primary guest-notification-skip" onClick={() => setExpanded(true)}>{t("Set up notifications", "فعّل التنبيهات")}</button>}
+    <button type="button" className="guest-notification-later" onClick={onDone}>{t("Not now", "مش دلوقتي")}</button>
   </section>;
 }

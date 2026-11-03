@@ -27,7 +27,7 @@ import GuestDirectory from "./guest-directory";
 import MonthlyReports from "./monthly-reports";
 import OwnerDashboard from "./owner-dashboard";
 import Brand from "./ranna-brand";
-import LegalLinks from "./legal-links";
+import GuestPrivacyFooter from "./guest-privacy-footer";
 import CustomerAlerts from "./customer-alerts";
 import { OtherTicket, ResumeTicket, useStandalone } from "./guest-tickets";
 import { AppPairing } from "./notification-pairing";
@@ -160,7 +160,7 @@ export default function Ranna() {
   if (accessError && (view === "ticket" || view === "guest")) return <div className="loading-screen"><Brand/><h1>{t("This ticket isn’t available","التذكرة مش متاحة")}</h1><p role="alert">{error}</p><OtherTicket t={t} currentId={selected} closed/>{standalone ? <AppPairing t={t}/> : <Button onClick={load}>{t("Retry","حاول تاني")}</Button>}</div>;
   if (accessError) return <div className="loading-screen"><Brand/><h1>{t("Access unavailable","الدخول مش متاح")}</h1><p role="alert">{error}</p><Button onClick={load}>{t("Retry","حاول تاني")}</Button><a href="/auth">{t("Sign in","تسجيل الدخول")}</a><button onClick={signOut}>{t("Sign out","تسجيل الخروج")}</button></div>;
   if (!workspace) return <div className="loading-screen"><Brand onClick={() => go("home")}/>{auth ? <><ShieldCheck size={44}/><h1>{t("Your workspace awaits.", "مساحة عملك مستنياك.")}</h1><p>{t("Sign in to open your business workspace.", "سجّل الدخول علشان تفتح مساحة نشاطك.")}</p><a className="btn primary" href={"/auth"} target="_top">{t("Sign in", "تسجيل الدخول")}</a></> : <><Loader2 className="spin" size={30}/><h2>{error || t("Getting your counter ready…", "بنجهّز الكاونتر…")}</h2>{error && <Button onClick={load}>{t("Retry", "حاول تاني")}</Button>}</>}</div>;
-  if (view === "ticket" || view === "guest") return <div className="customer-page"><header><Brand onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}/><div className="customer-header-actions">{standalone && <AppPairing t={t}/>}{languageButton}</div></header><CustomerView state={workspace} id={selected} kind={view} t={t} online={online} run={run} busy={busy}/><CurrentVisit state={workspace} id={selected} kind={view} t={t}/><LegalLinks t={t}/><p className="customer-demo-note">{t("Private ticket link · do not share it with others", "رابط خاص بتذكرتك · متشاركوش مع حد")}</p>{notices}</div>;
+  if (view === "ticket" || view === "guest") return <div className="customer-page"><header><Brand onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}/><div className="customer-header-actions">{standalone && <AppPairing t={t}/>}{languageButton}</div></header><CustomerView state={workspace} id={selected} kind={view} t={t} online={online} run={run} busy={busy}/><CurrentVisit state={workspace} id={selected} kind={view} t={t}/><GuestPrivacyFooter t={t}/><p className="customer-demo-note">{t("Private ticket link · do not share it with others", "رابط خاص بتذكرتك · متشاركوش مع حد")}</p>{notices}</div>;
   if (role === "owner" && !workspace.business.configured) return <OwnerOnboarding state={workspace} t={t} run={command=>{setToast("");return run(command);}} busy={busy} languageButton={languageButton} signOut={signOut} finish={()=>go("overview")}/>;
   if (role && !["ticket","guest"].includes(view) && !allowedViews.includes(view)) return <div className="loading-screen"><Brand/><h1>{t("Your work screen","شاشة عملك")}</h1><p>{t("Your role does not include this screen.","دورك لا يشمل الشاشة دي.")}</p><Button onClick={()=>go(allowedViews[0] as View)}>{t("Open my screen","افتح شاشتي")}</Button><button onClick={signOut}>{t("Sign out","تسجيل الخروج")}</button></div>;
 
@@ -283,7 +283,7 @@ function CustomerView({ state: s, id, kind, t, online, run, busy }: { state: Wor
     if (entryNumber && access) rememberTicket({ kind, id, access, number: entryNumber, closed });
   }, [kind, id, entryNumber, closed]);
   if (!entry) return <section className="customer-ticket"><Empty title={t("This ticket isn’t available", "التذكرة مش متاحة")} text={t("Ask the team for a current ticket link.", "اطلب من الفريق رابط التذكرة الحالي.")}/></section>;
-  if(ticket?.intakePending) return <PickupIntake t={t} id={ticket.id} run={run} busy={busy} onSaved={setupNotifications}/>;
+  if(ticket?.intakePending) return <PickupIntake t={t} id={ticket.id} run={run} busy={busy} business={s.business} onSaved={setupNotifications}/>;
   if(notificationSetup && isVehicleBusiness(s) && ["waiting","preparing","in_service"].includes(entry.status)) return <GuestNotificationStep t={t} kind={kind} id={id} onDone={finishSetup} install={install}/>;
   const status = entry.status;
   const ready = status==="ready" || status==="called"&&guest?.keysHandedOver!==true;
@@ -316,9 +316,9 @@ function CustomerCard({state,t}:{state:Workspace;t:T}) {
   const card=(state as Workspace & {customerCard?:{stamps:number;target:number;expiresAt?:number;expired:boolean;rewardReady:boolean;countedToday:boolean;redeemed:boolean}}).customerCard;
   return card ? <aside className="vehicle-note"><b>{t("Your loyalty progress","تقدّم الولاء")}: {card.stamps}/{card.target}</b><p>{card.expired?t("This cycle has expired. Ask reception to renew it.","الدورة دي انتهت. اسأل الاستقبال لتجديدها."):card.redeemed?t("Your reward was used on this visit.","مكافأتك اتصرفت في الزيارة دي."):card.rewardReady?t("Reward available. Tell the team at handover.","عندك مكافأة متاحة. قول للفريق وقت التسليم."):card.countedToday?t("Today’s visit is already counted. One visit counts per day.","زيارة النهارده اتحسبت. بتتحسب زيارة واحدة في اليوم."):t("This visit counts after handover.","الزيارة دي هتتحسب بعد التسليم.")}</p>{card.expiresAt&&<small>{t("Expires: ","ينتهي: ")}{new Date(card.expiresAt).toLocaleDateString(undefined,{timeZone:"Africa/Cairo"})}</small>}</aside>:null;
 }
-function PickupIntake({t,id,run,busy,onSaved}:{t:T;id:string;run:Run;busy:boolean;onSaved:()=>void}) {
+function PickupIntake({t,id,run,busy,onSaved,business}:{t:T;id:string;run:Run;busy:boolean;onSaved:()=>void;business:Workspace["business"]}) {
   async function submit(details: GuestDetails & {name:string}) {
     if(await run({action:"ticket.details",id,details})){rememberGuest(details);onSaved();}
   }
-  return <section className="customer-ticket pickup-intake"><h1>{t("Register your vehicle","سجّل بيانات عربيتك")}</h1><p>{t("Your ticket is reserved. Add your phone and vehicle to start service.","تذكرتك محجوزة. سجّل موبايلك وبيانات العربية علشان نبدأ الخدمة.")}</p><GuestIntakeSteps t={t} busy={busy} submitLabel={t("Save and follow my vehicle","احفظ وتابع عربيتك")} onSubmit={submit}/></section>;
+  return <section className="customer-ticket pickup-intake"><p className="guest-business-name">{t(business.name,business.nameAr||business.name)}{business.branch&&<span> · {business.branch}</span>}</p><GuestIntakeSteps t={t} busy={busy} submitLabel={t("Save and follow my vehicle","احفظ وتابع عربيتك")} onSubmit={submit}/></section>;
 }

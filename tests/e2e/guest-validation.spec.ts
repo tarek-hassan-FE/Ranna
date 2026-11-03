@@ -50,10 +50,12 @@ test('pickup steps save before optional notification setup, which can be skipped
  await page.evaluate(()=>{const event=new Event('beforeinstallprompt',{cancelable:true});Object.assign(event,{prompt:async()=>{},userChoice:Promise.resolve({outcome:'dismissed'})});window.dispatchEvent(event);});
  await form.locator('[name=carModel]').fill('Corolla');await form.getByRole('button',{name:t('Save and follow my vehicle','احفظ وتابع عربيتك')}).click();
  await expect(page.locator('.guest-notification-step')).toBeVisible();await expect(page.locator('.guest-notification-step h1')).toBeFocused();
+ await expect(page.locator('.guest-notification-options')).toHaveCount(0);
+ await page.getByRole('button',{name:t('Set up notifications','فعّل التنبيهات'),exact:true}).click();
  await expect(page.getByRole('button',{name:t('Install Ranna','ثبّت رنّة'),exact:true})).toBeVisible();
  expect(state.posts.filter(p=>p.path==='/api/ticket')).toHaveLength(1);expect(state.workspace.tickets[0].phone).toBe('+201512345678');await expect(page).toHaveURL(/setup=notifications/);
  await noOverflow(page);await page.screenshot({path:`artifacts/guest-steps/${info.project.name}-optional.png`,fullPage:true});
- await page.getByRole('button',{name:t('Skip — open my ticket','تخطّي وافتح تذكرتي')}).click();await expect(page.locator('.guest-status-hero')).toBeVisible();await expect(page).not.toHaveURL(/setup=/);
+ await page.getByRole('button',{name:t('Not now','مش دلوقتي')}).click();await expect(page.locator('.guest-status-hero')).toBeVisible();await expect(page).not.toHaveURL(/setup=/);
  expect(state.posts.filter(p=>p.path==='/api/ticket')).toHaveLength(1);
 });
 
@@ -64,20 +66,21 @@ test('entrance check-in reaches optional setup using the newly issued private ti
  await page.goto('/join?access=synthetic');await page.locator('[name=phone]').fill('01012345678');await next(page,t).click();await page.locator('[name=plate]').fill('ABC123');await next(page,t).click();await page.getByRole('radio',{name:t('Handed to the team','سلّمته للفريق')}).check();await page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();
  await expect(page.locator('.guest-notification-step')).toBeVisible();await expect(page).toHaveURL(/access=synthetic-new-ticket/);expect(joins).toBe(1);expect(state.workspace.guests[0].status).toBe('waiting');
  await page.reload();await expect(page.locator('.guest-notification-step')).toBeVisible();expect(joins).toBe(1);
- await page.getByRole('button',{name:t('Continue to my ticket','كمّل لتذكرتي')}).click();await expect(page.locator('.guest-status-hero')).toBeVisible();expect(joins).toBe(1);await noOverflow(page);
+ await page.getByRole('button',{name:t('Not now','مش دلوقتي')}).click();await expect(page.locator('.guest-status-hero')).toBeVisible();expect(joins).toBe(1);await noOverflow(page);
 });
 
 test('native install is tap-only; dismissal never blocks the ticket',async({page,t,state})=>{
  await page.goto('/?view=ticket&id=ticket-one&access=synthetic&setup=notifications');await expect(page.locator('.guest-notification-step')).toBeVisible();
  await page.evaluate(()=>{const event=new Event('beforeinstallprompt',{cancelable:true});Object.assign(event,{prompt:async()=>{(window as any).installCalls=((window as any).installCalls||0)+1;},userChoice:Promise.resolve({outcome:'dismissed'})});window.dispatchEvent(event);});
+ await page.getByRole('button',{name:t('Set up notifications','فعّل التنبيهات'),exact:true}).click();
  const install=page.getByRole('button',{name:t('Install Ranna','ثبّت رنّة'),exact:true});await expect(install).toBeVisible();expect(await page.evaluate(()=>(window as any).installCalls||0)).toBe(0);await install.click();
- expect(await page.evaluate(()=>(window as any).installCalls)).toBe(1);await expect(page.locator('.guest-install')).toContainText(t('Installation skipped.','تخطّيت التثبيت.'));await page.getByRole('button',{name:t('Skip — open my ticket','تخطّي وافتح تذكرتي')}).click();await expect(page.locator('.guest-status-hero')).toBeVisible();expect(state.posts.filter(p=>p.path==='/api/ticket')).toHaveLength(0);
+ expect(await page.evaluate(()=>(window as any).installCalls)).toBe(1);await expect(page.locator('.guest-install')).toContainText(t('Installation skipped.','تخطّيت التثبيت.'));await page.getByRole('button',{name:t('Not now','مش دلوقتي')}).click();await expect(page.locator('.guest-status-hero')).toBeVisible();expect(state.posts.filter(p=>p.path==='/api/ticket')).toHaveLength(0);
 });
 
 test('iPhone setup uses existing Home Screen pairing and remains optional',async({page,t,context})=>{
  await context.addInitScript(()=>{Object.defineProperty(navigator,'userAgent',{value:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'});});
- await page.goto('/?view=ticket&id=ticket-one&access=synthetic&setup=notifications');await expect(page.locator('.notification-pairing')).toBeVisible();await expect(page.getByRole('button',{name:t('Copy connection code','انسخ كود التوصيل')})).toBeVisible();await expect(page.locator('.notification-pairing')).toContainText(t('Add to Home Screen','إضافة للشاشة الرئيسية'));
- await page.getByRole('button',{name:t('Skip — open my ticket','تخطّي وافتح تذكرتي')}).click();await expect(page.locator('.guest-status-hero')).toBeVisible();await noOverflow(page);
+ await page.goto('/?view=ticket&id=ticket-one&access=synthetic&setup=notifications');await page.getByRole('button',{name:t('Set up notifications','فعّل التنبيهات'),exact:true}).click();await expect(page.locator('.notification-pairing')).toBeVisible();await expect(page.getByRole('button',{name:t('Copy connection code','انسخ كود التوصيل')})).toBeVisible();await expect(page.locator('.notification-pairing')).toContainText(t('Add to Home Screen','إضافة للشاشة الرئيسية'));
+ await page.getByRole('button',{name:t('Not now','مش دلوقتي')}).click();await expect(page.locator('.guest-status-hero')).toBeVisible();await noOverflow(page);
 });
 
 test('ready tickets bypass optional setup so collection stays prominent',async({page,state,t})=>{

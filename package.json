@@ -19,7 +19,8 @@
     "security:history": "node scripts/security-history-scan.mjs",
     "security:audit": "npm audit --audit-level=moderate",
     "test:e2e": "playwright test",
-    "test:e2e:ui": "playwright test --ui"
+    "test:e2e:ui": "playwright test --ui",
+    "preview:guest": "node scripts/guest-preview-server.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Workspace } from "../../lib/model";
+import GuestPrivacyFooter from "../ui/guest-privacy-footer";
 import Brand from "../ui/ranna-brand";
 import GuestIntakeSteps from "../ui/guest-intake-steps";
 import { rememberGuest, type GuestDetails } from "../../lib/guest-memory";
@@ -51,16 +52,13 @@ export default function JoinPage() {
     } finally { setBusy(false); }
   }
 
-  return <main className="auth-page">
+  return <main className="auth-page guest-join-page">
     <header><Brand/><button className="btn secondary" onClick={() => {
       setAr(!ar); try { localStorage.setItem("ranna-language-v2", ar ? "en" : "ar"); } catch {}
     }}>{ar ? "English" : "العربية"}</button></header>
-    <section className="auth-card">
-      <span className="eyebrow">{t("VEHICLE CHECK-IN", "تسجيل العربية")}</span>
-      <h1>{business ? t(business.name, business.nameAr || business.name) : t("Welcome", "أهلًا بيك")}</h1>
+    <section className="auth-card guest-join-card">
       {business && <>
-        <p>{business.branch}</p>
-        <p>{t("Check in, then follow your vehicle from your private ticket.", "سجّل وصولك وتابع عربيتك من تذكرتك الخاصة.")}</p>
+        <p className="guest-business-name">{t(business.name, business.nameAr || business.name)}{business.branch && <span> · {business.branch}</span>}</p>
         {activeVisit ? <div className="join-active" role="status">
           <p><b>{t("You already have an active visit here.", "عندك زيارة شغالة هنا بالفعل.")}</b> {t("Follow it from your ticket. Ask reception if you need to register another vehicle.", "تابعها من تذكرتك. لو محتاج تسجّل عربية تانية اسأل الاستقبال.")}</p>
           <a className="btn primary full" href={activeVisit}>{t("Open my ticket", "افتح تذكرتي")}</a>
@@ -70,5 +68,6 @@ export default function JoinPage() {
       {error && (!business || activeVisit) && <p className="join-error" role="alert">{error}</p>}
       {!business && !error && <p role="status">{t("Loading check-in…", "بنجهز التسجيل…")}</p>}
     </section>
+    <GuestPrivacyFooter t={t}/>
   </main>;
 }

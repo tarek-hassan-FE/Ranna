@@ -30,3 +30,11 @@ A successful entrance registration navigates to its new private ticket with `set
 Installation uses the native `beforeinstallprompt` offer only when the browser supplies it, and requests installation only on the Install tap; otherwise browser-menu guidance is available. Safari reuses the existing Home Screen installation and secure pairing instructions. Installation and push permission are separate, neither is a condition of check-in, and dismissing either leaves the ticket available. See [MDN's installation-event reference](https://developer.mozilla.org/en-US/docs/Web/API/Window/beforeinstallprompt_event). No new phone/account linking, notification permission auto-prompt, manifest identity or server capability was added.
 
 Final follow-up validation: production build/TypeScript, 26 focused domain/route checks and 48 Arabic/English Chromium + 320px WebKit browser executions passed. Screenshots inspected in ignored `artifacts/guest-steps/`. The reserved-ticket flow also verifies retaining an install offer received during data entry until the optional step.
+
+## Approved minimal visual treatment
+
+The user reviewed the local form and approved it for publishing on 3 November 2026. The final layout removes the enclosing card, repeated introduction and labelled numbered stepper. A quiet progress indicator and one heading lead each group. Name entry stays in an optional disclosure. Key handover uses two compact icon tabs with native radio behavior and full-size click targets.
+
+Privacy information and policy links are always visible in a centered footer outside the intake form. The optional notification screen initially shows a short introduction and one setup action; installation, pairing and permission details appear only after that action. This keeps operational validation and the established pairing flow while reducing the initial visual load.
+
+The local preview is available through `npm run preview:guest` with entirely synthetic API traffic. It is a developer script, not a deployed route or alternate release workflow.
