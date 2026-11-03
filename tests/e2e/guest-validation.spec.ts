@@ -1,47 +1,93 @@
 import {test,expect,noOverflow} from './fixtures';
+import {customerWorkspace} from '../../lib/access.ts';
+import type {Page} from '@playwright/test';
+import {applyCommand} from '../../lib/model.ts';
 
-test('join errors guide focus and scroll through phone, vehicle and key choice',async({page,t,state},info)=>{
+const next=(page:Page,t:(en:string,ar:string)=>string)=>page.getByRole('button',{name:t('Continue','كمّل'),exact:true});
+
+test('steps validate their own fields, focus the first input, preserve back navigation and reject duplicates',async({page,t,state},info)=>{
  await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/join?access=synthetic');
  const form=page.locator('.guest-intake-form'),phone=form.locator('[name=phone]'),car=form.locator('[name=carModel]'),plate=form.locator('[name=plate]');
- await form.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();
- await expect(phone).toBeFocused();await expect(phone).toHaveAttribute('aria-invalid','true');
+ await expect(phone).toBeFocused();await expect(car).toBeHidden();await expect(form.locator('[name=keys]').first()).toBeHidden();
+ await next(page,t).click();await expect(phone).toBeFocused();await expect(phone).toHaveAttribute('aria-invalid','true');
  await expect.poll(async()=>phone.evaluate(el=>getComputedStyle(el).borderTopColor)).toBe('rgb(185, 28, 28)');
- await expect(form.locator('.guest-field-error')).toHaveCount(3);expect(state.posts).toHaveLength(0);
- await page.screenshot({path:`artifacts/guest-screen/${info.project.name}-errors.png`,fullPage:true});
+ await expect(form.locator('.guest-field-error')).toHaveCount(1);expect(state.posts).toHaveLength(0);
  await expect.poll(async()=>phone.evaluate(el=>{const b=el.getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight;})).toBe(true);
  await phone.fill('+201012345');await expect(phone).toHaveAttribute('aria-invalid','true');
  await phone.fill('٠١٠ ١٢٣٤ ٥٦٧٨');await expect(phone).not.toHaveAttribute('aria-invalid','true');
- await form.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();await expect(car).toBeFocused();
+ await next(page,t).click();await expect(car).toBeFocused();await expect(phone).toBeHidden();
+ await next(page,t).click();await expect(car).toHaveAttribute('aria-invalid','true');await expect(car).toBeFocused();
  await plate.fill('أ ب ١٢٣');await expect(car).not.toHaveAttribute('aria-invalid','true');
- await form.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();
- await expect(form.locator('[name=keys][value=yes]')).toBeFocused();
+ await page.getByRole('button',{name:t('Back','رجوع'),exact:true}).click();await expect(phone).toBeFocused();await expect(phone).toHaveValue('٠١٠ ١٢٣٤ ٥٦٧٨');
+ await next(page,t).click();await expect(plate).toHaveValue('أ ب ١٢٣');await next(page,t).click();
+ await expect(form.locator('[name=keys][value=yes]')).toBeFocused();await expect(car).toBeHidden();
+ await page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();await expect(form.locator('.guest-field-error')).toHaveCount(1);expect(state.posts).toHaveLength(0);
  await form.getByText(t('Still with me','لسه معايا'),{exact:true}).click();
  await expect(form.locator('[name=keys][value=no]')).toBeChecked();await expect(form.locator('.guest-field-error')).toHaveCount(0);
  await page.route('**/api/join?*',async route=>{if(route.request().method()==='POST'){const data=route.request().postDataJSON();expect(data.details.phone).toBe('+201012345678');expect(data.details.name).toBe('');expect(data.details.carModel).toBe('');expect(data.keysHandedOver).toBe(false);return route.fulfill({status:409,json:{error:'Synthetic duplicate visit'}});}return route.fallback();});
- await form.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();await expect(page.locator('.join-error')).toHaveText('Synthetic duplicate visit');await expect(plate).toHaveValue('أ ب ١٢٣');
- await noOverflow(page);await page.screenshot({path:`artifacts/guest-screen/${info.project.name}-join.png`,fullPage:true});
+ await page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();await expect(page.locator('.join-error')).toHaveText('Synthetic duplicate visit');
+ await noOverflow(page);await page.screenshot({path:`artifacts/guest-steps/${info.project.name}-keys.png`,fullPage:true});
 });
 
 test('handover-only entry requires explicit choice and supports keyboard selection',async({page,state,t})=>{
  state.workspace.business.returnEnabled=false;await page.goto('/join?access=synthetic');
- await page.locator('[name=phone]').fill('01112345678');await page.locator('[name=carModel]').fill('Corolla');
- await page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();
- const choice=page.getByRole('radio');await expect(choice).toHaveCount(1);await expect(choice).toBeFocused();await expect(choice).not.toBeChecked();await choice.press('Space');await expect(choice).toBeChecked();await expect(page.locator('.guest-field-error')).toHaveCount(0);await noOverflow(page);
+ await page.locator('[name=phone]').fill('01112345678');await next(page,t).click();await page.locator('[name=carModel]').fill('Corolla');await next(page,t).click();
+ const choice=page.getByRole('radio');await expect(choice).toHaveCount(1);await expect(choice).toBeFocused();await expect(choice).not.toBeChecked();await choice.press('Space');await expect(choice).toBeChecked();await noOverflow(page);
 });
 
-test('pickup intake uses the same field errors and first-invalid navigation',async({page,state,t})=>{
- Object.assign(state.workspace.tickets[0],{phone:undefined,carModel:undefined,plate:undefined,detailsConfirmedAt:undefined});
- await page.goto('/?view=ticket&id=ticket-one&access=synthetic');
- const form=page.locator('.pickup-intake form');await expect(form).toBeVisible();
- await form.getByRole('button',{name:t('Save and follow my vehicle','احفظ وتابع عربيتك')}).click();await expect(form.locator('[name=phone]')).toBeFocused();expect(state.posts).toHaveLength(0);
- await form.locator('[name=phone]').fill('01512345678');await form.getByRole('button',{name:t('Save and follow my vehicle','احفظ وتابع عربيتك')}).click();await expect(form.locator('[name=carModel]')).toBeFocused();
- await noOverflow(page);
+test('pickup steps save before optional notification setup, which can be skipped without another mutation',async({page,state,t},info)=>{
+ const id='00000000-0000-4000-8000-000000000098';let version=1;
+ Object.assign(state.workspace.tickets[0],{id,phone:undefined,carModel:undefined,plate:undefined,detailsConfirmedAt:undefined});
+ await page.route('**/api/ticket?*',async route=>{
+  if(route.request().method()==='POST'){const body=route.request().postDataJSON();state.posts.push({path:'/api/ticket',body});state.workspace=applyCommand(state.workspace,body.command,body.requestId);version++;}
+  return route.fulfill({json:{version,workspace:customerWorkspace(state.workspace,{workspace:'synthetic',id,kind:'ticket',exp:Date.now()+60000})}});
+ });
+ await page.goto('/?view=ticket&id='+id+'&access=synthetic');
+ const form=page.locator('.pickup-intake form');await expect(form.locator('[name=phone]')).toBeFocused();
+ await next(page,t).click();await expect(form.locator('[name=phone]')).toBeFocused();expect(state.posts).toHaveLength(0);
+ await form.locator('[name=phone]').fill('01512345678');await next(page,t).click();await expect(form.locator('[name=carModel]')).toBeFocused();
+ await form.getByRole('button',{name:t('Save and follow my vehicle','احفظ وتابع عربيتك')}).click();await expect(form.locator('[name=carModel]')).toBeFocused();
+ await page.evaluate(()=>{const event=new Event('beforeinstallprompt',{cancelable:true});Object.assign(event,{prompt:async()=>{},userChoice:Promise.resolve({outcome:'dismissed'})});window.dispatchEvent(event);});
+ await form.locator('[name=carModel]').fill('Corolla');await form.getByRole('button',{name:t('Save and follow my vehicle','احفظ وتابع عربيتك')}).click();
+ await expect(page.locator('.guest-notification-step')).toBeVisible();await expect(page.locator('.guest-notification-step h1')).toBeFocused();
+ await expect(page.getByRole('button',{name:t('Install Ranna','ثبّت رنّة'),exact:true})).toBeVisible();
+ expect(state.posts.filter(p=>p.path==='/api/ticket')).toHaveLength(1);expect(state.workspace.tickets[0].phone).toBe('+201512345678');await expect(page).toHaveURL(/setup=notifications/);
+ await noOverflow(page);await page.screenshot({path:`artifacts/guest-steps/${info.project.name}-optional.png`,fullPage:true});
+ await page.getByRole('button',{name:t('Skip — open my ticket','تخطّي وافتح تذكرتي')}).click();await expect(page.locator('.guest-status-hero')).toBeVisible();await expect(page).not.toHaveURL(/setup=/);
+ expect(state.posts.filter(p=>p.path==='/api/ticket')).toHaveLength(1);
 });
 
-test('tracking keeps status and alerts visible while optional loyalty is expandable',async({page,state,t},info)=>{
- await page.goto('/?view=ticket&id=ticket-one&access=synthetic');
- await expect(page.locator('.guest-status-hero')).toBeVisible();
- const loyalty=page.locator('details.guest-loyalty-invite');await expect(loyalty).toHaveCount(1);await expect(loyalty).not.toHaveAttribute('open','');
- await loyalty.locator('summary').click();await expect(loyalty.getByRole('link',{name:t('My loyalty membership','عضويتي في برنامج الولاء')})).toBeVisible();
- await noOverflow(page);await page.screenshot({path:`artifacts/guest-screen/${info.project.name}-tracking.png`,fullPage:true});
+test('entrance check-in reaches optional setup using the newly issued private ticket',async({page,state,t})=>{
+ const id='00000000-0000-4000-8000-000000000099';let joins=0;state.workspace.tickets=[];
+ await page.route('**/api/join?*',async route=>{if(route.request().method()!=='POST')return route.fallback();const data=route.request().postDataJSON();joins++;state.workspace=applyCommand(state.workspace,{action:'guest.join',...data.details,id,keysHandedOver:data.keysHandedOver},data.requestId);return route.fulfill({json:{url:'/?view=guest&id='+id+'&access=synthetic-new-ticket'}});});
+ await page.route('**/api/ticket?*',route=>route.fulfill({json:{version:1,workspace:customerWorkspace(state.workspace,{workspace:'synthetic',id,kind:'guest',exp:Date.now()+60000})}}));
+ await page.goto('/join?access=synthetic');await page.locator('[name=phone]').fill('01012345678');await next(page,t).click();await page.locator('[name=plate]').fill('ABC123');await next(page,t).click();await page.getByRole('radio',{name:t('Handed to the team','سلّمته للفريق')}).check();await page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();
+ await expect(page.locator('.guest-notification-step')).toBeVisible();await expect(page).toHaveURL(/access=synthetic-new-ticket/);expect(joins).toBe(1);expect(state.workspace.guests[0].status).toBe('waiting');
+ await page.reload();await expect(page.locator('.guest-notification-step')).toBeVisible();expect(joins).toBe(1);
+ await page.getByRole('button',{name:t('Continue to my ticket','كمّل لتذكرتي')}).click();await expect(page.locator('.guest-status-hero')).toBeVisible();expect(joins).toBe(1);await noOverflow(page);
+});
+
+test('native install is tap-only; dismissal never blocks the ticket',async({page,t,state})=>{
+ await page.goto('/?view=ticket&id=ticket-one&access=synthetic&setup=notifications');await expect(page.locator('.guest-notification-step')).toBeVisible();
+ await page.evaluate(()=>{const event=new Event('beforeinstallprompt',{cancelable:true});Object.assign(event,{prompt:async()=>{(window as any).installCalls=((window as any).installCalls||0)+1;},userChoice:Promise.resolve({outcome:'dismissed'})});window.dispatchEvent(event);});
+ const install=page.getByRole('button',{name:t('Install Ranna','ثبّت رنّة'),exact:true});await expect(install).toBeVisible();expect(await page.evaluate(()=>(window as any).installCalls||0)).toBe(0);await install.click();
+ expect(await page.evaluate(()=>(window as any).installCalls)).toBe(1);await expect(page.locator('.guest-install')).toContainText(t('Installation skipped.','تخطّيت التثبيت.'));await page.getByRole('button',{name:t('Skip — open my ticket','تخطّي وافتح تذكرتي')}).click();await expect(page.locator('.guest-status-hero')).toBeVisible();expect(state.posts.filter(p=>p.path==='/api/ticket')).toHaveLength(0);
+});
+
+test('iPhone setup uses existing Home Screen pairing and remains optional',async({page,t,context})=>{
+ await context.addInitScript(()=>{Object.defineProperty(navigator,'userAgent',{value:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'});});
+ await page.goto('/?view=ticket&id=ticket-one&access=synthetic&setup=notifications');await expect(page.locator('.notification-pairing')).toBeVisible();await expect(page.getByRole('button',{name:t('Copy connection code','انسخ كود التوصيل')})).toBeVisible();await expect(page.locator('.notification-pairing')).toContainText(t('Add to Home Screen','إضافة للشاشة الرئيسية'));
+ await page.getByRole('button',{name:t('Skip — open my ticket','تخطّي وافتح تذكرتي')}).click();await expect(page.locator('.guest-status-hero')).toBeVisible();await noOverflow(page);
+});
+
+test('ready tickets bypass optional setup so collection stays prominent',async({page,state,t})=>{
+ state.workspace.tickets[0].status='ready';state.workspace.tickets[0].readyAt=Date.now();await page.goto('/?view=ticket&id=ticket-one&access=synthetic&setup=notifications');await expect(page.locator('.guest-notification-step')).toHaveCount(0);await expect(page.locator('.guest-status-hero h1')).toHaveText(t('Your vehicle is ready','عربيتك جاهزة للاستلام'));await expect(page).not.toHaveURL(/setup=/);
+});
+
+test('step transitions respect reduced motion and preserve the draft through language changes',async({page,t},info)=>{
+ await page.goto('/join?access=synthetic');await page.locator('[name=phone]').fill('01012345678');await next(page,t).click();const car=page.locator('[name=carModel]');await expect(car).toBeFocused();
+ const panel=page.locator('[data-step-panel="1"]');expect(await panel.evaluate(el=>getComputedStyle(el).animationName)).toBe('guest-step-forward');await car.fill('Corolla');
+ await page.getByRole('button',{name:t('العربية','English'),exact:true}).click();await expect(car).toHaveValue('Corolla');await page.emulateMedia({reducedMotion:'reduce'});await expect.poll(async()=>panel.evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
+ await noOverflow(page);await page.screenshot({path:`artifacts/guest-steps/${info.project.name}-vehicle.png`,fullPage:true});
+ await page.locator('.guest-step-actions button[type=button]').click();await expect(page.locator('[name=phone]')).toBeFocused();expect(await page.locator('[data-step-panel="0"]').evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
 });

@@ -37,9 +37,11 @@ import StaffSettings from "./staff-settings";
 import MyShift from "./my-shift";
 import { abilities } from "../../lib/shift-board";
 import { TeamTabs } from "./settings-navigation";
-import { VehicleQueue, VehicleSettings, VehicleFields, AssignmentControl, LoyaltyInstruction } from "./vehicle-workspace";
-import { useGuestValidation } from "./guest-fields";
-import { joinSchema, isVehicleBusiness } from "../../lib/vehicle";
+import { VehicleQueue, VehicleSettings, AssignmentControl, LoyaltyInstruction } from "./vehicle-workspace";
+import GuestIntakeSteps from "./guest-intake-steps";
+import GuestNotificationStep, {useGuestInstall} from "./guest-notification-step";
+import type {GuestDetails} from "../../lib/guest-memory";
+import { isVehicleBusiness } from "../../lib/vehicle";
 import { businessTypeSchema, ownerBusinessTypes } from "../../lib/business";
 import { code, waitCode, type Command, type Guest, type Ticket, type Workspace } from "../../lib/model";
 
@@ -259,9 +261,20 @@ function SettingsForm({ state: s, t, run, busy, setup, go, owner }: { owner:bool
   return <><Heading eyebrow={setup ? t("MAKE YOURSELF AT HOME", "نوّرت مكانك") : t("THE WAY YOU WORK", "على طريقة شغلك")} title={setup ? t("Your business. Your Ranna.", "نشاطك. ورنّة بتاعك.") : t("A few details. All yours.", "شوية تفاصيل. كلها بتاعتك.")} text={t("Set up your business. Your changes appear across every screen.", "خصص مساحة نشاطك. تغييراتك بتظهر على كل الشاشات.")}/><form onSubmit={submit} className="settings-grid"><section className="panel form-panel"><div className="panel-heading"><SettingsTitle title={t("Business details","بيانات النشاط")} topic="business" t={t}/></div><label htmlFor="settings-business-type">{t("Business type", "نوع النشاط")}<select aria-label={t("Business type", "نوع النشاط")} id="settings-business-type" required value={(!draft.type || draft.type === "generic") ? (setup ? "" : "generic") : "car_wash"} onChange={e => setDraft({...draft,type:businessTypeSchema.parse(e.target.value)})}>{(!draft.type || draft.type === "generic") && <option value={setup ? "" : "generic"} disabled={setup}>{setup ? t("Choose your business type", "اختار نوع نشاطك") : t("General business (existing workspace)", "نشاط عام (مساحة موجودة)")}</option>}{ownerBusinessTypes.map(type => <option key={type.value} value={type.value}>{t(type.en,type.ar)}</option>)}</select></label><div className="form-row"><label>{t("Business name", "اسم النشاط بالإنجليزي")}<input required dir="ltr" maxLength={60} value={draft.name} onChange={e => setDraft({...draft,name:e.target.value})}/></label><label>{t("Arabic name", "اسم النشاط بالعربي")}<input maxLength={60} dir="rtl" value={draft.nameAr} onChange={e => setDraft({...draft,nameAr:e.target.value})}/></label></div><label>{t("Branch", "الفرع")}<input required maxLength={70} value={draft.branch} onChange={e => setDraft({...draft,branch:e.target.value})}/></label><label>{t("Pickup instructions", "تعليمات الاستلام")}<input required maxLength={100} value={draft.pickup} onChange={e => setDraft({...draft,pickup:e.target.value})}/><small>{t("Shown on the customer ticket.", "بتظهر على تذكرة العميل.")}</small></label><div className="settings-fixed"><Globe2 size={18}/><span>{t("Egypt · Africa/Cairo · Arabic & English", "مصر · توقيت القاهرة · عربي وإنجليزي")}</span></div><Button className="primary" disabled={busy}>{busy ? <Loader2 className="spin" size={16}/> : <Check size={16}/>} {setup ? t("Save business settings", "احفظ إعدادات النشاط") : t("Save changes", "احفظ التغييرات")}</Button></section></form>{owner&&!setup&&<BusinessFeatures state={s} t={t} run={run} busy={busy}/>}</>;
 }
 function CustomerView({ state: s, id, kind, t, online, run, busy }: { state: Workspace; id: string; kind: "ticket"|"guest"; t:T; online:boolean; run:Run; busy:boolean }) {
+  const install = useGuestInstall();
+  const [notificationSetup, setNotificationSetup] = useState(() => typeof location !== "undefined" && new URLSearchParams(location.search).get("setup") === "notifications");
+  function setupNotifications() {
+    const url = new URL(location.href); url.searchParams.set("setup", "notifications"); history.replaceState(history.state, "", url); setNotificationSetup(true);
+  }
+  const finishSetup = useCallback(() => {
+    const url = new URL(location.href); url.searchParams.delete("setup"); history.replaceState(history.state, "", url); setNotificationSetup(false); window.scrollTo({top:0,behavior:"instant"});
+  }, []);
   const ticket = kind === "ticket" ? s.tickets.find(o => o.id === id) : undefined;
   const guest = kind === "guest" ? s.guests.find(g => g.id === id) : undefined;
   const entry = ticket || guest;
+  useEffect(() => {
+    if (notificationSetup && entry && !["waiting","preparing","in_service"].includes(entry.status)) finishSetup();
+  }, [notificationSetup, entry?.status, finishSetup]);
   const entryNumber = ticket ? code(ticket.number) : guest ? waitCode(guest.number) : "";
   const closed = Boolean(entry && ["collected","seated","completed","cancelled","no_show"].includes(entry.status));
   // Remember this ticket on the device so the logo, landing page or Home Screen app can reopen it.
@@ -270,7 +283,8 @@ function CustomerView({ state: s, id, kind, t, online, run, busy }: { state: Wor
     if (entryNumber && access) rememberTicket({ kind, id, access, number: entryNumber, closed });
   }, [kind, id, entryNumber, closed]);
   if (!entry) return <section className="customer-ticket"><Empty title={t("This ticket isn’t available", "التذكرة مش متاحة")} text={t("Ask the team for a current ticket link.", "اطلب من الفريق رابط التذكرة الحالي.")}/></section>;
-  if(ticket?.intakePending) return <PickupIntake t={t} id={ticket.id} run={run} busy={busy}/>;
+  if(ticket?.intakePending) return <PickupIntake t={t} id={ticket.id} run={run} busy={busy} onSaved={setupNotifications}/>;
+  if(notificationSetup && isVehicleBusiness(s) && ["waiting","preparing","in_service"].includes(entry.status)) return <GuestNotificationStep t={t} kind={kind} id={id} onDone={finishSetup} install={install}/>;
   const status = entry.status;
   const ready = status==="ready" || status==="called"&&guest?.keysHandedOver!==true;
   const complete = ["collected","seated","completed"].includes(status);
@@ -302,9 +316,9 @@ function CustomerCard({state,t}:{state:Workspace;t:T}) {
   const card=(state as Workspace & {customerCard?:{stamps:number;target:number;expiresAt?:number;expired:boolean;rewardReady:boolean;countedToday:boolean;redeemed:boolean}}).customerCard;
   return card ? <aside className="vehicle-note"><b>{t("Your loyalty progress","تقدّم الولاء")}: {card.stamps}/{card.target}</b><p>{card.expired?t("This cycle has expired. Ask reception to renew it.","الدورة دي انتهت. اسأل الاستقبال لتجديدها."):card.redeemed?t("Your reward was used on this visit.","مكافأتك اتصرفت في الزيارة دي."):card.rewardReady?t("Reward available. Tell the team at handover.","عندك مكافأة متاحة. قول للفريق وقت التسليم."):card.countedToday?t("Today’s visit is already counted. One visit counts per day.","زيارة النهارده اتحسبت. بتتحسب زيارة واحدة في اليوم."):t("This visit counts after handover.","الزيارة دي هتتحسب بعد التسليم.")}</p>{card.expiresAt&&<small>{t("Expires: ","ينتهي: ")}{new Date(card.expiresAt).toLocaleDateString(undefined,{timeZone:"Africa/Cairo"})}</small>}</aside>:null;
 }
-function PickupIntake({t,id,run,busy}:{t:T;id:string;run:Run;busy:boolean}) {
-  const [error,setError]=useState("");
-  const validation=useGuestValidation();
-  async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!validation.check(e.currentTarget))return;const data=Object.fromEntries(new FormData(e.currentTarget));const parsed=joinSchema.safeParse(data);if(!parsed.success){setError(t("Check the highlighted fields.","راجع الخانات الموضّحة."));return;}setError("");if(await run({action:"ticket.details",id,details:parsed.data})){rememberGuest(parsed.data);window.scrollTo({top:0,behavior:"instant"});}}
-  return <section className="customer-ticket pickup-intake"><h1>{t("Register your vehicle","سجّل بيانات عربيتك")}</h1><p>{t("Your ticket is reserved. Add your phone and vehicle to start service.","تذكرتك محجوزة. سجّل موبايلك وبيانات العربية علشان نبدأ الخدمة.")}</p><form className="guest-intake-form" noValidate onSubmit={submit} onBlur={validation.onBlur} onChange={validation.onChange}><VehicleFields t={t} includeName errors={validation.errors}/><p>{t("These details are shared only with the authorized service team for your visit.","البيانات متاحة لفريق المركز المصرح له لتنظيم زيارتك.")}</p>{error&&<p role="alert">{error}</p>}<Button className="primary full" disabled={busy}>{t("Save and follow my vehicle","احفظ وتابع عربيتك")}</Button></form></section>;
+function PickupIntake({t,id,run,busy,onSaved}:{t:T;id:string;run:Run;busy:boolean;onSaved:()=>void}) {
+  async function submit(details: GuestDetails & {name:string}) {
+    if(await run({action:"ticket.details",id,details})){rememberGuest(details);onSaved();}
+  }
+  return <section className="customer-ticket pickup-intake"><h1>{t("Register your vehicle","سجّل بيانات عربيتك")}</h1><p>{t("Your ticket is reserved. Add your phone and vehicle to start service.","تذكرتك محجوزة. سجّل موبايلك وبيانات العربية علشان نبدأ الخدمة.")}</p><GuestIntakeSteps t={t} busy={busy} submitLabel={t("Save and follow my vehicle","احفظ وتابع عربيتك")} onSubmit={submit}/></section>;
 }
