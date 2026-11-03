@@ -1,0 +1,30 @@
+import {test,expect} from './fixtures';
+
+test('payment toggle, live phone preview and responsive layout',async({page,state,t},info)=>{
+ state.workspace.business.payment={enabled:true,instructions:'Pay at reception.',url:''};
+ await page.goto('/?view=settings-payments');
+ const preview=page.getByRole('region',{name:t('Guest preview','معاينة للعميل')});
+ const toggle=page.getByRole('switch',{name:t('Show payment instructions on finished tickets','اعرض تعليمات الدفع على التذاكر اللي خلصت')});
+ await expect(toggle).toHaveAttribute('aria-checked','true');
+ const instructions='Pay by InstaPay.\nPlease confirm with reception.';
+ await page.locator('[name=paymentInstructions]').fill(instructions);
+ await expect(preview.locator('.customer-payment-text')).toHaveText(instructions);
+ await page.locator('[name=paymentUrl]').fill('https://ipn.eg/S/example');
+ await expect(preview.getByText(t('Pay with InstaPay','ادفع بإنستاباي'),{exact:true})).toBeVisible();
+ expect(state.posts.filter(p=>p.body?.command?.action==='payment.configure')).toHaveLength(0);
+ await toggle.focus();await page.keyboard.press('Space');
+ await expect(toggle).toHaveAttribute('aria-checked','false');
+ await expect(preview.locator('.customer-payment')).toHaveCount(0);
+ await toggle.click();
+ await expect(preview.locator('.customer-payment-text')).toHaveText(instructions);
+ await page.getByRole('button',{name:t('Save payment instructions','احفظ تعليمات الدفع'),exact:true}).click();
+ await expect.poll(()=>state.workspace.business.payment?.instructions).toBe(instructions);
+ await expect.poll(()=>state.workspace.business.payment?.url).toBe('https://ipn.eg/S/example');
+ const form=await page.locator('.payment-settings-layout > .form-panel').boundingBox();
+ const phone=await preview.boundingBox();
+ expect(form).not.toBeNull();expect(phone).not.toBeNull();
+ if(info.project.name.includes('desktop'))expect(Math.abs(form!.y-phone!.y)).toBeLessThan(2);
+ else expect(phone!.y).toBeGreaterThanOrEqual(form!.y+form!.height);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+ await page.screenshot({path:`artifacts/payment-preview/${info.project.name}.png`,fullPage:true});
+});

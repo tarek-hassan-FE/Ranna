@@ -1,9 +1,10 @@
 "use client";
-import {useState,type FormEvent} from "react";
-import {Wallet,ExternalLink} from "lucide-react";
+import {useId,useState,type FormEvent} from "react";
+import {Wallet,ExternalLink,Check} from "lucide-react";
 import type {Command,Workspace} from "../../lib/model";
 import {paymentSchema,isInstapayLink,type PaymentInstructions} from "../../lib/payment";
 import {SettingsTitle} from "./settings-help";
+import "./payment-instructions.css";
 
 type T=(en:string,ar:string)=>string;
 export const emptyPayment:PaymentInstructions={enabled:false,instructions:"",url:""};
@@ -14,8 +15,9 @@ export function paymentError(payment:PaymentInstructions,t:T){
 }
 
 export function PaymentFields({value,onChange,t}:{value:PaymentInstructions;onChange:(v:PaymentInstructions)=>void;t:T}){
+  const toggleId=useId();
   return <div className="payment-fields">
-    <label className="vehicle-checkbox"><input type="checkbox" name="paymentEnabled" checked={value.enabled} onChange={e=>onChange({...value,enabled:e.target.checked})}/>{t("Show payment instructions on finished tickets","اعرض تعليمات الدفع على التذاكر اللي خلصت")}</label>
+    <div className="payment-toggle-row"><span id={toggleId}>{t("Show payment instructions on finished tickets","اعرض تعليمات الدفع على التذاكر اللي خلصت")}</span><button type="button" name="paymentEnabled" role="switch" aria-checked={value.enabled} aria-labelledby={toggleId} className={`toggle ${value.enabled?"on":""}`} onClick={()=>onChange({...value,enabled:!value.enabled})}><span/></button></div>
     <label>{t("Payment instructions","تعليمات الدفع")}<span>{t("optional","اختياري")}</span><textarea name="paymentInstructions" maxLength={400} rows={4} value={value.instructions} onChange={e=>onChange({...value,instructions:e.target.value})} placeholder={t("e.g. Pay by InstaPay to shine@instapay or in cash at reception.","مثلاً: ادفع بإنستاباي على shine@instapay أو كاش في الاستقبال.")}/></label>
     <label>{t("InstaPay link","لينك إنستاباي")}<span>{t("optional","اختياري")}</span><input name="paymentUrl" type="url" dir="ltr" inputMode="url" maxLength={500} value={value.url} onChange={e=>onChange({...value,url:e.target.value})} placeholder="https://ipn.eg/S/…"/><small>{t("Guests open this link to pay from their banking app.","العميل بيفتح اللينك ده ويدفع من تطبيق البنك.")}</small></label>
   </div>;
@@ -30,13 +32,26 @@ export function PaymentSettings({state:s,t,run,busy}:{state:Workspace;t:T;run:(c
     const problem=paymentError(next,t);setError(problem);if(problem)return;
     await run({action:"payment.configure",payment:next},next.enabled?t("Payment instructions saved and shown on finished tickets","اتحفظت تعليمات الدفع وهتظهر على التذاكر اللي خلصت"):t("Payment instructions saved and hidden","اتحفظت تعليمات الدفع ومش هتظهر للعملاء"));
   }
-  return <section className="panel form-panel"><SettingsTitle title={t("Payment instructions","تعليمات الدفع")} topic="payments" t={t}/><form onSubmit={submit} noValidate>
+  return <div className="payment-settings-layout"><section className="panel form-panel"><SettingsTitle title={t("Payment instructions","تعليمات الدفع")} topic="payments" t={t}/><form onSubmit={submit} noValidate>
     <PaymentFields value={payment} onChange={v=>{setPayment(v);setError("");}} t={t}/>
     {error&&<p className="form-error" role="alert">{error}</p>}
     <p>{t("Shown only after a ticket is marked ready, and kept after handover. No amount is shown, and Ranna doesn’t take or confirm payments.","بتظهر بس بعد ما التذكرة تتعلّم جاهزة، وبتفضل بعد الاستلام. مفيش مبلغ بيظهر، ورنّة مش بتستلم ولا بتأكد الدفع.")}</p>
-    <section className="vehicle-note"><b>{t("Guest preview","معاينة للعميل")}</b>{payment.instructions.trim()||payment.url.trim()?<PaymentCard payment={payment} t={t} preview/>:<p>{t("Nothing to show yet.","مفيش حاجة تظهر لسه.")}</p>}</section>
     <button className="btn primary" disabled={busy}>{t("Save payment instructions","احفظ تعليمات الدفع")}</button>
-  </form></section>;
+  </form></section>
+    <section className="panel payment-preview" aria-label={t("Guest preview","معاينة للعميل")}>
+      <h2>{t("Guest preview","معاينة للعميل")}</h2>
+      <p>{t("Updates as you type. Save to apply your changes to guest tickets.","بتتحدّث وإنت بتكتب. احفظ عشان التغييرات تظهر على تذاكر العملاء.")}</p>
+      <div className="payment-phone">
+        <div className="payment-phone-camera" aria-hidden="true"/>
+        <div className="payment-phone-screen">
+          <div className="payment-phone-brand">{t(s.business.name,s.business.nameAr)||t("Your business","نشاطك")}</div>
+          <div className="payment-phone-ready"><Check size={28} aria-hidden="true"/><h3>{t("Ready for pickup","جاهز للاستلام")}</h3><p>{t("Your ticket is ready.","تذكرتك جاهزة.")}</p></div>
+          {payment.enabled?(payment.instructions.trim()||payment.url.trim()?<PaymentCard payment={payment} t={t} preview/>:<p className="payment-preview-empty">{t("Add instructions or a payment link to see them here.","اكتب تعليمات أو ضيف لينك الدفع عشان يظهروا هنا.")}</p>):<p className="payment-preview-empty">{t("Payment instructions are hidden. Turn on the switch to preview them.","تعليمات الدفع مخفية. شغّل المفتاح عشان تعاينها.")}</p>}
+        </div>
+        <div className="payment-phone-home" aria-hidden="true"/>
+      </div>
+    </section>
+  </div>;
 }
 
 export function PaymentCard({payment,t,preview=false}:{payment:PaymentInstructions;t:T;preview?:boolean}){
