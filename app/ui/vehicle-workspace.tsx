@@ -10,7 +10,7 @@ import {PaymentSettings} from "./payment-instructions";
 import BrandedQR from "./branded-qr";
 import PositiveInput from "./positive-input";
 import Pagination,{usePage} from "./pagination";
-import {recalledGuest,forgetGuests} from "../../lib/guest-memory";
+import {VehicleFields} from "./guest-fields";
 import type { Command, Guest, Member, Workspace } from "../../lib/model";
 import { cairoBoundary, cairoDate } from "../../lib/cairo-time";
 import { code, waitCode } from "../../lib/model";
@@ -21,12 +21,7 @@ type T = (en:string,ar:string)=>string;
 type Run = (command:Command,message?:string)=>Promise<Workspace|null>;
 type Props = {state:Workspace;t:T;run:Run;busy:boolean};
 const value = (form:HTMLFormElement,name:string)=>String(new FormData(form).get(name)||"");
-export function VehicleFields({t,includeName=false,remember=true}:{t:T;includeName?:boolean;remember?:boolean}) {
-  const [phone,setPhone]=useState("");const [car,setCar]=useState("");const [plate,setPlate]=useState("");const [name,setName]=useState("");const [remembered,setRemembered]=useState(false);
-  function fill(p:ReturnType<typeof recalledGuest>){if(!p)return;setPhone(p.phone);setCar(p.carModel);setPlate(p.plate);setName(p.name||"");setRemembered(true);}
-  useEffect(()=>{if(!remember)return;const remembered=recalledGuest();if(remembered)fill(remembered);else fetch("/api/customer/profile",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(data=>{if(data?.profile)fill(data.profile);}).catch(()=>{});},[remember]);
-  return <>{remembered&&<aside className="remembered-guest"><b>{t("Welcome back","أهلًا برجوعك")}</b><p>{t("Review your saved details and confirm this visit below.","راجع بياناتك المحفوظة وأكّد الزيارة من الزر تحت.")}</p><button type="button" onClick={()=>{forgetGuests();setPhone("");setCar("");setPlate("");setName("");setRemembered(false);}}>{t("Forget saved details","امسح البيانات المحفوظة")}</button></aside>}{includeName&&<label>{t("Full name","اسمك بالكامل")}<input name="name" maxLength={50} value={name} onChange={e=>setName(e.target.value)} autoComplete="name"/></label>}<label>{t("Phone number","رقم الموبايل")}<input name="phone" type="tel" dir="ltr" required maxLength={40} value={phone} onChange={e=>{setPhone(e.target.value);const p=remember?recalledGuest(e.target.value):null;if(p)fill(p);}} placeholder="+20 10 1234 5678" autoComplete="tel"/></label><div className="form-row"><label>{t("Car model","موديل العربية")}<input name="carModel" maxLength={60} value={car} onChange={e=>setCar(e.target.value)} placeholder={t("e.g. Toyota Corolla","مثلاً تويوتا كورولا")}/></label><label>{t("License plate","رقم اللوحة")}<input name="plate" maxLength={24} value={plate} onChange={e=>setPlate(e.target.value)}/></label></div><small>{t("Enter a car model or license plate.","اكتب موديل العربية أو رقم اللوحة.")}</small>{remember&&<small>{t("Details stay on this device for 90 days. Review and confirm each visit.","بنفتكر بياناتك على الجهاز ده لمدة 90 يوم. راجعها وأكّد كل زيارة بنفسك.")}</small>}</>;
-}
+export {VehicleFields} from "./guest-fields";
 export function AssignmentControl({state:s,t,run,busy,kind,id}:{kind:"guest"|"ticket";id:string}&Props) {
   const [choice,setChoice]=useState("");
   const queue=employeeQueue(s);

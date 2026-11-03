@@ -6,15 +6,18 @@ export function normalizePhone(value: string) {
   let phone = digits(value).replace(/[\s().-]/g, "");
   if (phone.startsWith("00")) phone = "+" + phone.slice(2);
   if (/^01[0125]\d{8}$/.test(phone)) phone = "+20" + phone.slice(1);
+  if (/^201[0125]\d{8}$/.test(phone)) phone = "+" + phone;
   return phone;
 }
-export const phoneSchema = z.string().trim().max(40).transform(normalizePhone).refine(v => /^\+[1-9]\d{7,14}$/.test(v), "Use an international phone number, e.g. +201012345678.");
+export const phoneSchema = z.string().trim().max(40).transform(normalizePhone).refine(v =>
+  v.startsWith("+20") ? /^\+201[0125]\d{8}$/.test(v) : /^\+[1-9]\d{7,14}$/.test(v),
+  "Enter an 11-digit Egyptian mobile (010, 011, 012 or 015), or an international number with +country code.");
 export const vehicleFields = {
   phone: phoneSchema.optional(),
   carModel: z.string().trim().max(60).default(""),
   plate: z.string().trim().max(24).transform(digits).default(""),
 };
-export const joinSchema = z.strictObject({ name: z.string().trim().max(50), phone: phoneSchema, carModel: z.string().trim().max(60), plate: z.string().trim().max(24).transform(digits) }).refine(v => Boolean(v.carModel || v.plate), "Enter a car model or license plate.");
+export const joinSchema = z.strictObject({ name: z.string().trim().max(50), phone: phoneSchema, carModel: z.string().trim().max(60), plate: z.string().trim().max(24).transform(digits) }).refine(v => Boolean(v.carModel || v.plate), {message:"Enter a car model or license plate.",path:["carModel"]});
 export const waitPolicySchema = z.strictObject({ graceMinutes: z.number().int().min(1).max(60), mode: z.enum(["manual", "auto"]) });
 export type WaitPolicy = z.infer<typeof waitPolicySchema>;
 export const programSchema = z.strictObject({
