@@ -44,7 +44,3 @@
 @media(max-width:480px){.auth-page .auth-registration{margin-block:24px}.registration-progress li{font-size:11px}.auth-page label.registration-role{padding:12px}.registration-illustration{min-height:72px}}
 .auth-page .auth-registration .registration-fields:not([hidden]){animation:registration-enter 240ms ease-out both}
 @media(prefers-reduced-motion:reduce){.auth-page .auth-registration .registration-fields:not([hidden]){animation:none}}
-
-.guest-keys-choice{border:1px solid #ccc;border-radius:12px;padding:1rem;display:grid;gap:.8rem;min-width:0}
-.guest-keys-choice label{display:flex;align-items:center;gap:.6rem}
-.guest-keys-choice input[type=radio]{width:auto;min-height:auto}

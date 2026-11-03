@@ -1,0 +1,29 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "ranna-production",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "start",
+        "--",
+        "--hostname",
+        "127.0.0.1",
+        "--port",
+        "3002"
+      ],
+      "port": 3002,
+      "url": "http://127.0.0.1:3002"
+    },
+    {
+      "name": "ranna-qa",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "--experimental-strip-types",
+        "scripts/mobile-qa-server.mjs"
+      ],
+      "port": 3102,
+      "url": "http://127.0.0.1:3102"
+    }
+  ]
+}
