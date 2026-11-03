@@ -2,6 +2,7 @@
 import {useContext,useEffect,useRef,useState} from 'react';
 import {BarChart3,Download,LockKeyhole,Mail,RefreshCw} from 'lucide-react';
 import {PlanContext} from './plan-access';
+import {planAllows} from '../../lib/entitlements';
 import {reportMonth,type ReportSummary,type Visit} from '../../lib/reports';
 import Pagination from './pagination';
 type T=(en:string,ar:string)=>string;
@@ -10,7 +11,7 @@ export default function MonthlyReports({t}:{t:T}){
  const plan=useContext(PlanContext);const [month,setMonth]=useState(()=>{if(typeof location==='undefined')return reportMonth();const value=new URLSearchParams(location.search).get('month');return value&&/^20\d{2}-(0[1-9]|1[0-2])$/.test(value)&&value<=reportMonth()?value:reportMonth();});
  const [data,setData]=useState<Data>();const [error,setError]=useState('');const [page,setPage]=useState(1);const [reload,setReload]=useState(0);const [saving,setSaving]=useState(false);const [loading,setLoading]=useState(false);
  const visitsHeading=useRef<HTMLHeadingElement>(null);const paging=useRef(false);
- const allowed=plan?.selected_plan==='business';
+ const allowed=planAllows(plan,'reports');
  useEffect(()=>{if(!data||!paging.current)return;paging.current=false;const frame=requestAnimationFrame(()=>{const heading=visitsHeading.current;if(!heading)return;heading.focus({preventScroll:true});const offset=(document.querySelector('.app-shell .topbar')?.getBoundingClientRect().bottom||0)+12;window.scrollTo({top:Math.max(0,window.scrollY+heading.getBoundingClientRect().top-offset),behavior:'instant'});});return()=>cancelAnimationFrame(frame);},[data]);
  useEffect(()=>{if(!allowed)return;const abort=new AbortController();setLoading(true);setError('');fetch(`/api/reports?month=${month}&page=${page}`,{cache:'no-store',signal:abort.signal}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error);setData(d);}).catch(e=>{if(!abort.signal.aborted)setError(e instanceof Error?e.message:'Unavailable');}).finally(()=>{if(!abort.signal.aborted)setLoading(false);});return()=>abort.abort();},[allowed,month,page,reload]);
  async function toggle(){if(!data)return;setSaving(true);setError('');try{const r=await fetch('/api/reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({emailEnabled:!data.settings.email_enabled})});const d=await r.json();if(!r.ok)throw new Error(d.error);setReload(n=>n+1);}catch(e){setError(e instanceof Error?e.message:'Unavailable');}finally{setSaving(false);}}

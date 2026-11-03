@@ -1,5 +1,6 @@
 import { cairoDate } from './cairo-time.ts';
-export const canReadReports=(role:string,plan:string)=>role==='owner'&&plan==='business';
+import { hasPlanFeature } from './plans.ts';
+export const canReadReports=(role:string,plan:string)=>role==='owner'&&hasPlanFeature(plan,'reports');
 export type Visit = {visitId:string;kind:'ticket'|'guest';number:number;createdAt:number;phone?:string;name?:string;carModel?:string;plate?:string;status:string;calledAt?:number;serviceStartedAt?:number;readyAt?:number;collectedAt?:number;completedAt?:number;employeeId?:string;employeeName?:string;returning?:boolean};
 export const reportMonth=(now=Date.now())=>cairoDate(now).slice(0,7);
 export function previousMonth(month:string){const [y,m]=month.split('-').map(Number);return new Date(Date.UTC(y,m-2,1)).toISOString().slice(0,7);}

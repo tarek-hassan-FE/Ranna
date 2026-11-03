@@ -1,6 +1,7 @@
 import "server-only";
 import {readBusinessPlan} from "./business-plan";
-import {premiumAction,rosterForPlan} from "./entitlements";
+import {commandFeature,workspaceForPlan,preservePlanData} from "./entitlements";
+import {hasPlanFeature} from "./plans";
 import { admin } from "./supabase";
 import { readWorkspace, HttpError } from "./server";
 import { applyCommand, type Command } from "./model";
@@ -15,10 +16,11 @@ export async function mutate(wid: string, command: Command, requestId: string, a
     const { data: duplicate, error } = await db.from("ranna_commands").select("request_id,actor,action").eq("workspace_id",wid).eq("request_id",requestId).maybeSingle();
     if (error) throw error;
     if (duplicate) { if (duplicate.actor !== actor || duplicate.action !== command.action) throw new HttpError(409,"Request identifier already used."); return snapshot; }
-    const premium=(await readBusinessPlan(wid)).selected_plan!=="starter";
-    if (premiumAction(command) && !premium) throw new HttpError(403,"Upgrade to Growth to use this feature. رقّي لباقة النمو لاستخدام الميزة.");
+    const plan=(await readBusinessPlan(wid)).selected_plan;
+    const feature=commandFeature(command);
+    if (feature && !hasPlanFeature(plan,feature)) throw new HttpError(403,"Upgrade to Growth to use this feature. رقّي لباقة النمو لاستخدام الميزة.");
     let next;
-    try { const source=!premium?rosterForPlan({...snapshot.workspace,business:{...snapshot.workspace.business,loyalty:false}},false):snapshot.workspace;
+    try { const source=workspaceForPlan(snapshot.workspace,plan);
       next = applyCommand(source,command,requestId,Date.now(),customerId);
       if(["guest.reorder","employee.assign","employee.status","guest.start","guest.keysReceived"].includes(command.action)&&next.activities[0]?.id!==snapshot.workspace.activities[0]?.id)next.activities[0].actor=actor;
       if(command.action==="guest.keysReceived")next.guests.find(g=>g.id===command.id)!.keysReceivedBy=actor;
@@ -26,8 +28,7 @@ export async function mutate(wid: string, command: Command, requestId: string, a
       if(command.action==="ticket.status"&&command.status==="collected"){const award=next.tickets.find(t=>t.id===command.id)?.loyaltyAward;if(award&&!snapshot.workspace.tickets.find(t=>t.id===command.id)?.loyaltyAward)award.by=actor;}
       if(command.action==="visit.redeem")next.tickets.find(t=>t.id===command.id)!.loyaltyRedeem!.by=actor;
       if(command.action==="loyalty.void")next.tickets.find(t=>t.id===command.id)!.loyaltyAward!.voidedBy=actor;
-      if(!premium)next.employees=snapshot.workspace.employees;
-      if(!premium && command.action!=="business.update" && !(command.action==="module.toggle"&&command.module==="loyalty") && !(command.action==="feature.toggle"&&command.feature==="loyalty"))next.business.loyalty=snapshot.workspace.business.loyalty; }
+      preservePlanData(next,snapshot.workspace,plan,command); }
     catch (error) { throw new HttpError(409,error instanceof Error ? error.message : "Order has changed."); }
     const {events,closed} = statusChanges(snapshot.workspace,next,actor);
     const event = events.length ? events : null;

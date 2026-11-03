@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { ArrowUpRight, Check } from "lucide-react";
-import { annualPrice, plans, type BillingCycle, type PlanId } from "../../lib/plans";
+import { annualPrice, plans, planFeatures, type BillingCycle, type PlanId } from "../../lib/plans";
 type T = (en: string, ar: string) => string;
 export default function Pricing({ t, selected, cycle: initialCycle = "monthly", onSelect, busy = false }: {
   t: T; selected?: PlanId; cycle?: BillingCycle; onSelect?: (plan: PlanId, cycle: BillingCycle) => void; busy?: boolean;
@@ -16,12 +16,13 @@ export default function Pricing({ t, selected, cycle: initialCycle = "monthly", 
     <div className="rnp-plan-grid">{plans.map(plan => {
       const amount = cycle === "annual" ? annualPrice(plan.price) : plan.price;
       const features = [
-        t(`${plan.staff} staff accounts`, `${format(plan.staff)} حسابات للفريق`),
-        t(`${plan.tickets.toLocaleString("en-GB")} tickets / month`, `${format(plan.tickets)} تذكرة / شهر`),
+        t(`${plan.staff} team logins + owner`, `${format(plan.staff)} حسابات للفريق + صاحب النشاط`),
+        t(`${plan.tickets.toLocaleString("en-GB")} visits / month`, `${format(plan.tickets)} زيارة / شهر`),
         t("QR check-in, queue & pickup", "تسجيل بالكود، انتظار واستلام"),
-        t("Browser notifications & dashboard", "تنبيهات المتصفح ولوحة المتابعة"),
-        ...(plan.id !== "starter" ? [t("Loyalty, employee rotation & banners", "الولاء، دور الموظفين والبنرات")] : []),
-        ...(plan.id === "business" ? [t("Monthly records, CSV exports & optional email reports", "سجلات شهرية، ملفات CSV وإيميل تقارير اختياري"),t("Assisted onboarding & priority support", "مساعدة في الإعداد وأولوية الدعم")] : []),
+        t("Browser notifications & live dashboard", "تنبيهات المتصفح ولوحة متابعة مباشرة"),
+        t("Guest directory & payment instructions", "دليل العملاء وتعليمات الدفع"),
+        ...plan.features.map(feature => t(planFeatures[feature].en, planFeatures[feature].ar)),
+        ...(plan.id === "business" ? [t("Optional monthly report emails · setup required", "إيميل تقارير شهري اختياري · محتاج إعداد")] : []),
       ];
       const current = selected === plan.id && initialCycle === cycle;
       const label = onSelect && current ? t("Current package", "الباقة الحالية") : onSelect ? t("Request package change", "اطلب تغيير الباقة") : t("Try free for 7 days", "جرّب مجانًا 7 أيام");

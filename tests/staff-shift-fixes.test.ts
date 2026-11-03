@@ -5,7 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { emptyWorkspace } from "../lib/access.ts";
 import { applyCommand, type Workspace, type Command } from "../lib/model.ts";
 import { canStartVisit } from "../lib/vehicle.ts";
-import { rosterForPlan } from "../lib/entitlements.ts";
+import { workspaceForPlan, preservePlanData } from "../lib/entitlements.ts";
 import { abilities } from "../lib/shift-board.ts";
 
 const guest = { name: "Guest", size: 1, phone: "01012345678", carModel: "Corolla", plate: "ABC123" } as const;
@@ -39,9 +39,9 @@ test("a Starter roster never blocks service start and assignment follows employe
   s = applyCommand(s, { action: "guest.create", ...guest }, crypto.randomUUID());
   s = applyCommand(s, { action: "employee.status", id: s.employees![0].id, availability: "break" }, crypto.randomUUID());
   assert.equal(canStartVisit(s, s.guests[0].id), false);
-  const starter = rosterForPlan(s, false);
+  const starter = workspaceForPlan(s, "starter");
   assert.equal(canStartVisit(starter, s.guests[0].id), true);
-  assert.equal(rosterForPlan(s, true), s);
+  assert.deepEqual(workspaceForPlan(s, "growth").employees, s.employees);
   assert.equal(s.employees!.length, 1, "masking never mutates the saved roster");
   assert.equal(abilities("counter", ["counter", "employee_assign"]).assign, true);
   assert.equal(abilities("counter", ["counter"]).assign, false);
@@ -64,8 +64,8 @@ test("database accepts an unassigned service start while a saved roster exists",
     await save(apply({ action: "employee.create", name: "Saved worker" }), "employee.create");
     await save(apply({ action: "guest.create", ...guest }), "guest.create");
     // Mirrors lib/mutations.ts for Starter: apply against a masked roster, keep the saved one.
-    const next = applyCommand(rosterForPlan(current, false), { action: "guest.start", id: current.guests[0].id }, crypto.randomUUID());
-    next.employees = current.employees;
+    const command:Command = { action: "guest.start", id: current.guests[0].id };
+    const next = preservePlanData(applyCommand(workspaceForPlan(current, "starter"), command, crypto.randomUUID()), current, "starter", command);
     await save(next, "guest.start");
     assert.equal(current.tickets[0].status, "preparing");
     assert.equal(current.tickets[0].employeeId, undefined);
