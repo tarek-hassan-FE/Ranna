@@ -86,8 +86,8 @@ body:has(.guest-join-page),body:has(.pickup-intake),body:has(.guest-notification
 :is(.auth-page,.customer-page) .guest-confirm-card h1 { margin:18px 0 6px;font-size:28px;line-height:1.5;color:#1d1d1f; }
 :is(.auth-page,.customer-page) .guest-confirm-card p { margin:0;color:#6e6e73;font-size:14px; }
 .guest-confirm-card dl { display:grid;gap:14px;margin:22px 0 10px; }
-.guest-confirm-card dl>div { display:flex;align-items:center;gap:12px;min-width:0; }
+.guest-confirm-card dl>div { display:grid;grid-template-columns:18px minmax(0,1fr);align-items:center;gap:12px;min-width:0; }
 .guest-confirm-card dt { display:flex;color:#687761; }
-.guest-confirm-card dd { margin:0;font-size:15px;color:#263825;overflow-wrap:anywhere; }
+.guest-confirm-card dd { min-width:0;width:100%;margin:0;font-size:15px;color:#263825;overflow-wrap:anywhere; }
 .guest-confirm-card .text-link { min-height:44px;font:inherit;font-size:13px; }
 .guest-step-heading h1:focus { outline:none; }
