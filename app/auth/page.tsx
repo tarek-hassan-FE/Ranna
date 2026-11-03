@@ -78,7 +78,8 @@ export default function AuthPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       if (mode === "signin" || mode === "password") {
-        location.assign(new URLSearchParams(location.search).get("next") === "creator" ? "/creator" : mode === "signin" ? "/access" : "/?view=overview"); return;
+        const destination = new URLSearchParams(location.search).get("next");
+        location.assign(destination === "presentation" ? "/creator/presentation" : destination === "creator" ? "/creator" : mode === "signin" ? "/access" : "/?view=overview"); return;
       }
       setMessage(data.message);
     } catch (e) {
