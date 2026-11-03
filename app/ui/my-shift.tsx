@@ -72,7 +72,7 @@ export default function MyShift({state:s,t,run,busy,role,permissions,selfEmploye
    {shown.map(v=><ShiftCard key={v.id} visit={v} state={s} t={t} run={run} act={act} busy={busy} can={can} role={role} permissions={permissions} link={link} label={labels[v.stage]} showStage={Boolean(query.trim())} working={working===v.id} result={result?.id===v.id?result.ok:undefined}/>)}
    {!shown.length&&<div className="shift-empty"><CheckCircle2 size={28} aria-hidden/><h2>{query.trim()?t("No active visit matches","مفيش زيارة حالية مطابقة"):t("Nothing here right now","مفيش حاجة هنا دلوقتي")}</h2><p>{query.trim()?t("Check the number, or search by phone or plate.","راجع الرقم، أو دوّر بالموبايل أو اللوحة."):t("New visits appear automatically.","الزيارات الجديدة بتظهر لوحدها.")}</p></div>}
   </section>
-  {create&&<FeatureGate t={t}><LoyaltyLinkReview t={t}/></FeatureGate>}
+  {create&&<FeatureGate t={t} feature="loyalty"><LoyaltyLinkReview t={t}/></FeatureGate>}
  </div>;
 }
 function attentionText(t:T,kind:Attention){
@@ -129,7 +129,7 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
    {can.manage&&g&&v.stage==="waiting"&&canStartVisit(s,g.id)&&start(true)}
    {can.manage&&g&&v.stage==="called"&&g.keysHandedOver!==true&&!expired&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>void act(v,{action:"guest.extend",id:g.id,minutes:5},t("Allowance extended","المهلة اتمدّت"))}>{t("Extend 5 min","مدّد 5 د")}</button>}
    {priority&&g&&v.stage==="waiting"&&serviceQueue(s).filter(x=>x.status==="waiting").length>1&&<QueuePriority guest={g} state={s} t={t} run={run} busy={busy}/>}
-   {can.assign&&ticket&&v.stage==="in_service"&&<FeatureGate t={t}><AssignmentControl state={s} t={t} run={run} busy={busy} kind="ticket" id={ticket.id}/></FeatureGate>}
+   {can.assign&&ticket&&v.stage==="in_service"&&<FeatureGate t={t} feature="assignment"><AssignmentControl state={s} t={t} run={run} busy={busy} kind="ticket" id={ticket.id}/></FeatureGate>}
    {action==="await_details"&&ticket&&<BrandedQR value={link(ticket.id)} caption="CHECK IN" label={t("Customer scans to add details","العميل يمسح الكود ويكمّل بياناته")} loading={t("Preparing QR…","بنجهّز الكود…")} error={t("Use the customer link","استخدم رابط العميل")}/>}
    {(g?.assignments??ticket?.assignments)?.length?<div className="shift-history"><b>{t("Assignment history","سجل التعيين")}</b>{(g?.assignments??ticket?.assignments)!.map((a,i)=><p key={i}>{s.employees?.find(e=>e.id===a.employeeId)?.name||a.employeeId} · {new Date(a.at).toLocaleString(t("en-GB","ar-EG-u-nu-latn"),{timeZone:"Africa/Cairo"})}{a.reason?" · "+a.reason:""}</p>)}</div>:null}
    <div className="shift-actions secondary">

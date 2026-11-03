@@ -1,9 +1,10 @@
+import {plans,type PlanId} from '../../lib/plans.ts';
 import {rolePresets} from '../../lib/role-presets.ts';
 import {test as base,expect,type Page} from '@playwright/test';
 import {emptyWorkspace,customerWorkspace} from '../../lib/access.ts';
 import {applyCommand,type Workspace} from '../../lib/model.ts';
 import {reportMonth,summarize,performanceCsv} from '../../lib/reports.ts';
-type State={workspace:Workspace;role:string;premium:boolean;used:number;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string;self?:{memberId:string;employeeId?:string}};
+type State={workspace:Workspace;role:string;premium:boolean;selectedPlan?:PlanId;used:number;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string;self?:{memberId:string;employeeId?:string}};
 export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>string;healthy:void}>({
  ar:async({},use,info)=>use(info.project.metadata.language==='ar'),
  t:async({ar},use)=>use((en,arabic)=>ar?arabic:en),
@@ -28,10 +29,11 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
    const input=req.method()==='POST'?req.postDataJSON():undefined;
    if(input)state.posts.push({path:url.pathname,body:input});
    const json=(data:unknown,status=200)=>route.fulfill({status,json:data});
+   const plan=plans.find(p=>p.id===(state.selectedPlan??(state.premium?'business':'starter')))!;
    if(state.failNext===url.pathname){state.failNext='';return json({error:'Synthetic retryable failure'},503);}
    if(url.pathname==='/api/workspace'||url.pathname==='/api/ticket'){
     if(input){state.workspace=applyCommand(state.workspace,input.command,input.requestId);version++;}
-    return json({workspace:url.pathname==='/api/ticket'?customerWorkspace(state.workspace,{kind:'ticket',id:'ticket-one',workspace:'synthetic-workspace',exp:Date.now()/1000+3600}):state.workspace,version,role:url.pathname==='/api/ticket'?'customer':state.role,self:url.pathname==='/api/ticket'?undefined:state.self,tokens:Object.fromEntries(state.workspace.tickets.map(ticket=>[ticket.id,'synthetic-capability'])),joinAccess:'synthetic-join',planAccess:{selected_plan:state.premium?'business':'starter',premium:state.premium,used:state.used,limit:state.premium?5000:750,staffLimit:state.premium?25:3,period:reportMonth(),resetsAt:'2026-12-01T00:00:00+02:00'}});
+    return json({workspace:url.pathname==='/api/ticket'?customerWorkspace(state.workspace,{kind:'ticket',id:'ticket-one',workspace:'synthetic-workspace',exp:Date.now()/1000+3600}):state.workspace,version,role:url.pathname==='/api/ticket'?'customer':state.role,self:url.pathname==='/api/ticket'?undefined:state.self,tokens:Object.fromEntries(state.workspace.tickets.map(ticket=>[ticket.id,'synthetic-capability'])),joinAccess:'synthetic-join',planAccess:{selected_plan:plan.id,premium:state.premium,used:state.used,limit:plan.tickets,staffLimit:plan.staff,period:reportMonth(),resetsAt:'2026-12-01T00:00:00+02:00'}});
    }
    if(url.pathname==='/api/roles'){
     if(input?.action==='save'){
@@ -51,7 +53,7 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
    if(url.pathname==='/api/alerts/pair')return json({paired:false,enabled:false});
    if(url.pathname==='/api/alerts')return json({enabled:false,publicKey:null,event:null});
    if(url.pathname==='/api/manifest')return json({name:'Ranna E2E',start_url:'/',display:'standalone'});
-   if(url.pathname==='/api/plan')return json({plan:{selected_plan:state.premium?'business':'starter',billing_cycle:'monthly',access_mode:'pilot',trial_started_at:null,trial_ends_at:null}});
+   if(url.pathname==='/api/plan')return json({plan:{selected_plan:plan.id,billing_cycle:'monthly',access_mode:'pilot',trial_started_at:null,trial_ends_at:null}});
    if(url.pathname==='/api/loyalty-links')return json({requests:[],total:1});
    if(url.pathname==='/api/customer/profile')return json({profile:null});
    if(url.pathname==='/api/join'&&req.method()==='GET')return json({business:state.workspace.business,activeVisit:state.joinActiveVisit});

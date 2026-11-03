@@ -5,7 +5,7 @@ import { z } from "../../../lib/validation.ts";
 import { context, body, failure, json, ticketLinks, HttpError } from "../../../lib/server";
 import { commandSchema } from "../../../lib/model";
 import { canCommand, staffWorkspace } from "../../../lib/access";
-import { rosterForPlan } from "../../../lib/entitlements";
+import { workspaceForPlan } from "../../../lib/entitlements";
 import { mutate } from "../../../lib/mutations";
 import { settleQueue } from "../../../lib/queue-server";
 import { signJoin } from "../../../lib/access";
@@ -18,7 +18,7 @@ export async function GET(request:Request) {let monitoringWorkspace:string|undef
   try {query(request,emptyQuery);
     const ctx=await context();monitoringWorkspace=ctx.workspaceId; const result=await settleQueue(ctx.workspaceId);
     const planAccess=await readPlanAccess(ctx.workspaceId);
-    return json({...result,workspace:rosterForPlan(staffWorkspace(result.workspace,ctx.role),planAccess.premium),role:ctx.role,permissions:ctx.permissions,self:selfOf(result.workspace,ctx.memberId),planAccess,joinAccess:["owner","admin","cashier","operator"].includes(ctx.role) ? signJoin(ctx.workspaceId,result.workspace.business.joinVersion ?? 0,ticketSecret()) : undefined,tokens:ctx.role==="display"?{}:ticketLinks(ctx.workspaceId,result.workspace)});
+    return json({...result,workspace:workspaceForPlan(staffWorkspace(result.workspace,ctx.role),planAccess.selected_plan),role:ctx.role,permissions:ctx.permissions,self:selfOf(result.workspace,ctx.memberId),planAccess,joinAccess:["owner","admin","cashier","operator"].includes(ctx.role) ? signJoin(ctx.workspaceId,result.workspace.business.joinVersion ?? 0,ticketSecret()) : undefined,tokens:ctx.role==="display"?{}:ticketLinks(ctx.workspaceId,result.workspace)});
   } catch(e) { return failure(e,{workspaceId:monitoringWorkspace,route:"/api/workspace"}); }
 }
 export async function POST(request:Request) {let monitoringWorkspace:string|undefined;
@@ -34,6 +34,6 @@ export async function POST(request:Request) {let monitoringWorkspace:string|unde
     let alertWarning=false;
     try { alertWarning=(await drainJobs(ctx.workspaceId))>0; } catch { alertWarning=true; }
     const planAccess=await readPlanAccess(ctx.workspaceId);
-    return json({...result,workspace:rosterForPlan(staffWorkspace(result.workspace,ctx.role),planAccess.premium),role:ctx.role,permissions:ctx.permissions,self:selfOf(result.workspace,ctx.memberId),planAccess,joinAccess:["owner","admin","cashier","operator"].includes(ctx.role) ? signJoin(ctx.workspaceId,result.workspace.business.joinVersion ?? 0,ticketSecret()) : undefined,tokens:ticketLinks(ctx.workspaceId,result.workspace),alertWarning});
+    return json({...result,workspace:workspaceForPlan(staffWorkspace(result.workspace,ctx.role),planAccess.selected_plan),role:ctx.role,permissions:ctx.permissions,self:selfOf(result.workspace,ctx.memberId),planAccess,joinAccess:["owner","admin","cashier","operator"].includes(ctx.role) ? signJoin(ctx.workspaceId,result.workspace.business.joinVersion ?? 0,ticketSecret()) : undefined,tokens:ticketLinks(ctx.workspaceId,result.workspace),alertWarning});
   } catch(e) {return failure(e,{workspaceId:monitoringWorkspace,route:"/api/workspace"});}
 }

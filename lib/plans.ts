@@ -1,9 +1,21 @@
+export const planFeatures = {
+  assignment: { en: "Employee assignment, shifts & rotation", ar: "تعيين الموظفين، الورديات وترتيب الدور" },
+  loyalty: { en: "Verified-account loyalty & visit rewards", ar: "ولاء بحساب عميل مؤكد ومكافآت الزيارات" },
+  promotions: { en: "Scheduled offers on customer tickets", ar: "عروض بمواعيد على تذكرة العميل" },
+  reports: { en: "Monthly performance, visit records & CSV exports", ar: "أداء شهري، سجل الزيارات وملفات CSV" },
+} as const;
+export type PlanFeature = keyof typeof planFeatures;
 export const plans = [
-  { id: "starter", name: "Starter", ar: "البداية", price: 799, staff: 3, tickets: 750 },
-  { id: "growth", name: "Growth", ar: "النمو", price: 1499, staff: 10, tickets: 2500 },
-  { id: "business", name: "Business", ar: "الأعمال", price: 2499, staff: 25, tickets: 5000 },
+  { id: "starter", name: "Starter", ar: "البداية", price: 799, staff: 3, tickets: 750, features: [] },
+  { id: "growth", name: "Growth", ar: "النمو", price: 1499, staff: 10, tickets: 2500, features: ["assignment", "loyalty", "promotions"] },
+  { id: "business", name: "Business", ar: "الأعمال", price: 2499, staff: 25, tickets: 5000, features: ["assignment", "loyalty", "promotions", "reports"] },
 ] as const;
 export type PlanId = typeof plans[number]["id"];
+// Unknown/missing packages never grant a feature. Do not use validPlan's signup default for authorization.
+export function hasPlanFeature(plan: unknown, feature: PlanFeature) {
+  const entry = plans.find(p => p.id === plan);
+  return Boolean(entry && (entry.features as readonly PlanFeature[]).includes(feature));
+}
 export type BillingCycle = "monthly" | "annual";
 export type PlanChangeRequest = {
   id: string; selected_plan: PlanId; billing_cycle: BillingCycle;

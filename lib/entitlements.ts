@@ -1,10 +1,37 @@
-import { plans, type PlanId } from "./plans.ts";
-import type { Command } from "./model.ts";
-export type PlanAccess = { selected_plan: PlanId; used: number; limit: number; staffLimit: number; period: string; resetsAt: string; premium: boolean };
-export function premiumAction(command: Command) {
-  return (command.action==="feature.toggle" && command.enabled && ["assignment","loyalty","promotions"].includes(command.feature)) || command.action.startsWith("employee.") || command.action.startsWith("shift.") || command.action.startsWith("rotation.") || command.action.startsWith("member.") || command.action === "visit.redeem" || command.action === "loyalty.void" || command.action === "loyalty.configure" || command.action === "promotion.configure" || (command.action === "module.toggle" && command.module === "loyalty" && command.enabled);
+import { plans, hasPlanFeature, type PlanId, type PlanFeature } from "./plans.ts";
+import type { Command, Workspace } from "./model.ts";
+export type PlanAccess = { selected_plan: PlanId; used: number; limit: number; staffLimit: number; period: string; resetsAt: string; premium: boolean }; // Legacy RPC field; authorization uses selected_plan + hasPlanFeature.
+export function commandFeature(command: Command): PlanFeature | undefined {
+  if (command.action === "feature.toggle" && command.enabled && ["assignment", "loyalty", "promotions"].includes(command.feature)) return command.feature as PlanFeature;
+  if (/^(employee|shift|rotation)\./.test(command.action) || (command.action === "guest.start" && command.employeeId)) return "assignment";
+  if (command.action.startsWith("member.") || ["visit.redeem", "loyalty.void", "loyalty.configure"].includes(command.action) || (command.action === "module.toggle" && command.module === "loyalty" && command.enabled)) return "loyalty";
+  if (command.action === "promotion.configure") return "promotions";
 }
-// Starter keeps a saved roster for upgrades, but service must not depend on it.
-export const rosterForPlan = <T extends {employees?: unknown[]}>(workspace: T, premium: boolean): T => premium || !workspace.employees?.length ? workspace : {...workspace, employees: []};
+export const planAllows = (access: Pick<PlanAccess, "selected_plan"> | undefined, feature: PlanFeature) => hasPlanFeature(access?.selected_plan, feature);
+// Runtime view only: a downgrade pauses premium features without deleting settings, balances or history.
+export function workspaceForPlan(workspace: Workspace, plan: unknown): Workspace {
+  const assignment = hasPlanFeature(plan, "assignment"), loyalty = hasPlanFeature(plan, "loyalty");
+  return {...workspace, employees: assignment ? workspace.employees : [], shifts: assignment ? workspace.shifts : [],
+    business: {...workspace.business, assignmentEnabled: assignment ? workspace.business.assignmentEnabled : false,
+      loyalty: loyalty && workspace.business.loyalty,
+      loyaltyEnrollmentEnabled: loyalty ? workspace.business.loyaltyEnrollmentEnabled : false,
+      promotion: hasPlanFeature(plan, "promotions") ? workspace.business.promotion : undefined}};
+}
+// Persist the saved premium configuration after running core operations through the runtime view.
+export function preservePlanData(next: Workspace, saved: Workspace, plan: unknown, command: Command): Workspace {
+  if (!hasPlanFeature(plan, "assignment")) {
+    next.employees = saved.employees; next.shifts = saved.shifts;
+    if (!(command.action === "feature.toggle" && command.feature === "assignment")) next.business.assignmentEnabled = saved.business.assignmentEnabled;
+  }
+  if (!hasPlanFeature(plan, "loyalty")) {
+    next.business.loyaltyEnrollmentEnabled = saved.business.loyaltyEnrollmentEnabled;
+    if (!(command.action === "feature.toggle" && command.feature === "loyalty") && !(command.action === "module.toggle" && command.module === "loyalty")) next.business.loyalty = saved.business.loyalty;
+  }
+  if (!hasPlanFeature(plan, "promotions")) {
+    next.business.promotion = command.action === "feature.toggle" && command.feature === "promotions" && saved.business.promotion
+      ? {...saved.business.promotion, enabled: false} : saved.business.promotion;
+  }
+  return next;
+}
 export const allowance = (id: PlanId) => plans.find(p => p.id === id)!;
 export const usageWarning = (access: PlanAccess) => access.used >= access.limit ? "limit" : access.used >= Math.ceil(access.limit * .8) ? "near" : null;
