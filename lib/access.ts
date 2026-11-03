@@ -1,3 +1,4 @@
+import type { GuestLoyaltyCard } from "./guest-loyalty.ts";
 import {estimatedWait} from "./operations.ts";
 import { cairoDate } from "./cairo-time.ts";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -58,16 +59,20 @@ export function verifyTicket(token: string, secret: string, now = Date.now()): C
   } catch { return null; }
 }
 const isVehicleBusinessForProjection = (s:Workspace)=>s.business.type === "car_wash" || s.business.type === "car_detailing";
-export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { queue?:ReturnType<typeof queueInfo>; estimatedWait?:{min:number;max:number}|null; ahead: number; customerCard?: { stamps:number;target:number;expiresAt?:number;expired:boolean;rewardReady:boolean;countedToday:boolean;redeemed:boolean } } {
+export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { queue?:ReturnType<typeof queueInfo>; estimatedWait?:{min:number;max:number}|null; ahead: number; customerCard?: GuestLoyaltyCard } {
   const ticket = claims.kind === "ticket" ? s.tickets.find(t => t.id === claims.id) : undefined;
   const guest = claims.kind === "guest" ? s.guests.find(g => g.id === claims.id) : undefined;
   if (!ticket && !guest) throw new Error("Ticket not found.");
   const member = s.business.loyalty && s.members.find(m => m.id === (ticket?.memberId ?? guest?.memberId) && m.customerId);
   const serviceTicket = ticket ?? (guest?.ticketId ? s.tickets.find(t => t.id === guest.ticketId) : undefined);
   const program = member ? member.program ?? currentProgram(s) : undefined;
+  const award = serviceTicket?.loyaltyAward;
+  const earned = award && !award.voidedAt ? award : undefined;
+  const activeVisit = ["waiting", "called", "in_service", "preparing", "ready"].includes((ticket ?? guest)!.status);
+  const benefitVisit = member && program ? member.stamps >= program.target ? program.target : activeVisit && member.lastEarnedDay !== cairoDate(Date.now()) ? member.stamps + 1 : earned?.visit : undefined;
   return {
     ...emptyWorkspace(), business: {...publicBusiness(s), payment: activePayment(s.business.payment, (ticket ?? guest)!.status)},
-    customerCard: member && program ? {stamps:member.stamps,target:program.target,expiresAt:member.expiresAt !== undefined || program.endAt !== null ? Math.min(member.expiresAt ?? Infinity,program.endAt ?? Infinity) : undefined,expired:cardExpired(member,Date.now()) || !programOpen(program,Date.now()),rewardReady:member.stamps>=program.target && !cardExpired(member,Date.now()) && programOpen(program,Date.now()),countedToday:member.lastEarnedDay===cairoDate(Date.now()),redeemed:Boolean(serviceTicket?.loyaltyRedeem)} : undefined,
+    customerCard: member && program ? {stamps:member.stamps,target:program.target,expiresAt:member.expiresAt !== undefined || program.endAt !== null ? Math.min(member.expiresAt ?? Infinity,program.endAt ?? Infinity) : undefined,expired:cardExpired(member,Date.now()) || !programOpen(program,Date.now()),rewardReady:member.stamps>=program.target && !cardExpired(member,Date.now()) && programOpen(program,Date.now()),countedToday:member.lastEarnedDay===cairoDate(Date.now()),redeemed:Boolean(serviceTicket?.loyaltyRedeem),benefitNote:program.milestones.find(m => m.visit === benefitVisit)?.note,benefitOnThisVisit:activeVisit || Boolean(earned),earnedAt:earned?.at,cycle:`${program.version}:${member.cycleStartedAt ?? 0}`} : undefined,
     tickets: ticket ? [{ id: ticket.id, number: ticket.number, status: ticket.status, createdAt: ticket.createdAt, readyAt: ticket.readyAt, acknowledgedAt: ticket.acknowledgedAt, collectedAt: ticket.collectedAt, intakePending: isVehicleBusinessForProjection(s) && !ticket.phone && ticket.status === "preparing", carModel:ticket.carModel,plate:ticket.plate, name: "", note: "", reference: "" }] : [],
     guests: guest ? [{ id: guest.id, number: guest.number, size: guest.size, name: "", status: guest.status, keysHandedOver:guest.keysHandedOver, createdAt: guest.createdAt, calledAt: guest.calledAt, acknowledgedAt: guest.acknowledgedAt, deadlineAt:guest.deadlineAt, readyAt:guest.readyAt, completedAt:guest.completedAt, carModel:guest.carModel, plate:guest.plate }] : [],
     estimatedWait:guest?estimatedWait(s,guest.id):undefined,

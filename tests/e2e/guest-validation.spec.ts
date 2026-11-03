@@ -18,11 +18,11 @@ test('steps validate their own fields, focus the first input, preserve back navi
  await next(page,t).click();await expect(car).toBeFocused();await expect(phone).toBeHidden();
  await next(page,t).click();await expect(car).toHaveAttribute('aria-invalid','true');await expect(car).toBeFocused();
  await plate.fill('أ ب ١٢٣');await expect(car).not.toHaveAttribute('aria-invalid','true');
- await page.getByRole('button',{name:t('Back','رجوع'),exact:true}).click();await expect(phone).toBeFocused();await expect(phone).toHaveValue('٠١٠ ١٢٣٤ ٥٦٧٨');
+ await page.getByRole('button',{name:t('Back','رجوع'),exact:true}).click();await expect(form.locator('h1')).toBeFocused();await expect(phone).toHaveValue('٠١٠ ١٢٣٤ ٥٦٧٨');
  await next(page,t).click();await expect(plate).toHaveValue('أ ب ١٢٣');await next(page,t).click();
  await expect(form.locator('[name=keys][value=yes]')).toBeFocused();await expect(car).toBeHidden();
  await page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();await expect(form.locator('.guest-field-error')).toHaveCount(1);expect(state.posts).toHaveLength(0);
- await form.getByText(t('Still with me','لسه معايا'),{exact:true}).click();
+ await form.getByRole('radio',{name:t('Still with me','لسه معايا'),exact:true}).check();
  await expect(form.locator('[name=keys][value=no]')).toBeChecked();await expect(form.locator('.guest-field-error')).toHaveCount(0);
  await page.route('**/api/join?*',async route=>{if(route.request().method()==='POST'){const data=route.request().postDataJSON();expect(data.details.phone).toBe('+201012345678');expect(data.details.name).toBe('');expect(data.details.carModel).toBe('');expect(data.keysHandedOver).toBe(false);return route.fulfill({status:409,json:{error:'Synthetic duplicate visit'}});}return route.fallback();});
  await page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();await expect(page.locator('.join-error')).toHaveText('Synthetic duplicate visit');
@@ -50,7 +50,7 @@ test('pickup steps save before optional notification setup, which can be skipped
  await page.evaluate(()=>{const event=new Event('beforeinstallprompt',{cancelable:true});Object.assign(event,{prompt:async()=>{},userChoice:Promise.resolve({outcome:'dismissed'})});window.dispatchEvent(event);});
  await form.locator('[name=carModel]').fill('Corolla');await form.getByRole('button',{name:t('Save and follow my vehicle','احفظ وتابع عربيتك')}).click();
  await expect(page.locator('.guest-notification-step')).toBeVisible();await expect(page.locator('.guest-notification-step h1')).toBeFocused();
- await expect(page.locator('.guest-notification-options')).toHaveCount(0);
+ await expect(page.locator('.guest-notification-options')).toBeHidden();
  await page.getByRole('button',{name:t('Set up notifications','فعّل التنبيهات'),exact:true}).click();
  await expect(page.getByRole('button',{name:t('Install Ranna','ثبّت رنّة'),exact:true})).toBeVisible();
  expect(state.posts.filter(p=>p.path==='/api/ticket')).toHaveLength(1);expect(state.workspace.tickets[0].phone).toBe('+201512345678');await expect(page).toHaveURL(/setup=notifications/);
@@ -92,5 +92,5 @@ test('step transitions respect reduced motion and preserve the draft through lan
  const panel=page.locator('[data-step-panel="1"]');expect(await panel.evaluate(el=>getComputedStyle(el).animationName)).toBe('guest-step-forward');await car.fill('Corolla');
  await page.getByRole('button',{name:t('العربية','English'),exact:true}).click();await expect(car).toHaveValue('Corolla');await page.emulateMedia({reducedMotion:'reduce'});await expect.poll(async()=>panel.evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
  await noOverflow(page);await page.screenshot({path:`artifacts/guest-steps/${info.project.name}-vehicle.png`,fullPage:true});
- await page.locator('.guest-step-actions button[type=button]').click();await expect(page.locator('[name=phone]')).toBeFocused();expect(await page.locator('[data-step-panel="0"]').evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
+ await page.locator('.guest-step-actions button[type=button]').click();await expect(page.locator('.guest-step-heading h1')).toBeFocused();expect(await page.locator('[data-step-panel="0"]').evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
 });

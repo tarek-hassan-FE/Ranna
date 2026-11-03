@@ -40,3 +40,17 @@ test('display data contains no customer identity, notes, receipts or customer ca
 test('production workspace starts without example customers',()=>{
  const s=emptyWorkspace();assert.equal(s.tickets.length+s.guests.length+s.members.length+s.activities.length,0);assert.equal(s.business.configured,false);assert.equal(s.nextTicket,1);
 });
+test('loyalty milestone messages stay scoped to the verified member linked to this visit',()=>{
+ const s=emptyWorkspace('car_wash');s.business.loyalty=true;
+ s.business.program={version:2,target:3,milestones:[{visit:3,note:'20% discount'}],startAt:null,endAt:null,validityDays:null};
+ const id=randomUUID();s.tickets=[{id,number:1,status:'preparing',createdAt:1,name:'',note:'PRIVATE',reference:'',phone:'+201012345678'}];
+ s.members=[{id:'member',name:'PRIVATE',customerId:'verified',phone:'+201012345678',stamps:2,redeemed:0}];
+ const claims={workspace:randomUUID(),id,kind:'ticket' as const,exp:100};
+ assert.equal(customerWorkspace(s,claims).customerCard,undefined,'phone alone cannot reveal a loyalty card');
+ s.tickets[0].memberId='member';const card=customerWorkspace(s,claims).customerCard!;
+ assert.equal(card.benefitNote,'20% discount');assert.equal(card.rewardReady,false);assert.equal(card.benefitOnThisVisit,true);assert.equal(card.earnedAt,undefined);
+ s.tickets[0].status='collected';s.tickets[0].loyaltyAward={memberId:'member',programVersion:2,visit:3,note:'20% discount',at:123};s.members[0].stamps=3;
+ assert.equal(customerWorkspace(s,claims).customerCard!.earnedAt,123);assert.equal(customerWorkspace(s,claims).customerCard!.rewardReady,true);
+ s.tickets[0].loyaltyAward.voidedAt=124;s.members[0].stamps=2;
+ assert.equal(customerWorkspace(s,claims).customerCard!.earnedAt,undefined);assert.equal(customerWorkspace(s,claims).customerCard!.benefitNote,undefined);
+});

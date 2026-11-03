@@ -1,0 +1,53 @@
+import {test,expect,noOverflow} from './fixtures';
+const ticket='/?view=ticket&id=ticket-one&access=synthetic-capability';
+
+test('saved guest details confirm compactly and editing filled steps keeps the keyboard closed',async({page,context,t},info)=>{
+ await context.addInitScript(()=>localStorage.setItem('ranna-guest-memory-v1',JSON.stringify({last:'+201012345678',profiles:{'+201012345678':{name:'Sam',phone:'+201012345678',carModel:'Corolla',plate:'ABC123',savedAt:Date.now()}}})));
+ await page.goto('/join?access=synthetic');
+ await expect(page.locator('.guest-confirm-card')).toContainText('Corolla');await expect(page.locator('[name=phone]')).toBeHidden();
+ await page.screenshot({path:`artifacts/guest-premium/${info.project.name}-saved.png`,fullPage:true});
+ await page.getByRole('button',{name:t('Change details','غيّر البيانات')}).click();
+ await expect(page.locator('[name=phone]')).toHaveValue('+201012345678');await expect(page.locator('.guest-step-heading h1')).toBeFocused();
+ await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();await expect(page.locator('[name=carModel]')).toHaveValue('Corolla');await expect(page.locator('.guest-step-heading h1')).toBeFocused();
+ await noOverflow(page);
+});
+
+test('confirm saved details skips contact and vehicle but still asks about physical key handover',async({page,context,t,state})=>{
+ await context.addInitScript(()=>localStorage.setItem('ranna-guest-memory-v1',JSON.stringify({last:'+201012345678',profiles:{'+201012345678':{phone:'+201012345678',carModel:'Corolla',plate:'',savedAt:Date.now()}}})));
+ await page.goto('/join?access=synthetic');await page.getByRole('button',{name:t('Confirm details','أكّد البيانات')}).click();
+ await expect(page.locator('[name=keys]').first()).toBeVisible();await expect(page.locator('[name=phone]')).toBeHidden();expect(state.posts).toHaveLength(0);await expect(page.locator('[name=keys]:checked')).toHaveCount(0);
+});
+
+test('ready is green and completed ticket keeps payment above the fold without progress steps',async({page,state,t},info)=>{
+ state.workspace.tickets[0].status='ready';state.workspace.tickets[0].readyAt=Date.now();
+ state.workspace.business.payment={enabled:true,instructions:'Pay at reception',url:''};
+ await page.goto(ticket);await expect(page.locator('.guest-status-hero.ready')).toBeVisible();
+ expect(await page.locator('.guest-status-icon').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgb(202, 234, 207)');
+ const header=await page.locator('.guest-center').evaluate(el=>Array.from(el.children).map(child=>child.getBoundingClientRect().top));expect(Math.max(...header)-Math.min(...header)).toBeLessThan(16);
+ state.workspace.tickets[0].status='collected';state.workspace.tickets[0].collectedAt=Date.now();await page.reload();
+ await expect(page.locator('.guest-status-hero.done')).toBeVisible();await expect(page.locator('.guest-journey')).toHaveCount(0);await expect(page.locator('.customer-payment')).toBeInViewport();await noOverflow(page);
+ await page.screenshot({path:`artifacts/guest-premium/${info.project.name}-completed.png`,fullPage:true});
+});
+
+test('verified membership shows the owner reward at top and a new car stamp only after a counted handover',async({page,state,t},info)=>{
+ const now=Date.now();state.workspace.members=[{id:'member-one',customerId:'verified-customer',name:'Sam',stamps:2,redeemed:0,program:{version:1,target:3,milestones:[{visit:3,note:'20% off your next wash'}],startAt:null,endAt:null,validityDays:null}}];
+ state.workspace.tickets[0].memberId='member-one';await page.goto(ticket);await expect(page.locator('.guest-reward')).toContainText('20% off your next wash');await expect(page.locator('.guest-stamp.earned')).toHaveCount(2);await expect(page.locator('.guest-stamp.new')).toHaveCount(0);
+ state.workspace.members[0].stamps=3;state.workspace.tickets[0].status='collected';state.workspace.tickets[0].loyaltyAward={memberId:'member-one',programVersion:1,visit:3,note:'20% off your next wash',at:now};await page.reload();
+ await expect(page.locator('.guest-reward')).toContainText(t('Your reward is ready','مكافأتك مستنياك'));await expect(page.locator('.guest-stamp.new')).toHaveCount(1);await expect(page.locator('.guest-stamp.earned')).toHaveCount(3);
+ await page.emulateMedia({reducedMotion:'reduce'});expect(await page.locator('.guest-stamp.new').evaluate(el=>getComputedStyle(el).animationName)).toBe('none');await noOverflow(page);await page.screenshot({path:`artifacts/guest-premium/${info.project.name}-reward.png`,fullPage:true});
+ await page.reload();await expect(page.locator('.guest-stamp.new')).toHaveCount(0);
+});
+
+test('installed app auto-enrolls granted push and skips both setup and the notification card',async({page,context,state,t})=>{
+ await context.addInitScript(()=>{
+  const media=window.matchMedia.bind(window);window.matchMedia=(q:string)=>q.includes('standalone')?{matches:true,media:q,onchange:null,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){},dispatchEvent:()=>false} as MediaQueryList:media(q);
+  Object.defineProperty(window,'Notification',{value:{permission:'granted',requestPermission:()=>{throw new Error('Permission must not be prompted again');}}});
+  Object.defineProperty(window,'PushManager',{value:function(){}});
+  const subscription={toJSON:()=>({endpoint:'https://push.example/synthetic',keys:{p256dh:'synthetic',auth:'synthetic'}})};
+  const registration={pushManager:{getSubscription:async()=>subscription},getNotifications:async()=>[]};
+  Object.defineProperty(navigator,'serviceWorker',{value:{register:async()=>registration,ready:Promise.resolve(registration),getRegistration:async()=>registration}});
+ });
+ await page.route('**/api/alerts?*',route=>route.fulfill({json:{enabled:true,publicKey:'AQID'}}));
+ await page.goto(ticket+'&setup=notifications');await expect(page.locator('.guest-status-hero')).toBeVisible();await expect(page).not.toHaveURL(/setup=/);await expect(page.locator('.guest-notification-step')).toHaveCount(0);await expect(page.locator('.customer-alerts')).toHaveCount(0);await expect(page.getByRole('button',{name:t('Connect notifications','توصيل التنبيهات')})).toHaveCount(0);
+ expect(state.posts.some(p=>p.path==='/api/alerts/pair'&&p.body.action==='register')).toBe(true);
+});

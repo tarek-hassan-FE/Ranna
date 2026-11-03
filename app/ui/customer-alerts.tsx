@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bell, BellRing, Check, Loader2, Smartphone } from "lucide-react";
+import { Bell, Check, Loader2, Smartphone } from "lucide-react";
 import { isStandalone, pairRequest } from "../../lib/alert-pairing";
 import { BrowserPairing } from "./notification-pairing";
 const accessQuery = () => `access=${encodeURIComponent(new URLSearchParams(location.search).get("access") || "")}`;
-type Props = { compact?: boolean; id: string; kind: "ticket" | "guest"; readyAt?: number; acknowledgedAt?: number; active: boolean; t: (en: string, ar: string) => string };
-type Mode = "checking" | "available" | "enabled" | "blocked" | "unsupported" | "install" | "unavailable" | "error";
+type Props = { compact?: boolean; onModeChange?: (mode: Mode) => void; id: string; kind: "ticket" | "guest"; readyAt?: number; acknowledgedAt?: number; active: boolean; t: (en: string, ar: string) => string };
+export type Mode = "checking" | "available" | "enabled" | "blocked" | "unsupported" | "install" | "unavailable" | "error";
 
-export default function CustomerAlerts({ id, kind, readyAt, acknowledgedAt, active, t, compact = false }: Props) {
+export default function CustomerAlerts({ id, kind, readyAt, acknowledgedAt, active, t, compact = false, onModeChange }: Props) {
   const [mode, setMode] = useState<Mode>("checking");
   const [working, setWorking] = useState(false);
   const [vibration, setVibration] = useState(false);
@@ -20,6 +20,8 @@ export default function CustomerAlerts({ id, kind, readyAt, acknowledgedAt, acti
   const lastVibration = useRef(0);
   const language = t("en", "ar");
   const preferenceKey = `caller-alerts:${kind}:${id}`;
+
+  useEffect(() => { onModeChange?.(mode); }, [mode, onModeChange]);
 
   async function pairedEnrollment(action: "enroll" | "enable" | "mute", side: "browser" | "app") {
     return pairRequest({ action, side, access: new URLSearchParams(location.search).get("access") || "", language });
@@ -154,12 +156,11 @@ export default function CustomerAlerts({ id, kind, readyAt, acknowledgedAt, acti
     finally { setWorking(false); }
   }
 
-  if (!active || readyAt) return null;
-  return <aside className={`customer-alerts ${mode === "enabled" ? "enabled" : ""}`} aria-label={t("Order alerts", "تنبيهات الطلب")}>
-    {!compact && <div className="alert-heading"><span>{mode === "enabled" ? <BellRing size={21}/> : <Bell size={21}/>}</span><div><b>{mode === "enabled" ? t("You’re connected.", "التنبيهات شغّالة.") : t("We’ll give you a nudge.", "هننبّهك أول ما يجهز.")}</b><p>{mode === "enabled" ? (kind === "guest" ? t("We’ll notify you when your turn is close, when service starts and when it’s ready. Your phone settings may silence sound or vibration.", "هنبعتلك إشعار لما دورك يقرّب، ولما الخدمة تبدأ، وأول ما يجهز. إعدادات موبايلك ممكن تمنع الصوت أو الاهتزاز.") : t("We’ll send a notification when it’s ready. Your phone settings may silence sound or vibration.", "هنبعت إشعار أول ما يجهز. إعدادات موبايلك ممكن تمنع الصوت أو الاهتزاز.")) : t("Enable alerts for this ticket, then enjoy your wait.", "فعّل تنبيهات التذكرة وخد راحتك مستني دوره.")}</p></div></div>}
-    {mode === "checking" && <p className="alert-detail"><Loader2 size={14} className="spin"/>{t("Checking notification support…", "بنتأكد من دعم الإشعارات…")}</p>}
+  if (!active || readyAt || mode === "checking") return null;
+  if (mode === "enabled") return compact ? null : <details className="guest-alert-preferences"><summary>{t("Notification settings", "إعدادات التنبيهات")}</summary><button type="button" disabled={working} onClick={disable}>{t("Mute this ticket", "إيقاف للتذكرة دي")}</button>{error && <p role="alert">{error}</p>}</details>;
+  return <aside className="customer-alerts" aria-label={t("Order alerts", "تنبيهات الطلب")}>
+    {!compact && <div className="alert-heading"><span><Bell size={21}/></span><div><b>{t("We’ll give you a nudge.", "هننبّهك أول ما يجهز.")}</b><p>{t("Enable alerts for this ticket, then enjoy your wait.", "فعّل تنبيهات التذكرة وخد راحتك مستني دوره.")}</p></div></div>}
     {(mode === "available" || mode === "error") && <button className="btn primary full" disabled={working || (!registration.current && !pairedBrowser)} onClick={enable}>{working ? <Loader2 size={16} className="spin"/> : <Bell size={16}/>} {typeof Notification!=="undefined"&&Notification.permission==="granted"?t("Reconnect notifications","وصّل التنبيهات تاني"):t("Enable notifications", "فعّل الإشعارات")}</button>}
-    {mode === "enabled" && <div className="alert-enabled"><span><Check size={15}/>{t("Notifications enabled", "الإشعارات مفعّلة")}</span><button disabled={working} onClick={disable}>{t("Mute this ticket", "إيقاف للتذكرة دي")}</button></div>}
     {mode === "install" && <BrowserPairing t={t}/>}
     {pairedBrowser && <button type="button" className="alert-vibrate" disabled={working} onClick={async () => {
       setWorking(true);
@@ -170,7 +171,7 @@ export default function CustomerAlerts({ id, kind, readyAt, acknowledgedAt, acti
     {mode === "blocked" && <p className="alert-detail">{t("Notifications are blocked in your browser settings. Allow them there and reload, or keep this page open.", "الإشعارات محظورة في إعدادات المتصفح. اسمح بيها من الإعدادات وحدّث الصفحة، أو خلّي الصفحة مفتوحة.")}</p>}
     {["unsupported", "unavailable"].includes(mode) && <p className="alert-detail">{t("Background alerts aren’t available here. Keep this page open; your ticket will update automatically.", "التنبيهات خارج الصفحة مش متاحة هنا. خلّي الصفحة مفتوحة والتذكرة هتتحدّث لوحدها.")}</p>}
     {mode === "error" && !error && <p className="alert-detail">{t("Couldn’t connect notifications. Keep this page open, or reload to try again.", "مقدرناش نوصّل الإشعارات. خلّي الصفحة مفتوحة أو حدّثها للمحاولة تاني.")}</p>}
-    {!compact && mode !== "enabled" && canVibrate && <button className="alert-vibrate" onClick={() => { setVibration(!vibration); if (!vibration) navigator.vibrate?.(120); }}>{vibration ? <Check size={14}/> : <Smartphone size={14}/>} {vibration ? t("Page vibration on", "اهتزاز الصفحة مفعّل") : t("Enable vibration while this page is open", "فعّل الاهتزاز والصفحة مفتوحة")}</button>}
+    {!compact && canVibrate && <button className="alert-vibrate" onClick={() => { setVibration(!vibration); if (!vibration) navigator.vibrate?.(120); }}>{vibration ? <Check size={14}/> : <Smartphone size={14}/>} {vibration ? t("Page vibration on", "اهتزاز الصفحة مفعّل") : t("Enable vibration while this page is open", "فعّل الاهتزاز والصفحة مفتوحة")}</button>}
     {error && <p className="alert-error" role="alert">{error}</p>}
     {!compact && <small>{t("Your choice. You can still follow your order without permission.", "الاختيار ليك. تقدر تتابع الطلب من غير أي صلاحيات.")}</small>}
   </aside>;
