@@ -1,0 +1,28 @@
+.customer-page .guest-reward { display:flex;align-items:center;gap:12px;padding:16px;margin:0 0 18px;border:1px solid #d7c27a;border-radius:18px;background:linear-gradient(120deg,#fff8d9,#fffdf4);text-align:start;animation:reward-arrival .6s ease-out both; }
+.guest-reward-icon { display:grid;place-items:center;flex-shrink:0;width:44px;height:44px;border-radius:14px;background:#1c261f;color:#f6d86e; }
+.guest-reward>div { flex:1;min-width:0;overflow-wrap:anywhere; }
+.customer-page .guest-reward b { font-size:15px;color:#3f3514; }
+.customer-page .guest-reward p { margin:4px 0;font-size:14px;line-height:1.7;color:#51451f; }
+.guest-reward small { color:#74663b;font-size:11px; }
+.guest-reward>svg { flex-shrink:0;color:#9b7a22; }
+.customer-page .guest-stamp-card { position:relative;padding:22px;margin:20px 0;border:1px solid #d4ddcf;border-radius:20px;background:radial-gradient(ellipse at top right,#edf3e5,transparent 65%),#fafbf7;text-align:start;overflow:hidden; }
+.guest-stamp-heading { display:flex;justify-content:space-between;align-items:center;gap:12px;color:#43563e; }
+.guest-stamp-heading>span { display:flex;gap:6px;align-items:center;font-size:12px; }
+.guest-stamp-heading>b { font-size:18px;font-variant-numeric:tabular-nums; }
+.customer-page .guest-stamp-card h2 { font-size:21px;margin:12px 0 18px;color:#213826; }
+.guest-stamps { display:grid;grid-template-columns:repeat(auto-fit,minmax(43px,1fr));gap:10px;padding-bottom:18px;border-bottom:1px dashed #c9d2c3; }
+.guest-stamp { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;aspect-ratio:1;border:1px dashed #c6cebf;border-radius:50%;color:#a2ab9c;max-width:64px;width:100%; }
+.guest-stamp small { font-size:9px;line-height:1; }
+.guest-stamp.earned { border:1px solid #496a49;background:#e3eddc;color:#2c562e;transform:rotate(-7deg); }
+.guest-stamp.earned:nth-child(even) { transform:rotate(6deg); }
+.guest-stamp.new { animation:stamp-press .65s cubic-bezier(.16,.8,.3,1.1) both; }
+.customer-page .guest-stamp-card p { font-size:13px;line-height:1.8;margin:14px 0 5px;color:#40563c; }
+.guest-stamp-card>small { display:block;color:#64745e;font-size:12px;line-height:1.8; }
+.guest-stamp-card.expired { filter:grayscale(1); }
+@keyframes stamp-press { 0% { opacity:0;transform:scale(1.65) rotate(-20deg); } 65% { opacity:1;transform:scale(.9) rotate(-7deg); } 100% { opacity:1;transform:scale(1) rotate(-7deg); } }
+@keyframes reward-arrival { from { opacity:.4;transform:translateY(-8px); } to { opacity:1;transform:translateY(0); } }
+@media(prefers-reduced-motion:reduce) { .customer-page .guest-reward,.guest-stamp.new { animation:none; } }
+
+.guest-alert-preferences { margin:16px 0;text-align:start;font-size:12px;color:#6e6e73; }
+.guest-alert-preferences summary { cursor:pointer;min-height:44px;padding-block:12px; }
+.guest-alert-preferences button { font:inherit;padding:10px;min-height:44px;border:1px solid #ddd;border-radius:10px;background:#fff;cursor:pointer; }

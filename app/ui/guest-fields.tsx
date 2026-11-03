@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type FocusEvent, type PointerEvent } from "react";
 import { flushSync } from "react-dom";
 import { Check, KeyRound, UserRound, type LucideIcon } from "lucide-react";
-import { recalledGuest, forgetGuests } from "../../lib/guest-memory";
+import { recalledGuest, forgetGuests, type GuestDetails } from "../../lib/guest-memory";
 import { joinSchema } from "../../lib/vehicle";
 import "./guest-fields.css";
 
@@ -78,10 +78,10 @@ function message(field: GuestField, reason: string | undefined, t: T) {
   return t("Enter a car model or license plate — either one is enough.", "اكتب موديل العربية أو رقم اللوحة — واحد منهم كفاية.");
 }
 
-export function VehicleFields({ t, includeName = false, remember = true, errors = {}, activeGroup, direction = "forward" }: { t: T; includeName?: boolean; remember?: boolean; errors?: Errors; activeGroup?: "contact" | "vehicle" | "keys"; direction?: string }) {
+export function VehicleFields({ t, includeName = false, remember = true, errors = {}, activeGroup, direction = "forward", initialDetails }: { t: T; includeName?: boolean; remember?: boolean; errors?: Errors; activeGroup?: "contact" | "vehicle" | "keys"; direction?: string; initialDetails?: GuestDetails }) {
   const id = useId();
-  const [values, setValues] = useState({ name: "", phone: "", carModel: "", plate: "" });
-  const [remembered, setRemembered] = useState(false);
+  const [values, setValues] = useState({ name: initialDetails?.name || "", phone: initialDetails?.phone || "", carModel: initialDetails?.carModel || "", plate: initialDetails?.plate || "" });
+  const [remembered, setRemembered] = useState(Boolean(initialDetails));
   const edited = useRef(false);
   function fill(p: ReturnType<typeof recalledGuest>) { if (p) { setValues({ name: p.name || "", phone: p.phone, carModel: p.carModel, plate: p.plate }); setRemembered(true); } }
   useEffect(() => {

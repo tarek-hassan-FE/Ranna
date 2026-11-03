@@ -11,5 +11,5 @@ test('the Home Screen app reopens the remembered ticket without an in-app scanne
  await page.goto(ticket);await expect(page.locator('.customer-ticket').getByText('A-001',{exact:true})).toBeVisible();
  await page.goto('/');await expect(page).toHaveURL(ticket);
  await expect(page.getByRole('button',{name:t('Scan QR','امسح الكود')})).toHaveCount(0);
- await expect(page.getByRole('button',{name:t('Connect notifications','توصيل التنبيهات')})).toBeVisible();
+ await expect(page.getByRole('button',{name:t('Connect notifications','توصيل التنبيهات')})).toHaveCount(0);
 });
