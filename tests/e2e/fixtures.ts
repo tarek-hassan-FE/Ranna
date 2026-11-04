@@ -1,3 +1,4 @@
+import {publicCenter} from '../../lib/center-discovery.ts';
 import {plans,type PlanId} from '../../lib/plans.ts';
 import {rolePresets} from '../../lib/role-presets.ts';
 import {test as base,expect,type Page} from '@playwright/test';
@@ -31,6 +32,11 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
    const json=(data:unknown,status=200)=>route.fulfill({status,json:data});
    const plan=plans.find(p=>p.id===(state.selectedPlan??(state.premium?'business':'starter')))!;
    if(state.failNext===url.pathname){state.failNext='';return json({error:'Synthetic retryable failure'},503);}
+   if(url.pathname==='/api/centers'){
+    const center=publicCenter({id:'00000000-0000-4000-8000-000000000010',data:state.workspace,selected_plan:plan.id,access_mode:'pilot',trial_ends_at:null,rating:null,review_count:0});
+    return json({centers:[center],total:1,page:1,pages:1});
+   }
+   if(url.pathname==='/api/customer/account')return json({account:null});
    if(url.pathname==='/api/workspace'||url.pathname==='/api/ticket'){
     if(input){state.workspace=applyCommand(state.workspace,input.command,input.requestId);version++;}
     return json({workspace:url.pathname==='/api/ticket'?customerWorkspace(state.workspace,{kind:'ticket',id:'ticket-one',workspace:'synthetic-workspace',exp:Date.now()/1000+3600}):state.workspace,version,role:url.pathname==='/api/ticket'?'customer':state.role,self:url.pathname==='/api/ticket'?undefined:state.self,tokens:Object.fromEntries(state.workspace.tickets.map(ticket=>[ticket.id,'synthetic-capability'])),joinAccess:'synthetic-join',planAccess:{selected_plan:plan.id,premium:state.premium,used:state.used,limit:plan.tickets,staffLimit:plan.staff,period:reportMonth(),resetsAt:'2026-12-01T00:00:00+02:00'}});

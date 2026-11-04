@@ -1,15 +1,18 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {guestVisits,saveGuestVisit,removeGuestVisit,homeDue,HOME_DELAY,VISITS_KEY} from '../lib/guest-visits.ts';
+import {guestVisits,saveGuestVisit,removeGuestVisit,latestGuestVisit,closedVisit,VISITS_KEY} from '../lib/guest-visits.ts';
 import {emptyWorkspace} from '../lib/access.ts';
 const now=1793808000000;
 const store=()=>{const data=new Map<string,string>();return {getItem:(k:string)=>data.get(k)??null,setItem:(k:string,v:string)=>{data.set(k,v);},removeItem:(k:string)=>{data.delete(k);}};};
 const workspace=()=>{const w=emptyWorkspace('car_wash');w.business.name='Centre';w.business.payment={enabled:true,instructions:'Ask reception',url:'https://ipn.eg/example'};w.tickets=[{id:'ticket-one',number:1,createdAt:now-10000,collectedAt:now,status:'collected',name:'Private name',note:'Private note',reference:'Secret',plate:'ABC123'}];return w;};
-test('one hour uses completion time and excludes ready/cancelled states',()=>{
+test('latest visit follows arrival time rather than active-first history or refresh time',()=>{
  const s=store(),w=workspace();const visit=saveGuestVisit(w,'ticket','ticket-one','token',s,now)!;
- assert.equal(homeDue(visit,now+HOME_DELAY-1),false);assert.equal(homeDue(visit,now+HOME_DELAY),true);
- assert.equal(homeDue({...visit,status:'ready'},now+2*HOME_DELAY),false);
- assert.equal(homeDue({...visit,status:'cancelled'},now+2*HOME_DELAY),false);
+ const olderActive={...visit,id:'older',status:'preparing' as const,visitAt:now-60000,updatedAt:now+60000};
+ assert.equal(latestGuestVisit([olderActive,visit])?.id,visit.id);
+ assert.equal(latestGuestVisit([]),undefined);
+ // Next launch goes home when the newest visit is closed, even if older history is active.
+ assert.equal(closedVisit(latestGuestVisit([olderActive,visit])!.status),true);
+ assert.equal(closedVisit(latestGuestVisit([{...olderActive,visitAt:visit.visitAt,updatedAt:now},{...visit,updatedAt:now-1}])!.status),false);
  assert.equal(s.getItem(VISITS_KEY)?.includes('Private'),false);assert.equal(s.getItem(VISITS_KEY)?.includes('Secret'),false);
 });
 test('legacy completion fallback persists across repeated observations',()=>{

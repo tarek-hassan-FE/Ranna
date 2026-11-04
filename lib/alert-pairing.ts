@@ -8,8 +8,8 @@ export function pairingToken(text: string) {
 export function isStandalone() {
   return matchMedia('(display-mode: standalone)').matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
 }
-export async function pairRequest(input: Record<string, unknown>) {
-  const response = await fetch('/api/alerts/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input), cache: 'no-store' });
+export async function pairRequest(input: Record<string, unknown>, signal?: AbortSignal) {
+  const response = await fetch('/api/alerts/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input), cache: 'no-store', signal });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || 'pairing-failed');
   return result as { paired?: boolean; revoked?: boolean; enabled?: boolean; muted?: boolean; full?: boolean; ticketUrl?: string; clipboard?: string };
