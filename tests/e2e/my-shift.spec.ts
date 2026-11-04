@@ -36,16 +36,18 @@ test('operator finds a vehicle, sees its status and does the next step from one 
  await page.reload();await expect(tabs.getByRole('tab',{name:new RegExp(t('Called','اتنادى'))})).toHaveAttribute('aria-selected','true');
  await noOverflow(page);
 });
-test('handover shows the vehicle identity first and keeps acknowledgement separate from arrival',async({page,t,state})=>{
- state.role='operator';Object.assign(state.workspace.tickets[0],{status:'ready',readyAt:Date.now()-60000,acknowledgedAt:Date.now()-30000});
+test('handover marks the visit collected from one tap and keeps acknowledgement separate from arrival',async({page,t,state})=>{
+ state.role='operator';const now=Date.now();
+ Object.assign(state.workspace.tickets[0],{status:'ready',readyAt:now-60000,acknowledgedAt:undefined});
+ state.workspace.guests=[{id:'guest-ready',number:1,name:'',size:1,status:'ready',createdAt:now-300000,phone:'+201012345678',carModel:'Toyota Corolla',plate:'ABC123',ticketId:'ticket-one',readyAt:now-60000,acknowledgedAt:now-30000,keysHandedOver:true,queueOrder:1}];
  await page.goto('/?view=shift');await page.getByRole('tab',{name:new RegExp(t('Ready','جاهزة'))}).click();
- const card=page.locator('.shift-card').first();
+ const card=page.locator('#shift-visit-guest-ready');
+ // The guest's acknowledgement is recorded on the visit, not only on the ticket.
  await expect(card).toContainText(t('Customer saw the alert. Arrival is not confirmed.','العميل شاف التنبيه. الوصول لسه مش مؤكد.'));
- await card.getByRole('button',{name:t('Hand over','سلّم العربية'),exact:true}).click();expect(state.posts).toHaveLength(0);
- const confirm=card.getByRole('group',{name:t('Confirm handover','تأكيد التسليم')});
- await expect(confirm).toContainText('ABC123');await expect(confirm).toContainText('Toyota Corolla');await expect(confirm).toContainText('…5678');
- await confirm.getByRole('button',{name:t('Confirm handover','أكّد التسليم'),exact:true}).click();
- await expect.poll(()=>state.workspace.tickets[0].status).toBe('collected');await noOverflow(page);
+ await expect(card).not.toContainText(t('Guest confirmed: keys handed over','العميل أكّد: المفتاح متسلّم'));
+ await card.getByRole('button',{name:t('Hand over','سلّم العربية'),exact:true}).click();
+ await expect.poll(()=>state.workspace.tickets[0].status).toBe('collected');
+ await expect(card).toHaveCount(0);await noOverflow(page);
 });
 test('service-only staff start with the suggestion but cannot choose; reception-only staff see status without actions',async({page,t,state})=>{
  seed(state);state.role='counter';await page.goto('/?view=shift');await page.getByRole('tab',{name:new RegExp(t('Called','اتنادى'))}).click();

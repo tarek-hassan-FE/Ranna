@@ -5,12 +5,11 @@ function seed(state:{workspace:import('../../lib/model.ts').Workspace},stamps:nu
  state.workspace.members=[{id:'member-account',name:'Guest Account',stamps,redeemed:0,customerId}];
  state.workspace.tickets[0].memberId='member-account';
 }
-test('staff redeem a reward only inside the account owner’s visit at handover',async({page,t,state})=>{
+test('staff redeem a reward only inside the account owner’s visit before handover',async({page,t,state})=>{
  state.role='operator';seed(state,8);state.workspace.tickets[0].status='ready';state.workspace.tickets[0].readyAt=Date.now()-60000;
  await page.goto('/?view=shift');
  await page.getByRole('tab',{name:new RegExp(t('Ready','جاهزة'))}).click();
  await expect(page.getByText(t('Confirm customer’s loyalty card','أكّد كارت ولاء العميل'))).toHaveCount(0);
- await page.getByRole('button',{name:t('Hand over','سلّم العربية'),exact:true}).click();
  const reward=page.getByRole('group',{name:t('Loyalty reward','مكافأة الولاء')});
  await expect(reward).toContainText('8/8');
  page.once('dialog',dialog=>dialog.accept());
@@ -18,6 +17,8 @@ test('staff redeem a reward only inside the account owner’s visit at handover'
  await expect(page.getByText(t('Loyalty reward used on this visit','مكافأة الولاء اتصرفت في الزيارة دي'))).toBeVisible();
  expect(state.posts.at(-1)?.body.command).toEqual({action:'visit.redeem',id:'ticket-one'});
  expect(state.workspace.members[0].stamps).toBe(0);
+ await page.getByRole('button',{name:t('Hand over','سلّم العربية'),exact:true}).click();
+ await expect.poll(()=>state.workspace.tickets[0].status).toBe('collected');
  await noOverflow(page);
 });
 test('owner sees counted visits and can cancel one with a reason',async({page,t,state})=>{

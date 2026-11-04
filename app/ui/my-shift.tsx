@@ -81,7 +81,6 @@ function attentionText(t:T,kind:Attention){
 }
 
 function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,label,showStage,working,result}:{visit:Visit;state:Workspace;t:T;run:Run;act:Act;busy:boolean;can:Abilities;role?:string;permissions?:string[];link:(id:string,kind?:string)=>string;label:string;showStage:boolean;working:boolean;result?:boolean}){
- const [handover,setHandover]=useState(false);
  const g=v.guest,ticket=v.ticket,flags=visitAttention(s,v);
  const action=nextAction(s,v,can),assignment=assignmentLabel(s,v);
  const priority=canManageQueue(role,permissions);
@@ -96,30 +95,25 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
   <header><h3 id={"shift-number-"+v.id} dir="ltr">{v.number}{g&&ticket&&<small> · {code(ticket.number)}</small>}</h3><span className={`status ${v.stage==="in_service"?"in_service":v.stage}`}>{label}</span></header>
   <p className="shift-vehicle"><CarFront size={18} aria-hidden/><b dir="auto">{v.plate||t("No plate","بدون لوحة")}</b>{v.carModel&&<span dir="auto">{v.carModel}</span>}</p>
   <p className="shift-meta">{v.phone&&<span><Phone size={15} aria-hidden/><bdi dir="ltr">{v.phone}</bdi></span>}<span><Clock3 size={15} aria-hidden/>{v.stage==="waiting"?t(`Position ${position} · ${minutes(v.since)} min`,`المركز ${position} · ${minutes(v.since)} د`):v.stage==="called"?t(`Called ${minutes(v.since)} min ago`,`اتنادى من ${minutes(v.since)} د`):v.stage==="in_service"?t(`In service ${minutes(v.since)} min`,`في الخدمة من ${minutes(v.since)} د`):t(`Ready ${minutes(v.since)} min`,`جاهزة من ${minutes(v.since)} د`)}</span></p>
-  {g&&<p className="shift-hint">{g.keysHandedOver===true?(g.keysReceivedBy?t("Team confirmed: keys received","الفريق أكّد استلام المفتاح"):t("Guest confirmed: keys handed over","العميل أكّد: المفتاح متسلّم")):g.keysHandedOver===false?t("Keys with guest · return required","المفتاح مع العميل · لازم يرجع"):t("Guest has not confirmed keys status yet","العميل لسه مأكّدش حالة المفتاح")}</p>}
+  {g&&(g.keysHandedOver!==true||g.keysReceivedBy)&&<p className="shift-hint">{g.keysHandedOver===true?t("Team confirmed: keys received","الفريق أكّد استلام المفتاح"):g.keysHandedOver===false?t("Keys with guest · return required","المفتاح مع العميل · لازم يرجع"):t("Guest has not confirmed keys status yet","العميل لسه مأكّدش حالة المفتاح")}</p>}
   {assignment&&<p className={`shift-assignment ${assignment.assigned?"is-assigned":"is-awaiting"}`}>{assignment.assigned?<><UserCheck size={16} aria-hidden/>{t("Assigned: ","الموظف: ")}<b>{assignment.name}</b></>:<><Hourglass size={16} aria-hidden/>{nextFree?t(`Assigned at start · next free: ${nextFree}`,`الموظف بيتحدد مع بداية الخدمة · عليه الدور: ${nextFree}`):t("No free employee on this shift","مفيش موظف فاضي في الوردية")}</>}</p>}
   {g&&["waiting","called"].includes(v.stage)&&g.keysHandedOver!==true&&["owner","admin","cashier","counter","operator"].includes(role||"")&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>{if(confirm(t("Confirm you physically received this vehicle’s keys?","تأكّد إنك استلمت مفتاح العربية دي فعليًا؟")))void act(v,{action:"guest.keysReceived",id:g.id},t("Keys received by the team","الفريق استلم المفتاح"));}}>{t("Keys received","استلمنا المفتاح")}</button>}
   {flags.length>0&&<ul className="shift-flags">{flags.map(f=><li key={f} className={f}><TriangleAlert size={14} aria-hidden/>{attentionText(t,f)}</li>)}</ul>}
   {v.stage==="called"&&g?.deadlineAt&&!expired&&<p className="shift-hint">{t("Arrive before ","الوصول قبل ")}<bdi dir="ltr">{clock(t,g.deadlineAt)}</bdi></p>}
-  {((v.stage==="called"&&g?.keysHandedOver!==true)||v.stage==="ready")&&<p className="shift-hint">{(g?.status==="called"?g.acknowledgedAt:ticket?.acknowledgedAt)?t("Customer saw the alert. Arrival is not confirmed.","العميل شاف التنبيه. الوصول لسه مش مؤكد."):t("Customer hasn’t acknowledged the alert yet.","العميل لسه ما أكدش إنه شاف التنبيه.")}</p>}
+  {((v.stage==="called"&&g?.keysHandedOver!==true)||v.stage==="ready")&&<p className="shift-hint">{(g?.acknowledgedAt??ticket?.acknowledgedAt)?t("Customer saw the alert. Arrival is not confirmed.","العميل شاف التنبيه. الوصول لسه مش مؤكد."):t("Customer hasn’t acknowledged the alert yet.","العميل لسه ما أكدش إنه شاف التنبيه.")}</p>}
   <ServiceSummary services={g?.services??ticket?.services} t={t}/>
-  {handover&&ticket?<div className="shift-handover" role="group" aria-label={t("Confirm handover","تأكيد التسليم")}>
-   <p className="shift-handover-title">{t("Check before handing over","راجع قبل التسليم")}</p>
-   <dl><div><dt>{t("Ticket","التذكرة")}</dt><dd dir="ltr">{v.number}{g?" · "+code(ticket.number):""}</dd></div><div><dt>{t("Plate","اللوحة")}</dt><dd dir="auto">{v.plate||"—"}</dd></div><div><dt>{t("Car","العربية")}</dt><dd dir="auto">{v.carModel||"—"}</dd></div>{v.phone&&<div><dt>{t("Phone ends","آخر الموبايل")}</dt><dd dir="ltr">…{v.phone.slice(-4)}</dd></div>}</dl>
-   <p className="shift-hint">{t("Hand over only when the customer is here and matches this vehicle.","سلّم بس لما العميل يكون موجود ومطابق للعربية دي.")}</p>
-   <RewardRedeem state={s} ticket={ticket} t={t} run={run} busy={busy}/>
-   <div className="shift-actions"><button type="button" className="btn primary shift-primary" disabled={busy} onClick={async()=>{if(await act(v,{action:"ticket.status",id:ticket.id,status:"collected"},t("Vehicle handed over","العربية اتسلّمت")))setHandover(false);}}>{working?<><Loader2 className="spin" size={17} aria-hidden/>{t("Saving…","بنحفظ…")}</>:t("Confirm handover","أكّد التسليم")}</button><button type="button" className="btn secondary" onClick={()=>setHandover(false)}>{t("Not yet","لسه")}</button></div>
-  </div>:<div className="shift-actions">
+  {v.stage==="ready"&&ticket&&<RewardRedeem state={s} ticket={ticket} t={t} run={run} busy={busy}/>}
+  <div className="shift-actions">
    {action==="call"&&primary(t("Call","نادي"),{action:"guest.status",id:g!.id,status:"called"},t("Customer called","اتنادى العميل"))}
    {action==="start"&&start()}
    {action==="ready"&&primary(t("Mark ready","جاهزة للاستلام"),{action:"ticket.status",id:ticket!.id,status:"ready"},t("Vehicle marked ready","العربية جاهزة"))}
-   {action==="handover"&&<button type="button" className="btn primary shift-primary" disabled={busy} onClick={()=>setHandover(true)}>{t("Hand over","سلّم العربية")}</button>}
+   {action==="handover"&&ticket&&primary(t("Hand over","سلّم العربية"),{action:"ticket.status",id:ticket.id,status:"collected"},t("Vehicle handed over","العربية اتسلّمت"))}
    {action==="await_turn"&&<p className="shift-waiting-note">{t("Waiting for earlier visits","مستني الزيارات اللي قبله")}</p>}
    {action==="await_return"&&<p className="shift-waiting-note">{t("Waiting for the guest to return and hand over their keys","مستني العميل يرجع ويسلّم المفتاح")}</p>}
    {action==="await_assignment"&&<p className="shift-waiting-note">{t("Waiting for a free employee on this shift","مستني موظف يفضى في الوردية")}</p>}
    {action==="await_details"&&<p className="shift-waiting-note">{t("Awaiting customer details","مستنيين بيانات العميل")}</p>}
    {expired&&can.manage&&g&&<><button type="button" className="btn secondary" disabled={busy} onClick={()=>void act(v,{action:"guest.extend",id:g.id,minutes:5},t("Allowance extended","المهلة اتمدّت"))}>{t("Extend 5 min","مدّد 5 د")}</button><button type="button" className="btn secondary" disabled={busy} onClick={()=>void act(v,{action:"guest.status",id:g.id,status:"no_show"},t("Turn skipped","الدور اتخطى"))}>{t("Skip turn","تخطّى الدور")}</button></>}
-  </div>}
+  </div>
   {result===true&&!working&&<p className="shift-saved" role="status"><CheckCircle2 size={15} aria-hidden/>{t("Saved","اتحفظ")}</p>}
   {result===false&&!working&&<p className="shift-failed" role="alert">{t("Not saved. Check the details and try again.","ماتحفظش. راجع البيانات وحاول تاني.")}</p>}
   <details className="shift-details"><summary>{t("Details","التفاصيل")}<ChevronDown size={16} aria-hidden/></summary><div>
