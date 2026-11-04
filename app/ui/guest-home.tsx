@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, Ticket } from 'lucide-react';
-import { guestVisits, closedVisit, removeGuestVisit, saveGuestVisit, visitKey, type GuestVisit } from '../../lib/guest-visits';
+import { guestVisits, finishedVisit, closedVisit, removeGuestVisit, saveGuestVisit, visitKey, type GuestVisit } from '../../lib/guest-visits';
 import { ticketPath } from '../../lib/guest-tickets';
 import type { Workspace } from '../../lib/model';
 import Brand from './ranna-brand';
@@ -13,7 +13,7 @@ type T=(en:string,ar:string)=>string;
 function VisitCard({visit,initialOpen,t,onUpdate,onRemove}:{visit:GuestVisit;initialOpen:boolean;t:T;onUpdate:()=>void;onRemove:()=>void}) {
   const [open,setOpen]=useState(initialOpen);
   const card=useRef<HTMLDetailsElement>(null);
-  useEffect(()=>{if(!initialOpen)return;const frame=requestAnimationFrame(()=>{card.current?.scrollIntoView({block:"start"});card.current?.querySelector("summary")?.focus({preventScroll:true});});return()=>cancelAnimationFrame(frame);},[initialOpen]);
+  useEffect(()=>{if(!initialOpen)return;const frame=requestAnimationFrame(()=>{card.current?.scrollIntoView({block:"start"});});return()=>cancelAnimationFrame(frame);},[initialOpen]);
   const [fresh,setFresh]=useState(false);
   useEffect(()=>{
     if(!open||!visit.link)return;
@@ -37,7 +37,7 @@ function VisitCard({visit,initialOpen,t,onUpdate,onRemove}:{visit:GuestVisit;ini
   },[open,visit.kind,visit.id,visit.link?.access,onUpdate]);
   const date=(at:number)=>new Date(at).toLocaleString(t('en-GB','ar-EG'),{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Cairo'});
   const labels:Record<string,string>={preparing:t('Preparing','بتتجهّز'),waiting:t('Waiting','مستني دوره'),called:t('Your turn','الدور عليك'),in_service:t('In service','في الخدمة'),ready:t('Ready','جاهز'),collected:t('Collected','اتسلّم'),completed:t('Completed','خلصت'),seated:t('Served','تمت الخدمة'),cancelled:t('Cancelled','ملغي'),no_show:t('Skipped','الدور اتخطى'),unknown:t('Saved visit','زيارة محفوظة')};
-  return <details ref={card} className="visit-card" open={open} onToggle={e=>setOpen(e.currentTarget.open)}>
+  return <details ref={card} className="visit-card" data-finished={finishedVisit(visit.status)} open={open} onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary><span className="visit-card-heading"><strong>{visit.business?t(visit.business.name,visit.business.nameAr||visit.business.name):t('Saved visit','زيارة محفوظة')}</strong><span>{visit.business?.branch}</span></span><span className="visit-card-number" dir="ltr">{visit.number}</span><span className="visit-card-date">{visit.observedOnly?t("Saved: ","اتحفظت: "):""}{date(visit.visitAt)}</span><span className="visit-card-status">{labels[visit.status]}</span><ChevronDown size={18} aria-hidden="true"/></summary>
     {open&&<div className="visit-card-details">
       <p className="visit-saved" role="status">{fresh?t('Updated just now','اتحدّثت دلوقتي'):t('Saved on this device','محفوظة على الجهاز ده')} · {t('Last updated: ','آخر تحديث: ')}{date(visit.updatedAt)}</p>

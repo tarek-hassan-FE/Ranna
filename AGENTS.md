@@ -634,3 +634,8 @@ Email delivery is **not verified**: no SMTP host/provider is configured, and con
 - Focused Node tests cover timer boundaries, legacy fallback, expiry/retention, migration, storage failures, clearing, field exclusion and capacity. Browser checks cover English Chromium phone/desktop and Arabic WebKit 320px, deep links/reload, one-hour/background transitions, ready tickets, expandable cards, payment visibility, offline/expired history, removal/clear, blocked storage and installed-app launches. Synthetic fixtures only; no hosted data or actual payment/push activity is part of acceptance. Follow the normal feature-branch/PR workflow; merge remains a user action.
 
 - Validation: 12 focused Node tests, 27 guest-home browser scenarios plus four existing guest-ticket regressions, and the production build including TypeScript pass. Evidence is ignored under `artifacts/e2e/results/`; React hooks/accessibility checklist applied. No hosted migration or manual production deployment.
+
+### Guest visit-card visual refinement — 4 November 2026
+
+- Visit cards now use the existing Ranna surface, border, radius, typography and status tokens, with an explicit two-row summary grid: business/branch, ticket chip, date and quiet status dot. Expanded details use a divider and consistent spacing; payment guidance remains visible. Removed automatic summary focus on arrival to avoid painting a focus ring as a decorative card border; keyboard focus remains clearly visible and selected cards still scroll into view.
+- Production build/TypeScript and focused desktop/Arabic 320px expansion, payment visibility and overflow checks pass. Updates the existing guest-history branch/PR.
