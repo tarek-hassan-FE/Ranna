@@ -7,7 +7,6 @@ import type { Workspace } from './model.ts';
 export const VISITS_KEY = 'ranna-guest-visits-v1';
 const OLD_KEY = 'ranna-guest-tickets-v1';
 const DAY = 86400000;
-export const HOME_DELAY = 3600000;
 const stamp = z.number().finite().nonnegative();
 const visitSchema = z.object({
   workspaceId:z.string().uuid().optional(),
@@ -28,7 +27,8 @@ export const finishedVisit = (status:string) => ['collected','completed','seated
 export const closedVisit = (status:string) => finishedVisit(status)||['cancelled','no_show'].includes(status);
 export const visitKey = (v:Pick<GuestVisit,'kind'|'id'>) => `${v.kind}:${v.id}`;
 export const visitHome = (v:Pick<GuestVisit,'kind'|'id'>) => `/guest?visit=${encodeURIComponent(visitKey(v))}`;
-export const homeDue = (v:GuestVisit,now=Date.now()) => finishedVisit(v.status)&&v.completedAt!==undefined&&now>=v.completedAt+HOME_DELAY;
+// History is sorted with active visits first; the home card instead follows arrival time.
+export const latestGuestVisit = (visits:readonly GuestVisit[]) => visits.reduce<GuestVisit|undefined>((latest,visit)=>!latest||visit.visitAt>latest.visitAt||visit.visitAt===latest.visitAt&&visit.updatedAt>latest.updatedAt?visit:latest,undefined);
 // This timestamp only controls local link cleanup. The server still verifies the signature.
 function linkExpiry(access:string,fallback:number) {
   try {const exp=JSON.parse(atob(access.split('.')[0].replace(/-/g,'+').replace(/_/g,'/'))).exp;return typeof exp==='number'&&Number.isFinite(exp)?Math.min(exp,fallback):fallback;}catch{return fallback;}
