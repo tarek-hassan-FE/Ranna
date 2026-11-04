@@ -53,10 +53,10 @@ The repository is **https://github.com/tarek-hassan-FE/Ranna.git**, with `origin
 
 ### Current GitHub and deployment workflow
 
-- For requested code changes, fetch the latest remote state, work on a descriptive feature branch (prefer `codex/…`), preserve existing user work, and run checks appropriate to the change.
-- Commit and push the feature branch to `origin`, then create a pull request targeting `main` and share its URL. The user's implementation request is standing authorization for these steps; do not ask separately for permission to push the branch or open the PR.
-- Do not push directly to `main`, force-push over others' work, or merge the PR unless the user explicitly requests that action. Leave the PR ready for review.
-- Vercel's GitHub integration must connect this repository to `dodger23s-projects/ranna`, with **`main` as its production branch**. Merging a PR into `main` should automatically start a new production deployment. Feature branches may produce preview deployments.
+- For requested code changes, fetch the latest remote state and create a descriptive feature branch (prefer `codex/…`) from the latest `develop`; preserve existing user work and run checks appropriate to the change.
+- Commit and push the feature branch to `origin`, then create a pull request targeting `develop` and share its URL. The user's implementation request is standing authorization for these steps; do not ask separately for permission to push the branch or open the PR.
+- Integrate reviewed feature PRs into `develop`. When a set of changes is ready for production, create a separate pull request from `develop` to `main`; do not push directly to `main`, force-push over others' work, or merge the production PR unless the user explicitly requests that action. Leave PRs ready for review.
+- Vercel's GitHub integration must connect this repository to `dodger23s-projects/ranna`, with **`main` as its production branch**. Feature branches and `develop` should create Preview deployments for review; only updates merged to `main` should create Production deployments. Do not change Vercel's production branch to `develop`.
 - Use Git-driven releases for routine work. Do not manually deploy/promote production from an unmerged working tree unless the user explicitly requests an exceptional release. Never create a second deployment workflow that duplicates Vercel's existing Git integration.
 - Keep env files, credentials, private demo artifacts and build output excluded from Git and deployment uploads. Do not silently upgrade plans or modify unrelated provider projects.
 
