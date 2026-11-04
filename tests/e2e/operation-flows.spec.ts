@@ -41,15 +41,14 @@ test('generic pickup tickets describe orders through preparing, ready and collec
  }
 });
 
-test('vehicle setup keeps the queue available and explains independent QR and direct ticket controls',async({page,t,state})=>{
+test('vehicle setup skips the redundant QR choice and enables customer QR check-in by default',async({page,t,state})=>{
  state.workspace.business.configured=false;state.workspace.business.onboarding={step:2,waitlist:false,joinEnabled:false,completed:false};
  await page.goto('/?view=overview');
  await expect(page.locator('.onboarding-content')).toContainText(t('Private tickets for every visit','تذكرة خاصة لكل زيارة'));
- await expect(page.locator('.onboarding-content')).not.toContainText(t('Check-in is always available','الاستقبال متاح دايمًا'));
+ await expect(page.locator('.onboarding-content')).not.toContainText(t('How should guests check in?','العملاء يسجّلوا إزاي؟'));
  await page.locator('.onboarding-next').click();
- await expect(page.getByRole('heading',{name:t('How should guests check in?','العملاء يسجّلوا إزاي؟')})).toBeVisible();
- await expect(page.locator('.onboarding-content')).toContainText(t('The internal queue stays available','طابور الانتظار الداخلي متاح'));
- const qr=page.getByRole('checkbox');await expect(qr).toHaveCount(1);await expect(qr).toBeEnabled();await qr.check();await page.locator('.onboarding-next').click();
+ await expect(page.getByRole('heading',{name:t('Give every turn a little time.','ادي لكل دور وقته')})).toBeVisible();
+ await expect(page.getByRole('checkbox')).toHaveCount(0);
  await expect.poll(()=>state.workspace.business.onboarding?.joinEnabled).toBe(true);expect(state.workspace.business.onboarding?.waitlist).toBe(true);
- await page.reload();await page.locator('.onboarding-back').click();await expect(page.getByRole('checkbox')).toBeChecked();await noOverflow(page);
+ await page.reload();await page.locator('.onboarding-back').click();await expect(page.locator('.onboarding-content')).toContainText(t('Private tickets for every visit','تذكرة خاصة لكل زيارة'));await noOverflow(page);
 });
