@@ -1,7 +1,7 @@
 import { serviceCatalogSchema, serviceRequestSchema, selectServices, type ServiceCatalog, type ServiceSelection } from "./service-packages.ts";
 import { z } from "./validation.ts";
 import { businessTypeSchema, type BusinessType } from "./business.ts";
-import { serviceQueue, canStartVisit, joinSchema, vehicleFields, waitPolicySchema, programSchema, promotionSchema, isVehicleBusiness, activeGuest, guestPosition, employeeAssignment, employeeBusy, employeeOnShift, employeeUsable, currentProgram, programOpen, cardExpired, type WaitPolicy, type Program, type Promotion, type Employee, type Shift, activeEmployees, activeShifts, suggestedEmployee, employeeQueue } from "./vehicle.ts";
+import { serviceQueue, canStartVisit, joinSchema, vehicleFields, waitPolicySchema, programSchema, promotionsSchema, optionalBusinessPhone, mapUrlSchema, currentPromotions, promotionsEnabled, isVehicleBusiness, activeGuest, guestPosition, employeeAssignment, employeeBusy, employeeOnShift, employeeUsable, currentProgram, programOpen, cardExpired, type WaitPolicy, type Program, type Promotion, type LegacyPromotion, type Employee, type Shift, activeEmployees, activeShifts, suggestedEmployee, employeeQueue } from "./vehicle.ts";
 import { paymentSchema, type PaymentInstructions } from "./payment.ts";
 import { cairoDate } from "./cairo-time.ts";
 
@@ -17,7 +17,7 @@ const onboardingSchema = z.strictObject({
   operations:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)}).optional(),
 });
 
-export type Workspace = { business: { servicesEnabled?:boolean; services?:ServiceCatalog; pickupEnabled?:boolean; assignmentEnabled?:boolean; returnEnabled?:boolean; onboarding?:z.infer<typeof onboardingSchema>; rotation?:{mode:"round_robin"|"manual";shiftId:string|null}; operations?:{serviceMinutes:number;stalledMinutes:number;pickupMinutes:number}; type?: BusinessType; waitPolicy?:WaitPolicy; program?:Program; promotion?:Promotion; payment?:PaymentInstructions; loyaltyEnrollmentEnabled?:boolean; joinEnabled?:boolean; joinVersion?:number; name: string; nameAr: string; branch: string; pickup: string; waitlist: boolean; loyalty: boolean; target: number; configured: boolean }; shifts?:Shift[]; employees?:Employee[]; tickets: Ticket[]; guests: Guest[]; members: Member[]; activities: Activity[]; nextTicket: number; nextGuest: number; requests: string[] };
+export type Workspace = { business: { servicesEnabled?:boolean; services?:ServiceCatalog; pickupEnabled?:boolean; assignmentEnabled?:boolean; returnEnabled?:boolean; onboarding?:z.infer<typeof onboardingSchema>; rotation?:{mode:"round_robin"|"manual";shiftId:string|null}; operations?:{serviceMinutes:number;stalledMinutes:number;pickupMinutes:number}; type?: BusinessType; waitPolicy?:WaitPolicy; program?:Program; promotions?:Promotion[]; promotionsEnabled?:boolean; promotion?:LegacyPromotion; payment?:PaymentInstructions; loyaltyEnrollmentEnabled?:boolean; joinEnabled?:boolean; joinVersion?:number; phone?:string; mapUrl?:string; name: string; nameAr: string; branch: string; pickup: string; waitlist: boolean; loyalty: boolean; target: number; configured: boolean }; shifts?:Shift[]; employees?:Employee[]; tickets: Ticket[]; guests: Guest[]; members: Member[]; activities: Activity[]; nextTicket: number; nextGuest: number; requests: string[] };
 
 export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({action:z.literal("services.configure"),items:serviceCatalogSchema}),
@@ -36,8 +36,8 @@ export const commandSchema = z.discriminatedUnion("action", [
   // Rewards are redeemed only inside the card owner's own visit; stamps are voided only by the owner.
   z.strictObject({ action: z.literal("visit.redeem"), id: z.string() }),
   z.strictObject({ action: z.literal("loyalty.void"), id: z.string(), reason: z.string().trim().min(3).max(160) }),
-  z.strictObject({action:z.literal("business.details"),onboarding:onboardingSchema.optional(),type:businessTypeSchema.optional(),name:z.string().trim().min(1).max(60),nameAr:z.string().trim().max(60),branch:z.string().trim().min(1).max(70),pickup:z.string().trim().min(1).max(100)}),
-  z.strictObject({ action: z.literal("business.update"), onboarding:onboardingSchema.optional(), rotation:z.strictObject({mode:z.enum(["round_robin","manual"]),shiftId:z.string().uuid().nullable()}).optional(), configured:z.boolean().optional(), operations:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)}).optional(), waitPolicy:waitPolicySchema.optional(), program:programSchema.safeExtend({version:z.number().int().nonnegative()}).optional(), promotion:promotionSchema.optional(), loyaltyEnrollmentEnabled:z.boolean().optional(), joinEnabled:z.boolean().optional(), joinVersion:z.number().int().nonnegative().optional(), type: businessTypeSchema.optional(), name: z.string().trim().min(1).max(60), nameAr: z.string().trim().max(60), branch: z.string().trim().min(1).max(70), pickup: z.string().trim().min(1).max(100), waitlist: z.boolean(), loyalty: z.boolean(), target: z.number().int().min(1).max(30) }).transform(({onboarding,rotation,configured,operations,waitPolicy,program,promotion,loyaltyEnrollmentEnabled,joinEnabled,joinVersion,...settings})=>settings),
+  z.strictObject({action:z.literal("business.details"),onboarding:onboardingSchema.optional(),type:businessTypeSchema.optional(),phone:optionalBusinessPhone.optional(),mapUrl:mapUrlSchema.optional(),name:z.string().trim().min(1).max(60),nameAr:z.string().trim().max(60),branch:z.string().trim().min(1).max(70),pickup:z.string().trim().min(1).max(100)}),
+  z.strictObject({ action: z.literal("business.update"), onboarding:onboardingSchema.optional(), rotation:z.strictObject({mode:z.enum(["round_robin","manual"]),shiftId:z.string().uuid().nullable()}).optional(), configured:z.boolean().optional(), operations:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)}).optional(), waitPolicy:waitPolicySchema.optional(), program:programSchema.safeExtend({version:z.number().int().nonnegative()}).optional(), loyaltyEnrollmentEnabled:z.boolean().optional(), joinEnabled:z.boolean().optional(), joinVersion:z.number().int().nonnegative().optional(), phone:optionalBusinessPhone.optional(), mapUrl:mapUrlSchema.optional(), type: businessTypeSchema.optional(), name: z.string().trim().min(1).max(60), nameAr: z.string().trim().max(60), branch: z.string().trim().min(1).max(70), pickup: z.string().trim().min(1).max(100), waitlist: z.boolean(), loyalty: z.boolean(), target: z.number().int().min(1).max(30) }).transform(({onboarding,rotation,configured,operations,waitPolicy,program,loyaltyEnrollmentEnabled,joinEnabled,joinVersion,...settings})=>settings),
   z.strictObject({ action: z.literal("module.toggle"), module: z.enum(["waitlist", "loyalty"]), enabled: z.boolean() }),
   z.strictObject({ action: z.literal("guest.join"), keysHandedOver:z.boolean(), services:serviceRequestSchema.optional(), id:z.string().uuid(), name:z.string().trim().max(50).default(""), ...vehicleFields }),
   z.strictObject({action:z.literal("guest.cancelQr"),ids:z.array(z.string().uuid()).min(1).max(100)}),
@@ -49,7 +49,7 @@ export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("join.rotate") }),
   z.strictObject({ action: z.literal("loyalty.configure"), program:programSchema }),
   z.strictObject({ action: z.literal("member.renew"), id:z.string() }),
-  z.strictObject({ action: z.literal("promotion.configure"), promotion:promotionSchema }),
+  z.strictObject({ action: z.literal("promotions.configure"), promotions: promotionsSchema }),
   z.strictObject({ action: z.literal("payment.configure"), payment:paymentSchema }),
   z.strictObject({ action: z.literal("employee.create"), name:z.string().trim().min(1).max(50), shiftIds:z.array(z.string().uuid()).max(20).default([]) }),
   z.strictObject({ action: z.literal("employee.update"), id:z.string(), name:z.string().trim().min(1).max(50), availability:z.enum(["available","break","off_duty"]), shiftIds:z.array(z.string().uuid()).max(20).optional() }),
@@ -69,6 +69,11 @@ export const commandSchema = z.discriminatedUnion("action", [
 export type Command = z.input<typeof commandSchema>;
 export const code = (number: number) => `A-${String(number).padStart(3, "0")}`;
 export const waitCode = (number: number) => `W-${String(number).padStart(2, "0")}`;
+// Blank public contact fields clear the saved value instead of storing "".
+const contact = (value:{phone?:string;mapUrl?:string}) => ({
+  ...(value.phone!==undefined?{phone:value.phone.trim()||undefined}:{}),
+  ...(value.mapUrl!==undefined?{mapUrl:value.mapUrl.trim()||undefined}:{}),
+});
 
 export function seed(now = Date.now(), customerId?:string): Workspace {
   return {
@@ -221,9 +226,9 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
   if(cmd.action==="feature.toggle") {
     const fields={pickup:"pickupEnabled",join:"joinEnabled",return:"returnEnabled",assignment:"assignmentEnabled",loyalty:"loyalty",services:"servicesEnabled"} as const;
     if(cmd.feature==="promotions") {
-      const p=s.business.promotion??{enabled:false,title:"",description:"",url:"",startAt:null,endAt:null};
-      if(cmd.enabled && (!p.title||!p.description))throw new Error("Save an offer title and description in Promotions first. احفظ عنوان وتفاصيل العرض الأول.");
-      s.business.promotion={...p,enabled:cmd.enabled};
+      // The list itself is saved in Promotions; the switch only controls display.
+      if(cmd.enabled && !currentPromotions(s).some(p=>p.title&&p.description))throw new Error("Save at least one offer in Promotions first. احفظ عرض واحد على الأقل في صفحة العروض الأول.");
+      s.business.promotionsEnabled=cmd.enabled;
     } else s.business[fields[cmd.feature]]=cmd.enabled;
     if(isVehicleBusiness(s))s.business.waitlist=true;
     record(`Feature ${cmd.feature}: ${cmd.enabled?"enabled":"disabled"}`,`الميزة ${cmd.feature}: ${cmd.enabled?"مفعلة":"متوقفة"}`);
@@ -310,7 +315,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     const {action,onboarding,...details}=cmd;
     if(onboarding && s.business.configured) throw new Error("Setup is already complete. Use business settings to make changes. الإعداد خلص؛ تقدر تعدّل من الإعدادات.");
     s.business={
-      ...s.business,...details,
+      ...s.business,...details,...contact(details),
       ...(onboarding?{onboarding}:{}),
       ...(onboarding?.completed?{
         waitlist:isVehicleBusiness(s)?true:onboarding.waitlist,
@@ -329,7 +334,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     business.loyalty=s.business.loyalty;
     if(isVehicleBusiness(s))business.waitlist=true;
     if (business.target !== s.business.target && !s.business.program) for(const m of s.members) if(m.stamps>0 && !m.program) m.program=structuredClone(currentProgram(s));
-    s.business = { ...s.business, ...business, target: s.business.program?.target ?? business.target, type: business.type ?? s.business.type ?? "generic", configured: true };
+    s.business = { ...s.business, ...business, ...contact(business), target: s.business.program?.target ?? business.target, type: business.type ?? s.business.type ?? "generic", configured: true };
     record("Business settings updated", "اتحدّث إعدادات النشاط");
   }
   if (cmd.action === "waiting.configure") { s.business.waitPolicy = cmd.policy; record("Waiting policy updated", "اتحدّث قواعد الانتظار"); }
@@ -348,7 +353,11 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     m.stamps = 0; m.program = undefined; m.expiresAt = undefined; m.cycleStartedAt = undefined;
     record("Expired loyalty cycle archived and renewed", "اتحفظ دورة الولاء المنتهية وبدء دورة جديدة");
   }
-  if (cmd.action === "promotion.configure") { s.business.promotion = promotionSchema.parse({...cmd.promotion,enabled:s.business.promotion?.enabled??false}); record("Customer offer updated", "اتحدّث عرض العملاء"); }
+  if (cmd.action === "promotions.configure") {
+    // Offer ids are generated in list order so a saved offer keeps its identity across edits.
+    s.business.promotions = cmd.promotions.map((p, i) => ({ ...p, id: p.id || `offer-${i + 1}` }));
+    record("Customer offers updated", "اتحدّثت عروض العملاء");
+  }
   if (cmd.action === "payment.configure") { s.business.payment = cmd.payment; record("Payment instructions updated", "اتحدّثت تعليمات الدفع"); }
   if (cmd.action === "guest.extend") {
     const g = s.guests.find(g => g.id === cmd.id);

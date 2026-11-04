@@ -12,6 +12,12 @@ export function normalizePhone(value: string) {
 export const phoneSchema = z.string().trim().max(40).transform(normalizePhone).refine(v =>
   v.startsWith("+20") ? /^\+201[0125]\d{8}$/.test(v) : /^\+[1-9]\d{7,14}$/.test(v),
   "Enter an 11-digit Egyptian mobile (010, 011, 012 or 015), or an international number with +country code.");
+// Business contact numbers may be landlines, so they are looser than a guest mobile.
+export const businessPhoneSchema = z.string().trim().max(40).transform(normalizePhone).refine(v => /^\+?\d{7,15}$/.test(v), "Enter a business phone number with area or country code.");
+// An empty value clears the optional public contact field.
+export const optionalBusinessPhone = z.union([z.literal(""), businessPhoneSchema]);
+const httpsLink = z.string().trim().max(500).refine(v => { if (!v) return true; try { const u = new URL(v); return u.protocol === "https:" && !u.username && !u.password; } catch { return false; } }, "Use a valid HTTPS link.");
+export const mapUrlSchema = httpsLink;
 export const vehicleFields = {
   phone: phoneSchema.optional(),
   carModel: z.string().trim().max(60).default(""),
@@ -27,8 +33,19 @@ export const programSchema = z.strictObject({
   validityDays: z.number().int().min(1).max(730).nullable(),
 }).refine(p => !p.startAt || !p.endAt || p.endAt > p.startAt, "Program end must follow its start.").refine(p => p.milestones.every(m => m.visit <= p.target) && new Set(p.milestones.map(m => m.visit)).size === p.milestones.length, "Use one note per visit within the program target.");
 export type Program = z.infer<typeof programSchema> & { version: number };
-export const promotionSchema = z.strictObject({ enabled: z.boolean(), title: z.string().trim().max(80), description: z.string().trim().max(300), url: z.string().max(500).refine(v => { if (!v) return true; try { const u = new URL(v); return u.protocol === "https:" && !u.username && !u.password; } catch { return false; } }, "Use a valid HTTPS link."), startAt: z.number().int().nonnegative().nullable(), endAt: z.number().int().nonnegative().nullable() }).refine(p => !p.enabled || Boolean(p.title && p.description), "Add an offer title and description.").refine(p => !p.startAt || !p.endAt || p.endAt > p.startAt, "Offer end must follow its start.");
-export type Promotion = z.infer<typeof promotionSchema>;
+// Up to six scheduled offers. The global promotions switch is owned by the
+// promotions feature toggle; each offer only carries its own dates and copy.
+export const promotionSchema = z.strictObject({
+  id: z.string().trim().regex(/^[A-Za-z0-9-]{1,64}$/).optional(),
+  title: z.string().trim().min(1).max(80),
+  description: z.string().trim().min(1).max(300),
+  url: httpsLink,
+  startAt: z.number().int().nonnegative().nullable(),
+  endAt: z.number().int().nonnegative().nullable(),
+}).refine(p => !p.startAt || !p.endAt || p.endAt > p.startAt, "Offer end must follow its start.");
+export const promotionsSchema = z.array(promotionSchema).max(6);
+export type Promotion = { id: string; title: string; description: string; url: string; startAt: number | null; endAt: number | null };
+export type LegacyPromotion = Omit<Promotion, "id"> & { id?: string; enabled?: boolean };
 // memberId optionally links a staff login (ranna_members.id); archived workers keep their name for history.
 export type Employee = { id: string; name: string; availability: "available" | "break" | "off_duty"; order: number; shiftIds?: string[]; memberId?: string; archivedAt?: number };
 export type Shift = {id:string;name:string;start:string;end:string;archivedAt?:number};
@@ -62,9 +79,13 @@ export function currentProgram(s: Workspace): Program {
 }
 export const programOpen = (p: Program, now: number) => (p.startAt === null || now >= p.startAt) && (p.endAt === null || now < p.endAt);
 export const cardExpired = (m: Member, now: number) => (m.expiresAt !== undefined && now >= m.expiresAt) || (m.program?.endAt != null && now >= m.program.endAt);
-export function activePromotion(s: Workspace, now = Date.now()) {
-  const p = s.business.promotion;
-  return p?.enabled && (!p.startAt || now >= p.startAt) && (!p.endAt || now < p.endAt) ? p : undefined;
+export function currentPromotions(s: Workspace): Promotion[] {
+  const saved = s.business.promotions ?? (s.business.promotion ? [s.business.promotion] : []);
+  return saved.map((p, i) => ({ title: p.title, description: p.description, url: p.url, startAt: p.startAt, endAt: p.endAt, id: p.id || `offer-${i + 1}` }));
+}
+export const promotionsEnabled = (s: Workspace) => s.business.promotionsEnabled ?? s.business.promotion?.enabled ?? false;
+export function activePromotions(s: Workspace, now = Date.now()) {
+  return promotionsEnabled(s) ? currentPromotions(s).filter(p => (!p.startAt || now >= p.startAt) && (!p.endAt || now < p.endAt)) : [];
 }
 export function dueQueue(s: Workspace, now = Date.now()) { return s.guests.some(g => g.status === "called" && g.skipMode === "auto" && g.deadlineAt !== undefined && g.deadlineAt <= now); }
 

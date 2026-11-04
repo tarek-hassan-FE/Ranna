@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { emptyWorkspace, customerWorkspace, staffWorkspace, signJoin, verifyJoin, signTicket, verifyTicket, canCommand } from "../lib/access.ts";
 import { applyCommand, type Command, type Workspace } from "../lib/model.ts";
-import { joinSchema, employeeAssignment, employeeQueue, cardExpired, activePromotion } from "../lib/vehicle.ts";
+import { joinSchema, employeeAssignment, employeeQueue, cardExpired, activePromotions } from "../lib/vehicle.ts";
 import { cairoBoundary, cairoDate } from "../lib/cairo-time.ts";
 import { readyEvent } from "../lib/push.ts";
 const now=1_800_000_000_000;
@@ -108,10 +108,11 @@ test("entrance tokens stay short and old printed tokens still verify",()=>{
  assert.equal(verifyJoin(legacy,key)?.version,2);assert.equal(verifyJoin(legacy.slice(0,-2),key),null);
 });
 test("offer dates hide inactive offers and Cairo dates respect seasonal offsets",()=>{
- let s=workspace();s=run(s,{action:"promotion.configure",promotion:{enabled:true,title:"Detailing",description:"Ask reception",url:"https://example.com/services",startAt:now,endAt:now+1000}});
+ let s=workspace();const offer={id:"offer-1",title:"Detailing",description:"Ask reception",url:"https://example.com/services",startAt:now,endAt:now+1000};
+ s=run(s,{action:"promotions.configure",promotions:[offer]});
  s=run(s,{action:"feature.toggle",feature:"promotions",enabled:true});
- assert.ok(activePromotion(s,now));assert.equal(activePromotion(s,now-1),undefined);assert.equal(activePromotion(s,now+1000),undefined);
- assert.throws(()=>run(s,{action:"promotion.configure",promotion:{...s.business.promotion!,url:"javascript:alert(1)"}}));
+ assert.deepEqual(activePromotions(s,now),[offer]);assert.deepEqual(activePromotions(s,now-1),[]);assert.deepEqual(activePromotions(s,now+1000),[]);
+ assert.throws(()=>run(s,{action:"promotions.configure",promotions:[{...offer,url:"javascript:alert(1)"}]}));
  for(const date of ["2026-01-15","2026-07-15","2026-10-30"]){const start=cairoBoundary(date);const end=cairoBoundary(date,true);assert.equal(cairoDate(start),date);assert.notEqual(cairoDate(start-1),date);assert.equal(cairoDate(end),date);assert.notEqual(cairoDate(end+1),date);}
 });
 

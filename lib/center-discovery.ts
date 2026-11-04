@@ -1,7 +1,8 @@
 import type { Workspace } from './model.ts';
-import { employeeOnShift, serviceQueue } from './vehicle.ts';
+import { activePromotions, employeeOnShift, serviceQueue } from './vehicle.ts';
 import { operationDefaults, serviceSince } from './operations.ts';
 import { workspaceForPlan } from './entitlements.ts';
+import { guestBookingEnabled } from './guest-booking.ts';
 import type { PlanId } from './plans.ts';
 
 // Only aggregate timing leaves the server. Returning guests and staff decisions
@@ -38,10 +39,15 @@ export function centerWait(s:Workspace, now=Date.now(),targetId?:string) {
 }
 export type CenterRow={id:string;data:Workspace;selected_plan:PlanId;access_mode:string;trial_ends_at:string|null;rating:number|null;review_count:number;reviews?:{rating:number;comment:string;createdAt:string}[]};
 export function publicCenter(row:CenterRow,now=Date.now()) {
-  const b=workspaceForPlan(row.data,row.selected_plan).business;
+  const view=workspaceForPlan(row.data,row.selected_plan);
+  const b=view.business;
   return {id:row.id,name:b.name,nameAr:b.nameAr,branch:b.branch,
-    bookable:Boolean(b.joinEnabled&&b.returnEnabled!==false&&(row.access_mode==='pilot'||Date.parse(row.trial_ends_at||'')>now)),
+    // Booking stays driven by the shipped domain flags; the global flag pauses it
+    // everywhere while the payment gateway is missing.
+    bookable:guestBookingEnabled&&Boolean(b.joinEnabled&&b.returnEnabled!==false&&(row.access_mode==='pilot'||Date.parse(row.trial_ends_at||'')>now)),
+    phone:b.phone,mapUrl:b.mapUrl,
+    promotions:b.promotionsEnabled?activePromotions(view,now).map(({id,title,description,url})=>({id,title,description,url})):[],
     services:b.servicesEnabled?{revision:b.services?.revision??0,items:(b.services?.items??[]).filter(i=>i.active).map(({id,title,price,icon})=>({id,title,price,icon,active:true}))}:undefined,
-    rating:row.rating,reviewCount:row.review_count,reviews:row.reviews??[],wait:centerWait(workspaceForPlan(row.data,row.selected_plan),now)};
+    rating:row.rating,reviewCount:row.review_count,reviews:row.reviews??[],wait:centerWait(view,now)};
 }
 export type PublicCenter=ReturnType<typeof publicCenter>;
