@@ -6,6 +6,10 @@ export function GET(request: Request) {try {
   return Response.json({
     id: "/", lang: "ar", dir: "rtl", name: "رنّة", short_name: "رنّة", description: "تابع طلبك ودورك من موبايلك.",
     start_url: "/", scope: "/", display: "standalone", background_color: "#f9fafb", theme_color: "#0c111d",
-    icons: [{ src: "/icons/ranna-192.png", sizes: "192x192", type: "image/png", purpose: "any" }, { src: "/icons/ranna-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" }],
+    icons: [
+      { src: "/icons/ranna-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icons/ranna-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icons/ranna-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
   }, { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
 }catch(error){return failure(error,{route:"/api/manifest"});}}
