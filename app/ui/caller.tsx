@@ -35,7 +35,7 @@ import CustomerAlerts from "./customer-alerts";
 import CustomerCard, { CustomerReward } from "./customer-loyalty";
 import { OtherTicket, ResumeTicket, useStandalone } from "./guest-tickets";
 import { AppPairing } from "./notification-pairing";
-import { guestVisits, homeDue, visitHome } from "../../lib/guest-visits";
+import { guestVisits, visitHome } from "../../lib/guest-visits";
 import { GuestVisitMemory } from "./guest-visit-memory";
 import RoleSettings from "./role-settings";
 import StaffSettings from "./staff-settings";
@@ -111,7 +111,7 @@ export default function Ranna() {
     return refreshQueue.current.request();
   }, [receive]);
   useEffect(() => {
-    const sync = () => { const p = new URLSearchParams(location.search); const next = p.get("view") as View; setView(views.includes(next) ? next : "home"); setSelected(p.get("id") || ""); const saved=guestVisits().find(v=>v.kind===next&&v.id===p.get("id"));if(saved&&homeDue(saved)){location.replace(visitHome(saved));return;} if (views.includes(next) && next !== "home") void load(); };
+    const sync = () => { const p = new URLSearchParams(location.search); const next = p.get("view") as View; setView(views.includes(next) ? next : "home"); setSelected(p.get("id") || ""); if (views.includes(next) && next !== "home") void load(); };
     sync(); try { setLanguage(localStorage.getItem("ranna-language-v2") || "ar"); } catch {} setInitialized(true); window.addEventListener("popstate", sync);
     const suspend=()=>{refreshQueue.current?.stop();refreshQueue.current=null;};
     window.addEventListener("beforeunload",suspend);window.addEventListener("pagehide",suspend);
