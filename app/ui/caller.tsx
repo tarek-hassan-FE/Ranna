@@ -35,7 +35,8 @@ import CustomerAlerts from "./customer-alerts";
 import CustomerCard, { CustomerReward } from "./customer-loyalty";
 import { OtherTicket, ResumeTicket, useStandalone } from "./guest-tickets";
 import { AppPairing } from "./notification-pairing";
-import { rememberTicket } from "../../lib/guest-tickets";
+import { guestVisits, homeDue, visitHome } from "../../lib/guest-visits";
+import { GuestVisitMemory } from "./guest-visit-memory";
 import RoleSettings from "./role-settings";
 import StaffSettings from "./staff-settings";
 import MyShift from "./my-shift";
@@ -100,6 +101,7 @@ export default function Ranna() {
         const data=await response.json() as ApiData;
         if(signal.aborted||endpoint!==workspaceEndpoint())return false;
         if([401,403,404].includes(response.status)){
+          if(endpoint.startsWith("/api/ticket")){const p=new URLSearchParams(location.search);const saved=guestVisits().find(v=>v.kind===p.get("view")&&v.id===p.get("id"));if(saved){location.replace(visitHome(saved));return false;}setWorkspace(null);setAuth(false);setAccessError(true);setError(data.error||"Access unavailable");return false;}
           setWorkspace(null);version.current=-1;setAuth(response.status===401);setAccessError(response.status!==401);setError(data.error||"Access unavailable");return false;
         }
         if(!response.ok)throw new Error(data.error);
@@ -109,7 +111,7 @@ export default function Ranna() {
     return refreshQueue.current.request();
   }, [receive]);
   useEffect(() => {
-    const sync = () => { const p = new URLSearchParams(location.search); const next = p.get("view") as View; setView(views.includes(next) ? next : "home"); setSelected(p.get("id") || ""); if (views.includes(next) && next !== "home") void load(); };
+    const sync = () => { const p = new URLSearchParams(location.search); const next = p.get("view") as View; setView(views.includes(next) ? next : "home"); setSelected(p.get("id") || ""); const saved=guestVisits().find(v=>v.kind===next&&v.id===p.get("id"));if(saved&&homeDue(saved)){location.replace(visitHome(saved));return;} if (views.includes(next) && next !== "home") void load(); };
     sync(); try { setLanguage(localStorage.getItem("ranna-language-v2") || "ar"); } catch {} setInitialized(true); window.addEventListener("popstate", sync);
     const suspend=()=>{refreshQueue.current?.stop();refreshQueue.current=null;};
     window.addEventListener("beforeunload",suspend);window.addEventListener("pagehide",suspend);
@@ -161,10 +163,10 @@ export default function Ranna() {
 
   if (view === "home") return <><Landing t={t} language={language} languageButton={languageButton} enter={enter} showInfo={() => setInfo(true)}/><ResumeTicket t={t}/>{notices}</>;
 
-  if (accessError && (view === "ticket" || view === "guest")) return <div className="loading-screen"><Brand/><h1>{t("This ticket isn’t available","التذكرة مش متاحة")}</h1><p role="alert">{error}</p><OtherTicket t={t} currentId={selected} closed/>{standalone ? <AppPairing t={t}/> : <Button onClick={load}>{t("Retry","حاول تاني")}</Button>}</div>;
+  if (accessError && (view === "ticket" || view === "guest")) return <div className="loading-screen"><Brand/><h1>{t("This ticket isn’t available","التذكرة مش متاحة")}</h1><p role="alert">{error}</p><a className="btn secondary" href="/guest">{t("My visits","زياراتي")}</a><OtherTicket t={t} currentId={selected} closed/>{standalone ? <AppPairing t={t}/> : <Button onClick={load}>{t("Retry","حاول تاني")}</Button>}</div>;
   if (accessError) return <div className="loading-screen"><Brand/><h1>{t("Access unavailable","الدخول مش متاح")}</h1><p role="alert">{error}</p><Button onClick={load}>{t("Retry","حاول تاني")}</Button><a href="/auth">{t("Sign in","تسجيل الدخول")}</a><button onClick={signOut}>{t("Sign out","تسجيل الخروج")}</button></div>;
   if (!workspace) return <div className="loading-screen"><Brand onClick={() => go("home")}/>{auth ? <><ShieldCheck size={44}/><h1>{t("Your workspace awaits.", "مساحة عملك مستنياك.")}</h1><p>{t("Sign in to open your business workspace.", "سجّل الدخول علشان تفتح مساحة نشاطك.")}</p><a className="btn primary" href={"/auth"} target="_top">{t("Sign in", "تسجيل الدخول")}</a></> : <><Loader2 className="spin" size={30}/><h2>{error || t("Getting your counter ready…", "بنجهّز الكاونتر…")}</h2>{error && <Button onClick={load}>{t("Retry", "حاول تاني")}</Button>}</>}</div>;
-  if (view === "ticket" || view === "guest") return <div className="customer-page"><header><Brand onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}/><div className="customer-header-actions">{languageButton}</div></header><CustomerView state={workspace} id={selected} kind={view} t={t} online={online} run={run} busy={busy}/><CurrentVisit state={workspace} id={selected} kind={view} t={t}/><GuestPrivacyFooter t={t}/><p className="customer-demo-note">{t("Private ticket link · do not share it with others", "رابط خاص بتذكرتك · متشاركوش مع حد")}</p>{notices}</div>;
+  if (view === "ticket" || view === "guest") return <div className="customer-page"><header><Brand onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}/><div className="customer-header-actions"><a className="text-link" href="/guest">{t("My visits","زياراتي")}</a>{languageButton}</div></header><GuestVisitMemory state={workspace} kind={view} id={selected}/><CustomerView state={workspace} id={selected} kind={view} t={t} online={online} run={run} busy={busy}/><CurrentVisit state={workspace} id={selected} kind={view} t={t}/><GuestPrivacyFooter t={t}/><p className="customer-demo-note">{t("Private ticket link · do not share it with others", "رابط خاص بتذكرتك · متشاركوش مع حد")}</p>{notices}</div>;
   if (role === "owner" && !workspace.business.configured) return <OwnerOnboarding state={workspace} t={t} run={command=>{setToast("");return run(command);}} busy={busy} languageButton={languageButton} signOut={signOut} finish={()=>go("overview")}/>;
   if (role && !["ticket","guest"].includes(view) && !allowedViews.includes(view)) return <div className="loading-screen"><Brand/><h1>{t("Your work screen","شاشة عملك")}</h1><p>{t("Your role does not include this screen.","دورك لا يشمل الشاشة دي.")}</p><Button onClick={()=>go(allowedViews[0] as View)}>{t("Open my screen","افتح شاشتي")}</Button><button onClick={signOut}>{t("Sign out","تسجيل الخروج")}</button></div>;
 
@@ -280,13 +282,6 @@ function CustomerView({ state: s, id, kind, t, online, run, busy }: { state: Wor
   useEffect(() => {
     if (notificationSetup && entry && !["waiting","preparing","in_service"].includes(entry.status)) finishSetup();
   }, [notificationSetup, entry?.status, finishSetup]);
-  const entryNumber = ticket ? code(ticket.number) : guest ? waitCode(guest.number) : "";
-  const closed = Boolean(entry && ["collected","seated","completed","cancelled","no_show"].includes(entry.status));
-  // Remember this ticket on the device so the logo, landing page or Home Screen app can reopen it.
-  useEffect(() => {
-    const access = new URLSearchParams(location.search).get("access");
-    if (entryNumber && access) rememberTicket({ kind, id, access, number: entryNumber, closed });
-  }, [kind, id, entryNumber, closed]);
   if (!entry) return <section className="customer-ticket"><Empty title={t("This ticket isn’t available", "التذكرة مش متاحة")} text={t("Ask the team for a current ticket link.", "اطلب من الفريق رابط التذكرة الحالي.")}/></section>;
   if(ticket?.intakePending) return <PickupIntake t={t} id={ticket.id} run={run} busy={busy} business={s.business} onSaved={setupNotifications}/>;
   if(notificationSetup && isVehicleBusiness(s) && ["waiting","preparing","in_service"].includes(entry.status)) return <GuestNotificationStep withServices={Boolean(entry.services)} t={t} kind={kind} id={id} onDone={finishSetup} install={install}/>;
