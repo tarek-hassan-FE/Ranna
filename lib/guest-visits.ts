@@ -29,6 +29,8 @@ export const visitKey = (v:Pick<GuestVisit,'kind'|'id'>) => `${v.kind}:${v.id}`;
 export const visitHome = (v:Pick<GuestVisit,'kind'|'id'>) => `/guest?visit=${encodeURIComponent(visitKey(v))}`;
 // History is sorted with active visits first; the home card instead follows arrival time.
 export const latestGuestVisit = (visits:readonly GuestVisit[]) => visits.reduce<GuestVisit|undefined>((latest,visit)=>!latest||visit.visitAt>latest.visitAt||visit.visitAt===latest.visitAt&&visit.updatedAt>latest.updatedAt?visit:latest,undefined);
+// Reviews are limited to the one center the guest last finished a visit at.
+export const latestFinishedVisit = (visits:readonly GuestVisit[]) => latestGuestVisit(visits.filter(v=>finishedVisit(v.status)));
 // This timestamp only controls local link cleanup. The server still verifies the signature.
 function linkExpiry(access:string,fallback:number) {
   try {const exp=JSON.parse(atob(access.split('.')[0].replace(/-/g,'+').replace(/_/g,'/'))).exp;return typeof exp==='number'&&Number.isFinite(exp)?Math.min(exp,fallback):fallback;}catch{return fallback;}
