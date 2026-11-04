@@ -29,15 +29,15 @@ test('expired links retain saved payment guidance; remove and clear do not resur
  await page.getByRole('button',{name:t('Remove from this device','امسح الزيارة من الجهاز')}).click();await page.reload();await expect(page.getByRole('heading',{name:t('No saved visits yet','مفيش زيارات محفوظة لسه')})).toBeVisible();
 });
 test('active ticket links and My visits navigation remain available',async({page,t})=>{
- await page.goto(ticket);await expect(page.locator('.customer-ticket')).toBeVisible();await page.getByRole('link',{name:t('My visits','زياراتي')}).click();await expect(page).toHaveURL('/guest');
+ await page.goto(ticket);await expect(page.locator('.customer-ticket')).toBeVisible();await page.getByRole('link',{name:t('My visits','زياراتي')}).click();await expect(page).toHaveURL('/guest?tab=visits');
  await page.locator('.visit-card summary').focus();await page.keyboard.press('Enter');await expect(page.locator('.visit-card')).toHaveAttribute('open','');await page.getByRole('link',{name:t('Open live ticket','افتح التذكرة المباشرة')}).click();await expect(page).toHaveURL(ticket);await noOverflow(page);
 });
 
-test('finished Home Screen launch opens guest home without a redirect loop',async({page,state,context})=>{
+test('finished Home Screen launch opens guest home without a redirect loop',async({page,state,context,t})=>{
  await context.addInitScript(()=>{const media=window.matchMedia.bind(window);window.matchMedia=(q:string)=>q.includes('standalone')?{matches:true,media:q,onchange:null,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){},dispatchEvent:()=>false} as MediaQueryList:media(q);});
- Object.assign(state.workspace.tickets[0],{status:'collected',collectedAt:Date.now()-7200000,createdAt:Date.now()-7201000});await page.goto(ticket);await expect(page).toHaveURL(/\/guest\?visit=/);await page.goto('/');await expect(page).toHaveURL('/guest');await expect(page.locator('.visit-card')).toHaveCount(1);
+ Object.assign(state.workspace.tickets[0],{status:'collected',collectedAt:Date.now()-7200000,createdAt:Date.now()-7201000});await page.goto(ticket);await expect(page).toHaveURL(/\/guest\?visit=/);await page.goto('/');await expect(page).toHaveURL('/guest');await page.getByRole('button',{name:t('Previous visits','الزيارات السابقة'),exact:true}).click();await expect(page.locator('.visit-card')).toHaveCount(1);
 });
-test('unavailable local storage keeps the live ticket usable',async({page,state,context})=>{
+test('unavailable local storage keeps the live ticket usable',async({page,state,context,t})=>{
  await context.addInitScript(()=>{Storage.prototype.setItem=()=>{throw new Error('Storage disabled');};});
  Object.assign(state.workspace.tickets[0],{status:'collected',collectedAt:Date.now()-7200000,createdAt:Date.now()-7201000});
  await page.goto(ticket);await expect(page.locator('.customer-ticket')).toBeVisible();await expect(page).toHaveURL(ticket);

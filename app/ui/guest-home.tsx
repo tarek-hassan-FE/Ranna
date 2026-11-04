@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronDown, Ticket } from 'lucide-react';
+import { ChevronDown, Ticket, Compass } from 'lucide-react';
 import { guestVisits, finishedVisit, closedVisit, removeGuestVisit, saveGuestVisit, visitKey, type GuestVisit } from '../../lib/guest-visits';
 import { ticketPath } from '../../lib/guest-tickets';
 import type { Workspace } from '../../lib/model';
@@ -8,9 +8,10 @@ import Brand from './ranna-brand';
 import GuestPrivacyFooter from './guest-privacy-footer';
 import { PaymentCard } from './payment-instructions';
 import { ServiceSummary } from './service-packages';
+import GuestCenterDiscovery from './guest-center-discovery';
 import './guest-home.css';
 type T=(en:string,ar:string)=>string;
-function VisitCard({visit,initialOpen,t,onUpdate,onRemove}:{visit:GuestVisit;initialOpen:boolean;t:T;onUpdate:()=>void;onRemove:()=>void}) {
+function VisitCard({visit,initialOpen,t,onUpdate,onRemove,onReview}:{visit:GuestVisit;initialOpen:boolean;t:T;onUpdate:()=>void;onRemove:()=>void;onReview:()=>void}) {
   const [open,setOpen]=useState(initialOpen);
   const card=useRef<HTMLDetailsElement>(null);
   useEffect(()=>{if(!initialOpen)return;const frame=requestAnimationFrame(()=>{card.current?.scrollIntoView({block:"start"});});return()=>cancelAnimationFrame(frame);},[initialOpen]);
@@ -48,6 +49,7 @@ function VisitCard({visit,initialOpen,t,onUpdate,onRemove}:{visit:GuestVisit;ini
       {visit.payment?.enabled&&<><p className="visit-saved">{t('Payment guidance saved with this visit may have changed. Confirm with the business; this is not proof of payment.','تعليمات الدفع المحفوظة ممكن تكون اتغيّرت. أكّد مع المركز؛ دي مش إثبات دفع.')}</p><PaymentCard payment={visit.payment} t={t}/></>}
       {!visit.link&&<p className="visit-saved">{t('The live ticket link has expired. Saved details remain available here.','رابط التذكرة المباشر انتهى. التفاصيل المحفوظة لسه متاحة هنا.')}</p>}
       {visit.link&&!closedVisit(visit.status)&&<a className="btn primary full" href={ticketPath({...visit,access:visit.link.access})}><Ticket size={16}/>{t('Open live ticket','افتح التذكرة المباشرة')}</a>}
+      {finishedVisit(visit.status)&&visit.workspaceId&&<button className="btn secondary full" onClick={onReview}>{t("Review this center","قيّم المركز ده")}</button>}
       <button className="text-link" onClick={onRemove}>{t('Remove from this device','امسح الزيارة من الجهاز')}</button>
     </div>}
   </details>;
@@ -57,13 +59,20 @@ export default function GuestHome(){
   const [language,setLanguage]=useState('ar');
   const [selected,setSelected]=useState('');
   const [ready,setReady]=useState(false);
-  const t:T=(en,ar)=>language==='ar'?ar:en;
+  const [tab,setTab]=useState<'centers'|'visits'>('centers');
+  const [reviewVisit,setReviewVisit]=useState<GuestVisit>();
+  const t:T=useCallback((en,ar)=>language==='ar'?ar:en,[language]);
   const reload=useCallback(()=>setVisits(guestVisits()),[]);
-  useEffect(()=>{reload();setSelected(new URLSearchParams(location.search).get('visit')||'');try{setLanguage(localStorage.getItem('ranna-language-v2')||'ar');}catch{}setReady(true);window.addEventListener('storage',reload);return()=>window.removeEventListener('storage',reload);},[reload]);
+  useEffect(()=>{reload();const params=new URLSearchParams(location.search);setSelected(params.get('visit')||'');if(params.has('visit')||params.get('tab')==='visits')setTab('visits');try{setLanguage(localStorage.getItem('ranna-language-v2')||'ar');}catch{}setReady(true);window.addEventListener('storage',reload);return()=>window.removeEventListener('storage',reload);},[reload]);
   useEffect(()=>{if(!ready)return;document.documentElement.lang=language;document.documentElement.dir=language==='ar'?'rtl':'ltr';try{localStorage.setItem('ranna-language-v2',language);}catch{}},[language,ready]);
-  return <div className="customer-page guest-home"><header><Brand onClick={()=>window.scrollTo({top:0,behavior:'instant'})}/><button className="language-button" onClick={()=>setLanguage(language==='ar'?'en':'ar')}>{t('العربية','English')}</button></header><main><h1>{t('My visits','زياراتي')}</h1><p className="visit-home-intro">{t('Visits opened on this device, kept for 90 days. Clearing browser data removes them.','زيارات فتحتها على الجهاز ده، بتتحفظ لمدة 90 يوم. مسح بيانات المتصفح بيمسحها.')}</p>
-    {ready&&visits.length===0&&<section className="visit-empty"><Ticket size={28}/><h2>{t('No saved visits yet','مفيش زيارات محفوظة لسه')}</h2><p>{t('Scan a business QR code with your phone camera to start a visit.','امسح كود المركز بكاميرا الموبايل علشان تبدأ زيارة.')}</p></section>}
-    {visits.map(v=><VisitCard key={visitKey(v)} visit={v} initialOpen={selected===visitKey(v)} t={t} onUpdate={reload} onRemove={()=>{removeGuestVisit(visitKey(v));reload();}}/>)}
+  function changeTab(next:'centers'|'visits'){setTab(next);setReviewVisit(undefined);history.replaceState({},'',next==='visits'?'/guest?tab=visits':'/guest');}
+  return <div className="customer-page guest-home"><header><Brand onClick={()=>changeTab('centers')}/><button className="language-button" onClick={()=>setLanguage(language==='ar'?'en':'ar')}>{t('العربية','English')}</button></header><main>
+    <nav className="guest-home-tabs" aria-label={t('Guest navigation','تنقّل العميل')}><button type="button" aria-pressed={tab==='centers'} onClick={()=>changeTab('centers')}><Compass size={18} aria-hidden="true"/>{t('Explore centers','اكتشف المراكز')}</button><button type="button" aria-pressed={tab==='visits'} onClick={()=>changeTab('visits')}><Ticket size={18} aria-hidden="true"/>{t('Previous visits','الزيارات السابقة')}</button></nav>
+    {ready&&tab==='centers'&&<GuestCenterDiscovery t={t} reviewVisit={reviewVisit} onReviewDone={()=>setReviewVisit(undefined)}/>}
+    {tab==='visits'&&<section className="visit-history"><h1>{t('My visits','زياراتي')}</h1><p className="visit-home-intro">{t('Visits opened on this device, kept for 90 days. Clearing browser data removes them.','زيارات فتحتها على الجهاز ده، بتتحفظ لمدة 90 يوم. مسح بيانات المتصفح بيمسحها.')}</p>
+    {ready&&visits.length===0&&<section className="visit-empty"><Ticket size={28}/><h2>{t('No saved visits yet','مفيش زيارات محفوظة لسه')}</h2><p>{t('Explore a Ranna center or scan its QR code to start a visit.','اكتشف مركز مع رنّة أو امسح كوده علشان تبدأ زيارة.')}</p><button className="btn primary" onClick={()=>changeTab('centers')}>{t('Explore centers','اكتشف المراكز')}</button></section>}
+    {visits.map(v=><VisitCard key={visitKey(v)} visit={v} initialOpen={selected===visitKey(v)} t={t} onUpdate={reload} onRemove={()=>{removeGuestVisit(visitKey(v));reload();}} onReview={()=>{setReviewVisit(v);setTab('centers');history.replaceState({},'','/guest?center='+v.workspaceId+'&action=review');}}/>)}
     {visits.length>0&&<button className="text-link visit-clear" onClick={()=>{if(confirm(t('Clear all visits saved on this device?','تمسح كل الزيارات المحفوظة على الجهاز؟'))){removeGuestVisit();reload();}}}>{t('Clear visit history','امسح سجل الزيارات')}</button>}
-  </main><GuestPrivacyFooter t={t}/></div>;
+    </section>}
+  </main><GuestPrivacyFooter t={t} discovery/></div>;
 }
