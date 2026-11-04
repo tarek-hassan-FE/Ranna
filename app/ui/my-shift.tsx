@@ -8,6 +8,7 @@ import {abilities,assignmentLabel,nextAction,searchVisits,shiftVisits,stages,vis
 import {AssignmentControl,LoyaltyInstruction,QueuePriority,QrCheckinReview,StaffVehicleIntake,canManageQueue} from "./vehicle-workspace";
 import {FeatureGate} from "./plan-access";
 import {HandoverBanner,StartService,TeamStrip} from "./shift-team";
+import {ServiceSummary} from "./service-packages";
 import {RewardRedeem} from "./loyalty-visit";
 import BrandedQR from "./branded-qr";
 import LoyaltyLinkReview from "./loyalty-link-review";
@@ -101,6 +102,7 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
   {flags.length>0&&<ul className="shift-flags">{flags.map(f=><li key={f} className={f}><TriangleAlert size={14} aria-hidden/>{attentionText(t,f)}</li>)}</ul>}
   {v.stage==="called"&&g?.deadlineAt&&!expired&&<p className="shift-hint">{t("Arrive before ","الوصول قبل ")}<bdi dir="ltr">{clock(t,g.deadlineAt)}</bdi></p>}
   {((v.stage==="called"&&g?.keysHandedOver!==true)||v.stage==="ready")&&<p className="shift-hint">{(g?.status==="called"?g.acknowledgedAt:ticket?.acknowledgedAt)?t("Customer saw the alert. Arrival is not confirmed.","العميل شاف التنبيه. الوصول لسه مش مؤكد."):t("Customer hasn’t acknowledged the alert yet.","العميل لسه ما أكدش إنه شاف التنبيه.")}</p>}
+  <ServiceSummary services={g?.services??ticket?.services} t={t}/>
   {handover&&ticket?<div className="shift-handover" role="group" aria-label={t("Confirm handover","تأكيد التسليم")}>
    <p className="shift-handover-title">{t("Check before handing over","راجع قبل التسليم")}</p>
    <dl><div><dt>{t("Ticket","التذكرة")}</dt><dd dir="ltr">{v.number}{g?" · "+code(ticket.number):""}</dd></div><div><dt>{t("Plate","اللوحة")}</dt><dd dir="auto">{v.plate||"—"}</dd></div><div><dt>{t("Car","العربية")}</dt><dd dir="auto">{v.carModel||"—"}</dd></div>{v.phone&&<div><dt>{t("Phone ends","آخر الموبايل")}</dt><dd dir="ltr">…{v.phone.slice(-4)}</dd></div>}</dl>

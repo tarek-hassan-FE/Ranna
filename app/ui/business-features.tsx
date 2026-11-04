@@ -8,6 +8,7 @@ type Props={state:Workspace;busy:boolean;run:(command:Command,message?:string)=>
 export default function BusinessFeatures({state:s,busy,run,t}:Props){
  const plan=useContext(PlanContext);
  const rows=[
+  {id:"services",en:"Service packages",ar:"باقات الخدمات",description:t("Let guests choose services, see prices and leave instructions. Configure your menu in Service packages.","العميل يختار الخدمات ويشوف أسعارها ويضيف تعليماته. جهّز القائمة من باقات الخدمات."),on:Boolean(s.business.servicesEnabled),capability:"services"},
   {id:"pickup",en:"Direct pickup tickets",ar:"تذاكر الاستلام المباشرة",description:t("Create a ticket without joining the waiting queue.","إنشاء تذكرة مباشرة من غير الدخول في طابور الانتظار."),on:s.business.pickupEnabled!==false},
   {id:"join",en:"Customer QR check-in",ar:"تسجيل العملاء من الكود",description:t("Guests register themselves through the entrance QR.","العملاء يسجّلوا بياناتهم من كود المدخل."),on:Boolean(s.business.joinEnabled)},
   {id:"return",en:"Leave and return when called",ar:"المغادرة والرجوع عند النداء",description:t("Guests may keep their keys and return when called. Otherwise, keys must be handed over before joining.","العميل يقدر يحتفظ بالمفتاح ويرجع لما نناديه. عند الإيقاف لازم يسلّم المفتاح قبل التسجيل."),on:s.business.returnEnabled!==false},

@@ -10,6 +10,7 @@ import { activePayment } from "./payment.ts";
 
 export type Role = "owner" | "cashier" | "counter" | "operator" | "admin" | "display";
 export function canCommand(role: Role, command: Command, permissions?:readonly string[]): boolean {
+  if(command.action==="services.configure")return role==="owner";
   if(command.action==="feature.toggle")return role==="owner";
   if(command.action==="guest.keys")return false;
   if(command.action==="guest.keysReceived")return ["owner","admin","cashier","counter","operator"].includes(role);
@@ -73,8 +74,8 @@ export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { q
   return {
     ...emptyWorkspace(), business: {...publicBusiness(s), payment: activePayment(s.business.payment, (ticket ?? guest)!.status)},
     customerCard: member && program ? {stamps:member.stamps,target:program.target,expiresAt:member.expiresAt !== undefined || program.endAt !== null ? Math.min(member.expiresAt ?? Infinity,program.endAt ?? Infinity) : undefined,expired:cardExpired(member,Date.now()) || !programOpen(program,Date.now()),rewardReady:member.stamps>=program.target && !cardExpired(member,Date.now()) && programOpen(program,Date.now()),countedToday:member.lastEarnedDay===cairoDate(Date.now()),redeemed:Boolean(serviceTicket?.loyaltyRedeem),benefitNote:program.milestones.find(m => m.visit === benefitVisit)?.note,benefitOnThisVisit:activeVisit || Boolean(earned),earnedAt:earned?.at,cycle:`${program.version}:${member.cycleStartedAt ?? 0}`} : undefined,
-    tickets: ticket ? [{ id: ticket.id, number: ticket.number, status: ticket.status, createdAt: ticket.createdAt, readyAt: ticket.readyAt, acknowledgedAt: ticket.acknowledgedAt, collectedAt: ticket.collectedAt, intakePending: isVehicleBusinessForProjection(s) && !ticket.phone && ticket.status === "preparing", carModel:ticket.carModel,plate:ticket.plate, name: "", note: "", reference: "" }] : [],
-    guests: guest ? [{ id: guest.id, number: guest.number, size: guest.size, name: "", status: guest.status, keysHandedOver:guest.keysHandedOver, createdAt: guest.createdAt, calledAt: guest.calledAt, acknowledgedAt: guest.acknowledgedAt, deadlineAt:guest.deadlineAt, readyAt:guest.readyAt, completedAt:guest.completedAt, carModel:guest.carModel, plate:guest.plate }] : [],
+    tickets: ticket ? [{ id: ticket.id, number: ticket.number, status: ticket.status, createdAt: ticket.createdAt, readyAt: ticket.readyAt, acknowledgedAt: ticket.acknowledgedAt, collectedAt: ticket.collectedAt, intakePending: isVehicleBusinessForProjection(s) && !ticket.phone && ticket.status === "preparing", services:ticket.services, carModel:ticket.carModel,plate:ticket.plate, name: "", note: "", reference: "" }] : [],
+    guests: guest ? [{ id: guest.id, number: guest.number, size: guest.size, name: "", status: guest.status, keysHandedOver:guest.keysHandedOver, createdAt: guest.createdAt, calledAt: guest.calledAt, acknowledgedAt: guest.acknowledgedAt, deadlineAt:guest.deadlineAt, readyAt:guest.readyAt, completedAt:guest.completedAt, services:guest.services, carModel:guest.carModel, plate:guest.plate }] : [],
     estimatedWait:guest?estimatedWait(s,guest.id):undefined,
     queue:guest&&isVehicleBusinessForProjection(s)?queueInfo(s,guest.id):undefined,
     ahead: guest ? (isVehicleBusinessForProjection(s)?queueInfo(s,guest.id).ahead:s.guests.filter(g=>g.status==="waiting"&&(g.queueOrder??g.number)<(guest.queueOrder??guest.number)).length) : 0,
@@ -89,7 +90,7 @@ export function staffWorkspace(s: Workspace, role: Role): Workspace {
 // Public projections deliberately omit internal program notes and employee configuration.
 export function publicBusiness(s: Workspace): Workspace["business"] {
   const b = s.business;
-  return {returnEnabled:b.returnEnabled,type:b.type,name:b.name,nameAr:b.nameAr,branch:b.branch,pickup:b.pickup,waitlist:b.waitlist,loyaltyEnrollmentEnabled:b.loyalty,loyalty:false,target:0,configured:b.configured,promotion:activePromotion(s)};
+  return {servicesEnabled:b.servicesEnabled,services:b.servicesEnabled?{revision:b.services?.revision??0,items:(b.services?.items??[]).filter(i=>i.active)}:undefined,returnEnabled:b.returnEnabled,type:b.type,name:b.name,nameAr:b.nameAr,branch:b.branch,pickup:b.pickup,waitlist:b.waitlist,loyaltyEnrollmentEnabled:b.loyalty,loyalty:false,target:0,configured:b.configured,promotion:activePromotion(s)};
 }
 const joinClaimsSchema = z.object({scope:z.literal("join"),workspace:z.string().uuid(),version:z.number().int().nonnegative()});
 // Compact entrance token: 16-byte workspace UUID + 4-byte version, 128-bit truncated MAC.

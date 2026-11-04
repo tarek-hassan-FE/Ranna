@@ -1,4 +1,5 @@
 export const planFeatures = {
+  services: { en: "Service packages, prices & guest requests", ar: "باقات الخدمات والأسعار وطلبات العملاء" },
   assignment: { en: "Employee assignment, shifts & rotation", ar: "تعيين الموظفين، الورديات وترتيب الدور" },
   loyalty: { en: "Verified-account loyalty & visit rewards", ar: "ولاء بحساب عميل مؤكد ومكافآت الزيارات" },
   promotions: { en: "Scheduled offers on customer tickets", ar: "عروض بمواعيد على تذكرة العميل" },
@@ -7,8 +8,8 @@ export const planFeatures = {
 export type PlanFeature = keyof typeof planFeatures;
 export const plans = [
   { id: "starter", name: "Starter", ar: "البداية", price: 799, staff: 3, tickets: 750, features: [] },
-  { id: "growth", name: "Growth", ar: "النمو", price: 1499, staff: 10, tickets: 2500, features: ["assignment", "loyalty", "promotions"] },
-  { id: "business", name: "Business", ar: "الأعمال", price: 2499, staff: 25, tickets: 5000, features: ["assignment", "loyalty", "promotions", "reports"] },
+  { id: "growth", name: "Growth", ar: "النمو", price: 1499, staff: 10, tickets: 2500, features: ["assignment", "loyalty", "promotions", "services"] },
+  { id: "business", name: "Business", ar: "الأعمال", price: 2499, staff: 25, tickets: 5000, features: ["assignment", "loyalty", "promotions", "services", "reports"] },
 ] as const;
 export type PlanId = typeof plans[number]["id"];
 // Unknown/missing packages never grant a feature. Do not use validPlan's signup default for authorization.

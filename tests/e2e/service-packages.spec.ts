@@ -1,0 +1,50 @@
+import {test,expect,noOverflow} from './fixtures';
+import {applyCommand} from '../../lib/model';
+import {customerWorkspace} from '../../lib/access';
+import {selectServices} from '../../lib/service-packages';
+const items=[{id:'00000000-0000-4000-8000-000000000011',title:'Exterior wash',icon:'wash' as const,price:15025,active:true},{id:'00000000-0000-4000-8000-000000000012',title:'Interior detail',icon:'interior' as const,price:25000,active:true}];
+const enable=(state:any)=>Object.assign(state.workspace.business,{servicesEnabled:true,services:{revision:1,items}});
+test('guest confirms details, selects multiple icon cards, sees total and submits instructions',async({page,state,t},info)=>{
+ enable(state);state.workspace.tickets=[];
+ await page.goto('/join?access=synthetic');
+ await page.locator('[name=phone]').fill('01012345678');await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();
+ await page.locator('[name=carModel]').fill('Toyota Corolla');await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();
+ await page.locator('[name=keys][value=yes]').check();await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();
+ await expect(page.locator('.service-choice h1')).toBeFocused();await expect(page.locator('[name=keys]').first()).toBeHidden();
+ await page.getByRole('checkbox',{name:/Exterior wash/}).check();await page.getByRole('checkbox',{name:/Interior detail/}).check();
+ await expect(page.locator('.service-total')).toContainText('400.25');await page.locator('.service-guest-note textarea').fill('Please clean the rear seats carefully');
+ await noOverflow(page);await page.screenshot({path:`artifacts/service-packages/${info.project.name}-cards.png`,fullPage:true});
+ // Capture the real outgoing request without following into a second fixture flow.
+ let received:any;await page.route('**/api/join?*',async route=>{if(route.request().method()!=='POST')return route.fallback();received=route.request().postDataJSON();return route.fulfill({status:409,json:{error:'Captured synthetic registration'}});});
+ await page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();await expect.poll(()=>received?.services?.ids.length).toBe(2);expect(received.services.note).toContain('rear seats');expect(received.services).not.toHaveProperty('total');expect(received.services.revision).toBe(1);
+});
+test('owner edits prices and chooses an icon; feature is locked on Starter',async({page,state,t})=>{
+ enable(state);await page.goto('/?view=settings-services');
+ await expect(page.locator('.service-editor')).toHaveCount(2);
+ await page.locator('.service-editor').first().getByRole('button',{name:t('Steam cleaning','تنظيف بالبخار'),exact:true}).click();
+ await page.locator('.service-editor').first().locator('input[inputmode=decimal]').fill('١٨٠.٥٠');
+ await page.getByRole('button',{name:t('Save service packages','احفظ باقات الخدمات'),exact:true}).click();
+ await expect.poll(()=>state.workspace.business.services?.items[0].price).toBe(18050);expect(state.workspace.business.services!.items[0].icon).toBe('steam');
+ state.selectedPlan='starter';await page.reload();await expect(page.locator('.feature-lock')).toBeVisible();await expect(page.getByRole('button',{name:t('Upgrade to unlock','رقّي الباقة لفتح الميزة'),exact:true})).toBeVisible();
+});
+test('guest and worker tickets preserve selections and guest instructions when feature pauses',async({page,state,t})=>{
+ enable(state);state.workspace.tickets[0].services=selectServices(state.workspace.business,{revision:1,ids:items.map(i=>i.id),note:'Watch the rear seat'});state.workspace.business.servicesEnabled=false;
+ await page.goto('/?view=ticket&id=ticket-one&access=synthetic');await expect(page.locator('.service-summary')).toContainText('400.25');await expect(page.locator('.service-summary')).toContainText('Watch the rear seat');
+ await page.goto('/?view=shift');await page.getByRole('tab').filter({hasText:t('In service','في الخدمة')}).click();await expect(page.locator('.service-summary')).toContainText('Watch the rear seat');await noOverflow(page);
+});
+test('disabled service packages leave guest steps unchanged',async({page,state,t})=>{
+ state.workspace.business.servicesEnabled=false;
+ await page.goto('/join?access=synthetic');await page.locator('[name=phone]').fill('01012345678');await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();await page.locator('[name=carModel]').fill('Toyota');await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();await expect(page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true})).toBeVisible();await expect(page.locator('.service-choice')).toHaveCount(0);
+});
+
+test('remembered pickup details continue into services before completing legacy intake',async({page,context,state,t})=>{
+ enable(state);delete state.workspace.tickets[0].phone;delete state.workspace.tickets[0].detailsConfirmedAt;
+ const id='00000000-0000-4000-8000-000000000099';state.workspace.tickets[0].id=id;
+ await page.route('**/api/ticket?*',async route=>{const input=route.request().method()==='POST'?route.request().postDataJSON():undefined;if(input)state.workspace=applyCommand(state.workspace,input.command,input.requestId);await route.fulfill({json:{version:input?2:1,workspace:customerWorkspace(state.workspace,{kind:'ticket',id,workspace:'synthetic-workspace',exp:Date.now()+3600000})}});});
+ await context.addInitScript(()=>localStorage.setItem('ranna-guest-memory-v1',JSON.stringify({last:'+201012345678',profiles:{'+201012345678':{phone:'+201012345678',carModel:'Corolla',plate:'',savedAt:Date.now()}}})));
+ await page.goto('/?view=ticket&id='+id+'&access=synthetic');await page.getByRole('button',{name:t('Confirm details','أكّد البيانات'),exact:true}).click();
+ await expect(page.locator('.service-choice')).toBeVisible();await expect(page.locator('[name=phone]')).toBeHidden();
+ await page.getByRole('checkbox',{name:/Exterior wash/}).check();await page.locator('.service-guest-note textarea').fill('Handle mirror carefully');
+ await page.getByRole('button',{name:t('Save and follow my vehicle','احفظ وتابع عربيتك'),exact:true}).click();
+ await expect.poll(()=>state.workspace.tickets[0].services?.total).toBe(15025);expect(state.workspace.tickets[0].note).toBe('Staff-only note');expect(state.workspace.tickets[0].services?.note).toBe('Handle mirror carefully');
+});
