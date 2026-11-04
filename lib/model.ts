@@ -11,7 +11,7 @@ export type Guest = { services?:ServiceSelection; keysHandedOver?:boolean; keysU
 export type Member = { lastEarnedDay?:string;customerId?:string;linkRequestId?:string;consentAt?:number; id: string; name: string; stamps: number; redeemed: number; phone?:string; program?:Program; cycleStartedAt?:number; expiresAt?:number; history?:{stamps:number;program:Program;endedAt:number;reason:string}[] };
 export type Activity = { id: string; text: string; textAr: string; time: number; actor?:string };
 const onboardingSchema = z.strictObject({
-  step:z.number().int().min(0).max(8),waitlist:z.boolean(),completed:z.boolean(),
+  step:z.number().int().min(0).max(9),waitlist:z.boolean(),completed:z.boolean(),
   rolePresets:z.array(z.enum(["reception","service","operator","manager"])).max(4).optional(),
   joinEnabled:z.boolean().optional(),waitPolicy:waitPolicySchema.optional(),payment:paymentSchema.optional(),
   operations:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)}).optional(),

@@ -28,7 +28,7 @@ test("setup checkpoints are owner only and reject invalid steps; existing busine
   const command:Command={...details,onboarding:{step:1,waitlist:true,completed:false}};
   assert.equal(canCommand("owner",command),true);
   for(const role of ["admin","cashier","counter","operator","display"] as const)assert.equal(canCommand(role,command),false);
-  assert.equal(commandSchema.safeParse({...command,onboarding:{step:9,waitlist:true,completed:false}}).success,false);
+  assert.equal(commandSchema.safeParse({...command,onboarding:{step:10,waitlist:true,completed:false}}).success,false);
   assert.equal(run(initial,details).business.configured,true);
 });
 test("expanded setup saves draft QR, arrival and timing preferences, then applies them together on completion",()=>{
