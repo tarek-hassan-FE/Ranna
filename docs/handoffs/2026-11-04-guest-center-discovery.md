@@ -1,0 +1,45 @@
+# Guest center discovery, queue bookings and reviews — 4 November 2026
+
+## User direction
+
+The guest home is now a public browse-first center directory, with enrolled car wash centers, real guest ratings and a Previous visits tab. Registration is required for booking or publishing a review, not browsing or viewing existing capability tickets/history. The user explicitly clarified that booking means **joining the live queue**, with an approximate wait based on that center’s service time and waiting list; this is not future appointment scheduling.
+
+## Implementation and source map
+
+- `/guest`: bilingual Arabic/English Explore centers / Previous visits navigation. The existing saved visit cards, payment guidance, live-ticket links, expiry and Home Screen behavior remain. Explicit My visits links open `/guest?tab=visits`; the brand/home opens discovery. Visit history remains **device-local for 90 days**, not cloud-synced account history.
+- `app/ui/guest-center-discovery.tsx`, `guest-account.tsx`, `guest-home.css`: searchable/paginated cards, center detail, services/prices, ratings, recent reviews, live queue estimate and account-gated booking/review forms. Browse does not query the account endpoint until a booking/review is requested. Signup, sign-in, recovery, password update and sign-out use the existing Supabase cookie-auth pattern. Confirmation returns to the selected center/action without granting staff access.
+- `app/api/centers/route.ts`, `lib/center-discovery.ts`: only configured, enabled car wash/detailing workspaces are discoverable; internal demo workspaces are excluded. No invented centers, ratings or reviews. Unrated centers say so. The internal service-only RPC reads workspace snapshots, but the HTTP route uses an explicit public projection: identity, branch, permitted active service catalog, review aggregates/comments and numeric queue timing. No guests, phones, staff identities, notes, receipt references or ticket capabilities are returned.
+- `centerWait`: mean of up to 20 most recent valid, phone-confirmed service durations within 30 days, using actual intake/service-start to readiness; configured time per car is the fallback. Active service elapsed time, current waiting/called cars, worker availability, shift membership and assignment reservations affect the estimate. Manual/no-assignment operation assumes one lane. No available tracked workers means no numeric prediction. Guest returns, arrival, staffing and decisions can change it. Details refresh every 30 seconds while visible. Timing uses retained operational history, not all archived history.
+- `lib/access.ts`, `ticket-summary.tsx`: a separate aggregate queue workload estimate follows a guest’s actual position after joining. Existing conservative `estimatedWait` semantics remain unchanged, including its outstanding-key behavior. The new workload wording explicitly discloses approximation and possible guest-return changes.
+- `app/api/customer/account/route.ts`, `lib/guest-return.ts`, auth callback/confirm: verified `getUser` identity, bounded same-origin JSON bodies, shared auth rate limits, explicit guest-only return allowlist, email confirmation and recovery grants. Signing up here does not create a staff membership or owner workspace.
+- `app/api/customer/bookings/route.ts`, `lib/mutations.ts`, SQL `ranna_book_queue`: verified account joins the existing queue through normal plan guards/CAS/ledger/archive/outbox rules, with an account-to-guest binding in the same transaction. Per-account active booking recovery and request deduplication prevent retry duplicates. Keys are always recorded as **still with the guest**; reception confirms physical handover/start. Centers requiring keys before joining cannot accept remote directory bookings. Existing anonymous physical QR check-in remains available.
+- `app/api/customer/reviews/route.ts`, SQL `ranna_save_center_review`: verified account plus its own account booking or a valid signed completed-visit ticket. Completion is rechecked from the snapshot/archive in SQL. One rating per account per center; resubmission updates it. A physical visit can support only one review, including linked guest/service-ticket identities. Staff cannot review their own center. Only rating/comment/date are public, with an explicit form disclosure. For older anonymous visits, expired seven-day capabilities cannot authorize a review; account-bound queue bookings can be reviewed without an unexpired capability.
+- `lib/guest-visits.ts`: saves a workspace UUID hint decoded from the token for navigation only. It is never authorization; review APIs independently verify the signed capability/account booking.
+- Landing links to discovery and the FAQ now describes the actual directory rather than saying it is unavailable. Privacy copy describes public reviews, account bookings and the distinction between local history and server records.
+
+## Database rollout
+
+New migration: `supabase/migrations/20261104191615_guest_center_discovery.sql`.
+
+- Created through pinned Supabase CLI 2.122.0, then applied to **Ranna Preview only**, ref `brjynlhrzvowjyobuwhx`. Supabase MCP assigned version `20261104191615`; the local filename was aligned to that hosted migration version. Preview now has 29 migrations.
+- New private tables: `ranna_queue_bookings`, `ranna_center_reviews`. RLS enabled; no PUBLIC/anon/authenticated table grants. Discovery, booking and review RPCs are service-only and SECURITY INVOKER, with an empty search path. Confirmed identity checks use the existing private helper, without granting Auth-table access.
+- Hosted preview verification: directory query succeeds; both tables report RLS true and no anon/authenticated SELECT; all three RPCs deny anon/authenticated EXECUTE.
+- Security advisor after rollout reports only the existing service-only-table RLS-without-policy informational notices (now 26) and the **pre-existing** disabled leaked-password-protection warning. No plan/provider configuration was changed.
+- **Production `fkcdjwahrgwnxhuslzbo` was not migrated or deployed. Apply this same migration as part of the reviewed production release before serving this app version.** Do not deploy the new API against an old schema.
+
+## Verification
+
+- Read installed Next.js client-component, Route Handler and cookies guides before implementation; checked current Supabase changelog/SSR guidance. Kept the installed dependency versions.
+- TypeScript passed; production webpack build passed.
+- `npm test`: **181 passed**. Embedded PGlite runs every migration and tests actual service-role directory reads, exclusions, verified account booking/retries, atomic command+booking writes, completed-visit reviews, account isolation, physical visit deduplication, rating updates and browser-role denial. Pure tests check wait math, parallel workers, configured fallback, unknown staffing, privacy projection and return URL validation.
+- Fixed one stale existing settings test expectation: owners now have 11 settings pages after the earlier service-packages feature; admins still have 7 and cannot access service settings. No settings access behavior changed here.
+- **60 focused browser scenarios passed** across Arabic Chromium phone, English Chromium phone/desktop and Arabic WebKit at 320px: browse/search/detail/ratings, deferred registration, sign-in and booking, completed-visit reviews, history/payment/expiry/standalone regressions and landing. UI flows use synthetic fixtures; real local booking/review endpoints also reject unauthenticated POSTs with HTTP 401 before reading center data.
+- Follow-up browsing/booking checks cover final search styling and service selection payloads. The initial HTTP API check was corrected to use the direct local app origin: the HTTPS test proxy intentionally triggered the origin guard, not an authentication defect.
+- Visual QA: English desktop and Arabic small-phone directory; mobile detail and review form screenshots under ignored `artifacts/e2e/results/`.
+- `npm run security:scan`: zero findings across source, built client files and Git history heuristics/configured secret checks.
+- This does **not** prove real hosted confirmation/recovery email delivery, hosted signed-in browser acceptance, physical-device notifications, or a complete production rollout. Existing custom-SMTP/launch acceptance gaps remain.
+- Applied the React checklist: bounded state, stable translation/load callbacks, cancellation/stale-load protection, semantic controls/labels, visible focus, native details keyboard behavior, RTL number isolation for directory ratings/waits, no new packages and no client application-data Supabase access.
+
+## Delivery
+
+Feature branch `codex/guest-center-discovery`, from fetched `origin/develop` (`a5d157c`, including the earlier landing PR). Commit and PR target develop; no merges or production release. Existing user modifications to AGENTS.md, .opencode tooling and older untracked handoffs are preserved and excluded from the feature commit. The newer provider state is recorded here because AGENTS.md has user-owned uncommitted edits.

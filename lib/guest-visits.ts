@@ -10,6 +10,7 @@ const DAY = 86400000;
 export const HOME_DELAY = 3600000;
 const stamp = z.number().finite().nonnegative();
 const visitSchema = z.object({
+  workspaceId:z.string().uuid().optional(),
   kind:z.enum(['ticket','guest']), id:z.string().regex(/^[A-Za-z0-9-]{1,100}$/), number:z.string().max(20),
   visitAt:stamp, updatedAt:stamp, completedAt:stamp.optional(), observedOnly:z.boolean().optional(),
   status:z.enum(['preparing','waiting','called','in_service','ready','collected','completed','seated','cancelled','no_show','unknown']),
@@ -51,7 +52,11 @@ export function saveGuestVisit(workspace:Workspace,kind:TicketKind,id:string,acc
   const previous=list.find(v=>v.kind===kind&&v.id===id);
   const completedAt=finishedVisit(entry.status)?('collectedAt' in entry?entry.collectedAt:undefined)??('completedAt' in entry?entry.completedAt:undefined)??previous?.completedAt??now:undefined;
   const b=workspace.business;
-  const parsed=visitSchema.safeParse({kind,id,number:`${kind==='ticket'?'A':'W'}-${String(entry.number).padStart(3,'0')}`,visitAt:entry.createdAt,updatedAt:now,completedAt,status:entry.status,business:{name:b.name,nameAr:b.nameAr,branch:b.branch,pickup:b.pickup},carModel:entry.carModel,plate:entry.plate,services:entry.services,payment:b.payment,link:access?{access,expiresAt:linkExpiry(access,previous?.link?.expiresAt??now+7*DAY)}:undefined});
+  // Display/navigation hint only. Review APIs independently verify the signature
+  // or account booking; local storage is never proof of a visit or identity.
+  let workspaceId=previous?.workspaceId;
+  try{const claims=JSON.parse(atob(access.split('.')[0].replace(/-/g,'+').replace(/_/g,'/')));if(z.string().uuid().safeParse(claims.workspace).success)workspaceId=claims.workspace;}catch{}
+  const parsed=visitSchema.safeParse({workspaceId,kind,id,number:`${kind==='ticket'?'A':'W'}-${String(entry.number).padStart(3,'0')}`,visitAt:entry.createdAt,updatedAt:now,completedAt,status:entry.status,business:{name:b.name,nameAr:b.nameAr,branch:b.branch,pickup:b.pickup},carModel:entry.carModel,plate:entry.plate,services:entry.services,payment:b.payment,link:access?{access,expiresAt:linkExpiry(access,previous?.link?.expiresAt??now+7*DAY)}:undefined});
   if(!parsed.success)return;
   const visit=parsed.data;if(visit.link&&visit.link.expiresAt<=now)delete visit.link;
   try{persist([visit,...list.filter(v=>visitKey(v)!==visitKey(visit))].filter(v=>now-v.visitAt<90*DAY).sort((a,b)=>b.visitAt-a.visitAt).slice(0,100),storage);}catch{/* The live ticket remains usable without storage. */}

@@ -27,7 +27,7 @@ test('car wash landing leads with guest connection and explores supporting dashb
   await page.screenshot({ path: info.outputPath('owner-dashboard.png'), animations: 'disabled' });
   const faq = page.locator('#questions details').first();
   await faq.locator('summary').click();
-  await expect(faq.locator('p')).toContainText(t('A public center directory and paid promotion are not available today', 'دليل عام للمراكز وترويج مدفوع مش متاحين حاليًا'));
+  await expect(faq.locator('p')).toContainText(t('Guests can browse enrolled car wash centers', 'العميل يقدر يتصفّح مراكز الغسيل المشتركة'));
   expect(state.posts).toEqual([]);
 });
 

@@ -29,7 +29,7 @@ export function ResumeTicket({ t }: { t: T }) {
   if (!ticket && !standalone && !hasVisits) return null;
   return <aside className="resume-ticket" aria-label={t("Your ticket", "تذكرتك")}>
     {ticket ? <a className="btn primary" href={ticketPath({...ticket,access:ticket.link!.access})}><Ticket size={18} aria-hidden="true"/>{t(`Back to ticket ${ticket.number}`, `ارجع لتذكرة ${ticket.number}`)}</a> : <p>{t("Scan the QR with your phone’s Camera. Connect this app once to receive alerts.", "امسح الكود بكاميرا الموبايل. وصّل التطبيق مرة واحدة علشان توصلك التنبيهات.")}</p>}
-    <a className="btn secondary" href="/guest">{t("My visits","زياراتي")}</a>
+    <a className="btn secondary" href="/guest?tab=visits">{t("My visits","زياراتي")}</a>
   </aside>;
 }
 
