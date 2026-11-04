@@ -50,7 +50,7 @@ function InstallRanna({t, state}: {t: T; state: ReturnType<typeof useGuestInstal
   </div>;
 }
 
-export default function GuestNotificationStep({ t, id, kind, onDone, install }: { t: T; id: string; kind: "ticket" | "guest"; onDone: () => void; install: ReturnType<typeof useGuestInstall> }) {
+export default function GuestNotificationStep({ t, id, kind, onDone, install, withServices=false }: { withServices?:boolean; t: T; id: string; kind: "ticket" | "guest"; onDone: () => void; install: ReturnType<typeof useGuestInstall> }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [mode, setMode] = useState<Mode>("checking");
   useEffect(() => { if (mode === "enabled") onDone(); }, [mode, onDone]);
@@ -59,7 +59,7 @@ export default function GuestNotificationStep({ t, id, kind, onDone, install }: 
   return <section className="customer-ticket guest-notification-step">
     {mode === "checking" && <p role="status">{t("Checking your notifications…", "بنتأكد من تنبيهاتك…")}</p>}
     <div hidden={mode === "checking" || mode === "enabled"}>
-    <GuestStepProgress step={kind === "guest" ? 3 : 2} withKeys={kind === "guest"} t={t}/>
+    <GuestStepProgress step={(kind === "guest" ? 3 : 2)+(withServices?1:0)} withServices={withServices} withKeys={kind === "guest"} t={t}/>
     <div className="guest-notification-intro">
       <span className="guest-notification-icon"><Bell size={28} strokeWidth={1.5} aria-hidden="true"/></span>
       <p className="guest-optional-label">{t("Checked in · Optional", "تم التسجيل · اختياري")}</p>

@@ -2,9 +2,10 @@ import { plans, hasPlanFeature, type PlanId, type PlanFeature } from "./plans.ts
 import type { Command, Workspace } from "./model.ts";
 export type PlanAccess = { selected_plan: PlanId; used: number; limit: number; staffLimit: number; period: string; resetsAt: string; premium: boolean }; // Legacy RPC field; authorization uses selected_plan + hasPlanFeature.
 export function commandFeature(command: Command): PlanFeature | undefined {
-  if (command.action === "feature.toggle" && command.enabled && ["assignment", "loyalty", "promotions"].includes(command.feature)) return command.feature as PlanFeature;
+  if (command.action === "feature.toggle" && command.enabled && ["assignment", "loyalty", "promotions", "services"].includes(command.feature)) return command.feature as PlanFeature;
   if (/^(employee|shift|rotation)\./.test(command.action) || (command.action === "guest.start" && command.employeeId)) return "assignment";
   if (command.action.startsWith("member.") || ["visit.redeem", "loyalty.void", "loyalty.configure"].includes(command.action) || (command.action === "module.toggle" && command.module === "loyalty" && command.enabled)) return "loyalty";
+  if (command.action === "services.configure") return "services";
   if (command.action === "promotion.configure") return "promotions";
 }
 export const planAllows = (access: Pick<PlanAccess, "selected_plan"> | undefined, feature: PlanFeature) => hasPlanFeature(access?.selected_plan, feature);
@@ -12,7 +13,7 @@ export const planAllows = (access: Pick<PlanAccess, "selected_plan"> | undefined
 export function workspaceForPlan(workspace: Workspace, plan: unknown): Workspace {
   const assignment = hasPlanFeature(plan, "assignment"), loyalty = hasPlanFeature(plan, "loyalty");
   return {...workspace, employees: assignment ? workspace.employees : [], shifts: assignment ? workspace.shifts : [],
-    business: {...workspace.business, assignmentEnabled: assignment ? workspace.business.assignmentEnabled : false,
+    business: {...workspace.business, servicesEnabled:hasPlanFeature(plan,"services") && workspace.business.servicesEnabled, services:hasPlanFeature(plan,"services") ? workspace.business.services : undefined, assignmentEnabled: assignment ? workspace.business.assignmentEnabled : false,
       loyalty: loyalty && workspace.business.loyalty,
       loyaltyEnrollmentEnabled: loyalty ? workspace.business.loyaltyEnrollmentEnabled : false,
       promotion: hasPlanFeature(plan, "promotions") ? workspace.business.promotion : undefined}};
@@ -30,6 +31,10 @@ export function preservePlanData(next: Workspace, saved: Workspace, plan: unknow
   if (!hasPlanFeature(plan, "promotions")) {
     next.business.promotion = command.action === "feature.toggle" && command.feature === "promotions" && saved.business.promotion
       ? {...saved.business.promotion, enabled: false} : saved.business.promotion;
+  }
+  if (!hasPlanFeature(plan,"services")) {
+    next.business.services=saved.business.services;
+    if (!(command.action==="feature.toggle" && command.feature==="services")) next.business.servicesEnabled=saved.business.servicesEnabled;
   }
   return next;
 }

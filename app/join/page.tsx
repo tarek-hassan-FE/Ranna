@@ -1,4 +1,5 @@
 "use client";
+import type { ServiceRequest } from "../../lib/service-packages";
 import { useEffect, useRef, useState } from "react";
 import type { Workspace } from "../../lib/model";
 import GuestPrivacyFooter from "../ui/guest-privacy-footer";
@@ -31,7 +32,7 @@ export default function JoinPage() {
   useEffect(() => { try { setAr(localStorage.getItem("ranna-language-v2") !== "en"); } catch {} }, []);
   useEffect(() => { document.documentElement.lang = ar ? "ar" : "en"; document.documentElement.dir = ar ? "rtl" : "ltr"; }, [ar]);
 
-  async function submit(details: GuestDetails & {name: string}, keysHandedOver: boolean) {
+  async function submit(details: GuestDetails & {name: string}, keysHandedOver: boolean, services?:ServiceRequest) {
     if (busy) return;
     setError("");
     setBusy(true);
@@ -39,7 +40,7 @@ export default function JoinPage() {
       requestId.current ||= crypto.randomUUID();
       const res = await fetch("/api/join?access=" + encodeURIComponent(access), {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requestId: requestId.current, details, keysHandedOver }),
+        body: JSON.stringify({ requestId: requestId.current, details, keysHandedOver, services }),
       });
       const data = await res.json();
       if (!res.ok) { requestId.current = ""; throw new Error(data.error); }
@@ -62,7 +63,7 @@ export default function JoinPage() {
         {activeVisit ? <div className="join-active" role="status">
           <p><b>{t("You already have an active visit here.", "عندك زيارة شغالة هنا بالفعل.")}</b> {t("Follow it from your ticket. Ask reception if you need to register another vehicle.", "تابعها من تذكرتك. لو محتاج تسجّل عربية تانية اسأل الاستقبال.")}</p>
           <a className="btn primary full" href={activeVisit}>{t("Open my ticket", "افتح تذكرتي")}</a>
-        </div> : <GuestIntakeSteps t={t} withKeys returnEnabled={business.returnEnabled !== false} busy={busy} error={error} submitLabel={t("Check in", "سجّل وصولي")} onSubmit={submit}/>}
+        </div> : <GuestIntakeSteps servicesEnabled={business.servicesEnabled} catalog={business.services} t={t} withKeys returnEnabled={business.returnEnabled !== false} busy={busy} error={error} submitLabel={t("Check in", "سجّل وصولي")} onSubmit={submit}/>}
 
       </>}
       {error && (!business || activeVisit) && <p className="join-error" role="alert">{error}</p>}
