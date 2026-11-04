@@ -5,7 +5,7 @@ import { cairoDate } from "./cairo-time.ts";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "./validation.ts";
 import type { Command, Workspace } from "./model.ts";
-import { queueInfo, activePromotion, cardExpired, currentProgram, programOpen } from "./vehicle.ts";
+import { queueInfo, activePromotions, promotionsEnabled, cardExpired, currentProgram, programOpen } from "./vehicle.ts";
 import { initialBusinessType } from "./business.ts";
 import { activePayment } from "./payment.ts";
 
@@ -90,9 +90,10 @@ export function staffWorkspace(s: Workspace, role: Role): Workspace {
 }
 
 // Public projections deliberately omit internal program notes and employee configuration.
+// Phone, map link and offers are owner-provided public contact details.
 export function publicBusiness(s: Workspace): Workspace["business"] {
   const b = s.business;
-  return {servicesEnabled:b.servicesEnabled,services:b.servicesEnabled?{revision:b.services?.revision??0,items:(b.services?.items??[]).filter(i=>i.active)}:undefined,returnEnabled:b.returnEnabled,type:b.type,name:b.name,nameAr:b.nameAr,branch:b.branch,pickup:b.pickup,waitlist:b.waitlist,loyaltyEnrollmentEnabled:b.loyalty,loyalty:false,target:0,configured:b.configured,promotion:activePromotion(s)};
+  return {servicesEnabled:b.servicesEnabled,services:b.servicesEnabled?{revision:b.services?.revision??0,items:(b.services?.items??[]).filter(i=>i.active)}:undefined,returnEnabled:b.returnEnabled,type:b.type,name:b.name,nameAr:b.nameAr,branch:b.branch,pickup:b.pickup,waitlist:b.waitlist,loyaltyEnrollmentEnabled:b.loyalty,loyalty:false,target:0,configured:b.configured,phone:b.phone,mapUrl:b.mapUrl,promotions:activePromotions(s),promotionsEnabled:promotionsEnabled(s)};
 }
 const joinClaimsSchema = z.object({scope:z.literal("join"),workspace:z.string().uuid(),version:z.number().int().nonnegative()});
 // Compact entrance token: 16-byte workspace UUID + 4-byte version, 128-bit truncated MAC.

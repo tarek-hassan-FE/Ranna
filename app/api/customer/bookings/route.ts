@@ -8,10 +8,12 @@ import { mutate } from '../../../../lib/mutations';
 import { signTicket } from '../../../../lib/access';
 import { rateLimit } from '../../../../lib/rate-limit';
 import { publicCenter,type CenterRow } from '../../../../lib/center-discovery';
+import { guestBookingEnabled } from '../../../../lib/guest-booking';
 export const dynamic='force-dynamic';
 export async function POST(request:Request){try{
  const input=z.strictObject({center:z.string().uuid(),requestId:z.string().uuid(),details:joinSchema,services:serviceRequestSchema.optional()}).parse(await body(request));
  const account=await customerAccount();if(!account)throw new HttpError(401,'Sign in with a verified account to book. سجّل بحساب مؤكد علشان تحجز.');
+ if(!guestBookingEnabled)throw new HttpError(503,'Online booking is paused until online payment is available. Join the queue on arrival. الحجز الإلكتروني متوقف لحد ما الدفع الإلكتروني يتاح. سجّل دورك لما توصل.');
  await rateLimit(request,'queue-booking',account.user.id,10);
  const {data,error}=await admin().rpc('ranna_discover_centers',{center_id:input.center});if(error)throw error;
  const row=data.items[0] as CenterRow|undefined;if(!row||!publicCenter(row).bookable)throw new HttpError(409,'This center cannot accept online bookings now. الحجز مش متاح دلوقتي في المركز ده.');

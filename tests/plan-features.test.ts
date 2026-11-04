@@ -37,16 +37,16 @@ test('every package has explicit capabilities; missing/forged packages fail clos
 });
 
 test('downgrade masks premium runtime features but core saves preserve balances and settings',()=>{
- const saved=emptyWorkspace('car_wash');Object.assign(saved.business,{loyalty:true,assignmentEnabled:true,loyaltyEnrollmentEnabled:true,promotion:{enabled:true,title:'Offer',description:'Saved',url:'',startAt:null,endAt:null}});
+ const saved=emptyWorkspace('car_wash');Object.assign(saved.business,{loyalty:true,assignmentEnabled:true,loyaltyEnrollmentEnabled:true,promotions:[{id:'offer-1',title:'Offer',description:'Saved',url:'',startAt:null,endAt:null}],promotionsEnabled:true});
  saved.employees=[{id:'worker',name:'Worker',availability:'break',order:1}];saved.shifts=[];
  saved.members=[{id:'card',customerId:'account',name:'Guest',stamps:2,redeemed:0}];
  const source=workspaceForPlan(saved,'starter');
- assert.equal(source.business.loyalty,false);assert.equal(source.business.assignmentEnabled,false);assert.equal(source.business.promotion,undefined);assert.deepEqual(source.employees,[]);
+ assert.equal(source.business.loyalty,false);assert.equal(source.business.assignmentEnabled,false);assert.equal(source.business.promotionsEnabled,false);assert.deepEqual(source.employees,[]);
  assert.equal(saved.business.loyalty,true);assert.equal(saved.employees.length,1);
  const command:Command={action:'business.update',name:'Updated',nameAr:saved.business.nameAr,branch:saved.business.branch,pickup:saved.business.pickup,waitlist:saved.business.waitlist,loyalty:false,target:saved.business.target};
  const next=preservePlanData(applyCommand(source,command,crypto.randomUUID()),saved,'starter',command);
- assert.equal(next.business.name,'Updated');assert.equal(next.business.loyalty,true);assert.deepEqual(next.members,saved.members);assert.deepEqual(next.employees,saved.employees);assert.deepEqual(next.business.promotion,saved.business.promotion);
- for(const feature of ['loyalty','assignment','promotions'] as const){const pause:Command={action:'feature.toggle',feature,enabled:false};const updated=preservePlanData(applyCommand(source,pause,crypto.randomUUID()),saved,'starter',pause);assert.equal(feature==='loyalty'?updated.business.loyalty:feature==='assignment'?updated.business.assignmentEnabled:updated.business.promotion?.enabled,false);}
+ assert.equal(next.business.name,'Updated');assert.equal(next.business.loyalty,true);assert.deepEqual(next.members,saved.members);assert.deepEqual(next.employees,saved.employees);assert.deepEqual(next.business.promotions,saved.business.promotions);assert.equal(next.business.promotionsEnabled,true);
+ for(const feature of ['loyalty','assignment','promotions'] as const){const pause:Command={action:'feature.toggle',feature,enabled:false};const updated=preservePlanData(applyCommand(source,pause,crypto.randomUUID()),saved,'starter',pause);assert.equal(feature==='loyalty'?updated.business.loyalty:feature==='assignment'?updated.business.assignmentEnabled:updated.business.promotionsEnabled,false);}
 });
 
 test('SQL blocks premium commands and forged snapshots after downgrade; existing visits finish without stamps',async()=>{
@@ -54,7 +54,7 @@ test('SQL blocks premium commands and forged snapshots after downgrade; existing
  await db.exec('create schema auth;create table auth.users(id uuid primary key);create role anon;create role authenticated;create role service_role bypassrls;grant usage on schema public to anon,authenticated,service_role;');
  for(const file of readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql')).sort())await db.exec(readFileSync('supabase/migrations/'+file,'utf8'));
  const owner=crypto.randomUUID(),customer=crypto.randomUUID();await db.query('insert into auth.users values($1),($2)',[owner,customer]);
- let state=emptyWorkspace('car_wash');Object.assign(state.business,{configured:true,loyalty:true,assignmentEnabled:true,joinEnabled:true,promotion:{enabled:true,title:'Offer',description:'Saved',url:'',startAt:null,endAt:null}});
+ let state=emptyWorkspace('car_wash');Object.assign(state.business,{configured:true,loyalty:true,assignmentEnabled:true,joinEnabled:true,promotions:[{id:'offer-1',title:'Offer',description:'Saved',url:'',startAt:null,endAt:null}],promotionsEnabled:true});
  state.members=[{id:crypto.randomUUID(),customerId:customer,name:'Guest',stamps:2,redeemed:0}];
  state.employees=[{id:crypto.randomUUID(),name:'Worker',availability:'break',order:1}];
  state.guests=[{id:crypto.randomUUID(),number:1,name:'Guest',size:1,phone:'01012345678',carModel:'Test',keysHandedOver:true,status:'waiting',createdAt:Date.now(),memberId:state.members[0].id,employeeId:state.employees[0].id}];
@@ -69,9 +69,9 @@ test('SQL blocks premium commands and forged snapshots after downgrade; existing
  }
  await db.query("update public.ranna_business_plans set selected_plan='starter' where workspace_id=$1",[owner]);
  const commit=(next:Workspace,action:string,rid=crypto.randomUUID(),expected=version)=>db.query<{ranna_commit:boolean}>('select public.ranna_commit($1,$2,$3,$4,$5,$6,null)',[owner,expected,JSON.stringify(next),rid,owner,action]);
- for(const action of ['visit.redeem','loyalty.void','member.renew','employee.status','shift.activate','rotation.mode','promotion.configure','loyalty.configure'])await assert.rejects(commit(state,action),/Plan feature unavailable/,action);
+ for(const action of ['visit.redeem','loyalty.void','member.renew','employee.status','shift.activate','rotation.mode','promotion.configure','promotions.configure','loyalty.configure'])await assert.rejects(commit(state,action),/Plan feature unavailable/,action);
  const edits:((s:Workspace)=>void)[]=[
-  s=>{s.employees![0].order++;},s=>{s.business.promotion!.title='Changed';},
+  s=>{s.employees![0].order++;},s=>{s.business.promotions![0].title='Changed';},
   s=>{s.business.program={version:1,target:3,milestones:[],startAt:null,endAt:null,validityDays:null};},
   s=>{s.guests[0].memberId=crypto.randomUUID();},
  ];
@@ -85,14 +85,14 @@ test('SQL blocks premium commands and forged snapshots after downgrade; existing
  const before=structuredClone(state);const earned=applyCommand(before,{action:'ticket.status',id:state.tickets[0].id,status:'collected'},crypto.randomUUID());earned.tickets[0].loyaltyAward!.by=owner;
  await assert.rejects(commit(earned,'ticket.status'),/Plan feature unavailable/,'passive stamps are also guarded');
  await run({action:'ticket.status',id:state.tickets[0].id,status:'collected'});
- assert.equal(state.members[0].stamps,2);assert.equal(state.business.loyalty,true);assert.equal(state.business.promotion!.enabled,true);assert.equal(state.employees![0].availability,'break');
+ assert.equal(state.members[0].stamps,2);assert.equal(state.business.loyalty,true);assert.equal(state.business.promotionsEnabled,true);assert.equal(state.employees![0].availability,'break');
  // An implicit legacy assignment flag cannot be used to bypass activation checks.
  state.business.assignmentEnabled=undefined;
  await db.query('update public.ranna_workspaces set data=$2 where id=$1',[owner,JSON.stringify(state)]);
  const enabled=structuredClone(state);enabled.business.assignmentEnabled=true;await assert.rejects(commit(enabled,'feature.toggle'),/Plan feature unavailable/);
  // Upgrading takes effect immediately and does not require recreating saved data.
  await db.query("update public.ranna_business_plans set selected_plan='growth' where workspace_id=$1",[owner]);
- assert.equal((await commit(state,'promotion.configure')).rows[0].ranna_commit,true);
+ assert.equal((await commit(state,'promotions.configure')).rows[0].ranna_commit,true);
  version++;
  await db.query("update public.ranna_business_plans set trial_started_at=now()-interval '8 days',trial_ends_at=now()-interval '1 day' where workspace_id=$1",[owner]);
  await assert.rejects(commit(state,'guest.create'),/Business trial expired/);

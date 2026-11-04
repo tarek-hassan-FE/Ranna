@@ -16,10 +16,12 @@ test('discovery uses recent average, active workload, parallel staff, and config
  s.tickets[0].readyAt=now+60000;assert.equal(centerWait(s,now).samples,2);
 });
 test('public center projection never includes guest, staff, capabilities, receipt or account data',()=>{
- const s=center();s.activities=[{id:'secret',text:'Private activity',textAr:'Private activity',time:now}];s.members=[{id:'secret',name:'Private member',stamps:1,redeemed:0}];s.business.pickup='Private instructions';
+ const s=center();s.activities=[{id:'secret',text:'Private activity',textAr:'Private activity',time:now}];s.members=[{id:'secret',name:'Private member',stamps:1,redeemed:0}];s.business.pickup='Private instructions';s.business.phone='+2021234567890';s.business.mapUrl='https://maps.example.test/branch';
  const result=publicCenter({id:crypto.randomUUID(),data:s,selected_plan:'starter',access_mode:'pilot',trial_ends_at:null,rating:null,review_count:0},now);
- assert.equal(result.bookable,true);assert.equal(result.rating,null);assert.equal(result.reviewCount,0);
- assert.doesNotMatch(JSON.stringify(result),/Private|employee|member|tickets|requests|capability|phone|pickup/);
+ // Domain rules would allow booking, but the global flag keeps it closed until an online payment gateway exists.
+ assert.equal(result.bookable,false);assert.equal(result.rating,null);assert.equal(result.reviewCount,0);
+ assert.doesNotMatch(JSON.stringify(result),/Private|employee|member|tickets|requests|capability|pickup/);
+ assert.deepEqual(result.promotions,[]);
  s.business.returnEnabled=false;assert.equal(publicCenter({id:'id',data:s,selected_plan:'growth',access_mode:'pilot',trial_ends_at:null,rating:4,review_count:1},now).bookable,false);
 });
 test('customer auth returns accept only the guest home and bounded intent',()=>{
