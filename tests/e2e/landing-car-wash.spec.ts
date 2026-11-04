@@ -1,11 +1,15 @@
 import { test, expect, noOverflow } from './fixtures';
 
-test('car wash landing explains owner decisions and explores all dashboard views', async ({ page, t, state }, info) => {
+test('car wash landing leads with guest connection and explores supporting dashboard views', async ({ page, t, state }, info) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(t('A smoother wash.A reason to return.', 'غسيل منظّم.وعميل يرجع لك.'));
-  await expect(page).toHaveTitle('رنّة — إدارة مراكز غسيل السيارات');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(t('Closer to your customers.From the very first wash.', 'أقرب لعميلك.من أول غسلة.'));
+  await expect(page).toHaveTitle('رنّة — صلة وصل بينك وبين مركز غسيلك');
   await expect(page.locator('.rnp-hero a[href="/auth?signup=1&plan=growth"]')).toBeVisible();
   await expect(page.locator('.rnp')).not.toContainText(/Cafés|takeaway|Retail|كافيهات|تيك أواي/);
+  await expect(page.locator('.rnp-hero')).toContainText(t('Put your services in front of people', 'خلّي خدماتك توصل لناس أكتر'));
+  await expect(page.locator('.rnp-connection-path')).toContainText(t('Follow your wash', 'تابع غسيلك'));
+  const sections = await page.locator('main > section[id]').evaluateAll(nodes => nodes.map(node => node.id));
+  expect(sections.indexOf('how')).toBeLessThan(sections.indexOf('dashboard'));
   await noOverflow(page);
   await page.screenshot({ path: info.outputPath('car-wash-hero.png'), animations: 'disabled' });
   const controls = page.getByRole('group', { name: t('Explore dashboard previews', 'استكشف أمثلة لوحات المتابعة') });
@@ -23,7 +27,7 @@ test('car wash landing explains owner decisions and explores all dashboard views
   await page.screenshot({ path: info.outputPath('owner-dashboard.png'), animations: 'disabled' });
   const faq = page.locator('#questions details').first();
   await faq.locator('summary').click();
-  await expect(faq.locator('p')).toContainText(t('does not run advertising', 'مش بتشغّل إعلانات'));
+  await expect(faq.locator('p')).toContainText(t('A public center directory and paid promotion are not available today', 'دليل عام للمراكز وترويج مدفوع مش متاحين حاليًا'));
   expect(state.posts).toEqual([]);
 });
 
