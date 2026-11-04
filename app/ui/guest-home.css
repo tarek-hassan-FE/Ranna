@@ -1,0 +1,20 @@
+.guest-home main {width:100%;max-width:560px;margin:40px auto;text-align:start;}
+.guest-home h1 {font-size:28px;margin-bottom:8px;}
+.visit-home-intro,.visit-saved,.visit-empty p {color:var(--rn-secondary,#667085);font-size:13px;line-height:1.8;}
+.visit-card {margin:16px 0;border:1px solid var(--rn-line,#e4e7ec);border-radius:18px;background:white;overflow:hidden;}
+.visit-card summary {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;padding:18px;cursor:pointer;list-style:none;align-items:center;}
+.visit-card summary::-webkit-details-marker {display:none;}
+.visit-card summary:focus-visible {outline:3px solid #d8a900;outline-offset:-4px;}
+.visit-card-heading {display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere;}
+.visit-card-heading span,.visit-card-date,.visit-card-status {font-size:12px;color:var(--rn-secondary,#667085);}
+.visit-card-date {grid-column:1;}
+.visit-card-status {grid-column:2;grid-row:2;}
+.visit-card summary>svg {grid-column:3;grid-row:1 / 3;}
+.visit-card[open] summary>svg {transform:rotate(180deg);}
+.visit-card-details {padding:0 18px 20px;overflow-wrap:anywhere;}
+.visit-card-details .customer-payment {text-align:start;margin:18px 0;}
+.visit-card-details .text-link {margin-top:18px;}
+.visit-empty {padding:32px 0;}
+.visit-clear {margin-top:20px;}
+@media(max-width:360px){.visit-card summary {padding:14px;gap:8px;}.visit-card-details {padding-inline:14px;}}
+.visit-card-number {white-space:nowrap;font-variant-numeric:tabular-nums;}
