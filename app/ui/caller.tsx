@@ -12,6 +12,7 @@ import {PaymentCard} from "./payment-instructions";
 import SettingsNavigation from "./settings-navigation";
 import {SettingsTitle} from "./settings-help";
 import Landing from "./landing";
+import Doodle from "./doodles";
 import OwnerOnboarding from "./owner-onboarding";
 import {PlanContext,PlanOwnerContext,PlanUsage,FeatureGate} from "./plan-access";
 import {LoyaltyActivity,LoyaltyMembers,RewardRedeem} from "./loyalty-visit";
@@ -64,7 +65,7 @@ const ticketUrl = (id: string, kind = "ticket") => `${typeof window !== "undefin
 
 
 function Button({ children, className = "", ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) { return <button className={`btn ${className}`} {...props}>{children}</button>; }
-function Empty({ title, text, icon = <ReceiptText size={30} /> }: { title: string; text: string; icon?: ReactNode }) { return <div className="empty">{icon}<h3>{title}</h3><p>{text}</p></div>; }
+function Empty({ title, text, icon = <Doodle name="ticket" size={72} /> }: { title: string; text: string; icon?: ReactNode }) { return <div className="empty">{icon}<h3>{title}</h3><p>{text}</p></div>; }
 function Status({ status, t }: { status: string; t: T }) { const labels: Record<string, string> = { preparing: t("Preparing", "بتتجهّز"), ready: t("Ready", "جاهز"), collected: t("Collected", "اتسلّم"), cancelled: t("Cancelled", "ملغي"), waiting: t("Waiting", "مستني دوره"), called: t("Called", "الدور جاهز"), seated: t("Served", "الخدمة خلصت"), no_show: t("Skipped", "الدور اتخطى"), in_service:t("In service","في الخدمة"), completed:t("Completed","خلصت") }; return <span className={`status ${status}`}><i />{labels[status] || status}</span>; }
 function Toggle({ checked, onChange, label, disabled = false }: { checked: boolean; onChange: () => void; label: string; disabled?: boolean }) { return <button type="button" className={`toggle ${checked ? "on" : ""}`} role="switch" aria-checked={checked} aria-label={label} onClick={onChange} disabled={disabled}><span /></button>; }
 
@@ -295,6 +296,7 @@ function CustomerView({ state: s, id, kind, t, online, run, busy }: { state: Wor
   const ahead = (s as Workspace & {ahead?:number}).ahead ?? 0;
   return <section className={`customer-ticket ${ready ? "is-ready" : ""}`}>
     <CustomerReward state={s} t={t}/>
+    {ready && !complete && <Doodle name="bell" size={88} className="customer-ready-doodle"/>}
     <TicketSummary queueEstimate={(s as Workspace & {queueEstimate?:{min:number|null;max:number|null;averageMinutes:number}}).queueEstimate} business={s.business} entry={entry} kind={kind} ahead={ahead} online={online} t={t} estimate={(s as Workspace & {estimatedWait?:{min:number;max:number}|null}).estimatedWait} queue={(s as Workspace & {queue?:{position:number;ahead:number;reason:"queue"|"confirmation"|"busy"|"unavailable"}}).queue}/>
     {complete && isVehicleBusiness(s) && <GuestReviewCard key={`${kind}:${id}`} t={t} kind={kind} id={id} state={s}/>}
     {isVehicleBusiness(s) && guest && ["waiting","called"].includes(status) && <section className={`guest-keys ${guest.keysHandedOver===true?"guest-keys-saved":"panel form-panel"}`}>{guest.keysHandedOver===true?<p role="status"><Check size={16} aria-hidden="true"/>{t("Keys handed to the team","المفتاح متسلّم للفريق")}</p>:<><h2>{t("Your car keys","مفتاح عربيتك")}</h2><p>{t("Have you handed your car keys to the team? Confirm only after handing them over. This does not start service.","سلّمت مفتاح العربية للفريق؟ أكّد بعد التسليم الفعلي. التأكيد مش بيبدأ الخدمة.")}</p><button className="btn primary full" disabled={busy||!online} onClick={()=>run({action:"guest.keys",id:guest.id,handedOver:true},t("Keys handover recorded","اتسجّل تسليم المفتاح"))}>{t("I’ve now handed over my keys","أنا سلّمت المفتاح دلوقتي")}</button>{guest.keysHandedOver===undefined&&s.business.returnEnabled!==false&&<button className="btn secondary full" disabled={busy||!online} onClick={()=>run({action:"guest.keys",id:guest.id,handedOver:false})}>{t("No, I still have my keys","لا، المفتاح لسه معايا")}</button>}{guest.keysHandedOver===false&&<p>{t("You still have your keys. We will call you when it is your turn. Update this after you hand them over.","المفتاح لسه معاك. هنناديك لما ييجي دورك. حدّث الحالة بعد ما تسلّم المفتاح.")}</p>}</>}</section>}

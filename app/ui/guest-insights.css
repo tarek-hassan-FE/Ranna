@@ -14,7 +14,7 @@
 .frequency-bars i { display: block; height: 12px; border-radius: 999px; background: var(--rn-soft); overflow: hidden; }
 .frequency-bars b { display: block; height: 100%; border-radius: inherit; background: var(--color-neutral-400); }
 .frequency-bars .few b { background: var(--color-yellow-300); }
-.frequency-bars .regular b { background: var(--color-yellow-500, #eab308); }
+.frequency-bars .regular b { background: var(--color-yellow-500, #aecb45); }
 .frequency-bars .loyal b { background: var(--color-success-600); }
 .frequency-bars strong { text-align: end; }
 .frequency-bars small { text-align: end; color: var(--rn-secondary); }
