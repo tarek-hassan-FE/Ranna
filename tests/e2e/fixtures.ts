@@ -9,7 +9,7 @@ type State={workspace:Workspace;role:string;premium:boolean;selectedPlan?:PlanId
 export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>string;healthy:void}>({
  ar:async({},use,info)=>use(info.project.metadata.language==='ar'),
  t:async({ar},use)=>use((en,arabic)=>ar?arabic:en),
- state:async({page,context,ar},use)=>{
+ state:async({page,context,ar,baseURL},use)=>{
   const state:State={workspace:emptyWorkspace('car_wash'),role:'owner',premium:true,used:100,members:[],roles:[{id:'00000000-0000-4000-8000-000000000001',name:ar?'الاستقبال':'Check-in',permissions:['cashier']},{id:'00000000-0000-4000-8000-000000000002',name:ar?'فريق الخدمة':'Service team',permissions:['counter']},{id:'00000000-0000-4000-8000-000000000003',name:ar?'مدير':'Admin',permissions:['admin']}],posts:[],failNext:'',unexpected:[]};let version=1;
   Object.assign(state.workspace.business,{configured:true,name:'Test centre',nameAr:'مركز الاختبار',branch:'Cairo',pickup:'Front desk',loyalty:true,joinEnabled:true});
   state.workspace.employees=[{id:'worker-one',name:'أحمد',order:1,availability:'available'},{id:'worker-two',name:'منى',order:2,availability:'available'}];
@@ -25,7 +25,7 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
    Object.assign(window,{EventSource:SyntheticEventSource,__eventStreams:streams});
   },ar?'ar':'en');
   await context.route('**/*',async route=>{
-   const req=route.request(),url=new URL(req.url());if(url.origin!=='https://127.0.0.1:3011'){state.unexpected.push('External request: '+url.origin);return route.abort();}
+   const req=route.request(),url=new URL(req.url());if(url.origin!==new URL(baseURL!).origin){state.unexpected.push('External request: '+url.origin);return route.abort();}
    if(!url.pathname.startsWith('/api/'))return route.continue();
    const input=req.method()==='POST'?req.postDataJSON():undefined;
    if(input)state.posts.push({path:url.pathname,body:input});

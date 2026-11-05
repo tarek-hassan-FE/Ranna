@@ -15,13 +15,15 @@ test('browse centers and ratings without registration, search, inspect live wait
  await page.screenshot({path:info.outputPath('guest-center-detail.png'),fullPage:true});
  // Online booking is closed until a payment gateway exists, and browsing never queries the account endpoint.
  await expect(page.getByRole('button',{name:t('Join the live queue','احجز دورك دلوقتي')})).toHaveCount(0);
- await expect(page.getByText(t('Online booking is paused','الحجز الإلكتروني متوقف'))).toBeVisible();
+ await expect(page.getByText(t('Online booking is paused','الحجز الإلكتروني متوقف'),{exact:false})).toBeVisible();
+ await expect(page.locator('.center-wait')).not.toContainText(t('per car','للعربية'));
+ await expect(page.getByRole('button',{name:t('Rate your last visit','قيّم آخر زيارة')})).toHaveCount(0);
  await expect(page.getByRole('button',{name:t('Leave a review','اكتب تقييم')})).toHaveCount(0);
  expect(state.posts.filter(p=>p.path==='/api/customer/account')).toEqual([]);
  await page.getByRole('button',{name:t('Previous visits','الزيارات السابقة'),exact:true}).click();await expect(page.getByRole('heading',{name:t('No saved visits yet','مفيش زيارات محفوظة لسه')})).toBeVisible();expect(state.posts).toEqual([]);
 });
 
-test('guest booking stays gated behind the payment flag even through the direct intent link',async({page,state,t})=>{
+test('guest booking stays gated behind the payment flag even through the direct intent link',async({page,state,t},info)=>{
  state.workspace.business.phone='+2021234567890';state.workspace.business.mapUrl='https://maps.example.test/branch';
  state.workspace.business.promotionsEnabled=true;state.workspace.business.promotions=[{id:'offer-1',title:'Foam month',description:'Free foam wax on washes this month.',url:'https://example.test/offer',startAt:null,endAt:null}];
  state.workspace.business.servicesEnabled=true;state.workspace.business.services={revision:2,items:[{id:'00000000-0000-4000-8000-000000000030',title:'Exterior wash',price:15000,icon:'wash',active:true}]};
@@ -33,33 +35,36 @@ test('guest booking stays gated behind the payment flag even through the direct 
  await expect(page.locator('.center-hero-contact a[href="https://maps.example.test/branch"]')).toBeVisible();
  await expect(page.locator('.center-promotions')).toContainText('Foam month');
  await expect(page.locator('.center-services .service-row')).toContainText('Exterior wash');
+ await expect(page.locator('.center-detail > .center-hero + .center-promotions + .center-wait')).toBeVisible();
+ await noOverflow(page);await page.screenshot({path:info.outputPath('center-hero-offers-services.png'),fullPage:true});
  expect(state.posts).toEqual([]);
 });
 
 test('completed visits support account-gated public reviews and do not expose private visit data',async({page,state,t},info)=>{
  const center=publicCenter({id,data:state.workspace,selected_plan:'business',access_mode:'pilot',trial_ends_at:null,rating:null,review_count:0});
  const posts:any[]=[];let account=false;
- await page.addInitScript(({id,visit})=>{localStorage.setItem('ranna-guest-visits-v1',JSON.stringify({version:1,visits:[{workspaceId:id,kind:'guest',id:visit,number:'W-001',visitAt:Date.now()-7200000,updatedAt:Date.now(),completedAt:Date.now()-3600000,status:'completed',business:{name:'Test centre',nameAr:'مركز الاختبار',branch:'Cairo',pickup:''}}]}));},{id,visit});
+ await page.addInitScript(({id,visit})=>{localStorage.setItem('ranna-guest-visits-v1',JSON.stringify({version:1,visits:[{workspaceId:id,kind:'guest',id:visit,number:'W-001',visitAt:Date.now()-7200000,updatedAt:Date.now(),completedAt:Date.now()-3600000,status:'completed',link:{access:btoa(JSON.stringify({workspace:id}))+'.synthetic',expiresAt:Date.now()+3600000},business:{name:'Test centre',nameAr:'مركز الاختبار',branch:'Cairo',pickup:''}}]}));},{id,visit});
  await page.route('**/api/centers?**',route=>route.fulfill({json:{centers:[center],total:1,page:1,pages:1}}));
  await page.route('**/api/customer/account',route=>{if(route.request().method()==='POST'){account=true;return route.fulfill({json:{ok:true}});}return route.fulfill({json:{account:account?{name:'Guest',email:'guest@example.test'}:null}});});
- await page.route('**/api/customer/reviews',route=>{posts.push(route.request().postDataJSON());return route.fulfill({json:{ok:true}});});
- await page.goto('/guest?tab=visits');await page.locator('.visit-card summary').click();await page.getByRole('button',{name:t('Review this center','قيّم المركز ده')}).click();await expect(page.locator('.guest-account')).toBeVisible();
+ await page.route('**/api/customer/reviews',route=>{if(account)posts.push(route.request().postDataJSON());return route.fulfill({status:account?200:401,json:account?{ok:true}:{error:'Sign in'}});});
+ await page.goto('/guest?tab=visits');await page.locator('.visit-card summary').click();await page.locator('.guest-review').getByRole('button',{name:t('Publish review','انشر التقييم')}).click();await expect(page.locator('.guest-account')).toBeVisible();
  await page.getByRole('button',{name:t('Already registered? Sign in','عندك حساب؟ سجّل دخولك')}).click();await page.locator('input[name=email]').fill('guest@example.test');await page.locator('input[name=password]').fill('Example-password-123');await page.locator('.guest-account form').getByRole('button',{name:t('Sign in','تسجيل الدخول'),exact:true}).click();
- await page.locator('.center-review-form select').selectOption('4');await page.locator('textarea[name=comment]').fill('A smooth visit');await noOverflow(page);await page.screenshot({path:info.outputPath('guest-review.png'),fullPage:true});await page.getByRole('button',{name:t('Publish review','انشر التقييم')}).click();await expect(page.getByRole('status').filter({hasText:t('Thank you.','شكرًا ليك.')})).toBeVisible();expect(posts[0]).toEqual({center:id,kind:'guest',visit,rating:4,comment:'A smooth visit'});
+ await page.locator('.guest-review select').selectOption('4');await page.locator('.guest-review textarea').fill('A smooth visit');await noOverflow(page);await page.screenshot({path:info.outputPath('guest-review.png'),fullPage:true});await page.getByRole('button',{name:t('Publish review','انشر التقييم')}).click();await expect(page.getByRole('status').filter({hasText:t('Thank you.','شكرًا ليك.')})).toBeVisible();expect(posts[0]).toEqual({center:id,kind:'guest',visit,rating:4,comment:'A smooth visit',access:btoa(JSON.stringify({workspace:id}))+'.synthetic'});
 });
 
 test('the finished ticket offers one account-gated rating for the last visited center',async({page,state,t})=>{
  state.workspace.business.loyalty=false;
  state.workspace.tickets[0].status='collected';state.workspace.tickets[0].readyAt=Date.now()-3600000;state.workspace.tickets[0].collectedAt=Date.now()-3500000;
- await page.addInitScript(({id,visit})=>{localStorage.setItem('ranna-guest-visits-v1',JSON.stringify({version:1,visits:[{workspaceId:id,kind:'ticket',id:'ticket-one',number:'A-001',visitAt:Date.now()-7200000,updatedAt:Date.now(),completedAt:Date.now()-3600000,status:'collected',business:{name:'Test centre',nameAr:'مركز الاختبار',branch:'Cairo',pickup:''}}]}));},{id,visit});
  let account=false;
  await page.route('**/api/customer/account',route=>{if(route.request().method()==='POST'){account=true;return route.fulfill({json:{ok:true}});}return route.fulfill({json:{account:account?{name:'Guest',email:'guest@example.test'}:null}});});
  const posts:any[]=[];
- await page.route('**/api/customer/reviews',route=>{posts.push(route.request().postDataJSON());return route.fulfill({json:{ok:true}});});
+ await page.route('**/api/customer/reviews',route=>{if(account)posts.push(route.request().postDataJSON());return route.fulfill({status:account?200:401,json:account?{ok:true}:{error:'Sign in'}});});
  const access=capability(id,'ticket-one','ticket');
  await page.goto('/?view=ticket&id=ticket-one&access='+access);
  await expect(page.locator('.guest-status-hero.done')).toBeVisible();
  await expect(page.locator('.guest-review')).toBeVisible();
+ await expect(page.locator('.guest-review select')).toBeVisible();
+ await page.locator('.guest-review').getByRole('button',{name:t('Publish review','انشر التقييم')}).click();
  await page.getByRole('button',{name:t('Already registered? Sign in','عندك حساب؟ سجّل دخولك')}).click();
  await page.locator('input[name=email]').fill('guest@example.test');await page.locator('input[name=password]').fill('Example-password-123');
  await page.locator('.guest-account form').getByRole('button',{name:t('Sign in','تسجيل الدخول'),exact:true}).click();
@@ -73,5 +78,42 @@ test('actual booking and review endpoints reject unauthenticated writes before r
  for(const [path,payload] of [
   ['/api/customer/bookings',{center:id,requestId:visit,details:{name:'Guest',phone:'01012345678',carModel:'Car',plate:''}}],
   ['/api/customer/reviews',{center:id,kind:'guest',visit,rating:5,comment:''}],
- ] as const){const response=await page.request.post('http://127.0.0.1:3010'+path,{headers:{Origin:'http://127.0.0.1:3010'},data:payload});expect(response.status()).toBe(401);}
+ ] as const){const origin=process.env.RANNA_E2E_API_ORIGIN||'http://127.0.0.1:3010';const response=await page.request.post(origin+path,{headers:{Origin:origin},data:payload});expect(response.status()).toBe(401);}
+});
+
+test('a rejected finished-ticket review shows an error and can be retried',async({page,state,t})=>{
+ state.workspace.tickets[0].status='collected';state.workspace.tickets[0].collectedAt=Date.now();
+ let attempts=0;
+ await page.route('**/api/customer/reviews',route=>route.fulfill(++attempts===1?{status:409,json:{error:'This visit has already been reviewed.'}}:{json:{ok:true}}));
+ await page.goto('/?view=ticket&id=ticket-one&access='+capability(id,'ticket-one','ticket'));
+ await page.locator('.guest-review textarea').fill('Careful service');
+ await page.locator('.guest-review button').click();
+ await expect(page.locator('.guest-review [role=alert]')).toHaveText('This visit has already been reviewed.');
+ await expect(page.locator('.guest-review textarea')).toHaveValue('Careful service');
+ await expect(page.locator('.guest-review [role=status]')).toHaveCount(0);
+ await page.locator('.guest-review button').click();
+ await expect(page.locator('.guest-review [role=status]')).toContainText(t('Thank you.','شكرًا ليك.'));
+});
+
+test('opening an older center ticket cannot offer a review after a newer completed center visit',async({page,state})=>{
+ state.workspace.tickets[0].status='collected';state.workspace.tickets[0].collectedAt=Date.now()-3600000;
+ await page.addInitScript(()=>{if(localStorage.getItem('ranna-guest-visits-v1'))return;localStorage.setItem('ranna-guest-visits-v1',JSON.stringify({version:1,visits:[{workspaceId:'00000000-0000-4000-8000-000000000099',kind:'guest',id:'newer-visit',number:'W-002',visitAt:Date.now()-1000,updatedAt:Date.now(),completedAt:Date.now(),status:'completed'}]}));});
+ await page.goto('/?view=ticket&id=ticket-one&access='+capability(id,'ticket-one','ticket'));
+ await expect(page.locator('.guest-status-hero.done')).toBeVisible();
+ await expect(page.locator('.guest-review')).toHaveCount(0);
+ await page.goto('/guest?tab=visits');
+ await expect(page.locator('.visit-card')).toHaveCount(2);
+ await page.locator('.visit-card').filter({hasText:'A-001'}).locator('summary').click();
+ await expect(page.getByRole('button',{name:/Review this center|Leave a review|قيّم المركز ده|اكتب تقييم/})).toHaveCount(0);
+ await expect(page.locator('.guest-review')).toHaveCount(0);
+});
+
+test('expired visit links retain the account-booking review path without sending a capability',async({page,t})=>{
+ await page.addInitScript(({id,visit})=>{localStorage.setItem('ranna-guest-visits-v1',JSON.stringify({version:1,visits:[{workspaceId:id,kind:'guest',id:visit,number:'W-001',visitAt:Date.now()-8*86400000,updatedAt:Date.now(),status:'completed'}]}));},{id,visit});
+ const posts:any[]=[];
+ await page.route('**/api/customer/reviews',route=>{posts.push(route.request().postDataJSON());return route.fulfill({json:{ok:true}});});
+ await page.goto('/guest?tab=visits');await page.locator('.visit-card summary').click();
+ await page.locator('.guest-review').getByRole('button',{name:t('Publish review','انشر التقييم')}).click();
+ await expect(page.locator('.guest-review [role=status]')).toContainText(t('Thank you.','شكرًا ليك.'));
+ expect(posts).toEqual([{center:id,kind:'guest',visit,rating:5,comment:''}]);
 });
