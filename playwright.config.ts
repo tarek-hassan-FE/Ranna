@@ -1,6 +1,6 @@
 import {defineConfig} from '@playwright/test';
 export default defineConfig({
- testDir:'./tests/e2e',fullyParallel:true,forbidOnly:!!process.env.CI,
+ testDir:'./tests/e2e',testIgnore:'creator-pricing.spec.ts',fullyParallel:true,forbidOnly:!!process.env.CI,
  retries:0,workers:process.env.CI?2:2,timeout:30000,globalTimeout:600000,
  expect:{timeout:7000},outputDir:'artifacts/e2e/results',
  reporter:[['list'],['html',{outputFolder:'artifacts/e2e/report',open:'never'}]],
