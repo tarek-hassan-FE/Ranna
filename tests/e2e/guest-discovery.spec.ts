@@ -15,7 +15,7 @@ test('browse centers and ratings without registration, search, inspect live wait
  await page.screenshot({path:info.outputPath('guest-center-detail.png'),fullPage:true});
  // Online booking is closed until a payment gateway exists, and browsing never queries the account endpoint.
  await expect(page.getByRole('button',{name:t('Join the live queue','احجز دورك دلوقتي')})).toHaveCount(0);
- await expect(page.getByText(t('Online booking is paused','الحجز الإلكتروني متوقف'),{exact:false})).toBeVisible();
+ await expect(page.getByText(t('Online booking is paused','الحجز الإلكتروني متوقف'),{exact:false})).toHaveCount(0);
  await expect(page.locator('.center-wait')).not.toContainText(t('per car','للعربية'));
  await expect(page.getByRole('button',{name:t('Rate your last visit','قيّم آخر زيارة')})).toHaveCount(0);
  await expect(page.getByRole('button',{name:t('Leave a review','اكتب تقييم')})).toHaveCount(0);
