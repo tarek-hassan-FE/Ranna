@@ -31,7 +31,6 @@
 @media(max-width:900px){.center-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.guest-home main{margin-top:20px}.guest-home-tabs{margin-bottom:30px;width:100%}.guest-home-tabs button{flex:1;padding:11px 9px;font-size:12px;gap:6px}.center-grid{grid-template-columns:1fr}.center-card-art{height:130px}.center-card-body{padding:22px}.center-detail{padding:22px 18px}.center-hero{gap:16px}.center-hero-heading{align-items:flex-start;gap:14px}.center-hero-heading h1{font-size:24px}.center-detail-icon{width:60px;height:60px;border-radius:14px}.center-detail-icon svg{width:36px}.center-hero-contact{flex-direction:column}.center-hero-contact .center-contact-chip{width:100%;justify-content:center}.promo-grid{grid-template-columns:1fr}.discovery-heading h1{font-size:30px}.discovery-heading p{font-size:14px}.center-services>div{align-items:flex-start}.center-results-label h2{font-size:18px}}
 .discovery-signed-in{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:24px;font-size:12px;color:var(--rn-secondary)}.discovery-signed-in>span{overflow-wrap:anywhere}.discovery-signed-in button{min-height:44px}
-.guest-home .center-search{display:flex;margin:0}.guest-home .center-search input{border:0;background:transparent;padding:10px 0}
 .latest-visit-card{display:flex;align-items:center;gap:16px;max-width:680px;margin:0 auto 32px;padding:18px 20px;background:#fff;border:1px solid var(--rn-line);border-radius:20px;color:var(--rn-ink);text-decoration:none;text-align:start}.latest-visit-icon{display:grid;place-items:center;width:46px;height:46px;flex-shrink:0;border-radius:14px;background:#f8ed52;color:#030712}.latest-visit-copy{display:grid;gap:4px;flex:1;min-width:0}.latest-visit-copy small,.latest-visit-copy>span{font-size:11px;line-height:1.6;color:var(--rn-secondary)}.latest-visit-copy strong{font-size:15px;line-height:1.5;overflow-wrap:anywhere}.latest-visit-copy>span{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.latest-visit-copy>span::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor;flex-shrink:0}.latest-visit-card[data-finished=true] .latest-visit-copy>span{color:var(--rn-status-done-text,#166534)}.latest-visit-card[data-closed=true]:not([data-finished=true]) .latest-visit-copy>span{color:#9f291b}.latest-visit-action{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:750;flex-shrink:0}[dir=rtl] .latest-visit-action svg{transform:scaleX(-1)}@media(max-width:400px){.latest-visit-card{gap:10px;padding:15px 12px;flex-wrap:wrap}.latest-visit-icon{width:38px;height:38px}.latest-visit-action{width:100%;padding-inline-start:48px}}
 
 /* The same rating form is used on finished tickets and saved completed visits. */
@@ -65,10 +64,11 @@
 .discovery-heading>p{max-width:49ch;margin:16px 0 24px;color:#d2ddd6;font-size:14px;line-height:1.8}
 .center-search{height:60px;max-width:570px;margin:0;padding:6px 10px;border:1px solid #ffffff24;border-radius:15px;background:#fff;box-shadow:0 16px 36px #08170f50}
 .center-search svg{color:#69766d}
-/* The native search decoration and clear button render inside the field and collide with the bar's own icon and chip. */
-.center-search input{flex:1 1 auto;padding:10px 0;color:#18251e;font-size:14px;-webkit-appearance:none;appearance:none}
-.center-search input::-webkit-search-cancel-button,
-.center-search input::-webkit-search-decoration{-webkit-appearance:none;appearance:none}
+/* system.css gives every .customer-page field a border, a 48px min-height and a top margin, which paints a second box inside this pill and pushes it past the bar. The extra attribute selector keeps that base from outranking these rules. */
+.guest-home .center-search input[type=search]:not([type=checkbox]){flex:1 1 auto;width:auto;min-height:0;margin:0;padding:9px 0;border:0;border-radius:0;background:transparent;color:#18251e;font-size:16px;font-weight:500;line-height:22px;outline:none;box-shadow:none;-webkit-appearance:none;appearance:none}
+.guest-home .center-search input[type=search]:not([type=checkbox])::-webkit-search-cancel-button,
+.guest-home .center-search input[type=search]:not([type=checkbox])::-webkit-search-decoration{-webkit-appearance:none;appearance:none}
+.center-search:focus-within{border-color:#d8ef76;box-shadow:0 16px 36px #08170f50,0 0 0 3px #d8ef7659}
 .center-search input::placeholder{color:#8a938d}
 .search-hint{display:grid;place-items:center;min-width:82px;height:44px;padding:0 15px;border-radius:11px;background:#19372b;color:#fff;font-size:12px;font-weight:800}
 .discovery-hero-note{display:flex;align-items:center;gap:8px;margin-top:17px;color:#d5e0d8;font-size:11px;font-weight:650}
