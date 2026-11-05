@@ -1,15 +1,24 @@
 import { test, expect, noOverflow } from './fixtures';
 
-test('car wash landing leads with guest connection and explores supporting dashboard views', async ({ page, t, state }, info) => {
+test('landing routes customers and partners and explores supporting dashboard views', async ({ page, t, state }, info) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(t('Closer to your customers.From the very first wash.', 'أقرب لعميلك.من أول غسلة.'));
-  await expect(page).toHaveTitle('رنّة — صلة وصل بينك وبين مركز غسيلك');
-  await expect(page.locator('.rnp-hero a[href="/auth?signup=1&plan=growth"]')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(t('Find your next car wash.Stay in the loop.', 'اختار غسلتك الجاية.وخليك متابع.'));
+  await expect(page).toHaveTitle('رنّة — اكتشف مراكز الغسيل وتابع عربيتك');
+  await expect(page.locator('.rnp-hero a[href="/guest"]')).toBeVisible();
   await expect(page.locator('.rnp')).not.toContainText(/Cafés|takeaway|Retail|كافيهات|تيك أواي/);
-  await expect(page.locator('.rnp-hero')).toContainText(t('Put your services in front of people', 'خلّي خدماتك توصل لناس أكتر'));
+  await expect(page.locator('.rnp-hero')).toContainText(t('check in when you arrive', 'سجّل دورك لما توصل'));
   await expect(page.locator('.rnp-connection-path')).toContainText(t('Follow your wash', 'تابع غسيلك'));
   const sections = await page.locator('main > section[id]').evaluateAll(nodes => nodes.map(node => node.id));
   expect(sections.indexOf('how')).toBeLessThan(sections.indexOf('dashboard'));
+  await expect(page.locator('.rnp-header nav')).toBeVisible();
+  await page.locator('.rnp-hero a[href="#partners"]').click();
+  await expect(page).toHaveURL(/#partners$/);
+  await expect(page.locator('#partners')).toBeInViewport();
+  await expect(page.locator('#partners a[href="#contact"]')).toHaveText(t('Become a Ranna partner', 'انضم لشركاء رنّة'));
+  await expect(page.locator('#customers')).toContainText(t('Online booking is paused', 'الحجز الإلكتروني متوقف'));
+  await expect(page.locator('#customers a[href="/guest?tab=visits"]')).toHaveText(t('Open my visits', 'افتح زياراتي'));
+  expect(sections.indexOf('customers')).toBeLessThan(sections.indexOf('partners'));
+  await page.goto('/');
   await noOverflow(page);
   await page.screenshot({ path: info.outputPath('car-wash-hero.png'), animations: 'disabled' });
   const controls = page.getByRole('group', { name: t('Explore dashboard previews', 'استكشف أمثلة لوحات المتابعة') });
@@ -25,7 +34,7 @@ test('car wash landing leads with guest connection and explores supporting dashb
   }
   await page.locator('#dashboard').scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath('owner-dashboard.png'), animations: 'disabled' });
-  const faq = page.locator('#questions details').first();
+  const faq = page.locator('#questions details').filter({ has: page.getByText(t('How does Ranna help more people get to know my center?', 'رنّة بتساعد ناس أكتر تعرف مركزي إزاي؟'), { exact: true }) });
   await faq.locator('summary').click();
   await expect(faq.locator('p')).toContainText(t('Guests can browse enrolled car wash centers', 'العميل يقدر يتصفّح مراكز الغسيل المشتركة'));
   expect(state.posts).toEqual([]);
