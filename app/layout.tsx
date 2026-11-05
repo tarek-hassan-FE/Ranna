@@ -1,3 +1,5 @@
+import { readPlanPricing } from "../lib/plan-pricing-server";
+import { PlanPricingProvider } from "./ui/plan-pricing-context";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import "./globals.css";
@@ -28,9 +30,10 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   await connection();
+  const pricing = await readPlanPricing();
   return (
     <html lang="ar" dir="rtl">
-      <body className="antialiased">{children}</body>
+      <body className="antialiased"><PlanPricingProvider value={pricing}>{children}</PlanPricingProvider></body>
     </html>
   );
 }
