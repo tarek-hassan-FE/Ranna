@@ -12,7 +12,7 @@
 .app-shell .payment-preview > p { margin: 0 0 24px; color: var(--rn-secondary); font-size: var(--rn-type-small); line-height: 1.8; }
 .app-shell .payment-phone { width: 100%; max-width: 340px; margin-inline: auto; padding: 10px; border: 2px solid #353535; border-radius: 40px; background: var(--rn-ink); box-shadow: 0 16px 32px #00000014; }
 .app-shell .payment-phone-camera { width: 80px; height: 14px; margin: 2px auto 12px; border-radius: 999px; background: #050505; }
-.app-shell .payment-phone-screen { min-height: 460px; padding: 24px 14px; border-radius: 24px; background: var(--rn-bg, #fafaf7); overflow-wrap: anywhere; }
+.app-shell .payment-phone-screen { min-height: 460px; padding: 24px 14px; border-radius: 24px; background: var(--rn-bg, #faf7ef); overflow-wrap: anywhere; }
 .app-shell .payment-phone-brand { text-align: center; font-weight: 700; font-size: var(--rn-type-small); }
 .app-shell .payment-phone-ready { display: grid; justify-items: center; gap: 10px; padding-block: 32px; text-align: center; }
 .app-shell .payment-phone-ready > svg { box-sizing: content-box; padding: 12px; border-radius: 50%; background: var(--rn-status-ready-bg); color: var(--rn-ink); }

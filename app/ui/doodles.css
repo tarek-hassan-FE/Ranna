@@ -1,0 +1,35 @@
+/* Offset ink doodles and brand mark. See design/brand-identity-2026-11-05/README.md. */
+.rn-doodle,.rn-bell-mark{--doodle-line:var(--rn-forest,#153C32);--doodle-base:#fff;--doodle-paper:var(--rn-paper,#FAF7EF);display:block;flex-shrink:0;overflow:visible}
+.rn-doodle .rn-line,.rn-bell-mark .rn-line{fill:none;stroke:var(--doodle-line);stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
+.rn-doodle .rn-line.thin{stroke-width:3.6}
+.rn-doodle .rn-base,.rn-bell-mark .rn-base{fill:var(--doodle-base)}
+.rn-doodle .rn-paper{fill:var(--doodle-paper)}
+.rn-doodle .rn-citron{fill:var(--rn-citron,#D8EE83)}
+.rn-doodle .rn-dot{fill:var(--doodle-line)}
+.rn-doodle .rn-shine{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round}
+.rn-doodle .rn-text{fill:var(--doodle-line);font:800 23px var(--rn-font,Figtree,sans-serif)}
+.rn-fill{transform:translate(var(--rn-doodle-offset,3px),var(--rn-doodle-offset,3px))}
+.rn-fill.citron{fill:var(--rn-citron,#D8EE83)}
+.rn-fill.lilac{fill:var(--rn-lilac,#DCD5F2)}
+[dir=rtl] .rn-fill{transform:translate(calc(-1 * var(--rn-doodle-offset,3px)),var(--rn-doodle-offset,3px))}
+.rn-bell-mark .rn-line{stroke-width:7}
+.rn-bell-mark .rn-fill{transform:translate(4px,4px)}
+[dir=rtl] .rn-bell-mark .rn-fill{transform:translate(-4px,4px)}
+/* On forest surfaces the line turns paper and the base turns forest. */
+.rn-on-dark .rn-doodle,.rn-on-dark .rn-bell-mark,.ranna-brand.light .rn-bell-mark{--doodle-line:var(--rn-paper,#FAF7EF);--doodle-base:var(--rn-forest,#153C32);--doodle-paper:var(--rn-forest,#153C32)}
+
+.rn-swash{position:relative;display:inline-block;font-style:normal;z-index:0;isolation:isolate}
+.rn-swash>svg{position:absolute;inset-inline:-.12em;bottom:.02em;width:calc(100% + .24em);height:.42em;z-index:-1}
+.rn-swash>svg path{fill:var(--rn-citron,#D8EE83)}
+[dir=rtl] .rn-swash>svg{transform:scaleX(-1);bottom:.08em}
+
+/* Brand lockup */
+.ranna-brand .rn-bell-mark{width:36px;height:36px}
+.ranna-word{font-weight:800;letter-spacing:-.05em}
+
+/* Product placements */
+.empty>.rn-doodle{margin-inline:auto;margin-bottom:8px}
+.auth-card .auth-doodle{margin-bottom:4px}
+.customer-ready-doodle{margin:0 auto 8px;transform-origin:50% 20%}
+@media(prefers-reduced-motion:no-preference){.customer-ready-doodle{animation:rn-ring 1.4s ease-in-out 2}}
+@keyframes rn-ring{0%,100%{rotate:0deg}15%{rotate:-9deg}30%{rotate:8deg}45%{rotate:-5deg}60%{rotate:3deg}75%{rotate:0deg}}

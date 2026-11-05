@@ -11,6 +11,7 @@ import "./ui/vehicle.css";
 import "./ui/workspace-mobile.css";
 import "./ui/settings-pages.css";
 import "./ui/system.css";
+import "./ui/doodles.css";
 
 export const metadata: Metadata = {
   title: "رنّة — تنظيم الانتظار والاستلام",
