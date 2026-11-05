@@ -14,7 +14,9 @@ The user asked to review Talabat's home experience and use it as inspiration for
 - Read the installed Next.js client-component and CSS guides before editing.
 - `npm run typecheck`: passed.
 - `npm run build`: passed with Next.js 16.4.3 webpack.
-- Browser screenshots and end-to-end scenarios were not run for this visual pass. The full browser checks are synthetic fixture coverage and are recorded in the guest discovery/review handoffs; this change has not had a new browser run.
+- Product-design review at 320×667 and 390×844 covered Arabic RTL and English LTR. A local synthetic center/offer fixture was used only for the visual preview and removed afterward; no hosted business data was accessed. The review found and fixed a clipped/nested search field, compressed shortcut tiles, narrow center-card metadata, vertical card-art captions, raw English API errors in Arabic, a premature zero-centers count, and the fixed navigation overlapping the short empty-state footer.
+- Updated the phone layout: the hero takes less vertical space, the search field is a single clean control with no fake submit badge, shortcuts scroll horizontally at readable sizes, cards stack at 320px, art captions stay horizontal, loading/error states respect the selected language, and the legal footer clears fixed navigation.
+- `npm run build`: passed after the mobile fixes. `git diff --check`: passed. No end-to-end test suite was run.
 - No production deployment, hosted acceptance or production data changes.
 
 ## Delivery
