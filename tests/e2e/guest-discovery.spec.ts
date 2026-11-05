@@ -11,7 +11,10 @@ test('browse centers and ratings without registration, search, inspect live wait
  await page.goto('/guest');await expect(page.locator('.center-card')).toHaveCount(1);await expect(page.locator('.center-card')).toContainText('4.6 / 5');await expect(page.locator('.guest-account')).toHaveCount(0);
  await noOverflow(page);await page.screenshot({path:info.outputPath('guest-discovery.png'),fullPage:true});
  await page.getByRole('searchbox').fill('missing');await expect(page.getByRole('heading',{name:t('No centers to show yet','مفيش مراكز نعرضها دلوقتي')})).toBeVisible();expect(searches).toContain('missing');
- await page.getByRole('searchbox').fill('');await page.getByRole('button',{name:t('View center','شوف المركز')}).click();await expect(page.locator('.center-detail')).toContainText(t('min before your turn','دقيقة قبل دورك'));await expect(page.getByText('A smooth visit')).toBeVisible();await noOverflow(page);
+ // The design-system input base must not paint its own bordered field inside the search pill.
+ await page.getByRole('searchbox').focus();
+ expect(await page.getByRole('searchbox').evaluate(i=>{const f=i.getBoundingClientRect(),p=(i.parentElement as HTMLElement).getBoundingClientRect(),c=getComputedStyle(i);return{inside:p.top<=f.top+1&&f.bottom<=p.bottom-1,clean:c.borderTopWidth==='0px'&&c.boxShadow==='none'&&c.outlineStyle==='none'}})).toEqual({inside:true,clean:true});
+ await page.getByRole('searchbox').fill('');await page.getByRole('button',{name:t('Explore center','شوف المركز'),exact:true}).click();await expect(page.locator('.center-detail')).toContainText(t('min before your turn','دقيقة قبل دورك'));await expect(page.getByText('A smooth visit')).toBeVisible();await noOverflow(page);
  await page.screenshot({path:info.outputPath('guest-center-detail.png'),fullPage:true});
  // Online booking is closed until a payment gateway exists, and browsing never queries the account endpoint.
  await expect(page.getByRole('button',{name:t('Join the live queue','احجز دورك دلوقتي')})).toHaveCount(0);
@@ -35,7 +38,9 @@ test('guest booking stays gated behind the payment flag even through the direct 
  await expect(page.locator('.center-hero-contact a[href="https://maps.example.test/branch"]')).toBeVisible();
  await expect(page.locator('.center-promotions')).toContainText('Foam month');
  await expect(page.locator('.center-services .service-row')).toContainText('Exterior wash');
- await expect(page.locator('.center-detail > .center-hero + .center-promotions + .center-wait')).toBeVisible();
+ await expect(page.locator('.center-detail > .center-hero + .center-promotions + .center-wait-panel')).toBeVisible();
+ await expect(page.getByText(t('Before you head out','قبل ما تتحرك'))).toHaveCount(0);
+ await expect(page.locator('.center-card-art .center-art-caption')).toHaveCount(0);
  await noOverflow(page);await page.screenshot({path:info.outputPath('center-hero-offers-services.png'),fullPage:true});
  expect(state.posts).toEqual([]);
 });
