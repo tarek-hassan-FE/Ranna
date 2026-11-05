@@ -369,3 +369,12 @@ html.ranna-landing{scroll-behavior:smooth;scroll-padding-top:110px}.rnp section[
   min-height:44px}
 
 .rnp-connection-path{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:24px 16px}.rnp-connection-path>div{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:16px 6px;background:#f5f5f0;border-radius:12px;min-width:0}.rnp-connection-path span{font-size:12px;line-height:1.7;font-weight:700}
+
+/* Distinct customer and center entry points, including on small screens. */
+.rnp-customer-benefits .rnp-actions{margin-top:32px}
+.rnp-partner-intro{background:#f8ed52}
+.rnp-partner-intro .rnp-actions{margin-top:28px}
+.rnp-partner-intro .rnp-intro{color:#374151}
+.rnp-partner-intro small{max-width:760px;color:#374151}
+@media(max-width:900px){.rnp-header nav{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;order:3;width:100%;font-size:13px}.rnp-header{flex-wrap:wrap}.rnp-header nav a{min-height:40px;display:flex;align-items:center}}
+@media(max-width:650px){.rnp-header nav{gap:8px 16px}.rnp-header nav a{font-size:12px}.rnp-partner-intro .rnp-actions .rnp-btn,.rnp-customer-benefits .rnp-actions .rnp-btn,.rnp-final .rnp-actions .rnp-btn{width:100%}}
