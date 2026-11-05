@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, ArrowRight, BellRing, CarFront, Check, ChartNoAxesCombined, Gift, Globe2, Megaphone, ScanLine, Search, ShieldCheck, Sparkles, Users, Store, Repeat2 } from "lucide-react";
 import Brand from "./ranna-brand";
+import Doodle from "./doodles";
 import Pricing from "./pricing";
 import SiteFooter from "./site-footer";
 import LandingDashboard from "./landing-dashboard";
@@ -75,7 +76,7 @@ export default function PartnerLanding() {
           ["How do I start at my center?", "أبدأ في مركزي إزاي؟", "Request an owner invitation from Ranna using the contact email below. Once enabled, create your account, configure your center and services, invite your team to sign in, and test a full visit on your actual devices before serving customers.", "اطلب دعوة لحساب المالك من رنّة عن طريق إيميل التواصل تحت. بعد التفعيل اعمل حسابك وظبّط مركزك وخدماتك، وشارك الدخول مع فريقك، وجرّب زيارة كاملة على أجهزتكم قبل استقبال العملاء."],
         ].map(([en, ar, desc, descAr]) => <details key={en}><summary>{t(en, ar)}</summary><p>{t(desc, descAr)}</p></details>)}
       </section>
-      <section className="partner-final"><div className="rnp-section"><span className="rnp-eyebrow">{t("YOUR CENTER. OUR CONNECTION.","مركزك. ورنّة بتوصلك.")}</span><h2>{t("Let the next visit start with you.","خلّي الزيارة الجاية تبدأ عندك.")}</h2><p>{t("Join Ranna and give your guests and team a clearer wash experience.","انضم لرنّة وقدّم لعملاءك وفريقك تجربة غسيل أوضح.")}</p><div className="rnp-actions"><a className="rnp-btn ink" href={signup}>{t("Join our network","انضم لشبكتنا")}<ArrowUpRight size={20}/></a><a className="rnp-btn outline" href={`mailto:${legal.contactEmail}`}>{t("Contact Ranna","كلم رنّة")}</a></div><small>{t("Owner invitation required · 7-day trial · No card or automatic renewal","حساب المالك بدعوة · تجربة 7 أيام · من غير بطاقة أو تجديد تلقائي")}</small></div></section>
+      <section className="partner-final"><div className="rnp-section"><Doodle name="sparkle" size={96} /><span className="rnp-eyebrow">{t("YOUR CENTER. OUR CONNECTION.","مركزك. ورنّة بتوصلك.")}</span><h2>{t("Let the next visit start with you.","خلّي الزيارة الجاية تبدأ عندك.")}</h2><p>{t("Join Ranna and give your guests and team a clearer wash experience.","انضم لرنّة وقدّم لعملاءك وفريقك تجربة غسيل أوضح.")}</p><div className="rnp-actions"><a className="rnp-btn ink" href={signup}>{t("Join our network","انضم لشبكتنا")}<ArrowUpRight size={20}/></a><a className="rnp-btn outline" href={`mailto:${legal.contactEmail}`}>{t("Contact Ranna","كلم رنّة")}</a></div><small>{t("Owner invitation required · 7-day trial · No card or automatic renewal","حساب المالك بدعوة · تجربة 7 أيام · من غير بطاقة أو تجديد تلقائي")}</small></div></section>
     </main><SiteFooter t={t} partners/>
   </div>;
 }

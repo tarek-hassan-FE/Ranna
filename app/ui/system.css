@@ -294,7 +294,7 @@
 /* Creator approvals use the same surfaces, controls and spacing as operations. */
 .creator-nav{display:flex;gap:8px;flex-wrap:wrap;margin-block:24px}
 .creator-nav a{min-height:44px;padding:12px 16px;border-radius:12px;border:1px solid var(--rn-line);text-decoration:none}
-.creator-nav a[aria-current=page]{background:var(--rn-ink);color:#ffed4a;border-color:var(--rn-ink)}
+.creator-nav a[aria-current=page]{background:var(--rn-ink);color:#d8ee83;border-color:var(--rn-ink)}
 .creator-page .trial-request-list{display:grid;gap:16px}
 .creator-page .trial-request{margin:0;min-width:0}
 .trial-request-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}

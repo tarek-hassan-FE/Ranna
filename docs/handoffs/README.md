@@ -23,6 +23,7 @@ One file per calendar day; append to today's file if it exists.
 
 | Date | Contents |
 | --- | --- |
+| [5 November 2026](./2026-11-05-offset-ink-brand.md) | `Offset ink brand rollout across landing, auth, guest, ticket and workspace` |
 | [5 November 2026](./2026-11-05-creator-pricing.md) | `Creator plan prices, public discounts and annual saving` |
 | [5 November 2026](./2026-11-05-talabat-inspired-guest-experience.md) | `Talabat-inspired guest and center discovery` |
 | [4 November 2026](./2026-11-04.md) | `Service packages`, `Guest home and device visit history` |

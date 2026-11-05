@@ -75,7 +75,7 @@ Current provider state:
 
 ## What is implemented locally
 
-- Generic Arabic/English landing, business examples, FAQ, and interactive pickup/waiting-list demos. Uses approved near-black/yellow identity, Figtree/Cairo, ticket motifs and code-native bell branding.
+- Generic Arabic/English landing, business examples, FAQ, and interactive pickup/waiting-list demos. Uses the Offset ink identity (forest ink, citron, pale lilac, warm paper; faceless doodle bell and offset-fill doodles in `app/ui/doodles.tsx`), Figtree/Cairo.
 - Email/password authentication screens: sign-in, invite-gated signup, email confirmation (PKCE and token-hash), password recovery/update, sign-out.
 - Operator-approved owners via `OWNER_EMAILS`; an empty workspace is created on first verified access. No production sample customers or reset UI.
 - Current membership resolution for every authenticated request, with owner/check-in/service/display roles and server-side mutation checks. Owners add an email/role, share `/auth` manually and can revoke access. Adding a membership **does not send invitation email**.

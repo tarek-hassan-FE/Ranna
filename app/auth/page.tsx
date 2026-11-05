@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, CarFront, Check, Mail, ShieldCheck, Sparkles, Store, Users } from "lucide-react";
 import { useAuthCooldown } from "../ui/use-auth-cooldown";
 import Brand from "../ui/ranna-brand";
+import Doodle from "../ui/doodles";
 import LegalLinks from "../ui/legal-links";
 import { plans, validPlan, type PlanId, type BillingCycle } from "../../lib/plans";
 import { usePlanPricing } from "../ui/plan-pricing-context";
@@ -93,6 +94,7 @@ export default function AuthPage() {
     <header><Brand /><button className="btn secondary" onClick={() => { setAr(!ar); try { localStorage.setItem("ranna-language-v2", ar ? "en" : "ar"); } catch {} }}>{ar ? "English" : "العربية"}</button></header>
     <section className={`auth-card${signup ? " auth-registration" : ""}`}>
       <span className="eyebrow">RANNA · رنّة</span>
+      <Doodle name="bell" size={64} className="auth-doodle" />
       <h1>{signup ? t("Start with Ranna", "ابدأ مع رنّة") : mode === "recover" ? t("Recover your account", "استرجع حسابك") : mode === "password" ? t("Choose a new password", "اختار كلمة مرور جديدة") : t("Welcome back.", "أهلًا بيك.")}</h1>
       <p>{signup ? t("A few details now. Set up the rest after confirming your email.", "شوية بيانات دلوقتي، وتكمّل الإعدادات بعد تأكيد إيميلك.") : t("A clearer queue starts here. Owners and invited team members sign in below.", "طابور أوضح بيبدأ هنا. الدخول لأصحاب الأنشطة وأعضاء الفريق المدعوين.")}</p>
       {signup && !message && <ol className="registration-progress" aria-label={t("Registration progress", "خطوات التسجيل")}>
