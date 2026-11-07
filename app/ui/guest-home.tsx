@@ -10,6 +10,8 @@ import { PaymentCard } from './payment-instructions';
 import { ServiceSummary } from './service-packages';
 import GuestCenterDiscovery from './guest-center-discovery';
 import GuestReviewCard from './guest-review';
+import { AppPairing } from './notification-pairing';
+import { useStandalone } from './guest-tickets';
 import './guest-home.css';
 type T=(en:string,ar:string)=>string;
 function statusLabel(status:GuestVisit['status'],t:T){
@@ -64,6 +66,7 @@ export default function GuestHome(){
   const [selected,setSelected]=useState('');
   const [ready,setReady]=useState(false);
   const [tab,setTab]=useState<'centers'|'visits'>('centers');
+  const standalone=useStandalone();
   const t:T=useCallback((en,ar)=>language==='ar'?ar:en,[language]);
   const latest=latestGuestVisit(visits);
   const lastFinished=latestFinishedVisit(visits);
@@ -71,7 +74,7 @@ export default function GuestHome(){
   useEffect(()=>{reload();const params=new URLSearchParams(location.search);setSelected(params.get('visit')||'');if(params.has('visit')||params.get('tab')==='visits')setTab('visits');try{setLanguage(localStorage.getItem('ranna-language-v2')||'ar');}catch{}setReady(true);window.addEventListener('storage',reload);return()=>window.removeEventListener('storage',reload);},[reload]);
   useEffect(()=>{if(!ready)return;document.documentElement.lang=language;document.documentElement.dir=language==='ar'?'rtl':'ltr';try{localStorage.setItem('ranna-language-v2',language);}catch{}},[language,ready]);
   function changeTab(next:'centers'|'visits'){setTab(next);history.replaceState({},'',next==='visits'?'/guest?tab=visits':'/guest');}
-  return <div className="customer-page guest-home"><header><Brand onClick={()=>changeTab('centers')}/><button className="language-button" onClick={()=>setLanguage(language==='ar'?'en':'ar')}>{t('العربية','English')}</button></header><main>
+  return <div className="customer-page guest-home"><header><Brand onClick={()=>changeTab('centers')}/><div className="customer-header-actions">{standalone&&<AppPairing t={t}/>}<button className="language-button" onClick={()=>setLanguage(language==='ar'?'en':'ar')}>{t('العربية','English')}</button></div></header><main>
     <nav className="guest-home-tabs" aria-label={t('Guest navigation','تنقّل العميل')}><button type="button" aria-pressed={tab==='centers'} onClick={()=>changeTab('centers')}><Compass size={18} aria-hidden="true"/>{t('Explore centers','اكتشف المراكز')}</button><button type="button" aria-pressed={tab==='visits'} onClick={()=>changeTab('visits')}><Ticket size={18} aria-hidden="true"/>{t('Previous visits','الزيارات السابقة')}</button></nav>
     {ready&&tab==='centers'&&latest&&<a className="latest-visit-card" data-finished={finishedVisit(latest.status)} data-closed={closedVisit(latest.status)} href={latest.link?ticketPath({...latest,access:latest.link.access}):visitHome(latest)}>
       <span className="latest-visit-icon"><Ticket size={22} aria-hidden="true"/></span>

@@ -157,7 +157,8 @@ export default function CustomerAlerts({ id, kind, readyAt, acknowledgedAt, acti
   }
 
   if (!active || readyAt || mode === "checking") return null;
-  if (mode === "enabled") return compact ? null : <details className="guest-alert-preferences"><summary>{t("Notification settings", "إعدادات التنبيهات")}</summary><button type="button" disabled={working} onClick={disable}>{t("Mute this ticket", "إيقاف للتذكرة دي")}</button>{error && <p role="alert">{error}</p>}</details>;
+  // Keep a visible confirmation so guests (and paired iPhone browsers) know alerts are on, with mute one tap away.
+  if (mode === "enabled") return compact ? null : <div className="alert-enabled guest-alert-status"><span role="status"><Check size={15} aria-hidden="true"/>{t("Notifications enabled", "الإشعارات مفعّلة")}</span><button type="button" disabled={working} onClick={disable}>{t("Mute this ticket", "إيقاف للتذكرة دي")}</button>{error && <p role="alert">{error}</p>}</div>;
   return <aside className="customer-alerts" aria-label={t("Order alerts", "تنبيهات الطلب")}>
     {!compact && <div className="alert-heading"><span><Bell size={21}/></span><div><b>{t("We’ll give you a nudge.", "هننبّهك أول ما يجهز.")}</b><p>{t("Enable alerts for this ticket, then enjoy your wait.", "فعّل تنبيهات التذكرة وخد راحتك مستني دوره.")}</p></div></div>}
     {(mode === "available" || mode === "error") && <button className="btn primary full" disabled={working || (!registration.current && !pairedBrowser)} onClick={enable}>{working ? <Loader2 size={16} className="spin"/> : <Bell size={16}/>} {typeof Notification!=="undefined"&&Notification.permission==="granted"?t("Reconnect notifications","وصّل التنبيهات تاني"):t("Enable notifications", "فعّل الإشعارات")}</button>}

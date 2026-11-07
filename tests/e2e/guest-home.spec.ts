@@ -7,7 +7,9 @@ test('finished ticket stays open through time, foreground and pageshow; next app
  Object.assign(state.workspace.tickets[0],{status:'collected',collectedAt:Date.now(),createdAt:Date.now()-60000});
  await page.goto(ticket);await expect(page.locator('.customer-ticket')).toBeVisible();
  await page.clock.fastForward(7200000);await page.evaluate(()=>{document.dispatchEvent(new Event('visibilitychange'));window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));});await expect(page).toHaveURL(ticket);await expect(page.locator('.customer-ticket')).toBeVisible();
- await page.goto('/');await expect(page).toHaveURL('/guest');const card=page.locator('.latest-visit-card');await expect(card).toContainText(t('Latest visit','آخر زيارة'));await expect(card).toContainText(t('Collected','اتسلّم'));await expect(card).toHaveAttribute('href',ticket);await noOverflow(page);await page.screenshot({path:info.outputPath('latest-visit-card.png'),fullPage:true});
+ // Let the center list settle first: WebKit reports a fetch cancelled by navigation as a page error.
+ const centers=page.waitForResponse(r=>r.url().includes('/api/centers?'));
+ await page.goto('/');await expect(page).toHaveURL('/guest');await centers;const card=page.locator('.latest-visit-card');await expect(card).toContainText(t('Latest visit','آخر زيارة'));await expect(card).toContainText(t('Collected','اتسلّم'));await expect(card).toHaveAttribute('href',ticket);await noOverflow(page);await page.screenshot({path:info.outputPath('latest-visit-card.png'),fullPage:true});
  await card.click();await expect(page).toHaveURL(ticket);await expect(page.locator('.customer-ticket')).toBeVisible();await page.reload();await expect(page).toHaveURL(ticket);
 });
 

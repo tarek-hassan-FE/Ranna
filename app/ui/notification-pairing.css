@@ -12,4 +12,4 @@
 .notification-pair-dialog .pair-error { color: #b42318; }
 .customer-page > header .notification-pair-trigger { padding: 8px 12px; border-radius: 999px; }
 .resume-ticket .notification-pair-trigger { flex: 1 1 140px; }
-@media(max-width:389px) { .customer-page > header .notification-pair-trigger { width:44px; padding:0; } .customer-page > header .notification-pair-trigger span { display:none; } }
+@media(max-width:479px) { .customer-page > header .notification-pair-trigger { width:44px; padding:0; } .customer-page > header .notification-pair-trigger span { display:none; } }
