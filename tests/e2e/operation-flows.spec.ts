@@ -23,7 +23,7 @@ test('generic waiting guests see queue stages and never see car keys or an arriv
  for(const status of ['waiting','called','seated'] as const){
   state.workspace.guests[0].status=status;await page.goto('/?view=guest&id='+id+'&access=synthetic');
   await expect(page.locator('.guest-status-hero h1')).toHaveText(status==='waiting'?t('Your place is saved','دورك محفوظ'):status==='called'?t('It’s your turn','الدور عليك دلوقتي'):t('All done. See you next time!','خلصت زيارتك. نشوفك قريب!'));
-  await expect(page.locator('.guest-keys')).toHaveCount(0);await expect(page.locator('.guest-journey li')).toHaveCount(3);
+  await expect(page.locator('.guest-keys')).toHaveCount(0);await expect(page.locator('.guest-journey li')).toHaveCount(status==='seated'?0:3);
   await expect(page.locator('.guest-status-hero')).not.toContainText(t('vehicle','العربية'));
   if(status==='called')await expect(page.locator('.guest-status-hero')).toContainText(t('Please go to the service desk','اتوجّه لمكتب الخدمة'));
   await noOverflow(page);
@@ -37,7 +37,7 @@ test('generic pickup tickets describe orders through preparing, ready and collec
   Object.assign(state.workspace.tickets[0],{status,readyAt:status==='ready'?Date.now():undefined});
   await page.goto('/?view=ticket&id=ticket-one&access=synthetic');
   await expect(page.locator('.guest-status-hero h1')).toHaveText(status==='preparing'?t('We’re preparing your order','بنجهّز طلبك'):status==='ready'?t('Your order is ready','طلبك جاهز للاستلام'):t('All done. See you next time!','خلصت زيارتك. نشوفك قريب!'));
-  await expect(page.locator('.guest-journey li')).toHaveCount(4);await expect(page.locator('.guest-keys')).toHaveCount(0);await noOverflow(page);
+  await expect(page.locator('.guest-journey li')).toHaveCount(status==='collected'?0:4);await expect(page.locator('.guest-keys')).toHaveCount(0);await noOverflow(page);
  }
 });
 
