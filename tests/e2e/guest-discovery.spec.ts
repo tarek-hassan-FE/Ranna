@@ -129,3 +129,18 @@ test('expired visit links retain the account-booking review path without sending
  await expect(page.locator('.guest-review-success')).toContainText(t('Thank you.','شكرًا ليك.'));
  expect(posts).toEqual([{center:id,kind:'guest',visit,rating:5,comment:''}]);
 });
+
+test('live updates on a finished ticket keep exactly one review card',async({page,state,t})=>{
+ state.workspace.tickets[0].status='collected';state.workspace.tickets[0].collectedAt=Date.now();
+ await page.route('**/api/customer/reviews',route=>route.fulfill({json:{ok:true}}));
+ await page.goto('/?view=ticket&id=ticket-one&access='+capability(id,'ticket-one','ticket'));
+ const trigger=page.getByRole('button',{name:t('Rate your visit','قيّم زيارتك')});await expect(trigger).toHaveCount(1);
+ // Each ticket refresh used to leave another orphaned card behind (duplicate sibling keys).
+ for(let i=0;i<4;i++){
+  const refreshed=page.waitForResponse(r=>r.url().includes('/api/ticket'));
+  await page.evaluate(()=>{for(const stream of (window as any).__eventStreams)if(!stream.closed)stream.dispatchEvent(new Event('changed'));});
+  await refreshed;await expect(trigger).toHaveCount(1);await expect(page.locator('dialog.guest-review-dialog')).toHaveCount(1);
+ }
+ const dialog=await openReview(page,t);await dialog.getByRole('button',{name:t('Publish review','انشر التقييم')}).click();
+ await expect(page.locator('.guest-review-success')).toHaveCount(1);await expect(trigger).toHaveCount(0);
+});
