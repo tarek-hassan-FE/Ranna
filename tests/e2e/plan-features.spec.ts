@@ -4,10 +4,10 @@ test('Starter ignores a contradictory premium flag and Growth unlocks only its c
  state.selectedPlan='starter';state.premium=true;
  await page.goto('/?view=settings-promotions');
  await expect(page.getByRole('button',{name:t('Upgrade to unlock','رقّي الباقة لفتح الميزة'),exact:true})).toBeVisible();
- await expect(page.getByRole('button',{name:t('Save offer','احفظ العرض'),exact:true})).not.toBeVisible();
+ await expect(page.getByRole('button',{name:t('Save offers','احفظ العروض'),exact:true})).not.toBeVisible();
  await noOverflow(page);
  state.selectedPlan='growth';
- await page.reload();await expect(page.getByRole('button',{name:t('Save offer','احفظ العرض'),exact:true})).toBeVisible();
+ await page.reload();await expect(page.getByRole('button',{name:t('Save offers','احفظ العروض'),exact:true})).toBeVisible();
  await page.goto('/?view=settings-loyalty');await expect(page.getByRole('button',{name:t('Save loyalty program','احفظ برنامج الولاء'),exact:true})).toBeVisible();
  await page.goto('/?view=reports');await expect(page.getByRole('heading',{name:t('Monthly records on Business','سجل شهري مع باقة الأعمال')})).toBeVisible();
  expect(state.posts.filter(p=>p.path==='/api/reports')).toHaveLength(0);await noOverflow(page);

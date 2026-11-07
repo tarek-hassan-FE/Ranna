@@ -11,14 +11,17 @@ test('staff service timer excludes time spent waiting for pickup QR intake',asyn
  await noOverflow(page);
 });
 
-test('guest sees confirmation instead of a false numeric wait until keys are handed over',async({page,t,state})=>{
+test('waiting vehicle guests see a hedged approximate queue wait before and after key handover',async({page,t,state})=>{
  const id='00000000-0000-4000-8000-000000000093';state.workspace.tickets=[];
  state.workspace.guests=[{id,number:1,name:'Synthetic guest',size:1,status:'waiting',createdAt:Date.now(),keysHandedOver:false,phone:'+12025550100',carModel:'Sedan',plate:'TEST'}];
  let version=1;
  await page.route('**/api/ticket?*',route=>route.fulfill({json:{version:version++,workspace:customerWorkspace(state.workspace,{workspace:'synthetic',id,kind:'guest',exp:Date.now()+60000})}}));
  await page.goto('/?view=guest&id='+id+'&access=synthetic');
- await expect(page.locator('.wait-estimate')).toHaveText(t('Reception will confirm your expected wait.','الاستقبال هيأكد لك وقت الانتظار المتوقع.'));
- state.workspace.guests[0].keysHandedOver=true;await page.reload();
- await expect(page.locator('.wait-estimate')).toContainText(t('Estimated service start','بداية الخدمة تقريبًا'));
+ const estimate=page.locator('.wait-estimate');
+ for(const keys of [false,true]){
+  state.workspace.guests[0].keysHandedOver=keys;await page.reload();
+  await expect(estimate).toContainText(t('Approximate wait before your turn','انتظار تقريبي قبل دورك'));
+  await expect(estimate).toContainText(t('may change it','ممكن يغيّروه'));
+ }
  await noOverflow(page);
 });

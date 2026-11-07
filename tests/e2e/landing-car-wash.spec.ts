@@ -73,11 +73,21 @@ test('partner demo, prices, language switch and keyboard access work', async ({ 
     await expect(demo.getByRole('heading', { name: headings[i], exact: true })).toBeVisible();
   }
   await page.locator('#pricing').scrollIntoViewIfNeeded();
-  await page.getByRole('button', { name: t('Annual · save 10%', 'سنوي · وفّر 10٪') }).click();
-  await expect(page.locator('.pricing-card').first().locator('.pricing-price')).toContainText('8,629');
+  // Prices are published by the creator and read from the configured database, so derive
+  // the expected annual quote from the monthly card instead of hard-coding catalogue values.
+  const starter = page.locator('.pricing-card').first();
+  const digits = (text: string) => Number(text.replace(/[^0-9]/g, ''));
+  const monthly = digits(await starter.locator('.pricing-price strong').innerText());
+  const planDiscount = await starter.locator('.pricing-discount').count() ? digits((await starter.locator('.pricing-discount').innerText()).split('·')[1]) : 0;
+  const base = planDiscount ? digits(await starter.locator('.pricing-discount del').innerText()) : monthly;
+  const annualButton = page.getByRole('button', { name: ar ? /^سنوي · وفّر/ : /^Annual · save/ });
+  const annualDiscount = digits(await annualButton.innerText());
+  await annualButton.click();
+  const annual = Math.round(base * 12 * (100 - planDiscount) * (100 - annualDiscount) / 10000);
+  await expect.poll(async () => digits(await starter.locator('.pricing-price strong').innerText())).toBe(annual);
   await expect(page.locator('.pricing-card').first().getByRole('link')).toHaveAttribute('href', '/auth?signup=1&plan=starter&cycle=annual');
   await page.getByRole('button', { name: t('Monthly', 'شهري'), exact: true }).click();
-  await expect(page.locator('.pricing-card').first().locator('.pricing-price')).toContainText('799');
+  await expect.poll(async () => digits(await starter.locator('.pricing-price strong').innerText())).toBe(monthly);
   await noOverflow(page);
   await page.locator('.language-button').click();
   await expect(page.locator('html')).toHaveAttribute('dir', ar ? 'ltr' : 'rtl');
