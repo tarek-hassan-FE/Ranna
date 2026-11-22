@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Star, X } from 'lucide-react';
 import { guestVisits, latestFinishedVisit, saveGuestVisit } from '../../lib/guest-visits';
 import type { Workspace } from '../../lib/model';
+import GuestAccount from './guest-account';
 import './guest-home.css';
 type T=(en:string,ar:string)=>string;
 function accessWorkspace(access:string):string|undefined {
@@ -67,9 +68,9 @@ export default function GuestReviewCard({t,kind,id,state,access:providedAccess,w
         <label className="guest-review-notes">{t('Notes or description (optional)','ملاحظات أو وصف (اختياري)')}<textarea value={comment} onChange={e=>setComment(e.target.value)} maxLength={500} rows={4} disabled={busy}/></label>
         <p className="guest-review-privacy">{t('Your rating and notes will be public without your email, phone or vehicle details.','تقييمك وملاحظاتك هيظهروا للناس من غير بريدك أو موبايلك أو بيانات عربيتك.')}</p>
         {error&&<p role="alert">{error}</p>}
-        {authNeeded&&<p className="guest-review-auth">{t('Sign in or create an account to publish your review.','سجّل دخولك أو اعمل حساب علشان تنشر تقييمك.')} <a href={'/guest?'+new URLSearchParams({center,action:'review'})}>{t('Continue to sign in','كمّل لتسجيل الدخول')}</a></p>}
         <button className="btn primary full" disabled={busy||authNeeded}>{busy?t('Saving…','بنحفظ…'):t('Publish review','انشر التقييم')}</button>
       </form>
+      {authNeeded&&<GuestAccount t={t} returnTo={location.pathname+location.search} onSuccess={()=>{setAuthNeeded(false);setError('');}} onCancel={()=>setAuthNeeded(false)}/>}
     </dialog>
   </>;
 }

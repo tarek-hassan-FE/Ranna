@@ -56,12 +56,10 @@ test('completed visits support account-gated public reviews and do not expose pr
  await page.route('**/api/customer/account',route=>{if(route.request().method()==='POST'){account=true;return route.fulfill({json:{ok:true}});}return route.fulfill({json:{account:account?{name:'Guest',email:'guest@example.test'}:null}});});
  await page.route('**/api/customer/reviews',route=>{if(account)posts.push(route.request().postDataJSON());return route.fulfill({status:account?200:401,json:account?{ok:true}:{error:'Sign in'}});});
  await page.goto('/guest?tab=visits');await page.locator('.visit-card summary').click();
- let dialog=await openReview(page,t);await dialog.getByRole('button',{name:t('Publish review','انشر التقييم')}).click();
- // Signed-out guests are sent to the account step for this center; nothing is published.
- await expect(dialog.locator('.guest-review-auth a')).toHaveAttribute('href','/guest?'+new URLSearchParams({center:id,action:'review'}));
- await expect(dialog.getByRole('button',{name:t('Publish review','انشر التقييم')})).toBeDisabled();expect(posts).toEqual([]);
- account=true;await page.reload();await page.locator('.visit-card summary').click();
- dialog=await openReview(page,t);await rate(dialog,4);await dialog.locator('textarea').fill('A smooth visit');await noOverflow(page);await page.screenshot({path:info.outputPath('guest-review.png'),fullPage:true});await dialog.getByRole('button',{name:t('Publish review','انشر التقييم')}).click();await expect(page.getByRole('status').filter({hasText:t('Thank you.','شكرًا ليك.')})).toBeVisible();await expect(dialog).toBeHidden();expect(posts[0]).toEqual({center:id,kind:'guest',visit,rating:4,comment:'A smooth visit',access:btoa(JSON.stringify({workspace:id}))+'.synthetic'});
+ const dialog=await openReview(page,t);await rate(dialog,4);await dialog.locator('textarea').fill('A smooth visit');await dialog.getByRole('button',{name:t('Publish review','انشر التقييم')}).click();
+ await expect(dialog.locator('.guest-account')).toBeVisible();expect(posts).toEqual([]);
+ await dialog.getByRole('button',{name:t('Already registered? Sign in','عندك حساب؟ سجّل دخولك')}).click();await dialog.locator('input[name=email]').fill('guest@example.test');await dialog.locator('input[name=password]').fill('Example-password-123');await dialog.locator('.guest-account form').getByRole('button',{name:t('Sign in','تسجيل الدخول'),exact:true}).click();
+ await expect(dialog.locator('textarea')).toHaveValue('A smooth visit');await expect(dialog.getByRole('radio',{name:t('4 out of 5 stars','4 من 5 نجوم')})).toBeChecked();await noOverflow(page);await page.screenshot({path:info.outputPath('guest-review.png'),fullPage:true});await dialog.getByRole('button',{name:t('Publish review','انشر التقييم')}).click();await expect(page.getByRole('status').filter({hasText:t('Thank you.','شكرًا ليك.')})).toBeVisible();await expect(dialog).toBeHidden();expect(posts[0]).toEqual({center:id,kind:'guest',visit,rating:4,comment:'A smooth visit',access:btoa(JSON.stringify({workspace:id}))+'.synthetic'});
 });
 
 test('the finished ticket offers one account-gated rating for the last visited center',async({page,state,t})=>{
@@ -75,11 +73,11 @@ test('the finished ticket offers one account-gated rating for the last visited c
  await page.goto('/?view=ticket&id=ticket-one&access='+access);
  await expect(page.locator('.guest-status-hero.done')).toBeVisible();
  await expect(page.getByRole('button',{name:t('Rate your visit','قيّم زيارتك')})).toHaveCount(1);
- let dialog=await openReview(page,t);await expect(dialog.locator('.guest-rating-stars label')).toHaveCount(5);
+ const dialog=await openReview(page,t);await expect(dialog.locator('.guest-rating-stars label')).toHaveCount(5);
  await dialog.getByRole('button',{name:t('Publish review','انشر التقييم')}).click();
- await expect(dialog.locator('.guest-review-auth a')).toHaveAttribute('href','/guest?'+new URLSearchParams({center:id,action:'review'}));expect(posts).toEqual([]);
- account=true;await page.reload();await expect(page.locator('.guest-status-hero.done')).toBeVisible();
- dialog=await openReview(page,t);await rate(dialog,4);await dialog.locator('textarea').fill('Fast and careful');
+ await expect(dialog.locator('.guest-account')).toBeVisible();expect(posts).toEqual([]);
+ await dialog.getByRole('button',{name:t('Already registered? Sign in','عندك حساب؟ سجّل دخولك')}).click();await dialog.locator('input[name=email]').fill('guest@example.test');await dialog.locator('input[name=password]').fill('Example-password-123');await dialog.locator('.guest-account form').getByRole('button',{name:t('Sign in','تسجيل الدخول'),exact:true}).click();
+ await rate(dialog,4);await dialog.locator('textarea').fill('Fast and careful');
  await dialog.getByRole('button',{name:t('Publish review','انشر التقييم')}).click();
  await expect(page.getByRole('status').filter({hasText:t('Thank you.','شكرًا ليك.')})).toBeVisible();
  expect(posts[0]).toEqual({center:id,kind:'ticket',visit:'ticket-one',access,rating:4,comment:'Fast and careful'});
@@ -128,4 +126,12 @@ test('expired visit links retain the account-booking review path without sending
  const dialog=await openReview(page,t);await dialog.getByRole('button',{name:t('Publish review','انشر التقييم')}).click();
  await expect(page.locator('.guest-review-success')).toContainText(t('Thank you.','شكرًا ليك.'));
  expect(posts).toEqual([{center:id,kind:'guest',visit,rating:5,comment:''}]);
+});
+
+test('review dialog restores focus after Escape and supports keyboard star selection',async({page,state,t})=>{
+ state.workspace.tickets[0].status='collected';state.workspace.tickets[0].collectedAt=Date.now();
+ await page.goto('/?view=ticket&id=ticket-one&access='+capability(id,'ticket-one','ticket'));
+ const trigger=page.getByRole('button',{name:t('Rate your visit','قيّم زيارتك')});const dialog=await openReview(page,t);
+ await dialog.getByRole('radio',{name:t('2 out of 5 stars','2 من 5 نجوم')}).focus();await page.keyboard.press('Space');await expect(dialog.getByRole('radio',{name:t('2 out of 5 stars','2 من 5 نجوم')})).toBeChecked();
+ await page.keyboard.press('Escape');await expect(dialog).not.toBeVisible();await expect(trigger).toBeFocused();
 });
