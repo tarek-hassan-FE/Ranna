@@ -29,6 +29,23 @@ test('browse centers and ratings without registration, search, inspect live wait
  await page.getByRole('button',{name:t('Previous visits','الزيارات السابقة'),exact:true}).click();await expect(page.getByRole('heading',{name:t('No saved visits yet','مفيش زيارات محفوظة لسه')})).toBeVisible();expect(state.posts).toEqual([]);
 });
 
+test('offers shortcut only appears when its destination contains active offers',async({page,state,t})=>{
+ await page.goto('/guest');
+ const offers=page.getByRole('link',{name:t('Offers','عروض'),exact:true});
+ await expect(offers).toHaveCount(0);
+ await expect(page.locator('#center-offers')).toHaveCount(0);
+
+ state.workspace.business.promotionsEnabled=true;
+ state.workspace.business.promotions=[{id:'offer-1',title:'Foam month',description:'Free foam wax on washes this month.',url:'https://example.test/offer',startAt:null,endAt:null}];
+ await page.reload();
+ await expect(offers).toHaveAttribute('href','#center-offers');
+ await expect(page.locator('#center-offers')).toContainText('Foam month');
+ await offers.focus();
+ await page.keyboard.press('Enter');
+ await expect(page).toHaveURL(/#center-offers$/);
+ await expect(page.locator('#center-offers')).toBeInViewport();
+});
+
 test('guest booking stays gated behind the payment flag even through the direct intent link',async({page,state,t},info)=>{
  state.workspace.business.phone='+2021234567890';state.workspace.business.mapUrl='https://maps.example.test/branch';
  state.workspace.business.promotionsEnabled=true;state.workspace.business.promotions=[{id:'offer-1',title:'Foam month',description:'Free foam wax on washes this month.',url:'https://example.test/offer',startAt:null,endAt:null}];
