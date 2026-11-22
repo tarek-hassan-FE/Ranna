@@ -1,8 +1,10 @@
 import {test,expect,noOverflow} from './fixtures';
 const ticket='/?view=ticket&id=ticket-one&access=synthetic-capability';
-test('the Ranna logo opens visit history and the active ticket can be reopened there',async({page,t})=>{
+// The logo opens the guest hub (center discovery); visit history is one tap away in its tab bar.
+test('the Ranna logo opens the guest hub and the active ticket can be reopened from visit history',async({page,t})=>{
  await page.goto(ticket);const number=page.locator('.customer-ticket').getByText('A-001',{exact:true});await expect(number).toBeVisible();
- await page.locator('.customer-page .ranna-brand').click();await expect(page).toHaveURL('/guest');await expect(page.getByRole('heading',{name:t('My visits','زياراتي')})).toBeVisible();
+ await page.locator('.customer-page .ranna-brand').click();await expect(page).toHaveURL('/guest');
+ await page.getByRole('button',{name:t('Previous visits','الزيارات السابقة')}).click();await expect(page.getByRole('heading',{name:t('My visits','زياراتي')})).toBeVisible();
  await page.locator('.visit-card summary').click();await page.getByRole('link',{name:t('Open live ticket','افتح التذكرة المباشرة')}).click();await expect(page).toHaveURL(ticket);await expect(number).toBeVisible();
  await page.goto('/');const back=page.getByRole('link',{name:t('Back to ticket A-001','ارجع لتذكرة A-001')});await expect(back).toBeVisible();
  await back.click();await expect(page).toHaveURL(ticket);await expect(number).toBeVisible();await noOverflow(page);

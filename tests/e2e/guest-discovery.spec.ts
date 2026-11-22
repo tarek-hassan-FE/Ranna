@@ -2,6 +2,9 @@ import {test,expect,noOverflow} from './fixtures';
 import {publicCenter} from '../../lib/center-discovery';
 const id='00000000-0000-4000-8000-000000000010',visit='00000000-0000-4000-8000-000000000020';
 // Mirrors signTicket: the base64url payload is the first segment, followed by an opaque signature.
+// The review form lives in a modal opened from the "Rate your visit" trigger.
+const openReview=async(page:any,t:(en:string,ar:string)=>string)=>{await page.getByRole('button',{name:t('Rate your visit','قيّم زيارتك')}).click();const dialog=page.locator('dialog.guest-review-dialog');await expect(dialog).toBeVisible();return dialog;};
+const rate=(dialog:any,n:number)=>dialog.locator('.guest-rating-stars label').nth(n-1).click();
 const capability=(workspace:string,visitId:string,kind:'guest'|'ticket')=>btoa(JSON.stringify({workspace,id:visitId,kind,exp:Math.floor(Date.now()/1000)+3600})).replace(/=+$/,'').replace(/\+/g,'-').replace(/\//g,'_')+'.synthetic-signature';
 
 test('browse centers and ratings without registration, search, inspect live wait and switch to previous visits',async({page,state,t},info)=>{
@@ -11,11 +14,14 @@ test('browse centers and ratings without registration, search, inspect live wait
  await page.goto('/guest');await expect(page.locator('.center-card')).toHaveCount(1);await expect(page.locator('.center-card')).toContainText('4.6 / 5');await expect(page.locator('.guest-account')).toHaveCount(0);
  await noOverflow(page);await page.screenshot({path:info.outputPath('guest-discovery.png'),fullPage:true});
  await page.getByRole('searchbox').fill('missing');await expect(page.getByRole('heading',{name:t('No centers to show yet','مفيش مراكز نعرضها دلوقتي')})).toBeVisible();expect(searches).toContain('missing');
- await page.getByRole('searchbox').fill('');await page.getByRole('button',{name:t('View center','شوف المركز')}).click();await expect(page.locator('.center-detail')).toContainText(t('min before your turn','دقيقة قبل دورك'));await expect(page.getByText('A smooth visit')).toBeVisible();await noOverflow(page);
+ // The design-system input base must not paint its own bordered field inside the search pill.
+ await page.getByRole('searchbox').focus();
+ expect(await page.getByRole('searchbox').evaluate(i=>{const f=i.getBoundingClientRect(),p=(i.parentElement as HTMLElement).getBoundingClientRect(),c=getComputedStyle(i);return{inside:p.top<=f.top+1&&f.bottom<=p.bottom-1,clean:c.borderTopWidth==='0px'&&c.boxShadow==='none'&&c.outlineStyle==='none'}})).toEqual({inside:true,clean:true});
+ await page.getByRole('searchbox').fill('');await page.getByRole('button',{name:t('Explore center','شوف المركز'),exact:true}).click();await expect(page.locator('.center-detail')).toContainText(t('min before your turn','دقيقة قبل دورك'));await expect(page.getByText('A smooth visit')).toBeVisible();await noOverflow(page);
  await page.screenshot({path:info.outputPath('guest-center-detail.png'),fullPage:true});
  // Online booking is closed until a payment gateway exists, and browsing never queries the account endpoint.
  await expect(page.getByRole('button',{name:t('Join the live queue','احجز دورك دلوقتي')})).toHaveCount(0);
- await expect(page.getByText(t('Online booking is paused','الحجز الإلكتروني متوقف'),{exact:false})).toBeVisible();
+ await expect(page.getByText(t('Online booking is paused','الحجز الإلكتروني متوقف'),{exact:false})).toHaveCount(0);
  await expect(page.locator('.center-wait')).not.toContainText(t('per car','للعربية'));
  await expect(page.getByRole('button',{name:t('Rate your last visit','قيّم آخر زيارة')})).toHaveCount(0);
  await expect(page.getByRole('button',{name:t('Leave a review','اكتب تقييم')})).toHaveCount(0);
@@ -35,7 +41,9 @@ test('guest booking stays gated behind the payment flag even through the direct 
  await expect(page.locator('.center-hero-contact a[href="https://maps.example.test/branch"]')).toBeVisible();
  await expect(page.locator('.center-promotions')).toContainText('Foam month');
  await expect(page.locator('.center-services .service-row')).toContainText('Exterior wash');
- await expect(page.locator('.center-detail > .center-hero + .center-promotions + .center-wait')).toBeVisible();
+ await expect(page.locator('.center-detail > .center-hero + .center-promotions + .center-wait-panel')).toBeVisible();
+ await expect(page.getByText(t('Before you head out','قبل ما تتحرك'))).toHaveCount(0);
+ await expect(page.locator('.center-card-art .center-art-caption')).toHaveCount(0);
  await noOverflow(page);await page.screenshot({path:info.outputPath('center-hero-offers-services.png'),fullPage:true});
  expect(state.posts).toEqual([]);
 });
@@ -47,9 +55,11 @@ test('completed visits support account-gated public reviews and do not expose pr
  await page.route('**/api/centers?**',route=>route.fulfill({json:{centers:[center],total:1,page:1,pages:1}}));
  await page.route('**/api/customer/account',route=>{if(route.request().method()==='POST'){account=true;return route.fulfill({json:{ok:true}});}return route.fulfill({json:{account:account?{name:'Guest',email:'guest@example.test'}:null}});});
  await page.route('**/api/customer/reviews',route=>{if(account)posts.push(route.request().postDataJSON());return route.fulfill({status:account?200:401,json:account?{ok:true}:{error:'Sign in'}});});
- await page.goto('/guest?tab=visits');await page.locator('.visit-card summary').click();await page.getByRole('button',{name:t('Rate your visit','قيّم زيارتك')}).click();const review=page.getByRole('dialog',{name:t('How was your visit?','كانت زيارتك عاملة إزاي؟')});await expect(review).toBeVisible();await review.getByRole('textbox').fill('A smooth visit');await review.getByRole('radio',{name:t('4 out of 5 stars','4 من 5 نجوم')}).check();await review.getByRole('button',{name:t('Publish review','انشر التقييم')}).click();await expect(review.locator('.guest-account')).toBeVisible();
- await page.getByRole('button',{name:t('Already registered? Sign in','عندك حساب؟ سجّل دخولك')}).click();await page.locator('input[name=email]').fill('guest@example.test');await page.locator('input[name=password]').fill('Example-password-123');await page.locator('.guest-account form').getByRole('button',{name:t('Sign in','تسجيل الدخول'),exact:true}).click();
- await expect(review.locator('textarea')).toHaveValue('A smooth visit');await expect(review.getByRole('radio',{name:t('4 out of 5 stars','4 من 5 نجوم')})).toBeChecked();await noOverflow(page);await page.screenshot({path:info.outputPath('guest-review.png'),fullPage:true});await review.getByRole('button',{name:t('Publish review','انشر التقييم')}).click();await expect(page.locator('.guest-review-success')).toHaveText(t('Thank you. Your review is now included in this center’s rating.','شكرًا ليك. تقييمك اتضاف لتقييمات المركز.'));expect(posts[0]).toEqual({center:id,kind:'guest',visit,rating:4,comment:'A smooth visit',access:btoa(JSON.stringify({workspace:id}))+'.synthetic'});
+ await page.goto('/guest?tab=visits');await page.locator('.visit-card summary').click();
+ const dialog=await openReview(page,t);await rate(dialog,4);await dialog.locator('textarea').fill('A smooth visit');await dialog.getByRole('button',{name:t('Publish review','انشر التقييم')}).click();
+ await expect(dialog.locator('.guest-account')).toBeVisible();expect(posts).toEqual([]);
+ await dialog.getByRole('button',{name:t('Already registered? Sign in','عندك حساب؟ سجّل دخولك')}).click();await dialog.locator('input[name=email]').fill('guest@example.test');await dialog.locator('input[name=password]').fill('Example-password-123');await dialog.locator('.guest-account form').getByRole('button',{name:t('Sign in','تسجيل الدخول'),exact:true}).click();
+ await expect(dialog.locator('textarea')).toHaveValue('A smooth visit');await expect(dialog.getByRole('radio',{name:t('4 out of 5 stars','4 من 5 نجوم')})).toBeChecked();await noOverflow(page);await page.screenshot({path:info.outputPath('guest-review.png'),fullPage:true});await dialog.getByRole('button',{name:t('Publish review','انشر التقييم')}).click();await expect(page.getByRole('status').filter({hasText:t('Thank you.','شكرًا ليك.')})).toBeVisible();await expect(dialog).toBeHidden();expect(posts[0]).toEqual({center:id,kind:'guest',visit,rating:4,comment:'A smooth visit',access:btoa(JSON.stringify({workspace:id}))+'.synthetic'});
 });
 
 test('the finished ticket offers one account-gated rating for the last visited center',async({page,state,t})=>{
@@ -62,14 +72,13 @@ test('the finished ticket offers one account-gated rating for the last visited c
  const access=capability(id,'ticket-one','ticket');
  await page.goto('/?view=ticket&id=ticket-one&access='+access);
  await expect(page.locator('.guest-status-hero.done')).toBeVisible();
- await expect(page.getByRole('button',{name:t('Rate your visit','قيّم زيارتك')})).toBeVisible();
- await page.getByRole('button',{name:t('Rate your visit','قيّم زيارتك')}).click();const review=page.getByRole('dialog',{name:t('How was your visit?','كانت زيارتك عاملة إزاي؟')});await expect(review).toBeVisible();
- await review.getByRole('button',{name:t('Publish review','انشر التقييم')}).click();
- await page.getByRole('button',{name:t('Already registered? Sign in','عندك حساب؟ سجّل دخولك')}).click();
- await page.locator('input[name=email]').fill('guest@example.test');await page.locator('input[name=password]').fill('Example-password-123');
- await page.locator('.guest-account form').getByRole('button',{name:t('Sign in','تسجيل الدخول'),exact:true}).click();
- await review.getByRole('radio',{name:t('4 out of 5 stars','4 من 5 نجوم')}).check();await review.getByRole('textbox').fill('Fast and careful');
- await review.getByRole('button',{name:t('Publish review','انشر التقييم')}).click();
+ await expect(page.getByRole('button',{name:t('Rate your visit','قيّم زيارتك')})).toHaveCount(1);
+ const dialog=await openReview(page,t);await expect(dialog.locator('.guest-rating-stars label')).toHaveCount(5);
+ await dialog.getByRole('button',{name:t('Publish review','انشر التقييم')}).click();
+ await expect(dialog.locator('.guest-account')).toBeVisible();expect(posts).toEqual([]);
+ await dialog.getByRole('button',{name:t('Already registered? Sign in','عندك حساب؟ سجّل دخولك')}).click();await dialog.locator('input[name=email]').fill('guest@example.test');await dialog.locator('input[name=password]').fill('Example-password-123');await dialog.locator('.guest-account form').getByRole('button',{name:t('Sign in','تسجيل الدخول'),exact:true}).click();
+ await rate(dialog,4);await dialog.locator('textarea').fill('Fast and careful');
+ await dialog.getByRole('button',{name:t('Publish review','انشر التقييم')}).click();
  await expect(page.getByRole('status').filter({hasText:t('Thank you.','شكرًا ليك.')})).toBeVisible();
  expect(posts[0]).toEqual({center:id,kind:'ticket',visit:'ticket-one',access,rating:4,comment:'Fast and careful'});
 });
@@ -86,12 +95,13 @@ test('a rejected finished-ticket review shows an error and can be retried',async
  let attempts=0;
  await page.route('**/api/customer/reviews',route=>route.fulfill(++attempts===1?{status:409,json:{error:'This visit has already been reviewed.'}}:{json:{ok:true}}));
  await page.goto('/?view=ticket&id=ticket-one&access='+capability(id,'ticket-one','ticket'));
- await page.getByRole('button',{name:t('Rate your visit','قيّم زيارتك')}).click();const review=page.getByRole('dialog',{name:t('How was your visit?','كانت زيارتك عاملة إزاي؟')});await review.getByRole('textbox').fill('Careful service');
- await review.getByRole('button',{name:t('Publish review','انشر التقييم')}).click();
- await expect(review.locator('[role=alert]')).toHaveText('This visit has already been reviewed.');
- await expect(review.getByRole('textbox')).toHaveValue('Careful service');
- await expect(review.locator('[role=status]')).toHaveCount(0);
- await review.getByRole('button',{name:t('Publish review','انشر التقييم')}).click();
+ const dialog=await openReview(page,t);const publish=dialog.getByRole('button',{name:t('Publish review','انشر التقييم')});
+ await dialog.locator('textarea').fill('Careful service');
+ await publish.click();
+ await expect(dialog.locator('[role=alert]')).toHaveText('This visit has already been reviewed.');
+ await expect(dialog.locator('textarea')).toHaveValue('Careful service');
+ await expect(page.locator('.guest-review-success')).toHaveCount(0);
+ await publish.click();
  await expect(page.locator('.guest-review-success')).toContainText(t('Thank you.','شكرًا ليك.'));
 });
 
@@ -100,12 +110,12 @@ test('opening an older center ticket cannot offer a review after a newer complet
  await page.addInitScript(()=>{if(localStorage.getItem('ranna-guest-visits-v1'))return;localStorage.setItem('ranna-guest-visits-v1',JSON.stringify({version:1,visits:[{workspaceId:'00000000-0000-4000-8000-000000000099',kind:'guest',id:'newer-visit',number:'W-002',visitAt:Date.now()-1000,updatedAt:Date.now(),completedAt:Date.now(),status:'completed'}]}));});
  await page.goto('/?view=ticket&id=ticket-one&access='+capability(id,'ticket-one','ticket'));
  await expect(page.locator('.guest-status-hero.done')).toBeVisible();
- await expect(page.getByRole('button',{name:/Rate your visit|قيّم زيارتك/})).toHaveCount(0);
+ await expect(page.locator('.guest-review-trigger')).toHaveCount(0);
  await page.goto('/guest?tab=visits');
  await expect(page.locator('.visit-card')).toHaveCount(2);
  await page.locator('.visit-card').filter({hasText:'A-001'}).locator('summary').click();
- await expect(page.getByRole('button',{name:/Review this center|Leave a review|قيّم المركز ده|اكتب تقييم/})).toHaveCount(0);
- await expect(page.getByRole('button',{name:/Rate your visit|قيّم زيارتك/})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:/Review this center|Leave a review|Rate your visit|قيّم المركز ده|اكتب تقييم|قيّم زيارتك/})).toHaveCount(0);
+ await expect(page.locator('.guest-review-trigger')).toHaveCount(0);
 });
 
 test('expired visit links retain the account-booking review path without sending a capability',async({page,t})=>{
@@ -113,7 +123,7 @@ test('expired visit links retain the account-booking review path without sending
  const posts:any[]=[];
  await page.route('**/api/customer/reviews',route=>{posts.push(route.request().postDataJSON());return route.fulfill({json:{ok:true}});});
  await page.goto('/guest?tab=visits');await page.locator('.visit-card summary').click();
- await page.getByRole('button',{name:t('Rate your visit','قيّم زيارتك')}).click();await page.getByRole('dialog',{name:t('How was your visit?','كانت زيارتك عاملة إزاي؟')}).getByRole('button',{name:t('Publish review','انشر التقييم')}).click();
+ const dialog=await openReview(page,t);await dialog.getByRole('button',{name:t('Publish review','انشر التقييم')}).click();
  await expect(page.locator('.guest-review-success')).toContainText(t('Thank you.','شكرًا ليك.'));
  expect(posts).toEqual([{center:id,kind:'guest',visit,rating:5,comment:''}]);
 });
@@ -121,8 +131,7 @@ test('expired visit links retain the account-booking review path without sending
 test('review dialog restores focus after Escape and supports keyboard star selection',async({page,state,t})=>{
  state.workspace.tickets[0].status='collected';state.workspace.tickets[0].collectedAt=Date.now();
  await page.goto('/?view=ticket&id=ticket-one&access='+capability(id,'ticket-one','ticket'));
- const trigger=page.getByRole('button',{name:t('Rate your visit','قيّم زيارتك')});await trigger.click();
- const review=page.getByRole('dialog',{name:t('How was your visit?','كانت زيارتك عاملة إزاي؟')});await expect(review).toBeVisible();
- await review.getByRole('radio',{name:t('2 out of 5 stars','2 من 5 نجوم')}).focus();await page.keyboard.press('Space');await expect(review.getByRole('radio',{name:t('2 out of 5 stars','2 من 5 نجوم')})).toBeChecked();
- await page.keyboard.press('Escape');await expect(review).not.toBeVisible();await expect(trigger).toBeFocused();
+ const trigger=page.getByRole('button',{name:t('Rate your visit','قيّم زيارتك')});const dialog=await openReview(page,t);
+ await dialog.getByRole('radio',{name:t('2 out of 5 stars','2 من 5 نجوم')}).focus();await page.keyboard.press('Space');await expect(dialog.getByRole('radio',{name:t('2 out of 5 stars','2 من 5 نجوم')})).toBeChecked();
+ await page.keyboard.press('Escape');await expect(dialog).not.toBeVisible();await expect(trigger).toBeFocused();
 });

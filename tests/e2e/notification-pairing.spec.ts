@@ -42,7 +42,9 @@ test('installed app reads clipboard only after a tap, then connects and opens th
     const input = route.request().postDataJSON();
     return route.fulfill({ json: input.action === 'connect' ? { paired: true, ticketUrl: ticket } : { paired: false, enabled: false } });
   });
-  await page.goto('/');
+  // Let the guest hub finish loading centers: WebKit reports a fetch cancelled by navigation as a page error.
+  const centers = page.waitForResponse(r => r.url().includes('/api/centers?'));
+  await page.goto('/');await centers;
   await page.getByRole('button', { name: t('Connect notifications', 'توصيل التنبيهات') }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();

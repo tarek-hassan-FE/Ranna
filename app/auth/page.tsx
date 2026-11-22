@@ -3,13 +3,17 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, CarFront, Check, Mail, ShieldCheck, Sparkles, Store, Users } from "lucide-react";
 import { useAuthCooldown } from "../ui/use-auth-cooldown";
 import Brand from "../ui/ranna-brand";
+import Doodle from "../ui/doodles";
 import LegalLinks from "../ui/legal-links";
 import { plans, validPlan, type PlanId, type BillingCycle } from "../../lib/plans";
+import { usePlanPricing } from "../ui/plan-pricing-context";
+import { planQuote } from "../../lib/plan-pricing";
 import { legal } from "../../lib/legal";
 import { ownerBusinessTypes } from "../../lib/business";
 import "./auth.css";
 
 export default function AuthPage() {
+  const pricing = usePlanPricing();
   const [ar, setAr] = useState(true);
   const [mode, setMode] = useState("signin");
   const cooldown = useAuthCooldown(mode);
@@ -90,6 +94,7 @@ export default function AuthPage() {
     <header><Brand /><button className="btn secondary" onClick={() => { setAr(!ar); try { localStorage.setItem("ranna-language-v2", ar ? "en" : "ar"); } catch {} }}>{ar ? "English" : "العربية"}</button></header>
     <section className={`auth-card${signup ? " auth-registration" : ""}`}>
       <span className="eyebrow">RANNA · رنّة</span>
+      <Doodle name="bell" size={64} className="auth-doodle" />
       <h1>{signup ? t("Start with Ranna", "ابدأ مع رنّة") : mode === "recover" ? t("Recover your account", "استرجع حسابك") : mode === "password" ? t("Choose a new password", "اختار كلمة مرور جديدة") : t("Welcome back.", "أهلًا بيك.")}</h1>
       <p>{signup ? t("A few details now. Set up the rest after confirming your email.", "شوية بيانات دلوقتي، وتكمّل الإعدادات بعد تأكيد إيميلك.") : t("A clearer queue starts here. Owners and invited team members sign in below.", "طابور أوضح بيبدأ هنا. الدخول لأصحاب الأنشطة وأعضاء الفريق المدعوين.")}</p>
       {signup && !message && <ol className="registration-progress" aria-label={t("Registration progress", "خطوات التسجيل")}>
@@ -108,9 +113,9 @@ export default function AuthPage() {
         </div>}
         {signup && <div hidden={step !== 1 || registration !== "owner"} className="registration-fields">
           <label htmlFor="registration-business-type">{t("Business type", "نوع النشاط")}<select id="registration-business-type" name="businessType" required={step === 1 && registration === "owner"} defaultValue=""><option value="" disabled>{t("Choose your business type", "اختار نوع نشاطك")}</option>{ownerBusinessTypes.map(type => <option value={type.value} key={type.value}>{t(type.en, type.ar)}</option>)}</select></label>
-          <label>{t("Trial package", "باقة التجربة")}<select value={plan} onChange={e => setPlan(validPlan(e.target.value))}>{plans.map(p => <option key={p.id} value={p.id}>{t(p.name, p.ar)} · {p.price.toLocaleString("en-GB")} {t("EGP / month before VAT", "ج.م / شهر قبل الضريبة")}</option>)}</select></label>
+          <label>{t("Trial package", "باقة التجربة")}<select value={plan} onChange={e => setPlan(validPlan(e.target.value))}>{plans.map(p => <option key={p.id} value={p.id}>{t(p.name, p.ar)} · {planQuote(pricing, p.id, billingCycle).amount.toLocaleString("en-GB")} {billingCycle === "annual" ? t("EGP / year before VAT", "ج.م / سنة قبل الضريبة") : t("EGP / month before VAT", "ج.م / شهر قبل الضريبة")}</option>)}</select></label>
           <div className="registration-plan-summary"><Sparkles size={20} aria-hidden="true" /><span>{selectedPlan.tickets.toLocaleString("en-GB")} {t("monthly visits", "زيارة شهريًا")} · {selectedPlan.staff} {t("team members", "أفراد في الفريق")}</span></div>
-          <details className="auth-preferences"><summary>{t("Future billing preference", "تفضيل الدفع مستقبلًا")}</summary><div><label>{t("Billing cycle", "مدة الاشتراك")}<select value={billingCycle} onChange={e => setBillingCycle(e.target.value === "annual" ? "annual" : "monthly")}><option value="monthly">{t("Monthly", "شهري")}</option><option value="annual">{t("Annual · save 10%", "سنوي · وفر 10٪")}</option></select></label></div></details>
+          <details className="auth-preferences"><summary>{t("Future billing preference", "تفضيل الدفع مستقبلًا")}</summary><div><label>{t("Billing cycle", "مدة الاشتراك")}<select value={billingCycle} onChange={e => setBillingCycle(e.target.value === "annual" ? "annual" : "monthly")}><option value="monthly">{t("Monthly", "شهري")}</option><option value="annual">{t(`Annual · save ${pricing.annual_discount}%`, `سنوي · وفر ${pricing.annual_discount}٪`)}</option></select></label></div></details>
           <small>{t("Your 7-day trial starts on first verified workspace access. Package limits apply. No card, charges or automatic renewal. Payments aren’t enabled yet.", "تجربتك 7 أيام بتبدأ مع أول دخول مؤكد لمساحة النشاط، وحدود الباقة بتتطبق. من غير بطاقة أو رسوم أو تجديد تلقائي. الدفع لسه مش متاح.")}</small>
         </div>}
         <div hidden={!credentials} className="registration-fields">

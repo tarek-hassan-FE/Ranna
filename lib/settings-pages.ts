@@ -1,6 +1,6 @@
 export const settingsPages = [
   {view:"settings",en:"Business details",ar:"بيانات النشاط",help:"business"},
-  {view:"settings-services",en:"Service packages",ar:"باقات الخدمات",help:"business",ownerOnly:true},
+  {view:"settings-services",en:"Service packages",ar:"باقات الخدمات",help:"services",ownerOnly:true},
   {view:"settings-waiting",en:"Waiting & check-in",ar:"الانتظار وتسجيل العملاء",help:"waiting"},
   {view:"settings-loyalty",en:"Loyalty program",ar:"برنامج الولاء",help:"loyalty"},
   {view:"settings-shifts",en:"Employees & shifts",ar:"الموظفين والورديات",help:"shifts"},

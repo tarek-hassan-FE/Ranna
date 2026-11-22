@@ -23,6 +23,9 @@ One file per calendar day; append to today's file if it exists.
 
 | Date | Contents |
 | --- | --- |
+| [5 November 2026](./2026-11-05-offset-ink-brand.md) | `Offset ink brand rollout across landing, auth, guest, ticket and workspace` |
+| [5 November 2026](./2026-11-05-creator-pricing.md) | `Creator plan prices, public discounts and annual saving` |
+| [5 November 2026](./2026-11-05-talabat-inspired-guest-experience.md) | `Talabat-inspired guest and center discovery` |
 | [4 November 2026](./2026-11-04.md) | `Service packages`, `Guest home and device visit history` |
 | [3 November 2026](./2026-11-03.md) | `Guest intake clarity and validation`, `Stepped guest intake and optional PWA setup`, `Clean guest-form review`, `Premium guest confirmation and loyalty`, `Payment settings phone preview`, `Package feature review and enforcement` |
 | [2 November 2026](./2026-11-02.md) | `Guest visit frequency and lapsed regulars`, `Business feature switches and guest key handover`, `Operational flow review fixes`, `Camera-first iPhone notification pairing`, `Plan change requests`, `Quieter owner package card`, `Account-only loyalty`, `Chronological operating-day simulation` |

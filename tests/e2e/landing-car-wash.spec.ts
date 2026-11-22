@@ -1,17 +1,42 @@
 import { test, expect, noOverflow } from './fixtures';
 
-test('car wash landing leads with guest connection and explores supporting dashboard views', async ({ page, t, state }, info) => {
+test('customer homepage opens the dedicated partner page', async ({ page, t, state }, info) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(t('Closer to your customers.From the very first wash.', 'أقرب لعميلك.من أول غسلة.'));
-  await expect(page).toHaveTitle('رنّة — صلة وصل بينك وبين مركز غسيلك');
-  await expect(page.locator('.rnp-hero a[href="/auth?signup=1&plan=growth"]')).toBeVisible();
-  await expect(page.locator('.rnp')).not.toContainText(/Cafés|takeaway|Retail|كافيهات|تيك أواي/);
-  await expect(page.locator('.rnp-hero')).toContainText(t('Put your services in front of people', 'خلّي خدماتك توصل لناس أكتر'));
-  await expect(page.locator('.rnp-connection-path')).toContainText(t('Follow your wash', 'تابع غسيلك'));
-  const sections = await page.locator('main > section[id]').evaluateAll(nodes => nodes.map(node => node.id));
-  expect(sections.indexOf('how')).toBeLessThan(sections.indexOf('dashboard'));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(t('Find your next car wash.Stay in the loop.', 'اختار غسلتك الجاية.وخليك متابع.'));
+  await expect(page).toHaveTitle('رنّة — اكتشف مراكز الغسيل وتابع عربيتك');
+  await expect(page.locator('.rnp-hero a[href="/guest"]')).toBeVisible();
+  await expect(page.locator('#customers')).toContainText(t('Online booking is paused', 'الحجز الإلكتروني متوقف'));
+  await expect(page.locator('.rnp-dashboard-explorer,.pricing-content,.rnp-demo')).toHaveCount(0);
+  await expect(page.locator('.rnp-header nav')).toBeVisible();
   await noOverflow(page);
-  await page.screenshot({ path: info.outputPath('car-wash-hero.png'), animations: 'disabled' });
+  await page.screenshot({ path: info.outputPath('customer-home.png'), animations: 'disabled' });
+  await page.getByRole('link', { name: t('I run a car wash', 'أنا صاحب مركز غسيل'), exact: true }).click();
+  await expect(page).toHaveURL(/\/partners$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(t('Be their next choice.Become their regular.', 'خليك اختيارهم الجاي.وخلّيهم يرجعوا لك.'));
+  await expect(page.locator('.partner-hero a[href="/auth?signup=1&plan=growth"]')).toHaveText(t('Join our network', 'انضم لشبكتنا'));
+  await expect(page.locator('.rnp-site-footer a[href="/partners#features"]')).toBeVisible();
+  await noOverflow(page);
+  await page.locator('.partner-network').screenshot({ path: info.outputPath('partner-network.png'), animations: 'disabled' });
+  expect(state.posts).toEqual([]);
+});
+
+test('partner page is public, secured and explores illustrative tools without workspace reads', async ({ page, t, state }, info) => {
+  const applicationReads: string[] = [];
+  page.on('request', request => { if (/\/api\//.test(request.url()) && !request.url().includes('/api/manifest')) applicationReads.push(request.url()); });
+  const response = await page.goto('/partners');
+  expect(response?.status()).toBe(200);
+  expect(response?.headers()['content-security-policy']).toContain("script-src 'self' 'nonce-");
+  expect(response?.headers()['referrer-policy']).toBe('no-referrer');
+  await expect(page).toHaveTitle('رنّة للشركاء — وصّل مركز غسيلك بعملاءك');
+  await expect(page.locator('.partner-hero')).toContainText(t('Owner access requires an invitation', 'حساب المالك محتاج دعوة'));
+  await expect(page.locator('.partner-network')).toContainText(t('ILLUSTRATION', 'مثال توضيحي'));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('.partner-network-connector span').first()).toHaveCSS('animation-name', 'none');
+  await noOverflow(page);
+  await page.screenshot({ path: info.outputPath('partner-hero.png'), animations: 'disabled' });
+  await page.locator('.partner-hero a[href="#dashboard"]').click();
+  await expect(page).toHaveURL(/#dashboard$/);
+  await expect(page.locator('#dashboard')).toBeInViewport();
   const controls = page.getByRole('group', { name: t('Explore dashboard previews', 'استكشف أمثلة لوحات المتابعة') });
   for (const [label, heading] of [
     [t('Team workload', 'توزيع شغل الفريق'), t('Who can take the next car?', 'مين يستلم العربية الجاية؟')],
@@ -24,15 +49,22 @@ test('car wash landing leads with guest connection and explores supporting dashb
     await noOverflow(page);
   }
   await page.locator('#dashboard').scrollIntoViewIfNeeded();
-  await page.screenshot({ path: info.outputPath('owner-dashboard.png'), animations: 'disabled' });
+  await page.screenshot({ path: info.outputPath('partner-tools.png'), animations: 'disabled' });
   const faq = page.locator('#questions details').first();
   await faq.locator('summary').click();
-  await expect(faq.locator('p')).toContainText(t('Guests can browse enrolled car wash centers', 'العميل يقدر يتصفّح مراكز الغسيل المشتركة'));
+  await expect(faq.locator('p')).toContainText(t('online booking is currently paused', 'الحجز الإلكتروني متوقف حاليًا'));
+  await expect(page.locator('.partner-booking-note')).toContainText(t('Customers pay the center directly', 'العميل بيدفع للمركز مباشرة'));
+  expect(applicationReads).toEqual([]);
   expect(state.posts).toEqual([]);
 });
 
-test('wash demo separates readiness, acknowledgement and handover, and resets', async ({ page, t, state }) => {
-  await page.goto('/');
+test('partner demo, prices, language switch and keyboard access work', async ({ page, t, ar, state, browserName }) => {
+  await page.goto('/partners');
+  // WebKit on macOS uses Option-Tab to include links in keyboard navigation.
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+  await expect(page.getByRole('link', { name: t('Skip to content', 'انتقل للمحتوى') })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#main')).toBeFocused();
   const demo = page.locator('.rnp-demo');
   const labels = [t('Assign & start washing', 'عيّن الموظف وابدأ الغسيل'), t('Mark vehicle ready', 'علّم العربية جاهزة'), t('Customer: I’m on my way', 'العميل: تمام، جاي'), t('Staff: confirm handover', 'الموظف: أكّد التسليم'), t('Try the journey again', 'جرّب الرحلة من الأول')];
   const headings = [t('Wash in progress', 'الغسيل شغّال'), t('Your car is ready', 'عربيتك جاهزة'), t('Customer is on the way', 'العميل جاي يستلم'), t('Handover confirmed', 'تم تسليم العربية'), t('Checked in', 'تم التسجيل')];
@@ -40,10 +72,29 @@ test('wash demo separates readiness, acknowledgement and handover, and resets', 
     await demo.getByRole('button', { name: labels[i] }).click();
     await expect(demo.getByRole('heading', { name: headings[i], exact: true })).toBeVisible();
   }
-  await noOverflow(page);
   await page.locator('#pricing').scrollIntoViewIfNeeded();
-  await page.getByRole('button', { name: t('Annual · save 10%', 'سنوي · وفّر 10٪') }).click();
-  await expect(page.locator('.pricing-card').first().locator('.pricing-price')).toContainText('8,629');
+  // Prices are published by the creator and read from the configured database, so derive
+  // the expected annual quote from the monthly card instead of hard-coding catalogue values.
+  const starter = page.locator('.pricing-card').first();
+  const digits = (text: string) => Number(text.replace(/[^0-9]/g, ''));
+  const monthly = digits(await starter.locator('.pricing-price strong').innerText());
+  const planDiscount = await starter.locator('.pricing-discount').count() ? digits((await starter.locator('.pricing-discount').innerText()).split('·')[1]) : 0;
+  const base = planDiscount ? digits(await starter.locator('.pricing-discount del').innerText()) : monthly;
+  const annualButton = page.getByRole('button', { name: ar ? /^سنوي · وفّر/ : /^Annual · save/ });
+  const annualDiscount = digits(await annualButton.innerText());
+  await annualButton.click();
+  const annual = Math.round(base * 12 * (100 - planDiscount) * (100 - annualDiscount) / 10000);
+  await expect.poll(async () => digits(await starter.locator('.pricing-price strong').innerText())).toBe(annual);
   await expect(page.locator('.pricing-card').first().getByRole('link')).toHaveAttribute('href', '/auth?signup=1&plan=starter&cycle=annual');
+  await page.getByRole('button', { name: t('Monthly', 'شهري'), exact: true }).click();
+  await expect.poll(async () => digits(await starter.locator('.pricing-price strong').innerText())).toBe(monthly);
+  await noOverflow(page);
+  await page.locator('.language-button').click();
+  await expect(page.locator('html')).toHaveAttribute('dir', ar ? 'ltr' : 'rtl');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('ranna-language-v2'))).toBe(ar ? 'en' : 'ar');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(ar ? 'Be their next choice.Become their regular.' : 'خليك اختيارهم الجاي.وخلّيهم يرجعوا لك.');
+  await noOverflow(page);
+  await page.locator('.partner-final a[href="/auth?signup=1&plan=growth"]').click();
+  await expect(page).toHaveURL(/\/auth\?signup=1&plan=growth$/);
   expect(state.posts).toEqual([]);
 });

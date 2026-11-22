@@ -3,5 +3,5 @@ export const brandedQROptions = {
   width: 720,
   margin: 4,
   errorCorrectionLevel: "M" as const,
-  color: { dark: "#050914", light: "#fff04a" },
+  color: { dark: "#153C32", light: "#FFFFFF" },
 };
