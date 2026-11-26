@@ -1,7 +1,7 @@
 import {test,expect,noOverflow} from './fixtures';
 
-test('Starter ignores a contradictory premium flag and Growth unlocks only its capabilities',async({page,state,t})=>{
- state.selectedPlan='starter';state.premium=true;
+test('Starter and Growth unlock only their package capabilities',async({page,state,t})=>{
+ state.selectedPlan='starter';
  await page.goto('/?view=settings-promotions');
  await expect(page.getByRole('button',{name:t('Upgrade to unlock','رقّي الباقة لفتح الميزة'),exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:t('Save offers','احفظ العروض'),exact:true})).not.toBeVisible();

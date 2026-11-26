@@ -51,19 +51,12 @@ test("bulk cancel only touches unstarted entrance-QR visits and needs queue mana
  s=run(s,command);assert.deepEqual(s.guests.map(g=>g.status),["waiting","cancelled","in_service"]);
  assert.throws(()=>run(s,{action:"guest.cancelQr",ids:[desk]}),/already changed/);
 });
-test("entrance-QR visits are marked billable once, on first service start",()=>{
- let s=emptyWorkspace("car_wash");Object.assign(s.business,{configured:true,joinEnabled:true});
- s=run(s,{action:"guest.create",name:"",size:1,phone:"01012345612",carModel:"B",plate:"",note:"",reference:""});
- s=run(s,{action:"guest.join",keysHandedOver:true,id:crypto.randomUUID(),name:"",phone:"01012345611",carModel:"A",plate:""});
- assert.equal(s.guests[1].billedAt,undefined);s=run(s,{action:"guest.start",id:s.guests[0].id});assert.equal(s.guests[0].billedAt,undefined);
- s=run(s,{action:"guest.start",id:s.guests[1].id},1000);assert.equal(s.guests[1].billedAt,1000);
-});
 test("QR registration waits for an explicit staff service start even with free workers",()=>{
  let s=emptyWorkspace("car_wash");Object.assign(s.business,{configured:true,joinEnabled:true});
  s=run(s,{action:"employee.create",name:"Ali",shiftIds:[]});
  s=run(s,{action:"guest.join",keysHandedOver:true,id:crypto.randomUUID(),name:"",phone:"01012345621",carModel:"A",plate:""},500);
- assert.equal(s.guests[0].status,"waiting");assert.equal(s.guests[0].billedAt,undefined);assert.equal(s.tickets.length,0);
- s=run(s,{action:"guest.start",id:s.guests[0].id},1000);assert.equal(s.guests[0].billedAt,1000);assert.equal(s.tickets[0].employeeId,s.employees![0].id);
+ assert.equal(s.guests[0].status,"waiting");assert.equal(s.tickets.length,0);
+ s=run(s,{action:"guest.start",id:s.guests[0].id},1000);assert.equal(s.guests[0].status,"in_service");assert.equal(s.tickets[0].employeeId,s.employees![0].id);
 });
 test("the per-browser QR marker is signed, expires and is not interchangeable with ticket capabilities",()=>{
  const secret="x".repeat(40),claims={workspace:crypto.randomUUID(),id:crypto.randomUUID(),exp:Date.now()+60000};

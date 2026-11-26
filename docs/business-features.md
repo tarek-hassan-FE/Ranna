@@ -2,7 +2,7 @@
 
 Business details contains six owner-only switches: direct pickup tickets, entrance QR check-in, leave and return when called, employee assignment/rotation, loyalty, and customer promotions. Admins retain configuration access but cannot change enable states. The API and the locked PostgreSQL commit both enforce owner access. Waiting, Loyalty, Employees and Promotions retain their configuration and link back to Business details.
 
-The internal vehicle queue is always available, including workspaces whose historical `waitlist` flag was false. QR availability depends on `joinEnabled`, configuration, current entrance capability and existing admission/plan limits. Waiting policy saves do not change feature switches. Promotion saves preserve the current switch and validate the resulting offer. Basic business saves cannot overwrite feature state.
+The internal vehicle queue is always available, including workspaces whose historical `waitlist` flag was false. QR availability depends on `joinEnabled`, configuration, current entrance capability and trial access and check-in safeguards. Waiting policy saves do not change feature switches. Promotion saves preserve the current switch and validate the resulting offer. Basic business saves cannot overwrite feature state.
 
 `pickupEnabled`, `assignmentEnabled` and `returnEnabled` default to enabled when absent. Existing QR, loyalty and promotion switches keep their saved states. Direct vehicle pickup tickets are available in reception's check-in panel and reserve a private ticket whose customer supplies vehicle details. Disabling pickup blocks new direct tickets, not completion of existing ones or linked queue service tickets. Disabling assignment preserves roster/history and existing assignments but stops new selections/rotation; staff start work manually without capacity estimates. Growth/Business restrictions remain; a feature switch does not upgrade or activate a package.
 
@@ -20,7 +20,7 @@ Staff-created/legacy visits with no recorded choice expose the same choices on t
 
 Reception and service staff, owners and admins can use **Keys received** on My shift or History & entrance QR after physically receiving the keys. They must confirm the prompt. This separate staff action preserves the guest's reservation, clears the return deadline and allows a subsequent service start without requiring the guest's phone. `keysReceivedBy` stores the verified actor privately; customer projections omit that identity. Display roles and guest capabilities cannot invoke this action. Receipt alone never counts another check-in.
 
-Existing active visits can be reopened through the entrance QR even when monthly new-intake usage is exhausted. The signed browser marker must match this business and an active visit. It does not unlock new intake; missing/expired/forged markers and finished visits still face the normal limit.
+The entrance QR reopens an existing active visit when the signed browser marker matches the business and a visit that is still active. New customers follow the regular check-in flow.
 
 Vehicle onboarding uses the same internal-queue and independent feature concepts as Business details. Generic customer tickets retain order and service-desk language, with no vehicle key controls.
 

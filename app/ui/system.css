@@ -231,10 +231,6 @@
 .app-shell .role-select>summary { font-size: var(--rn-type-body); }
 
 /* Native progress rendering otherwise ignores accent-color in some Chromium versions. */
-.app-shell .plan-usage progress { appearance: none; border: 0; border-radius: 999px; overflow: hidden; background: var(--rn-line); }
-.app-shell .plan-usage progress::-webkit-progress-bar { background: var(--rn-line); }
-.app-shell .plan-usage progress::-webkit-progress-value { background: var(--rn-ink); border-radius: 999px; }
-.app-shell .plan-usage progress::-moz-progress-bar { background: var(--rn-ink); border-radius: 999px; }
 .customer-page .customer-ticket.is-ready { border-color: var(--color-yellow-300); }
 .customer-page .guest-journey { padding-bottom: var(--rn-space-4); }
 .customer-page .customer-acknowledgement { margin: 0 0 var(--rn-space-4); }

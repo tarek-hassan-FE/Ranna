@@ -33,10 +33,13 @@ test('creator publishes prices, public discounts and annual saving; stale pages 
   const publicGrowth = page.locator('.pricing-card').filter({has:page.getByRole('heading',{name:'النمو',exact:true})});
   await expect(publicGrowth.locator('.pricing-price strong')).toHaveText(monthly);
   await expect(publicGrowth).toContainText('خصم الباقة 20٪');
+  await expect(page.locator('.pricing-card')).toHaveCount(3);
+  await expect(page.locator('.pricing-card').filter({hasText:/زيارة\s*\/\s*شهر/})).toHaveCount(0);
   await page.getByRole('button',{name:'سنوي · وفّر 15٪'}).click();
   await expect(publicGrowth.locator('.pricing-price strong')).toHaveText(annual);
   await page.goto('/auth?signup=1&plan=growth&cycle=annual');
   await expect(page.locator('option[value="growth"]')).toContainText(annual);
+  await expect(page.locator('.registration-plan-summary')).not.toContainText('زيارة شهريًا');
 });
 test('anonymous and noncreator requests cannot edit pricing; origin and validation enforced', async ({ request, context, page }) => {
   expect((await request.get('/api/creator/pricing')).status()).toBe(401);

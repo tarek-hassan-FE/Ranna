@@ -15,7 +15,7 @@ GitHub CI runs the suite after the existing production build, installs Chromium/
 | PositiveInput | Pasted Arabic digits/letters, required/zero/range constraints, valid numeric API payload |
 | Loyalty settings | Switch state and command; controlled target creates the matching milestone inputs |
 | GuestDirectory + Pagination | Initially collapsed filters, page changes, filter reset to first page, clearing filters, row contents |
-| PlanAccess + FeatureGate | Premium controls inaccessible while gated, tap upgrade help, allowance hidden below80% and visible at80% |
+| PlanAccess + FeatureGate | Premium controls inaccessible while gated, tap upgrade help, no monthly visit usage meter |
 | ShiftRoster | Overnight shift creation, employee form, label-selected shift membership and saved roster |
 | Registration | Owner wizard validation, Back with retained data, package choice, password visibility, single signup payload |
 | Service cards | Compact vehicle/phone content, disclosure, ready transition and domain state |
