@@ -33,7 +33,7 @@ test('every package has explicit capabilities; missing/forged packages fail clos
   [{action:'feature.toggle',feature:'pickup',enabled:true},undefined],
  ];
  for(const [command,expected] of commands)assert.equal(commandFeature(command),expected);
- assert.deepEqual(plans.map(p=>[p.price,p.staff,p.tickets]),[[799,3,750],[1499,10,2500],[2499,25,5000]]);
+ assert.deepEqual(plans.map(p=>[p.price,p.staff]),[[799,3],[1499,10],[2499,25]]);
 });
 
 test('downgrade masks premium runtime features but core saves preserve balances and settings',()=>{
@@ -61,11 +61,11 @@ test('SQL blocks premium commands and forged snapshots after downgrade; existing
  await db.query("select public.ranna_provision_owner($1,'owner@example.test',$2)",[owner,JSON.stringify(state)]);
  await db.query("update public.ranna_business_plans set selected_plan='starter' where workspace_id=$1",[owner]);
  await db.exec('set role service_role');let version=0;
- // The database allowance matrix must match the public price catalog exactly.
+ // The plan-access response only exposes the plan and the same team seat limits as pricing.
  for(const plan of plans){
   await db.query('update public.ranna_business_plans set selected_plan=$2 where workspace_id=$1',[owner,plan.id]);
-  const usage=(await db.query<any>('select public.ranna_plan_usage($1) value',[owner])).rows[0].value;
-  assert.equal(usage.limit,plan.tickets);assert.equal(usage.staffLimit,plan.staff);
+  const access=(await db.query<{value:unknown}>('select public.ranna_plan_usage($1) value',[owner])).rows[0].value;
+  assert.deepEqual(access,{selected_plan:plan.id,staffLimit:plan.staff});
  }
  await db.query("update public.ranna_business_plans set selected_plan='starter' where workspace_id=$1",[owner]);
  const commit=(next:Workspace,action:string,rid=crypto.randomUUID(),expected=version)=>db.query<{ranna_commit:boolean}>('select public.ranna_commit($1,$2,$3,$4,$5,$6,null)',[owner,expected,JSON.stringify(next),rid,owner,action]);

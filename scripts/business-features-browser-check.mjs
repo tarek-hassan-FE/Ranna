@@ -14,7 +14,7 @@ try{
  const act=c=>{state=applyCommand(state,c,crypto.randomUUID());version++;};
  page.on('pageerror',e=>errors.push(e.message));
  await context.addInitScript(ar=>localStorage.setItem('ranna-language-v2',ar?'ar':'en'),ar);
- await page.route('**/api/workspace',async route=>{try{if(route.request().method()==='POST'){const d=route.request().postDataJSON();if(!canCommand(role,d.command))return route.fulfill({status:403,json:{error:'Denied'}});act(d.command);}await route.fulfill({json:{workspace:state,version,role,permissions:[],planAccess:{selected_plan:'growth',used:0,limit:2500,premium:true,staffLimit:10,period:'2026-11',resetsAt:'2026-12-01'},joinAccess:'fixture',tokens:Object.fromEntries([...state.guests,...state.tickets].map(g=>[g.id,'fixture-'+g.id]))}});}catch(e){await route.fulfill({status:409,json:{error:e.message}});}});
+ await page.route('**/api/workspace',async route=>{try{if(route.request().method()==='POST'){const d=route.request().postDataJSON();if(!canCommand(role,d.command))return route.fulfill({status:403,json:{error:'Denied'}});act(d.command);}await route.fulfill({json:{workspace:state,version,role,permissions:[],planAccess:{selected_plan:'growth',staffLimit:10},joinAccess:'fixture',tokens:Object.fromEntries([...state.guests,...state.tickets].map(g=>[g.id,'fixture-'+g.id]))}});}catch(e){await route.fulfill({status:409,json:{error:e.message}});}});
  await page.route('**/api/customer/profile',r=>r.fulfill({json:{profile:null}}));
  await page.route('**/api/staff',r=>r.fulfill({json:{members:[]}}));
  await page.route('**/api/alerts?*',r=>r.fulfill({json:{enabled:false}}));

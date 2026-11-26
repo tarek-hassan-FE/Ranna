@@ -15,7 +15,7 @@ const fixtureMembers=[];let intakeSubmitted=false,onboardingInitialized=false;
 const server=http.createServer(async(req,res)=>{try{
  const url=new URL(req.url,'http://127.0.0.1:3102');
  const fixture=url.searchParams.get('qa');if(fixture==='onboarding'&&url.pathname==='/'&&!onboardingInitialized){state=emptyWorkspace('car_wash');state.employees=[];version++;onboardingInitialized=true;}if(fixture){res.setHeader('Set-Cookie','ranna-qa='+encodeURIComponent(fixture)+'; HttpOnly; SameSite=Strict; Path=/');}
- const mode=fixture||decodeURIComponent((req.headers.cookie||'').match(/ranna-qa=([^;]+)/)?.[1]||'owner');const role=['admin','counter','cashier','operator'].includes(mode)?mode:'owner';const planId=['starter','limit'].includes(mode)?'starter':mode==='business'?'business':selected;const plan=plans.find(p=>p.id===planId);
+ const mode=fixture||decodeURIComponent((req.headers.cookie||'').match(/ranna-qa=([^;]+)/)?.[1]||'owner');const role=['admin','counter','cashier','operator'].includes(mode)?mode:'owner';const planId=mode==='starter'?'starter':mode==='business'?'business':selected;const plan=plans.find(p=>p.id===planId);
  const json=(data,status=200)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
  let body='';for await(const chunk of req)body+=chunk;
  const input=body?JSON.parse(body):{};
@@ -37,7 +37,7 @@ const server=http.createServer(async(req,res)=>{try{
  }
  if(url.pathname==='/api/workspace'){
   if(req.method==='POST'){state=applyCommand(state,input.command,input.requestId);version++;}
-  return json({workspace:staffWorkspace(state,role),version,role,tokens:Object.fromEntries(state.tickets.map(t=>[t.id,'fixture'])),joinAccess:'fixture',planAccess:{selected_plan:planId,used:mode==='onboarding'?0:mode==='quiet'?100:mode==='limit'?750:mode==='starter'?600:2150,limit:plan.tickets,staffLimit:plan.staff,premium:planId!=='starter',period:'2026-10',resetsAt:'2026-11-01T00:00:00+02:00'}});
+  return json({workspace:staffWorkspace(state,role),version,role,tokens:Object.fromEntries(state.tickets.map(t=>[t.id,'fixture'])),joinAccess:'fixture',planAccess:{selected_plan:planId,staffLimit:plan.staff}});
  }
  if(url.pathname==='/api/plan'){if(req.method==='POST')selected=input.selected_plan;return json({plan:{selected_plan:selected,billing_cycle:'monthly',access_mode:'pilot',trial_started_at:null,trial_ends_at:null}});}
  if(url.pathname==='/api/staff'){if(req.method==='POST'){fixtureMembers.push({id:crypto.randomUUID(),email:input.email,role:input.roles.includes('admin')?'admin':input.roles.length===2?'operator':input.roles[0],revoked_at:null});}return json({members:fixtureMembers});}

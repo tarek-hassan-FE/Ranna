@@ -8,10 +8,10 @@ import {applyCommand} from '../lib/model.ts';
 const secret='synthetic-ticket-signing-secret-at-least-32',wid=crypto.randomUUID();
 let workspace=emptyWorkspace('car_wash');Object.assign(workspace.business,{configured:true,joinEnabled:true});
 const id=crypto.randomUUID();workspace=applyCommand(workspace,{action:'guest.join',id,keysHandedOver:false,name:'Guest',phone:'01012345678',carModel:'Car',plate:''},crypto.randomUUID());
-let marker:string|undefined,used=750,limit=750,reads=0;
+let marker:string|undefined;
 class HttpError extends Error{status:number;constructor(status:number,message:string){super(message);this.status=status;}}
 const fixture={
- plan:{readPlanAccess:async()=>{reads++;return {used,limit};},publicPlanWorkspace:async(_wid:string,s:unknown)=>s},
+ plan:{publicPlanWorkspace:async(_wid:string,s:unknown)=>s},
  security:{query:(request:Request)=>({access:new URL(request.url).searchParams.get('access')}),accessQuery:{}},
  rate:{rateLimit:async()=>{}},customer:{customerAccount:async()=>null},
  server:{HttpError,json:(data:unknown)=>Response.json(data),failure:(e:HttpError)=>Response.json({error:e.message},{status:e.status||500}),ticketSecret:()=>secret,readWorkspace:async()=>({workspace,version:1}),body:async(request:Request)=>request.json()},
@@ -40,22 +40,22 @@ const hooks=registerHooks({
 });
 const route=await import('../app/api/join/route.ts');hooks.deregister();
 const token=signJoin(wid,0,secret),request=()=>new Request('https://ranna.example/api/join?access='+token);
-test('active browser visit is recoverable at the package limit and POST does not create another',async()=>{
- marker=signJoinDevice({workspace:wid,id,exp:Date.now()+60000},secret);reads=0;
+test('active browser visit is recoverable and POST does not create another',async()=>{
+ marker=signJoinDevice({workspace:wid,id,exp:Date.now()+60000},secret);
  const response=await route.GET(request());assert.equal(response.status,200);
  const data=await response.json(),url=new URL(data.activeVisit,'https://ranna.example');
- assert.equal(url.searchParams.get('id'),id);assert.equal(verifyTicket(url.searchParams.get('access')!,secret)?.workspace,wid);assert.equal(reads,0);
+ assert.equal(url.searchParams.get('id'),id);assert.equal(verifyTicket(url.searchParams.get('access')!,secret)?.workspace,wid);
  const post=await route.POST(new Request(request(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId:crypto.randomUUID(),details:{name:'Guest',phone:'01012345678',carModel:'Car',plate:''},keysHandedOver:false})}));
  assert.equal(post.status,200);assert.equal((await post.json()).existing,true);
 });
-test('missing, foreign, forged and expired markers cannot bypass new-intake limits',async()=>{
+test('missing, foreign, forged and expired markers show check-in without recovering a visit',async()=>{
  const valid=signJoinDevice({workspace:wid,id,exp:Date.now()+60000},secret);
  for(const value of [undefined,valid+'x',signJoinDevice({workspace:crypto.randomUUID(),id,exp:Date.now()+60000},secret),signJoinDevice({workspace:wid,id,exp:Date.now()-1},secret)]){
-  marker=value;assert.equal((await route.GET(request())).status,403);
+  marker=value;const response=await route.GET(request());
+  assert.equal(response.status,200);assert.equal((await response.json()).activeVisit,undefined);
  }
 });
-test('completed visit does not bypass the limit; below the limit new visitors see the form',async()=>{
+test('a completed visit does not get recovered as an active visit',async()=>{
  marker=signJoinDevice({workspace:wid,id,exp:Date.now()+60000},secret);workspace.guests[0].status='completed';
- assert.equal((await route.GET(request())).status,403);
- marker=undefined;used=0;const response=await route.GET(request());assert.equal(response.status,200);assert.equal((await response.json()).activeVisit,undefined);
+ const response=await route.GET(request());assert.equal(response.status,200);assert.equal((await response.json()).activeVisit,undefined);
 });

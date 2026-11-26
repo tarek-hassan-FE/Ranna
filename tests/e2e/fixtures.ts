@@ -5,12 +5,12 @@ import {test as base,expect,type Page} from '@playwright/test';
 import {emptyWorkspace,customerWorkspace} from '../../lib/access.ts';
 import {applyCommand,type Workspace} from '../../lib/model.ts';
 import {reportMonth,summarize,performanceCsv} from '../../lib/reports.ts';
-type State={workspace:Workspace;role:string;premium:boolean;selectedPlan?:PlanId;used:number;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string;self?:{memberId:string;employeeId?:string}};
+type State={workspace:Workspace;role:string;selectedPlan:PlanId;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string;self?:{memberId:string;employeeId?:string}};
 export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>string;healthy:void}>({
  ar:async({},use,info)=>use(info.project.metadata.language==='ar'),
  t:async({ar},use)=>use((en,arabic)=>ar?arabic:en),
  state:async({page,context,ar,baseURL},use)=>{
-  const state:State={workspace:emptyWorkspace('car_wash'),role:'owner',premium:true,used:100,members:[],roles:[{id:'00000000-0000-4000-8000-000000000001',name:ar?'الاستقبال':'Check-in',permissions:['cashier']},{id:'00000000-0000-4000-8000-000000000002',name:ar?'فريق الخدمة':'Service team',permissions:['counter']},{id:'00000000-0000-4000-8000-000000000003',name:ar?'مدير':'Admin',permissions:['admin']}],posts:[],failNext:'',unexpected:[]};let version=1;
+  const state:State={workspace:emptyWorkspace('car_wash'),role:'owner',selectedPlan:'business',members:[],roles:[{id:'00000000-0000-4000-8000-000000000001',name:ar?'الاستقبال':'Check-in',permissions:['cashier']},{id:'00000000-0000-4000-8000-000000000002',name:ar?'فريق الخدمة':'Service team',permissions:['counter']},{id:'00000000-0000-4000-8000-000000000003',name:ar?'مدير':'Admin',permissions:['admin']}],posts:[],failNext:'',unexpected:[]};let version=1;
   Object.assign(state.workspace.business,{configured:true,name:'Test centre',nameAr:'مركز الاختبار',branch:'Cairo',pickup:'Front desk',loyalty:true,joinEnabled:true});
   state.workspace.employees=[{id:'worker-one',name:'أحمد',order:1,availability:'available'},{id:'worker-two',name:'منى',order:2,availability:'available'}];
   state.workspace.tickets=[{id:'ticket-one',number:1,name:'',reference:'',note:'Staff-only note',status:'preparing',phone:'+201012345678',carModel:'Toyota Corolla',plate:'ABC123',createdAt:Date.now()-60000,detailsConfirmedAt:Date.now()-50000}];state.workspace.nextTicket=2;
@@ -30,7 +30,7 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
    const input=req.method()==='POST'?req.postDataJSON():undefined;
    if(input)state.posts.push({path:url.pathname,body:input});
    const json=(data:unknown,status=200)=>route.fulfill({status,json:data});
-   const plan=plans.find(p=>p.id===(state.selectedPlan??(state.premium?'business':'starter')))!;
+   const plan=plans.find(p=>p.id===state.selectedPlan)!;
    if(state.failNext===url.pathname){state.failNext='';return json({error:'Synthetic retryable failure'},503);}
    if(url.pathname==='/api/centers'){
     const center=publicCenter({id:'00000000-0000-4000-8000-000000000010',data:state.workspace,selected_plan:plan.id,access_mode:'pilot',trial_ends_at:null,rating:null,review_count:0});
@@ -39,7 +39,7 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
    if(url.pathname==='/api/customer/account')return json({account:null});
    if(url.pathname==='/api/workspace'||url.pathname==='/api/ticket'){
     if(input){state.workspace=applyCommand(state.workspace,input.command,input.requestId);version++;}
-    return json({workspace:url.pathname==='/api/ticket'?customerWorkspace(state.workspace,{kind:'ticket',id:'ticket-one',workspace:'synthetic-workspace',exp:Date.now()/1000+3600}):state.workspace,version,role:url.pathname==='/api/ticket'?'customer':state.role,self:url.pathname==='/api/ticket'?undefined:state.self,tokens:Object.fromEntries(state.workspace.tickets.map(ticket=>[ticket.id,'synthetic-capability'])),joinAccess:'synthetic-join',planAccess:{selected_plan:plan.id,premium:state.premium,used:state.used,limit:plan.tickets,staffLimit:plan.staff,period:reportMonth(),resetsAt:'2026-12-01T00:00:00+02:00'}});
+    return json({workspace:url.pathname==='/api/ticket'?customerWorkspace(state.workspace,{kind:'ticket',id:'ticket-one',workspace:'synthetic-workspace',exp:Date.now()/1000+3600}):state.workspace,version,role:url.pathname==='/api/ticket'?'customer':state.role,self:url.pathname==='/api/ticket'?undefined:state.self,tokens:Object.fromEntries(state.workspace.tickets.map(ticket=>[ticket.id,'synthetic-capability'])),joinAccess:'synthetic-join',planAccess:{selected_plan:plan.id,staffLimit:plan.staff}});
    }
    if(url.pathname==='/api/roles'){
     if(input?.action==='save'){
