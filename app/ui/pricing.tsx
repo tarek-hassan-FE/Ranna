@@ -20,7 +20,6 @@ export default function Pricing({ t, selected, cycle: initialCycle = "monthly", 
       const { amount, base, discount } = planQuote(pricing, plan.id, cycle);
       const features = [
         t(`${plan.staff} team logins + owner`, `${format(plan.staff)} حسابات للفريق + صاحب النشاط`),
-        t(`${plan.tickets.toLocaleString("en-GB")} visits / month`, `${format(plan.tickets)} زيارة / شهر`),
         t("QR check-in, queue & pickup", "تسجيل بالكود، انتظار واستلام"),
         t("Browser notifications & live dashboard", "تنبيهات المتصفح ولوحة متابعة مباشرة"),
         t("Guest directory & payment instructions", "دليل العملاء وتعليمات الدفع"),
@@ -38,6 +37,6 @@ export default function Pricing({ t, selected, cycle: initialCycle = "monthly", 
         {onSelect ? <button type="button" className={`rnp-btn ${plan.id === "growth" ? "yellow" : "ink"}`} disabled={busy || current} onClick={() => onSelect(plan.id, cycle)}>{label}<Check size={17}/></button> : <a className={`rnp-btn ${plan.id === "growth" ? "yellow" : "ink"}`} href={`/auth?signup=1&plan=${plan.id}&cycle=${cycle}`}>{label}<ArrowUpRight size={17}/></a>}
       </article>;
     })}</div>
-    <p className="pricing-disclosure">{t("7 days to try your selected package. No card, no charge, no automatic renewal. Annual saving is applied after any public plan discount. Online payments are not active. Feature, team and monthly visit limits apply now. Package changes require creator approval. Your current package stays active until approved. Approval does not restart the trial or reset monthly usage.", "7 أيام لتجربة باقتك المختارة. من غير بطاقة أو رسوم أو تجديد تلقائي. الخصم السنوي بيتطبق بعد خصم الباقة العام. الدفع الإلكتروني مش مفعّل. حدود المميزات والفريق والزيارات الشهرية بتتطبق دلوقتي. تغيير الباقة محتاج موافقة صاحب المنتج. الباقة الحالية مستمرة لحد الموافقة، والموافقة مش بتعيد التجربة أو تصفر الاستهلاك.")}</p>
+    <p className="pricing-disclosure">{t("7 days to try your selected package. No card, no charge, no automatic renewal. Annual saving is applied after any public plan discount. Online payments are not active. Features and team login limits depend on your package. Package changes require creator approval. Your current package stays active until approved. Approval does not restart the trial.", "7 أيام لتجربة باقتك المختارة. من غير بطاقة أو رسوم أو تجديد تلقائي. الخصم السنوي بيتطبق بعد خصم الباقة العام. الدفع الإلكتروني مش مفعّل. المميزات وعدد حسابات الفريق حسب الباقة. تغيير الباقة محتاج موافقة صاحب المنتج. الباقة الحالية مستمرة لحد الموافقة، والموافقة مش بتبدأ التجربة من جديد.")}</p>
   </div>;
 }

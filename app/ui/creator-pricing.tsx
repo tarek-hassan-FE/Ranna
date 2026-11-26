@@ -68,7 +68,7 @@ export default function CreatorPricing() {
           return <section className="creator-panel" key={plan.id}><h2>{plan.ar} <small lang="en">{plan.name}</small></h2>
             <label>السعر الشهري قبل الخصم · ج.م<input type="number" required min="1" max="1000000" step="1" value={Number.isFinite(pricing[`${plan.id}_price`]) ? pricing[`${plan.id}_price`] : ''} onChange={e => change(`${plan.id}_price`, e.target.value)}/></label>
             <label>خصم الباقة العام ٪<input type="number" required min="0" max="100" step="1" value={Number.isFinite(pricing[`${plan.id}_discount`]) ? pricing[`${plan.id}_discount`] : ''} onChange={e => change(`${plan.id}_discount`, e.target.value)}/></label>
-            <dl aria-label={'معاينة ' + plan.ar}><div><dt>النهائي الشهري</dt><dd>{valid ? money(monthly.amount) : '—'}</dd></div><div><dt>النهائي السنوي</dt><dd>{valid ? money(annual.amount) : '—'}</dd></div></dl><small>{plan.staff} حسابات فريق · {plan.tickets} زيارة شهريًا</small>
+            <dl aria-label={'معاينة ' + plan.ar}><div><dt>النهائي الشهري</dt><dd>{valid ? money(monthly.amount) : '—'}</dd></div><div><dt>النهائي السنوي</dt><dd>{valid ? money(annual.amount) : '—'}</dd></div></dl><small>{plan.staff} حسابات فريق</small>
           </section>;
         })}</div>
         <p className="creator-note">الخصومات عامة لكل الشركاء، ومش أكواد خاصة. التغيير مبيحصّلش رسوم ومبيغيّرش صلاحيات الباقات أو مدة التجربة أو سجلات المدفوعات اليدوية. اتفق مع الشريك على المبلغ قبل تسجيل أي دفعة.</p>

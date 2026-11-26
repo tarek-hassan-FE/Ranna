@@ -20,7 +20,7 @@ await page.route('**/api/**',async route=>{
    if(fail){await route.fulfill({status:503,json:{error:'Synthetic save failure'}});return;}
    const data=route.request().postDataJSON();state=applyCommand(state,data.command,data.requestId);version++;
   }
-  await route.fulfill({json:{workspace:state,version,role,tokens:{},planAccess:{premium:false,selected_plan:'starter',used:0,limit:300,staffLimit:3,period:'2026-11',resetsAt:'2026-12-01T00:00:00Z'}}});return;
+  await route.fulfill({json:{workspace:state,version,role,tokens:{},planAccess:{selected_plan:'starter',staffLimit:3}}});return;
  }
  await route.fulfill({json:{members:[],roles:[],requests:[],total:1,enabled:false}});
 });

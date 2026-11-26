@@ -1,6 +1,6 @@
-import { plans, hasPlanFeature, type PlanId, type PlanFeature } from "./plans.ts";
+import { hasPlanFeature, type PlanId, type PlanFeature } from "./plans.ts";
 import type { Command, Workspace } from "./model.ts";
-export type PlanAccess = { selected_plan: PlanId; used: number; limit: number; staffLimit: number; period: string; resetsAt: string; premium: boolean }; // Legacy RPC field; authorization uses selected_plan + hasPlanFeature.
+export type PlanAccess = { selected_plan: PlanId; staffLimit: number };
 export function commandFeature(command: Command): PlanFeature | undefined {
   if (command.action === "feature.toggle" && command.enabled && ["assignment", "loyalty", "promotions", "services"].includes(command.feature)) return command.feature as PlanFeature;
   if (/^(employee|shift|rotation)\./.test(command.action) || (command.action === "guest.start" && command.employeeId)) return "assignment";
@@ -40,5 +40,3 @@ export function preservePlanData(next: Workspace, saved: Workspace, plan: unknow
   }
   return next;
 }
-export const allowance = (id: PlanId) => plans.find(p => p.id === id)!;
-export const usageWarning = (access: PlanAccess) => access.used >= access.limit ? "limit" : access.used >= Math.ceil(access.limit * .8) ? "near" : null;

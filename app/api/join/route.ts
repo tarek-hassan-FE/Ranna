@@ -1,5 +1,5 @@
 import { serviceRequestSchema } from "../../../lib/service-packages";
-import {publicPlanWorkspace,readPlanAccess} from "../../../lib/business-plan";
+import {publicPlanWorkspace} from "../../../lib/business-plan";
 import {query,accessQuery} from "../../../lib/http-security";
 import {rateLimit} from "../../../lib/rate-limit";
 import {customerAccount} from "../../../lib/customer";
@@ -34,11 +34,6 @@ export async function GET(request:Request) {let monitoringWorkspace:string|undef
     const {claims}=await joinContext(request);monitoringWorkspace=claims.workspace;
     const s=await settleQueue(claims.workspace);
     const activeVisit=await deviceVisit(claims.workspace,s.workspace);
-    // Recover a current visit even when the business cannot admit a new one.
-    if(!activeVisit){
-      const usage=await readPlanAccess(claims.workspace);
-      if(usage.used>=usage.limit)throw new HttpError(403,"This centre cannot accept new check-ins right now. Please ask reception. التسجيلات الجديدة واقفة دلوقتي؛ اسأل الاستقبال.");
-    }
     return json({business:publicBusiness(await publicPlanWorkspace(claims.workspace,s.workspace)),activeVisit});
   }catch(e){return failure(e,{workspaceId:monitoringWorkspace,route:"/api/join"});}
 }

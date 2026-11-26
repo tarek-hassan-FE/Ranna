@@ -1,7 +1,7 @@
 import "server-only";
 import { admin } from "./supabase";
 import type { BusinessPlan } from "./plans";
-import { workspaceForPlan } from "./entitlements";
+import { workspaceForPlan, type PlanAccess } from "./entitlements";
 
 export async function readBusinessPlan(workspaceId: string): Promise<BusinessPlan> {
   const { data, error } = await admin().from("ranna_business_plans")
@@ -11,10 +11,11 @@ export async function readBusinessPlan(workspaceId: string): Promise<BusinessPla
   return data as BusinessPlan;
 }
 
-export async function readPlanAccess(workspaceId: string) {
+export async function readPlanAccess(workspaceId: string): Promise<PlanAccess> {
   const { data, error } = await admin().rpc("ranna_plan_usage", { wid: workspaceId });
   if (error || !data) throw new Error("BUSINESS_PLAN_UNAVAILABLE");
-  return data as import("./entitlements").PlanAccess;
+  const { selected_plan, staffLimit } = data as PlanAccess;
+  return { selected_plan, staffLimit };
 }
 
 export async function publicPlanWorkspace(workspaceId:string, workspace:import("./model").Workspace) {
