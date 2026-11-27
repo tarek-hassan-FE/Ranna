@@ -32,3 +32,33 @@
 .guest-intake-form .guest-field .guest-field-error,.auth-page .auth-card .join-error { color: #b91c1c; }
 
 .guest-key-selector .guest-key-options label>span { margin: 0; }
+
+.guest-car-model { position: relative; }
+.guest-car-options {
+  position: absolute;
+  z-index: 2;
+  inset: calc(100% + 4px) 0 auto;
+  max-height: 13rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid #d7ded9;
+  border-radius: 12px;
+  background: #fff;
+  color: #153c32;
+  box-shadow: 0 8px 20px #153c3226;
+}
+.guest-car-options li {
+  display: grid;
+  align-content: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.guest-car-options li:is(:hover, [aria-selected=true]) { background: #edf3ef; }
+.guest-car-options small, .guest-car-search-status { color: #4f655c; font-size: 12px; }
+.guest-car-search-status:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

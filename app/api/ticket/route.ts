@@ -7,6 +7,7 @@ import type { Claims } from "../../../lib/access";
 import type { Workspace } from "../../../lib/model";
 import { customerWorkspace,canCustomerCommand } from "../../../lib/access";
 import { mutate } from "../../../lib/mutations";
+import { guestVehicleDetailsSchema } from "../../../lib/guest-vehicle";
 import { commandSchema } from "../../../lib/model";
 import { settleQueue } from "../../../lib/queue-server";
 export const dynamic="force-dynamic";
@@ -30,6 +31,7 @@ export async function POST(request:Request) {let monitoringWorkspace:string|unde
     const {claims}=await publicContext(request);monitoringWorkspace=claims.workspace;
     const {command,requestId}=z.strictObject({command:commandSchema,requestId:z.string().uuid()}).parse(await body(request));
     if(!canCustomerCommand(claims,command))throw new HttpError(403,"This ticket cannot perform that action.");
+    if(command.action==="ticket.details")guestVehicleDetailsSchema.parse(command.details);
     const s=await mutate(claims.workspace,command,requestId,"ticket:"+claims.id,command.action==="ticket.details"?(await customerAccount())?.user.id:undefined);
     return json(await project(s,claims));
   }catch(e){return failure(e,{workspaceId:monitoringWorkspace,route:"/api/ticket"});}
