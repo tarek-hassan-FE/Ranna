@@ -41,14 +41,38 @@ test('generic pickup tickets describe orders through preparing, ready and collec
  }
 });
 
-test('vehicle setup skips the redundant QR choice and enables customer QR check-in by default',async({page,t,state})=>{
- state.workspace.business.configured=false;state.workspace.business.onboarding={step:2,waitlist:false,joinEnabled:false,completed:false};
+
+test('new vehicle setup saves two answers and opens branch check-in and QR actions', async ({page,t,state}) => {
+ state.branches=[{id:'00000000-0000-4000-8000-000000000021',name:'Egypt'}];
+ Object.assign(state.workspace.business,{configured:false,name:'Your business',nameAr:'نشاطك',branch:'Egypt',joinEnabled:undefined});
  await page.goto('/?view=overview');
- await expect(page.locator('.onboarding-content')).toContainText(t('Private tickets for every visit','تذكرة خاصة لكل زيارة'));
- await expect(page.locator('.onboarding-content')).not.toContainText(t('How should guests check in?','العملاء يسجّلوا إزاي؟'));
- await page.locator('.onboarding-next').click();
- await expect(page.getByRole('heading',{name:t('Give every turn a little time.','ادي لكل دور وقته')})).toBeVisible();
- await expect(page.getByRole('checkbox')).toHaveCount(0);
- await expect.poll(()=>state.workspace.business.onboarding?.joinEnabled).toBe(true);expect(state.workspace.business.onboarding?.waitlist).toBe(true);
- await page.reload();await page.locator('.onboarding-back').click();await expect(page.locator('.onboarding-content')).toContainText(t('Private tickets for every visit','تذكرة خاصة لكل زيارة'));await noOverflow(page);
+ const setup=page.locator('.onboarding-content');
+ const name=setup.getByLabel(t('Display name','الاسم اللي هيظهر للعملاء'),{exact:true});
+ await expect(name).toBeVisible();
+ await setup.locator('.onboarding-next').click();
+ expect(state.posts).toHaveLength(0);
+ await name.fill('بلو باي');
+ await expect(setup.locator('.onboarding-preview')).toContainText('بلو باي');
+ await setup.locator('.onboarding-next').click();
+ const branch=setup.getByLabel(t('Branch name','اسم الفرع'),{exact:true});
+ await expect(branch).toBeVisible();
+ expect(state.workspace.business.name).toBe('Your business');
+ await page.reload();
+ await expect(branch).toBeVisible();
+ await setup.locator('.onboarding-back').click();
+ await expect(name).toHaveValue('بلو باي');
+ await setup.locator('.onboarding-next').click();
+ await branch.fill('Maadi');
+ state.failNext='/api/workspace';
+ await setup.locator('.onboarding-next').click();
+ await expect(setup.getByRole('alert')).toBeVisible();
+ await expect(branch).toHaveValue('Maadi');
+ await noOverflow(page);
+ await setup.locator('.onboarding-next').click();
+ const checklist=page.locator('.branch-readiness');
+ await expect(checklist).toContainText('Maadi');
+ expect(state.workspace.business).toMatchObject({configured:true,joinEnabled:true,returnEnabled:false,name:'بلو باي',nameAr:'',branch:'Maadi'});
+ await expect(checklist.getByRole('link',{name:t('Open and print entrance QR','افتح واطبع كود المدخل')})).toBeVisible();
+ await checklist.getByRole('link',{name:t('Check in a vehicle','سجّل عربية')}).click();
+ await expect(page.locator('#shift-intake')).toBeVisible();
 });

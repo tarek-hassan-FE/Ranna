@@ -1,4 +1,4 @@
-import {test,expect,noOverflow} from './fixtures';
+import {test,expect,noOverflow,confirmEntranceKeys} from './fixtures';
 import {applyCommand} from '../../lib/model';
 import {customerWorkspace} from '../../lib/access';
 import {selectServices} from '../../lib/service-packages';
@@ -6,10 +6,9 @@ const items=[{id:'00000000-0000-4000-8000-000000000011',title:'Exterior wash',ic
 const enable=(state:any)=>Object.assign(state.workspace.business,{servicesEnabled:true,services:{revision:1,items}});
 test('guest confirms details, selects multiple icon cards, sees total and submits instructions',async({page,state,t},info)=>{
  enable(state);state.workspace.tickets=[];
- await page.goto('/join?access=synthetic');
+ await page.goto('/join?access=synthetic');await confirmEntranceKeys(page,t);
  await page.locator('[name=phone]').fill('01012345678');await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();
  await page.locator('[name=carModel]').fill('Toyota Corolla');await page.getByRole('option',{name:/Toyota Corolla/}).first().click();await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();
- await page.locator('[name=keys][value=yes]').check();await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();
  await expect(page.locator('.service-choice h1')).toBeFocused();await expect(page.locator('[name=keys]').first()).toBeHidden();
  await page.getByRole('checkbox',{name:/Exterior wash/}).check();await page.getByRole('checkbox',{name:/Interior detail/}).check();
  await expect(page.locator('.service-total')).toContainText('400.25');await page.locator('.service-guest-note textarea').fill('Please clean the rear seats carefully');
@@ -34,7 +33,7 @@ test('guest and worker tickets preserve selections and guest instructions when f
 });
 test('disabled service packages leave guest steps unchanged',async({page,state,t})=>{
  state.workspace.business.servicesEnabled=false;
- await page.goto('/join?access=synthetic');await page.locator('[name=phone]').fill('01012345678');await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();await page.locator('[name=carModel]').fill('Corolla');await page.getByRole('option',{name:/Toyota Corolla/}).first().click();await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();await expect(page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true})).toBeVisible();await expect(page.locator('.service-choice')).toHaveCount(0);
+ await page.goto('/join?access=synthetic');await confirmEntranceKeys(page,t);await page.locator('[name=phone]').fill('01012345678');await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();await page.locator('[name=carModel]').fill('Corolla');await page.getByRole('option',{name:/Toyota Corolla/}).first().click();await expect(page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true})).toBeVisible();await expect(page.locator('.service-choice')).toHaveCount(0);
 });
 
 test('remembered pickup details continue into services before completing legacy intake',async({page,context,state,t})=>{

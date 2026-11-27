@@ -58,7 +58,7 @@ export default function BranchReadiness({state, branch, primary, joinAccess, t}:
     </header>
     <ul className="staff-list">
       <li><div><b>{t("Entrance QR","كود المدخل")}</b><small>{qrReady?t("Ready to share","جاهز للمشاركة"):t("Optional · QR check-in is off","اختياري · التسجيل بالكود متوقف")}</small></div>
-        <a className="text-link" href={withBranch(qrReady?"/?view=reception":"/?view=settings-waiting",branch)}>{qrReady?t("Open and print","افتح واطبع"):t("Set up check-in","اضبط تسجيل العملاء")}</a>
+        <a className="text-link" href={withBranch(qrReady?"/?view=reception":"/?view=settings-waiting",branch)}>{qrReady?t("Open and print entrance QR","افتح واطبع كود المدخل"):t("Set up check-in","اضبط تسجيل العملاء")}</a>
         {qrReady && <a className="text-link" target="_blank" rel="noreferrer" href={"/join?access="+encodeURIComponent(joinAccess!)}>{t("Guest preview","معاينة العميل")}</a>}
       </li>
       <li><div><b>{t("Service menu","قائمة الخدمات")}</b><small>{!planAllows(plan,"services")?t("Optional · available on Growth and Business","اختيارية · متاحة على النمو والأعمال"):b.servicesEnabled
@@ -79,7 +79,7 @@ export default function BranchReadiness({state, branch, primary, joinAccess, t}:
       </li>
     </ul>
     <div className="shift-shortcuts">
-      <a className="btn primary" href={withBranch("/?view=shift",branch)}>{t("Open my shift","افتح ورديتي")}</a>
+      <a className="btn primary" href={withBranch("/?view=shift&id=check-in",branch)}>{t("Check in a vehicle","سجّل عربية")}</a>
       <a className="text-link" href={withBranch("/?view=settings",branch)}>{t("Branch profile and handover","بيانات الفرع والتسليم")}</a>
       <a className="text-link" href={withBranch("/?view=settings-timing",branch)}>{t("Timing","المدد")}</a>
       <a className="text-link" href={withBranch("/?view=settings-payments",branch)}>{t("Payment instructions","تعليمات الدفع")}</a>

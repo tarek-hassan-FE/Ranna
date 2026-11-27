@@ -10,10 +10,10 @@ import { GuestCarModel } from "./guest-car-model";
 import "./guest-fields.css";
 
 type T = (en: string, ar: string) => string;
-export type GuestField = "name" | "phone" | "carModel" | "plate" | "keys";
+export type GuestField = "name" | "phone" | "carModel" | "plate";
 type Errors = Partial<Record<GuestField, string>>;
 
-function validate(form: HTMLFormElement, withKeys: boolean): Errors {
+function validate(form: HTMLFormElement): Errors {
   const data = new FormData(form);
   const parsed = guestVehicleDetailsSchema.safeParse(Object.fromEntries(["name", "phone", "carModel", "plate"].map(key => [key, data.get(key) || ""])));
   const errors: Errors = {};
@@ -25,16 +25,15 @@ function validate(form: HTMLFormElement, withKeys: boolean): Errors {
   if (modelInput instanceof HTMLInputElement && modelInput.value.trim() && modelInput.value !== modelInput.dataset.selectedModel) {
     errors.carModel = "catalog";
   }
-  if (withKeys && !data.get("keys")) errors.keys = "keys";
   return errors;
 }
 
-export function useGuestValidation(withKeys = false, scope?: readonly GuestField[]) {
+export function useGuestValidation(scope?: readonly GuestField[]) {
   const [errors, setErrors] = useState<Errors>({});
   const [submitted, setSubmitted] = useState(false);
   const actionPointer = useRef(false);
   function scoped(form: HTMLFormElement, fields = scope) {
-    const all = validate(form, withKeys);
+    const all = validate(form);
     return fields ? Object.fromEntries(Object.entries(all).filter(([key]) => fields.includes(key as GuestField))) as Errors : all;
   }
   function check(form: HTMLFormElement, fields = scope, reveal?: (field: GuestField) => void) {
@@ -85,7 +84,6 @@ function message(field: GuestField, reason: string | undefined, t: T) {
   if (reason === "long") return t(`Use ${field === "name" ? 50 : field === "plate" ? 24 : 60} characters or fewer.`, `استخدم ${field === "name" ? 50 : field === "plate" ? 24 : 60} حرف أو أقل.`);
   if (reason === "catalog") return t("Choose a model from the list, or clear the search and enter your plate.", "اختار موديل من القائمة، أو امسح البحث واكتب رقم اللوحة.");
   if (field === "phone") return t("Enter an 11-digit mobile starting with 010, 011, 012 or 015. For another country, include +country code.", "اكتب موبايل من 11 رقم يبدأ بـ 010 أو 011 أو 012 أو 015. لرقم من بلد تانية، اكتب + وكود البلد.");
-  if (field === "keys") return t("Choose where your keys are before checking in.", "اختار المفتاح مع مين قبل التسجيل.");
   return t("Choose a car model or enter a license plate.", "اختار موديل العربية أو اكتب رقم اللوحة.");
 }
 
@@ -94,7 +92,7 @@ function restoreModel(value = "") {
   return { value: selected || value, selected };
 }
 
-export function VehicleFields({ t, includeName = false, remember = true, errors = {}, activeGroup, direction = "forward", initialDetails, onModelSelection }: { t: T; includeName?: boolean; remember?: boolean; errors?: Errors; activeGroup?: "contact" | "vehicle" | "keys"; direction?: string; initialDetails?: GuestDetails; onModelSelection?: (form: HTMLFormElement) => void }) {
+export function VehicleFields({ t, includeName = false, remember = true, errors = {}, activeGroup, direction = "forward", initialDetails, onModelSelection }: { t: T; includeName?: boolean; remember?: boolean; errors?: Errors; activeGroup?: "contact" | "vehicle"; direction?: string; initialDetails?: GuestDetails; onModelSelection?: (form: HTMLFormElement) => void }) {
   const id = useId();
   const [values, setValues] = useState({ name: initialDetails?.name || "", phone: initialDetails?.phone || "", plate: initialDetails?.plate || "" });
   const [model, setModel] = useState(() => restoreModel(initialDetails?.carModel));
@@ -109,7 +107,7 @@ export function VehicleFields({ t, includeName = false, remember = true, errors 
     else fetch("/api/customer/profile", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(data => { if (!cancelled && !edited.current && data?.profile) fill(data.profile); }).catch(() => {});
     return () => { cancelled = true; };
   }, [remember]);
-  function input(field: Exclude<GuestField, "keys" | "carModel">, label: string, max: number, placeholder = "") {
+  function input(field: Exclude<GuestField, "carModel">, label: string, max: number, placeholder = "") {
     const error = message(field, errors[field], t);
     return <div className="guest-field"><label htmlFor={`${id}-${field}`}>{label}</label><input id={`${id}-${field}`} name={field} type={field === "phone" ? "tel" : "text"} dir={field === "phone" ? "ltr" : undefined} inputMode={field === "phone" ? "tel" : undefined} required={field === "phone"} maxLength={max} value={values[field]} autoComplete={field === "phone" ? "tel" : field === "name" ? "name" : "off"} placeholder={placeholder} aria-invalid={error ? true : undefined} aria-describedby={[error ? `${id}-${field}-error` : "", field === "phone" ? `${id}-phone-help` : "", field === "plate" ? `${id}-vehicle-help` : ""].filter(Boolean).join(" ") || undefined} onChange={e => { edited.current = true; const value = e.target.value; setValues(previous => ({ ...previous, [field]: value })); if (field === "phone" && remember) { const saved = recalledGuest(value); if (saved) fill(saved); } }}/>{error && <small className="guest-field-error" id={`${id}-${field}-error`}>{error}</small>}</div>;
   }
@@ -140,9 +138,22 @@ export function VehicleFields({ t, includeName = false, remember = true, errors 
   </>;
 }
 
-export function KeyChoice({ value, onChange, returnEnabled, error, t }: { value: string; onChange: (value: string) => void; returnEnabled: boolean; error?: string; t: T }) {
-  const id = useId();
-  const options: {key: string; label: string; Icon: LucideIcon}[] = [{key:"yes", label:t("Handed to the team", "سلّمته للفريق"), Icon:KeyRound}];
-  if (returnEnabled) options.push({key:"no", label:t("Still with me", "لسه معايا"), Icon:UserRound});
-  return <fieldset className="guest-key-selector"><legend>{t("Where are your car keys?", "مفتاح العربية مع مين؟")}</legend><div className="guest-key-options">{options.map(({key, label, Icon}) => <label key={String(key)}><input type="radio" name="keys" value={String(key)} checked={value === key} required aria-invalid={error && !value ? true : undefined} aria-describedby={`${id}-help${error ? ` ${id}-error` : ""}`} onChange={() => onChange(String(key))}/><span><Icon size={20} aria-hidden="true"/><b>{String(label)}</b><Check className="guest-key-check" size={16} aria-hidden="true"/></span></label>)}</div><small id={`${id}-help`}>{!returnEnabled ? t("Hand your keys to the team before checking in.", "سلّم المفتاح للفريق قبل التسجيل.") : value === "no" ? t("We’ll call you when it’s your turn.", "هنناديك لما ييجي دورك.") : value === "yes" ? t("Choose this only after physically handing over your keys.", "اختار ده بعد ما تسلّم المفتاح للفريق فعلاً.") : ""}</small>{error && <small className="guest-field-error" id={`${id}-error`}>{message("keys", error, t)}</small>}</fieldset>;
+export function KeyChoice({ value, onChange, t }: { value: string; onChange: (value: string) => void; t: T }) {
+  const help = useId();
+  const options: {key: string; label: string; Icon: LucideIcon}[] = [
+    {key:"yes", label:t("Handed to the team", "سلّمته للفريق"), Icon:KeyRound},
+    {key:"no", label:t("Still with me", "لسه معايا"), Icon:UserRound},
+  ];
+  return <fieldset className="guest-key-selector" aria-describedby={help}>
+    <legend className="guest-sr-only">{t("Who has your keys?", "المفتاح مع مين؟")}</legend>
+    <div className="guest-key-options">{options.map(({key, label, Icon}) =>
+      <label key={key}>
+        <input type="radio" name="keys" value={key} checked={value === key} required onChange={() => onChange(key)}/>
+        <span><Icon size={20} aria-hidden="true"/><b>{label}</b><Check className="guest-key-check" size={16} aria-hidden="true"/></span>
+      </label>
+    )}</div>
+    <small id={help}>{value === "no"
+      ? t("You’ll have a place in the queue. Return when it’s your turn.", "دورك هيتحجز. ارجع لما نناديك.")
+      : t("Confirm handover once the team has your keys.", "أكّد التسليم لما المفتاح يبقى مع الفريق.")}</small>
+  </fieldset>;
 }

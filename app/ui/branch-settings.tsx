@@ -52,7 +52,7 @@ export function BranchSettings({ branches, active, primary, business, t }: {
     try {
       const response = await branchFetch("/api/branches", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: requestId.current, name: fields.get("name"), mapUrl: fields.get("mapUrl") }),
+        body: JSON.stringify({ id: requestId.current, name: fields.get("name"), mapUrl: "" }),
       });
       const result = await response.json();
       if (!response.ok) {
@@ -77,16 +77,16 @@ export function BranchSettings({ branches, active, primary, business, t }: {
       </li>)}
     </ul>
     <form onSubmit={add}>
-      <h3>{t("New branch settings","إعدادات الفرع الجديد")}</h3>
+      <h3>{t("What’s the new branch called?","اسم الفرع الجديد إيه؟")}</h3>
       {defaults ? <div className="branch-defaults">
         <p>{t("The center name, shared photos, menu and policy come from the center. The new branch has its own queue, team and settings.","اسم المركز والصور المشتركة والقائمة والسياسة من إعدادات المركز. الفرع الجديد له طابور وفريق وإعدادات خاصة بيه.")}</p>
         <dl>
           <div><dt>{t("Shared menu","قائمة الخدمات المشتركة")}</dt><dd>{defaults.menuEnabled?t("Enabled","مفعّلة"):t("No active menu","مفيش قائمة مفعّلة")}</dd></div>
           <div><dt>{t("Center policy","سياسة المركز")}</dt><dd>{defaults.policyPublished?t("Published","منشورة"):t("Optional · unpublished","اختيارية · لسه متَنشرتش")}</dd></div>
-          <div><dt>{t("Check-in options","طرق تسجيل العملاء")}</dt><dd>{t("Entrance QR, direct pickup, and leave and return are on","كود المدخل والاستلام المباشر والمغادرة والرجوع شغّالين")}</dd></div>
+          <div><dt>{t("Check-in options","طرق تسجيل العملاء")}</dt><dd>{t("Entrance QR and direct pickup are on. QR check-in requires key handover.","كود المدخل والاستلام المباشر شغّالين. التسجيل بالكود بيحتاج تسليم المفتاح.")}</dd></div>
           <div><dt>{t("Arrival allowance","مهلة الوصول")}</dt><dd>{t(`${waitingDefaults.graceMinutes} min · staff confirm skips`,`${waitingDefaults.graceMinutes} د · الفريق يأكّد التخطي`)}</dd></div>
           <div><dt>{t("Service and alerts","مدد الخدمة والمتابعة")}</dt><dd>{t(`${operationDefaults.serviceMinutes} min usual service · follow up at ${operationDefaults.stalledMinutes} min in service and ${operationDefaults.pickupMinutes} min after ready`,`${operationDefaults.serviceMinutes} د مدة الخدمة · متابعة بعد ${operationDefaults.stalledMinutes} د في الخدمة و${operationDefaults.pickupMinutes} د بعد الجاهزية`)}</dd></div>
-          <div><dt>{t("Handover instructions","تعليمات التسليم")} · {defaults.primaryName}</dt><dd dir="auto">{defaults.pickup || t("None set","مفيش تعليمات")}</dd></div>
+          <div><dt>{t("Handover instructions","تعليمات التسليم")}</dt><dd dir="auto">{defaults.pickup || t("None set","مفيش تعليمات")}</dd></div>
           <div><dt>{t("Payment instructions","تعليمات الدفع")}</dt><dd>{t("Off until configured for this branch","متوقفة لحد ما تضبطها للفرع ده")}</dd></div>
         </dl>
       </div> : defaultsError ? <p role="alert">{t("Could not load the new branch settings.","تعذّر تحميل إعدادات الفرع الجديد.")} <button type="button" className="text-link" onClick={()=>{setDefaultsError(false);setAttempt(n=>n+1);}}>{t("Retry","حاول تاني")}</button></p> : <p role="status">{t("Loading branch settings…","بنحمّل إعدادات الفرع…")}</p>}

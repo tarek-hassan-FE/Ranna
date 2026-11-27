@@ -58,11 +58,11 @@ test("branch readiness defaults, pass sale receipts, handover and daily close wo
       "select data,version from public.ranna_workspaces where id=$1",[wid])).rows[0];
     for(const id of [second,third,fourth]){
       const branch=(await get(id)).data.business;
-      assert.equal(branch.pickup,root.business.pickup);
+      assert.equal(branch.pickup,"Please collect your vehicle at reception · استلم عربيتك من الاستقبال");
       assert.deepEqual(branch.waitPolicy??waitingDefaults,waitingDefaults);
       assert.deepEqual(branch.operations??operationDefaults,operationDefaults);
       assert.equal(branch.joinEnabled,true);
-      assert.notEqual(branch.returnEnabled,false);
+      assert.equal(branch.returnEnabled,false);
       assert.notEqual(branch.pickupEnabled,false);
       assert.equal(branch.payment,undefined);
     }

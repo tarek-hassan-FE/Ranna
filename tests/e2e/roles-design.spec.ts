@@ -17,20 +17,16 @@ test('roles editor selects access groups, preserves failed edits and updates a s
  expect(state.roles.find(r=>r.name==='Evening reception')?.permissions).toEqual(['cashier']);
  await noOverflow(page);await page.screenshot({path:info.outputPath('roles.png'),fullPage:true});
 });
-test('onboarding role presets survive refresh, retry failure and finish without assigning staff',async({page,t,state},info)=>{
+
+test('finishing legacy setup preserves existing roles without assigning or creating staff',async({page,t,state})=>{
  state.workspace.business.configured=false;
- state.workspace.business.onboarding={step:6,waitlist:true,completed:false};
- await page.goto('/?view=overview');await expect(page.locator('.onboarding-choice')).toHaveCount(4);
- await page.locator('.onboarding-choice').nth(3).click();
- const next=page.locator('.onboarding-next');state.failNext='/api/roles';await next.click();
- await expect(page.locator('.onboarding-error')).toBeVisible();await expect(page.locator('.onboarding-choice input:checked')).toHaveCount(3);
- await noOverflow(page);await page.screenshot({path:info.outputPath('onboarding-roles.png'),fullPage:true});
- await next.click();await expect(page.getByLabel(t('InstaPay link (optional)','لينك إنستاباي (اختياري)'))).toBeVisible();
- expect(state.posts.filter(p=>p.path==='/api/roles').at(-1)?.body).toEqual({action:'presets',presets:['reception','service','operator']});
- await next.click();await expect(page.locator('.onboarding-review')).toBeVisible();
- await page.reload();await expect(page.locator('.onboarding-review')).toBeVisible();
- await page.locator('.onboarding-back').click();await page.locator('.onboarding-back').click();await expect(page.locator('.onboarding-choice input').nth(3)).not.toBeChecked();
- await next.click();await next.click();await expect(page.locator('.onboarding-review')).toBeVisible();await next.click();
- await expect(page.locator('.app-shell')).toBeVisible();expect(state.workspace.business.configured).toBe(true);expect(state.members).toHaveLength(0);
- expect(state.roles.filter(r=>r.name==='Reception & service')).toHaveLength(1);
+ state.workspace.business.onboarding={step:6,waitlist:true,completed:false,rolePresets:['reception','service']};
+ const roles=structuredClone(state.roles);
+ await page.goto('/?view=overview');
+ await expect(page.getByRole('heading',{name:t('Which branch are you setting up?','بتجهّز أنهي فرع؟')})).toBeVisible();
+ await page.locator('.onboarding-next').click();
+ await expect(page.locator('.app-shell')).toBeVisible();
+ expect(state.roles).toEqual(roles);
+ expect(state.members).toHaveLength(0);
+ expect(state.posts.filter(p=>p.path==='/api/roles')).toHaveLength(0);
 });

@@ -113,21 +113,13 @@ test("owners preview local defaults before adding the three pilot branches",asyn
   const title=wizard.getByRole("heading",{level:1});
   const next=wizard.locator(".onboarding-next");
   await expect(title).toBeVisible();
-  await next.click();
-  await wizard.getByLabel(t("Business name","اسم النشاط"),{exact:true}).fill("Blue Bay");
-  await wizard.getByLabel(t("Branch or location","الفرع أو المكان")).fill("Maadi");
-  for(let step=1;step<8;step++){
-    const before=await title.textContent();
-    await next.click();
-    await expect(title).not.toHaveText(before!);
-  }
-  await expect(title).toHaveText(t("Review your setup","راجع إعدادات مكانك"));
+  await wizard.getByLabel(t("Branch name","اسم الفرع"),{exact:true}).fill("Maadi");
   await next.click();
   await expect(page.locator(".branch-readiness")).toContainText("Maadi");
 
   await page.route("**/api/branches",async route=>{
     if(route.request().method()==="GET")
-      return route.fulfill({json:{primaryName:"Maadi",pickup:"Collect keys at reception",menuEnabled:false,policyPublished:false}});
+      return route.fulfill({json:{pickup:"Please collect your vehicle at reception · استلم عربيتك من الاستقبال",menuEnabled:false,policyPublished:false}});
     const {id,name}=route.request().postDataJSON();
     state.workspace.business.branch=name;
     state.branches!.push({id,name});
@@ -137,7 +129,8 @@ test("owners preview local defaults before adding the three pilot branches",asyn
   for(const name of ["New Cairo","Sheikh Zayed","Heliopolis"]){
     await page.goto("/?view=settings&branch="+active);
     const defaults=page.locator(".branch-defaults");
-    await expect(defaults).toContainText("Collect keys at reception");
+    await expect(defaults).toContainText("Please collect your vehicle at reception");
+    await expect(defaults).toContainText(t("QR check-in requires key handover.","التسجيل بالكود بيحتاج تسليم المفتاح."));
     await expect(defaults).toContainText(t("5 min · staff confirm skips","5 د · الفريق يأكّد التخطي"));
     await expect(defaults).toContainText(t("Off until configured for this branch","متوقفة لحد ما تضبطها للفرع ده"));
     await page.getByLabel(t("Branch name or location","اسم الفرع أو المكان")).fill(name);

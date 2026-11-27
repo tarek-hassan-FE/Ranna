@@ -1,4 +1,4 @@
-import {test,expect,noOverflow} from './fixtures';
+import {test,expect,noOverflow,confirmEntranceKeys} from './fixtures';
 import {customerWorkspace} from '../../lib/access.ts';
 import type {Page} from '@playwright/test';
 import {applyCommand} from '../../lib/model.ts';
@@ -7,6 +7,9 @@ const next=(page:Page,t:(en:string,ar:string)=>string)=>page.getByRole('button',
 
 test('steps validate their own fields, focus the first input, preserve back navigation and reject duplicates',async({page,t,state},info)=>{
  await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/join?access=synthetic');
+ await page.getByRole('radio',{name:t('Still with me','لسه معايا'),exact:true}).check();
+ await expect(page.locator('.guest-key-step')).toContainText(t('Return when it’s your turn.','ارجع لما نناديك.'));
+ await next(page,t).click();
  const form=page.locator('.guest-intake-form'),phone=form.locator('[name=phone]'),car=form.locator('[name=carModel]'),plate=form.locator('[name=plate]');
  await expect(phone).toBeFocused();await expect(car).toBeHidden();await expect(form.locator('[name=keys]').first()).toBeHidden();
  await next(page,t).click();await expect(phone).toBeFocused();await expect(phone).toHaveAttribute('aria-invalid','true');
@@ -19,20 +22,44 @@ test('steps validate their own fields, focus the first input, preserve back navi
  await next(page,t).click();await expect(car).toHaveAttribute('aria-invalid','true');await expect(car).toBeFocused();
  await plate.fill('أ ب ١٢٣');await expect(car).not.toHaveAttribute('aria-invalid','true');
  await page.getByRole('button',{name:t('Back','رجوع'),exact:true}).click();await expect(form.locator('h1')).toBeFocused();await expect(phone).toHaveValue('٠١٠ ١٢٣٤ ٥٦٧٨');
- await next(page,t).click();await expect(plate).toHaveValue('أ ب ١٢٣');await next(page,t).click();
- await expect(form.locator('[name=keys][value=yes]')).toBeFocused();await expect(car).toBeHidden();
- await page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();await expect(form.locator('.guest-field-error')).toHaveCount(1);expect(state.posts).toHaveLength(0);
- await form.getByRole('radio',{name:t('Still with me','لسه معايا'),exact:true}).check();
- await expect(form.locator('[name=keys][value=no]')).toBeChecked();await expect(form.locator('.guest-field-error')).toHaveCount(0);
+ await next(page,t).click();await expect(plate).toHaveValue('أ ب ١٢٣');
  await page.route('**/api/join?*',async route=>{if(route.request().method()==='POST'){const data=route.request().postDataJSON();expect(data.details.phone).toBe('+201012345678');expect(data.details.name).toBe('');expect(data.details.carModel).toBe('');expect(data.keysHandedOver).toBe(false);return route.fulfill({status:409,json:{error:'Synthetic duplicate visit'}});}return route.fallback();});
- await page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();await expect(page.locator('.join-error')).toHaveText('Synthetic duplicate visit');
+ await page.getByRole('button',{name:t('Join the queue','احجز دورك'),exact:true}).click();await expect(page.locator('.join-error')).toHaveText('Synthetic duplicate visit');
  await noOverflow(page);await page.screenshot({path:`artifacts/guest-steps/${info.project.name}-keys.png`,fullPage:true});
 });
 
-test('handover-only entry requires explicit choice and supports keyboard selection',async({page,state,t})=>{
- state.workspace.business.returnEnabled=false;await page.goto('/join?access=synthetic');
- await page.locator('[name=phone]').fill('01112345678');await next(page,t).click();await page.locator('[name=carModel]').fill('Corolla');await page.getByRole('option',{name:/Toyota Corolla/}).first().click();await next(page,t).click();
- const choice=page.getByRole('radio');await expect(choice).toHaveCount(1);await expect(choice).toBeFocused();await expect(choice).not.toBeChecked();await choice.press('Space');await expect(choice).toBeChecked();await noOverflow(page);
+
+test('handover-only QR confirms the keys before collecting guest details',async({page,state,t})=>{
+ state.workspace.business.returnEnabled=false;
+ await page.goto('/join?access=synthetic');
+ const confirm=page.getByRole('button',{name:t('I’ve handed over my keys','سلّمت المفتاح'),exact:true});
+ await expect(page.locator('.guest-key-step h1')).toBeFocused();
+ await expect(page.locator('[name=phone]')).toHaveCount(0);
+ await expect(page.getByRole('radio')).toHaveCount(0);
+ await confirm.press('Enter');
+ await expect(page.locator('[name=phone]')).toBeFocused();
+ await noOverflow(page);
+});
+
+test('a change to required handover preserves the guest’s entered details',async({page,state,t})=>{
+ await page.route('**/api/join?*',async route=>{
+  if(route.request().method()!=='POST')return route.fallback();
+  state.workspace.business.returnEnabled=false;
+  return route.fulfill({status:409,json:{code:'keys_required',error:'Hand over your keys before joining.'}});
+ });
+ await page.goto('/join?access=synthetic');
+ await page.getByRole('radio',{name:t('Still with me','لسه معايا')}).check();
+ await next(page,t).click();
+ await page.locator('[name=phone]').fill('01012345678');
+ await next(page,t).click();
+ await page.locator('[name=plate]').fill('ABC123');
+ await page.getByRole('button',{name:t('Join the queue','احجز دورك')}).click();
+ await expect(page.locator('.guest-key-step h1')).toBeFocused();
+ await confirmEntranceKeys(page,t);
+ await expect(page.locator('[name=plate]')).toBeVisible();
+ await expect(page.locator('[name=plate]')).toHaveValue('ABC123');
+ await expect(page.locator('[name=phone]')).toHaveValue('01012345678');
+ await expect(page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true})).toBeVisible();
 });
 
 test('pickup steps save before optional notification setup, which can be skipped without another mutation',async({page,state,t},info)=>{
@@ -63,7 +90,7 @@ test('entrance check-in reaches optional setup using the newly issued private ti
  const id='00000000-0000-4000-8000-000000000099';let joins=0;state.workspace.tickets=[];
  await page.route('**/api/join?*',async route=>{if(route.request().method()!=='POST')return route.fallback();const data=route.request().postDataJSON();joins++;state.workspace=applyCommand(state.workspace,{action:'guest.join',...data.details,id,keysHandedOver:data.keysHandedOver},data.requestId);return route.fulfill({json:{url:'/?view=guest&id='+id+'&access=synthetic-new-ticket'}});});
  await page.route('**/api/ticket?*',route=>route.fulfill({json:{version:1,workspace:customerWorkspace(state.workspace,{workspace:'synthetic',id,kind:'guest',exp:Date.now()+60000})}}));
- await page.goto('/join?access=synthetic');await page.locator('[name=phone]').fill('01012345678');await next(page,t).click();await page.locator('[name=plate]').fill('ABC123');await next(page,t).click();await page.getByRole('radio',{name:t('Handed to the team','سلّمته للفريق')}).check();await page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();
+ await page.goto('/join?access=synthetic');await confirmEntranceKeys(page,t);await page.locator('[name=phone]').fill('01012345678');await next(page,t).click();await page.locator('[name=plate]').fill('ABC123');await page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();
  await expect(page.locator('.guest-notification-step')).toBeVisible();await expect(page).toHaveURL(/access=synthetic-new-ticket/);expect(joins).toBe(1);expect(state.workspace.guests[0].status).toBe('waiting');
  await page.reload();await expect(page.locator('.guest-notification-step')).toBeVisible();expect(joins).toBe(1);
  await page.getByRole('button',{name:t('Not now','مش دلوقتي')}).click();await expect(page.locator('.guest-status-hero')).toBeVisible();expect(joins).toBe(1);await noOverflow(page);
@@ -88,7 +115,7 @@ test('ready tickets bypass optional setup so collection stays prominent',async({
 });
 
 test('step transitions respect reduced motion and preserve the draft through language changes',async({page,t},info)=>{
- await page.goto('/join?access=synthetic');await page.locator('[name=phone]').fill('01012345678');await next(page,t).click();const car=page.locator('[name=carModel]');await expect(car).toBeFocused();
+ await page.goto('/join?access=synthetic');await confirmEntranceKeys(page,t);await page.locator('[name=phone]').fill('01012345678');await next(page,t).click();const car=page.locator('[name=carModel]');await expect(car).toBeFocused();
  const panel=page.locator('[data-step-panel="1"]');expect(await panel.evaluate(el=>getComputedStyle(el).animationName)).toBe('guest-step-forward');await car.fill('Corolla');
  await page.getByRole('button',{name:t('العربية','English'),exact:true}).click();await expect(car).toHaveValue('Corolla');await page.emulateMedia({reducedMotion:'reduce'});await expect.poll(async()=>panel.evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
  await noOverflow(page);await page.screenshot({path:`artifacts/guest-steps/${info.project.name}-vehicle.png`,fullPage:true});
@@ -98,6 +125,7 @@ test('step transitions respect reduced motion and preserve the draft through lan
 
 test('car search starts at two characters, requires selection, and submits the canonical model',async({page,t})=>{
  await page.goto('/join?access=synthetic');
+ await confirmEntranceKeys(page,t);
  await page.locator('[name=phone]').fill('01012345678');
  await next(page,t).click();
  const car=page.getByRole('combobox');
@@ -119,8 +147,6 @@ test('car search starts at two characters, requires selection, and submits the c
  await expect(car).toHaveValue('Nissan Sunny');
  await expect(car).not.toHaveAttribute('aria-invalid','true');
  await expect(list).toBeHidden();
- await next(page,t).click();
- await page.getByRole('radio',{name:t('Handed to the team','سلّمته للفريق')}).check();
  let model;
  await page.route('**/api/join?*',async route=>{
   if(route.request().method()!=='POST')return route.fallback();

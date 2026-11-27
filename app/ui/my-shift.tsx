@@ -32,7 +32,7 @@ export default function MyShift({state:s,t,run,busy,role,permissions,selfEmploye
  const [selectedVisit,setSelectedVisit] = useState(()=>filter?.startsWith("visit:") ? filter.slice(6) : undefined);
  const [attentionFilter,setAttentionFilter]=useState<Attention | undefined>(filter === "arrival_expired" || filter === "missing_details" ? filter : undefined);
  const [tab,setTab]=useState<Stage>(()=>{if(filter==="ready" || role==="handover")return "ready";const saved=read(tabKey) as Stage|null;return saved&&stages.includes(saved)?saved:"waiting";});
- const [query,setQuery]=useState("");const [intake,setIntake]=useState(false);
+ const [query,setQuery]=useState("");const [intake,setIntake]=useState(filter === "check-in");
  const [mine,setMine]=useState(()=>read(mineKey)==="1");const onlyMine=Boolean(s.business.assignmentEnabled!==false&&selfEmployeeId&&mine&&!filter);
  const [working,setWorking]=useState<string>();const [result,setResult]=useState<{id:string;ok:boolean}>();
  const scrolls=useRef<Partial<Record<Stage,number>>>((()=>{try{return JSON.parse(read(scrollKey)||"{}");}catch{return {};}})());
