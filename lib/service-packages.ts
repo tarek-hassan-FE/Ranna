@@ -4,7 +4,7 @@ import { z } from "./validation.ts";
 export const serviceIcons = ["wash", "interior", "vacuum", "polish", "ceramic", "wheels", "engine", "glass", "steam", "full"] as const;
 export const servicePackageSchema = z.strictObject({
   id:z.string().uuid(), title:z.string().trim().min(1).max(80),
-  categoryId:z.string().uuid().optional(), icon:z.enum(serviceIcons), price:z.number().int().min(0).max(10000000), active:z.boolean(),
+  categoryId:z.string().uuid().optional(), icon:z.enum(serviceIcons), price:z.number().int().min(0).max(10000000), active:z.boolean(), passEligible:z.boolean().optional(),
 });
 export const serviceCatalogSchema = z.array(servicePackageSchema).max(30).refine(items=>new Set(items.map(i=>i.id)).size===items.length,"Duplicate service IDs");
 export type ServicePackage = z.infer<typeof servicePackageSchema>;
@@ -23,6 +23,11 @@ export function publicCatalog(catalog?: ServiceCatalog): ServiceCatalog {
     .filter(item => item.active && !catalog?.hiddenIds?.includes(item.id))
     .map(({id,title,icon,price,categoryId})=>({id,title,icon,price,categoryId,active:true})),
     categories: catalog?.categories?.map(({id,ar,en})=>({id,ar,en})) };
+}
+
+export function passSaleServices(catalog?: ServiceCatalog) {
+  const eligible = new Set(catalog?.items.filter(item => item.passEligible && item.price > 0).map(item => item.id));
+  return publicCatalog(catalog).items.filter(item => eligible.has(item.id));
 }
 
 export function groupServices(catalog?: ServiceCatalog) {

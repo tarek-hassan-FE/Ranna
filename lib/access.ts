@@ -10,8 +10,13 @@ import { initialBusinessType } from "./business.ts";
 import { publicCatalog } from "./service-packages.ts";
 import { activePayment } from "./payment.ts";
 
-export type Role = "owner" | "cashier" | "counter" | "operator" | "admin" | "display";
-export function canCommand(role: Role, command: Command, permissions?:readonly string[]): boolean {
+import { canHandOverVehicles } from "./role-presets.ts";
+
+export type Role = "owner" | "cashier" | "counter" | "operator" | "admin" | "handover" | "display";
+export function canCommand(role: Role, command: Command, permissions?:readonly string[], vehicle = false): boolean {
+  if (vehicle && command.action === "ticket.status" && command.status === "collected")
+    return canHandOverVehicles(role, permissions);
+  if (role === "handover") return false;
   if(command.action==="policy.acknowledge")return command.source==="staff"&&role!=="display";
   if(command.action==="services.configure"||command.action==="services.availability")return role==="owner";
   if(command.action==="feature.toggle")return role==="owner";
@@ -88,6 +93,11 @@ export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { q
 }
 export function staffWorkspace(s: Workspace, role: Role): Workspace {
   if (role === "owner" || role === "admin") return s;
+  if (role === "handover") return {
+    ...s, requests: [], activities: [], members: [], employees: [], shifts: [],
+    tickets: s.tickets.filter(t => t.status === "ready"),
+    guests: s.guests.filter(g => g.status === "ready"),
+  };
   if (role === "display") return { ...emptyWorkspace(), business: publicBusiness(s), tickets: s.tickets.filter(t => ["preparing", "ready"].includes(t.status)).map(t => ({ id: t.id, number: t.number, status: t.status, createdAt: t.createdAt, name: "", reference: "", note: "" })) };
   return { ...s, requests: [], activities: [], members: ["cashier","operator"].includes(role) ? s.members : s.members.map(m=>({...m,name:"",phone:undefined,history:undefined})) };
 }

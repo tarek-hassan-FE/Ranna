@@ -1,5 +1,5 @@
 "use client";
-import { withBranch } from "./branch-navigation";
+import { branchFetch, withBranch } from "./branch-navigation";
 import { use, useEffect, useState, type FormEvent } from "react";
 import { ShieldAlert } from "lucide-react";
 import {operationDefaults} from "../../lib/operations";
@@ -13,12 +13,12 @@ import BrandedQR from "./branded-qr";
 import PositiveInput from "./positive-input";
 import Pagination,{usePage} from "./pagination";
 import {VehicleFields} from "./guest-fields";
-import {ServiceChoices} from "./service-packages";
-import {publicCatalog, type ServiceRequest} from "../../lib/service-packages";
+import {ServiceChoices, ServiceSummary} from "./service-packages";
+import {publicCatalog, type ServiceRequest, type ServiceSelection} from "../../lib/service-packages";
 import type { Command, Guest, Member, Workspace } from "../../lib/model";
 import { cairoBoundary, cairoDate } from "../../lib/cairo-time";
 import { code, waitCode } from "../../lib/model";
-import { canStartVisit, serviceQueue, queueInfo, activeGuest, cardExpired, currentProgram, employeeAssignment, employeeQueue, employeeBusy, employeeOnShift, joinSchema, guestPosition, programOpen, promotionsEnabled, type Program } from "../../lib/vehicle";
+import { waitingDefaults, canStartVisit, serviceQueue, queueInfo, activeGuest, cardExpired, currentProgram, employeeAssignment, employeeQueue, employeeBusy, employeeOnShift, joinSchema, guestPosition, programOpen, promotionsEnabled, type Program } from "../../lib/vehicle";
 
 type T = (en:string,ar:string)=>string;
 type Run = (command:Command,message?:string)=>Promise<Workspace|null>;
@@ -44,23 +44,40 @@ export function LoyaltyInstruction({state:s,memberId,t}:{state:Workspace;memberI
   const p=m.program??currentProgram(s);const note=p.milestones.find(n=>n.visit===m.stamps+1)?.note;
   return <aside className="vehicle-note"><b>{t("Loyalty","الولاء")}: {m.stamps}/{p.target}</b>{(cardExpired(m,Date.now())||!programOpen(p,Date.now()))?<p>{t("Card expired. Renew it before earning another visit.","الكارت انتهى. جدده قبل إضافة زيارة جديدة.")}</p>:note?<p>{t(`Next completed visit (${m.stamps+1}): `,`الزيارة اللي جاية بعد ما تخلص (${m.stamps+1}): `)}{note}</p>:null}</aside>;
 }
-export function VehicleHistory({ state, t, run, busy, role, link }: Props & {
-  role?: string; link: (id: string, kind?: string) => string;
+export function VehicleHistory({ state, t, run, busy, role, link, filter }: Props & {
+  role?: string; filter?:string; link: (id: string, kind?: string) => string;
 }) {
   const [search, setSearch] = useState("");
+  const [selectedVisit,setSelectedVisit] = useState(()=>filter?.startsWith("visit:") ? filter.slice(6) : undefined);
   const rows = [
     ...state.guests.filter(guest => ["completed", "cancelled", "no_show", "seated"].includes(guest.status))
       .map(guest => ({ ...guest, kind: "guest", label: waitCode(guest.number) })),
     ...state.tickets.filter(ticket => !ticket.guestId && ["collected", "cancelled"].includes(ticket.status))
       .map(ticket => ({ ...ticket, kind: "ticket", label: code(ticket.number) })),
-  ].filter(visit => [visit.label, visit.name, visit.phone, visit.plate, visit.carModel]
+  ].filter(visit => (!selectedVisit || visit.id===selectedVisit) && [visit.label, visit.name, visit.phone, visit.plate, visit.carModel]
     .some(value => value?.toLowerCase().includes(search.trim().toLowerCase())))
     .sort((a, b) => b.createdAt - a.createdAt);
   const page = usePage(rows, search);
+  const [archive,setArchive] = useState<{kind:string;number:number;plate?:string;status:string;services?:ServiceSelection}>();
+  const [archiveStatus,setArchiveStatus] = useState<"loading"|"missing">();
+  const resolveArchive = Boolean(selectedVisit && !rows.length && (role==="owner" || role==="admin") && !search.trim());
+  useEffect(()=>{
+    if(!resolveArchive || !selectedVisit)return;
+    const controller = new AbortController();
+    setArchiveStatus("loading");
+    branchFetch("/api/daily-close?visit="+encodeURIComponent(selectedVisit),{signal:controller.signal,cache:"no-store"})
+      .then(async response=>{
+        if(!response.ok)throw new Error();
+        const result = await response.json();
+        if(!controller.signal.aborted){setArchive(result);setArchiveStatus(undefined);}
+      }).catch(()=>{if(!controller.signal.aborted)setArchiveStatus("missing");});
+    return ()=>controller.abort();
+  },[resolveArchive,selectedVisit]);
   const canRestore = ["owner", "admin", "counter", "operator"].includes(role ?? "");
   return <>
     <h1>{t("Visit history", "سجل الزيارات")}</h1>
     <section className="panel form-panel">
+      {selectedVisit && <button type="button" className="btn secondary" onClick={()=>setSelectedVisit(undefined)}>{t("Show all recent visits","اعرض كل الزيارات الأخيرة")}</button>}
       <label>{t("Search recent visits", "دوّر في الزيارات الأخيرة")}
         <input type="search" value={search} onChange={event => setSearch(event.target.value)} />
       </label>
@@ -155,7 +172,7 @@ const dateInput=(form:HTMLFormElement,name:string,end=false)=>{const d=value(for
 export function VehicleSettings({state:s,t,run,busy,section="waiting"}:Props & {section?:"waiting"|"loyalty"|"promotions"|"payments"|"timing"|"shifts"}){
   const owner=use(PlanOwnerContext);
   const ops=s.business.operations??operationDefaults;
-  const policy=s.business.waitPolicy??{graceMinutes:5,mode:"manual"};const p=currentProgram(s);
+  const policy=s.business.waitPolicy??waitingDefaults;const p=currentProgram(s);
   const [target,setTarget]=useState(p.target);const [notes,setNotes]=useState<Record<number,string>>(()=>Object.fromEntries(p.milestones.map(n=>[n.visit,n.note])));
   async function waiting(e:FormEvent<HTMLFormElement>){e.preventDefault();const form=e.currentTarget;await run({action:"waiting.configure",policy:{graceMinutes:Number(value(form,"minutes")),mode:value(form,"mode")==="auto"?"auto":"manual"},joinEnabled:Boolean(s.business.joinEnabled)},t("Waiting policy saved","اتحفظ قواعد الانتظار"));}
   async function loyalty(e:FormEvent<HTMLFormElement>){e.preventDefault();const form=e.currentTarget;await run({action:"loyalty.configure",program:{target,milestones:Object.entries(notes).filter(([n,note])=>Number(n)<=target&&note.trim()).map(([n,note])=>({visit:Number(n),note})),startAt:dateInput(form,"start"),endAt:dateInput(form,"end",true),validityDays:value(form,"validity")?Number(value(form,"validity")):null}},t("Program saved; existing cycles keep their rules","اتحفظ؛ الكروت الحالية بتحتفظ بقواعدها"));}

@@ -1,4 +1,5 @@
 "use client";
+import {waitingDefaults} from "../../lib/vehicle";
 
 import {useContext,useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
 import {ArrowRight,ArrowLeft,BellRing,Check,CheckCheck,CarFront,MapPin,ReceiptText,Users,Clock3,QrCode,Timer,Wallet} from "lucide-react";
@@ -27,7 +28,7 @@ export default function OwnerOnboarding({state,t,run,busy,languageButton,signOut
     return {...b,name:saved&&b.name!=="Your business"?b.name:"",nameAr:saved?b.nameAr:"",branch:saved&&b.branch!=="Egypt"?b.branch:"",
       waitlist:b.type!=="generic"?true:saved?.waitlist??b.waitlist,joinEnabled:b.type!=="generic"?true:saved?.joinEnabled??b.joinEnabled??false,
       servicesEnabled:Boolean(b.servicesEnabled),
-      waitPolicy:saved?.waitPolicy??b.waitPolicy??{graceMinutes:5,mode:"manual" as const},
+      waitPolicy:saved?.waitPolicy??b.waitPolicy??waitingDefaults,
       operations:saved?.operations??b.operations??{...operationDefaults},
       payment:saved?.payment??b.payment??emptyPayment};
   });
@@ -47,7 +48,7 @@ export default function OwnerOnboarding({state,t,run,busy,languageButton,signOut
     t("Give your team a clear role.","كل واحد في فريقك يعرف دوره."),
     t("Make paying the easy part.","خلّي الدفع أسهل حاجة."),
     ...(hasServicePackages?[t("Offer service packages","قدّم باقات خدمات")]:[]),
-    t("Your place. Ready to go.","مكانك. جاهز للبداية.")
+    t("Review your setup","راجع إعدادات مكانك")
   ];
   const titles=hasCustomerQr?[...allTitles.slice(0,3),...allTitles.slice(4)]:allTitles;
   const screenStep=hasCustomerQr&&step>=3?step+1:step;

@@ -95,7 +95,7 @@ test("branches share the menu, policy revisions, and a transactional prepaid bal
       assert.equal(result.rows[0].saved,true);
       return next;
     }
-    const items=[{id:wash,title:"Exterior Wash",icon:"wash" as const,price:15000,active:true,categoryId:category},
+    const items=[{id:wash,title:"Exterior Wash",icon:"wash" as const,price:15000,active:true,passEligible:true,categoryId:category},
                  {id:extra,title:"Interior Add-on",icon:"interior" as const,price:5000,active:true,categoryId:category}];
     await commit(owner,{action:"services.configure",categories:[{id:category,ar:"غسيل",en:"Washes"}],items});
     await commit(owner,{action:"feature.toggle",feature:"services",enabled:true});

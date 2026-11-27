@@ -50,7 +50,7 @@ export default function StaffSettings({t,state,run,roster=false,staffLimit,branc
       setBusy(false);
     }
     form.reset();setRoles([]);setEmail("");setAssigned(activeBranch?[activeBranch]:[]);}
-  const roleLabel=(r:string)=>available.find(role=>role.id===r)?.name||({owner:t("Owner","صاحب النشاط"),cashier:t("Check-in","الاستقبال"),counter:t("Service team","فريق الخدمة"),operator:t("Pickup + service team","الاستقبال وفريق الخدمة"),admin:t("Admin","مدير")}[r]||r);
+  const roleLabel=(r:string)=>available.find(role=>role.id===r)?.name||({owner:t("Owner","صاحب النشاط"),cashier:t("Check-in","الاستقبال"),counter:t("Service team","فريق الخدمة"),operator:t("Pickup + service team","الاستقبال وفريق الخدمة"),admin:t("Admin","مدير"),handover:t("Vehicle handover","تسليم العربيات")}[r]||r);
   const status=(m:Member)=>m.revoked_at?t("Revoked","ملغي"):m.role==="owner"||m.signedIn?t("Active","نشط"):t("Not signed in yet","لسه ما سجّلش دخول");
   const linked=(m:Member)=>state?.employees?.find(e=>e.memberId===m.id&&!e.archivedAt);
   return <section className="panel form-panel staff-access-panel"><SettingsTitle title={t("Team access","صلاحيات الفريق")} topic="team" t={t}/><p>{t("Add an email and choose one or more roles. They create and confirm their own account at /auth. Revoking access takes effect on their next request.","ضيف البريد وحدد دور أو أكتر. الموظف يعمل حسابه ويأكد بريده من صفحة الدخول. إلغاء الصلاحية بيبدأ من أول طلب بعده.")}</p><p>{t("Create or edit roles in Settings → Roles & permissions. To change a member’s roles, save their email again. Only the owner manages roles and team access.","أنشئ أو عدّل الأدوار من الإعدادات ← الأدوار والصلاحيات. لتغيير أدوار موظف احفظ بريده مرة تانية. إدارة الأدوار والفريق لصاحب النشاط بس.")}</p>

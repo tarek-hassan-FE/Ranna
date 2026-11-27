@@ -11,6 +11,7 @@ import { settleQueue } from "../../../lib/queue-server";
 import { signJoin } from "../../../lib/access";
 import { ticketSecret } from "../../../lib/server";
 import { drainJobs } from "../../../lib/delivery";
+import { isVehicleBusiness } from "../../../lib/vehicle";
 export const dynamic="force-dynamic";
 const selfOf=(workspace:import("../../../lib/model").Workspace,memberId:string)=>({memberId,employeeId:workspace.employees?.find(e=>e.memberId===memberId&&!e.archivedAt)?.id});
 export const maxDuration=60;
@@ -35,8 +36,9 @@ async function visitCoverage(ctx: Awaited<ReturnType<typeof context>>, workspace
 export async function GET(request:Request) {let monitoringWorkspace:string|undefined;
   try {query(request,emptyQuery);
     const ctx=await context(request);monitoringWorkspace=ctx.workspaceId; const result=await settleQueue(ctx.workspaceId);
-    const [planAccess,branches,coverage]=await Promise.all([readPlanAccess(ctx.workspaceId),listBranches(ctx),visitCoverage(ctx,result.workspace)]);
-    return json({...result,coverage,branchId:ctx.workspaceId,primaryBranchId:ctx.businessId,branches,workspace:workspaceForPlan(staffWorkspace(result.workspace,ctx.role),planAccess.selected_plan),role:ctx.role,permissions:ctx.permissions,self:selfOf(result.workspace,ctx.memberId),planAccess,joinAccess:["owner","admin","cashier","operator"].includes(ctx.role) ? signJoin(ctx.workspaceId,result.workspace.business.joinVersion ?? 0,ticketSecret()) : undefined,tokens:ctx.role==="display"?{}:ticketLinks(ctx.workspaceId,result.workspace)});
+    const staffView = staffWorkspace(result.workspace,ctx.role);
+    const [planAccess,branches,coverage]=await Promise.all([readPlanAccess(ctx.workspaceId),listBranches(ctx),visitCoverage(ctx,staffView)]);
+    return json({...result,coverage,branchId:ctx.workspaceId,primaryBranchId:ctx.businessId,branches,workspace:workspaceForPlan(staffView,planAccess.selected_plan),role:ctx.role,permissions:ctx.permissions,self:selfOf(staffView,ctx.memberId),planAccess,joinAccess:["owner","admin","cashier","operator"].includes(ctx.role) ? signJoin(ctx.workspaceId,result.workspace.business.joinVersion ?? 0,ticketSecret()) : undefined,tokens:ctx.role==="display"?{}:ticketLinks(ctx.workspaceId,staffView)});
   } catch(e) { return failure(e,{workspaceId:monitoringWorkspace,route:"/api/workspace"}); }
 }
 export async function POST(request:Request) {let monitoringWorkspace:string|undefined;
@@ -49,13 +51,18 @@ export async function POST(request:Request) {let monitoringWorkspace:string|unde
     if ((command.action==="services.configure"&&ctx.workspaceId!==ctx.businessId)
       || (command.action==="services.availability"&&ctx.workspaceId===ctx.businessId))
       throw new HttpError(403,"Manage the shared menu at the primary branch. عدّل القائمة المشتركة في الفرع الرئيسي.");
-    const self=command.action==="employee.status"&&(await readWorkspace(ctx.workspaceId)).workspace.employees?.some(e=>e.id===command.id&&!e.archivedAt&&e.memberId===ctx.memberId);
-    if(!self&&!canCommand(ctx.role,input.command,ctx.permissions)) throw new HttpError(403,"You do not have permission for this action. الصلاحية دي مش معاك.");
+    const self=ctx.role!=="handover"&&command.action==="employee.status"&&(await readWorkspace(ctx.workspaceId)).workspace.employees?.some(e=>e.id===command.id&&!e.archivedAt&&e.memberId===ctx.memberId);
+    if (!self && !canCommand(ctx.role,command,ctx.permissions)) {
+      const handover = canCommand(ctx.role,command,ctx.permissions,true) &&
+        isVehicleBusiness((await readWorkspace(ctx.workspaceId)).workspace);
+      if (!handover) throw new HttpError(403,"You do not have permission for this action. الصلاحية دي مش معاك.");
+    }
     if(input.command.action==="employee.link"&&input.command.memberId){const {data,error}=await ctx.db.from("ranna_members").select("id,role,branch_ids").eq("id",input.command.memberId).eq("workspace_id",ctx.businessId).is("revoked_at",null).maybeSingle();if(error)throw error;if(!data||(data.role!=="owner"&&!(data.branch_ids??[ctx.businessId]).includes(ctx.workspaceId)))throw new HttpError(409,"Choose an active team login for this branch. اختار حساب فريق شغال في الفرع ده.");}
     const result=await mutate(ctx.workspaceId,input.command,input.requestId,ctx.user.id);
     let alertWarning=false;
     try { alertWarning=(await drainJobs(ctx.workspaceId))>0; } catch { alertWarning=true; }
-    const [planAccess,branches,coverage]=await Promise.all([readPlanAccess(ctx.workspaceId),listBranches(ctx),visitCoverage(ctx,result.workspace)]);
-    return json({...result,coverage,branchId:ctx.workspaceId,primaryBranchId:ctx.businessId,branches,workspace:workspaceForPlan(staffWorkspace(result.workspace,ctx.role),planAccess.selected_plan),role:ctx.role,permissions:ctx.permissions,self:selfOf(result.workspace,ctx.memberId),planAccess,joinAccess:["owner","admin","cashier","operator"].includes(ctx.role) ? signJoin(ctx.workspaceId,result.workspace.business.joinVersion ?? 0,ticketSecret()) : undefined,tokens:ticketLinks(ctx.workspaceId,result.workspace),alertWarning});
+    const staffView = staffWorkspace(result.workspace,ctx.role);
+    const [planAccess,branches,coverage]=await Promise.all([readPlanAccess(ctx.workspaceId),listBranches(ctx),visitCoverage(ctx,staffView)]);
+    return json({...result,coverage,branchId:ctx.workspaceId,primaryBranchId:ctx.businessId,branches,workspace:workspaceForPlan(staffView,planAccess.selected_plan),role:ctx.role,permissions:ctx.permissions,self:selfOf(staffView,ctx.memberId),planAccess,joinAccess:["owner","admin","cashier","operator"].includes(ctx.role) ? signJoin(ctx.workspaceId,result.workspace.business.joinVersion ?? 0,ticketSecret()) : undefined,tokens:ticketLinks(ctx.workspaceId,staffView),alertWarning});
   } catch(e) {return failure(e,{workspaceId:monitoringWorkspace,route:"/api/workspace"});}
 }

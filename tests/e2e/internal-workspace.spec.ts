@@ -55,10 +55,12 @@ test("a cashier can create a wash pass before looking up a customer", async ({ p
   state.branches = [{ id: primary, name: "Maadi" }, { id: secondary, name: "New Cairo" }];
   state.workspace.business.servicesEnabled = true;
   state.workspace.business.services = { revision: 1, items: [
-    { id: primary, title: "Exterior wash", icon: "wash", price: 15000, active: true },
+    { id: primary, title: "Exterior wash", icon: "wash", price: 15000, active: true, passEligible: true },
+    { id: secondary, title: "Wax add-on", icon: "polish", price: 5000, active: true },
   ] };
   const phone = "+201012345678";
   const lookups: string[] = [];
+  let sales = 0;
   await page.route(/\/api\/wash-passes(?:\?|$)/, async route => {
     const request = route.request();
     expect(request.headers()["x-ranna-branch"]).toBe(secondary);
@@ -66,9 +68,12 @@ test("a cashier can create a wash pass before looking up a customer", async ({ p
       const sale = request.postDataJSON();
       expect(sale).toMatchObject({ action: "sell", phone, plate: "ABC123", serviceId: primary, quantity: 4, paid: 45000 });
       expect(sale).not.toHaveProperty("renewedFrom");
-      return route.fulfill({ json: { id: sale.id } });
+      sales++;
+      return route.fulfill({ json: { id: sale.id, receipt:{id:sale.id,plate:"ABC123",service_title:"Exterior wash",
+        quantity:4,price_piasters:45000,starts_at:"2026-11-27T00:00:00Z",expires_at:"2026-12-27T00:00:00Z"} } });
     }
     lookups.push(new URL(request.url()).searchParams.get("phone")!);
+    if(lookups.length===1)return route.fulfill({status:503,json:{error:"Fixture lookup unavailable"}});
     return route.fulfill({ json: { passes: [{
       id: primary, phone, plate: "ABC123", service_id: primary, service_title: "Exterior wash",
       remaining: 4, quantity: 4, price_piasters: 45000, starts_at: "2026-11-27T00:00:00Z", expires_at: "2026-12-27T00:00:00Z",
@@ -86,6 +91,7 @@ test("a cashier can create a wash pass before looking up a customer", async ({ p
   await expect(find).toHaveCount(0);
   expect(lookups).toEqual([]);
 
+  await expect(page.getByRole("option",{name:"Wax add-on"})).toHaveCount(0);
   await mobile.fill(phone);
   await page.getByLabel(t("Vehicle plate", "لوحة العربية")).fill("ABC123");
   await page.getByLabel(t("Covered wash", "الغسلة المشمولة")).selectOption(primary);
@@ -95,13 +101,18 @@ test("a cashier can create a wash pass before looking up a customer", async ({ p
   await page.getByRole("button", { name: t("Save paid pass", "احفظ الاشتراك") }).click();
   await expect(page.getByRole("status")).toHaveText(t("Wash pass recorded.", "اتسجّل اشتراك الغسيل."));
   await expect(mobile).toHaveValue(phone);
-  await expect(page.getByRole("heading", { name: "Exterior wash · ABC123" })).toBeVisible();
-  expect(lookups).toEqual([phone]);
+  const receipt=page.getByRole("region",{name:t("Saved wash pass","اشتراك الغسيل المحفوظ")});
+  await expect(receipt).toContainText("450");
+  await expect(page.locator(".wash-pass-desk").getByRole("alert")).toContainText(t("The pass is saved","الاشتراك اتحفظ"));
+  await page.getByRole("button",{name:t("Retry lookup","حاول البحث تاني")}).click();
+  await expect(page.getByRole("heading",{name:"Exterior wash · ABC123"})).toBeVisible();
+  expect(lookups).toEqual([phone,phone]);
+  expect(sales).toBe(1);
 
   await page.getByRole("button", { name: t("Renew pass", "جدّد الاشتراك") }).click();
   await expect(mobile).toHaveValue(phone);
   await expect(mobile).toHaveAttribute("readonly", "");
-  await expect(page.getByLabel(t("Covered wash", "الغسلة المشمولة"))).toHaveValue(primary);
+  await expect(page.getByLabel(t("Covered wash", "الغسلة المشمولة"))).toHaveValue("Exterior wash");
   await page.getByRole("button", { name: t("Cancel", "إلغاء") }).click();
   await expect(page.getByRole("heading", { name: "Exterior wash · ABC123" })).toBeVisible();
 });
@@ -110,7 +121,8 @@ test("reception explains why wash pass sales are unavailable", async ({ page, st
   state.branches = [{ id: primary, name: "Maadi" }, { id: secondary, name: "New Cairo" }];
   state.workspace.business.servicesEnabled = true;
   state.workspace.business.services = { revision: 1, hiddenIds: [primary], items: [
-    { id: primary, title: "Exterior wash", icon: "wash", price: 15000, active: true },
+    { id: primary, title: "Exterior wash", icon: "wash", price: 15000, active: true, passEligible: true },
+    { id: secondary, title: "Wax add-on", icon: "polish", price: 5000, active: true },
   ] };
   await page.goto("/?view=reception&id=passes&branch=" + secondary);
   const create = page.getByRole("button", { name: t("Create wash pass", "اشتراك غسيل جديد") });

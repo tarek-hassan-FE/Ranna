@@ -43,7 +43,7 @@ export function StartService({state:s,t,guest:g,can,busy,working,act,secondary}:
 export function TeamStrip({state:s,t,run,busy,canStatus,selfEmployeeId}:{state:Workspace;t:T;run:(command:Command,message?:string)=>Promise<Workspace|null>;busy:boolean;canStatus:boolean;selfEmployeeId?:string}){
  const team=teamToday(s);
  if(s.business.assignmentEnabled===false||!activeEmployees(s).length)return null;
- const text={free:t("Free","فاضي"),busy:t("On ","ماسك "),break:t("Break","استراحة"),off:t("Off","خارج الشغل")};
+ const text={free:t("Free","فاضي"),busy:t("On ","ماسك "),break:t("Break","استراحة"),off:t("Off","خارج الشغل"),other_shift:t("Outside active shift","خارج الوردية النشطة")};
  async function toggle(id:string,name:string,availability:"available"|"break"|"off_duty",holding?:string){
   const next=availability==="available"?"break":"available";
   if(next==="break"&&holding&&!confirm(t(`${name} is on ${holding}. The car continues; ${name} just won't get new cars. Continue?`,`${name} ماسك ${holding}. العربية هتكمل؛ بس مش هياخد عربيات جديدة. نكمّل؟`)))return;
