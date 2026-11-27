@@ -16,27 +16,40 @@ const icons:Record<ServicePackage["icon"],{Icon:ComponentType<{size?:number;"ari
  steam:{Icon:Waves,en:"Steam cleaning",ar:"تنظيف بالبخار"},full:{Icon:CarFront,en:"Full detailing",ar:"عناية شاملة"},
 };
 export function ServiceIcon({icon}:{icon:ServicePackage["icon"]}){const Icon=(icons[icon]??icons.wash).Icon;return <Icon size={26} aria-hidden/>;}
-export function ServiceChoices({catalog,selection,onChange,t,disabled}:{catalog?:ServiceCatalog;selection:ServiceRequest;onChange:(next:ServiceRequest)=>void;t:T;disabled:boolean}){
+export function ServiceChoices({catalog,selection,onChange,t,disabled,receptionBranch}:{catalog?:ServiceCatalog;selection:ServiceRequest;onChange:(next:ServiceRequest)=>void;t:T;disabled:boolean;receptionBranch?:string}){
  const items=publicCatalog(catalog).items;
  const groups=groupServices(catalog);
- const total=items.filter(i=>selection.ids.includes(i.id)).reduce((sum,i)=>sum+i.price,0);
- return <section className="service-choice" aria-label={t("Choose service packages","اختار باقات الخدمات")}>
-  <div className="service-choice-heading"><span>{t("MADE FOR YOUR CAR","عناية على مزاج عربيتك")}</span><h1 tabIndex={-1}>{t("What can we do for your car?","نعمل إيه لعربيتك؟")}</h1><p>{t("Choose as many services as you like, or continue without choosing.","اختار أكتر من خدمة، أو كمّل من غير اختيار.")}</p></div>
+ const chosen = items.filter(item => selection.ids.includes(item.id));
+ const total = chosen.reduce((sum, item) => sum + item.price, 0);
+ const reception = receptionBranch !== undefined;
+ const GroupHeading = reception ? "h4" : "h2";
+ return <section className={reception ? "service-choice reception-service-choice" : "service-choice"} aria-label={t("Choose service packages","اختار باقات الخدمات")}>
+  {reception ? <div className="service-choice-heading">
+    <h3>{t("Services and quote","الخدمات والسعر")}</h3>
+    <p>{receptionBranch} · {t("Choose the wash and any extras the guest agreed to.","اختار الغسلة والإضافات اللي اتفقت عليها مع العميل.")}</p>
+  </div> : <div className="service-choice-heading"><span>{t("MADE FOR YOUR CAR","عناية على مزاج عربيتك")}</span><h1 tabIndex={-1}>{t("What can we do for your car?","نعمل إيه لعربيتك؟")}</h1><p>{t("Choose as many services as you like, or continue without choosing.","اختار أكتر من خدمة، أو كمّل من غير اختيار.")}</p></div>}
   {groups.map(({category,items})=><Fragment key={category?.id??"default"}>
-    {catalog?.categories?.length ? <h2 className="service-group-title">{category?t(category.en||category.ar,category.ar):t("Other services","خدمات أخرى")}</h2> : null}
+    {catalog?.categories?.length ? <GroupHeading className="service-group-title">{category?t(category.en||category.ar,category.ar):t("Other services","خدمات أخرى")}</GroupHeading> : null}
     <div className="service-card-grid">{items.map(item=>{const selected=selection.ids.includes(item.id);return <label className="service-choice-card" data-selected={selected} key={item.id}>
    <input type="checkbox" checked={selected} disabled={disabled} onChange={()=>onChange({...selection,ids:selected?selection.ids.filter(id=>id!==item.id):[...selection.ids,item.id]})}/>
    <span className="service-art"><ServiceIcon icon={item.icon}/></span><span className="service-check" aria-hidden>{selected?<Check size={15}/>:<Plus size={15}/>}</span><strong>{item.title}</strong><span className="service-card-price"><bdi>{servicePrice(item.price)}</bdi> <small>{t("EGP","ج.م")}</small></span>
   </label>})}</div></Fragment>)}
   {!items.length&&<p>{t("The service menu is being prepared. You can still leave a note.","قائمة الخدمات لسه بتتجهّز. تقدر تسيب ملاحظة.")}</p>}
-  <label className="service-guest-note">{t("Anything we should know? (optional)","حاجة تحب نراعيها؟ (اختياري)")}<textarea rows={3} maxLength={500} disabled={disabled} value={selection.note} onChange={e=>onChange({...selection,note:e.target.value})} placeholder={t("For example: please pay extra attention to the back seats.","مثلاً: ياريت نهتم بتنظيف الكنبة الخلفية.")}/></label>
-  <div className="service-total" role="status" aria-live="polite"><span>{t("Selected services total","إجمالي الخدمات المختارة")}<small>{t(`${selection.ids.length} selected`,`${selection.ids.length} خدمات مختارة`)}</small></span><strong><bdi>{servicePrice(total)}</bdi> {t("EGP","ج.م")}</strong></div>
+  {!reception && <label className="service-guest-note">{t("Anything we should know? (optional)","حاجة تحب نراعيها؟ (اختياري)")}<textarea rows={3} maxLength={500} disabled={disabled} value={selection.note} onChange={e=>onChange({...selection,note:e.target.value})} placeholder={t("For example: please pay extra attention to the back seats.","مثلاً: ياريت نهتم بتنظيف الكنبة الخلفية.")}/></label>}
+  <div className="service-total" role="status" aria-live="polite">
+    {reception && !chosen.length ? <span>{t("No service quote yet","لسه مفيش سعر متسجّل للخدمات")}</span> : <>
+      <span>{reception ? t("Quoted total","السعر المتفق عليه") : t("Selected services total","إجمالي الخدمات المختارة")}
+        <small>{t(`${chosen.length} selected`,`${chosen.length} خدمات مختارة`)}</small></span>
+      <strong><bdi>{servicePrice(total)}</bdi> {t("EGP","ج.م")}</strong>
+    </>}
+  </div>
  </section>;
 }
-export function ServiceSummary({ services, t, coveredPrice, coveragePending = false, collect = false }: {
-  services?: ServiceSelection; t: T; coveredPrice?: number; coveragePending?: boolean; collect?: boolean;
+export function ServiceSummary({ services, t, coveredPrice, coveragePending = false, collect = false, showUnquoted = false }: {
+  services?: ServiceSelection; t: T; coveredPrice?: number; coveragePending?: boolean; collect?: boolean; showUnquoted?: boolean;
 }) {
-  if (!services?.items.length && !services?.note && coveredPrice === undefined && !coveragePending) return null;
+  const quoted = Boolean(services?.items.length);
+  if (!quoted && !services?.note && !coveragePending && !showUnquoted && coveredPrice === undefined) return null;
   const total = services?.total ?? 0;
   const money = (amount: number) => <bdi>{servicePrice(amount)} {t("EGP", "ج.م")}</bdi>;
   return <section className="service-summary" aria-label={t("Requested services", "الخدمات المطلوبة")}>
@@ -44,12 +57,14 @@ export function ServiceSummary({ services, t, coveredPrice, coveragePending = fa
     {services?.items.map(item => <div className="service-summary-row" key={item.id}>
       <ServiceIcon icon={item.icon}/><span>{item.title}</span>{money(item.price)}
     </div>)}
-    {(Boolean(services?.items.length) || coveredPrice !== undefined) && <div className="service-summary-total">
+    {!quoted && !coveragePending && (showUnquoted || coveredPrice !== undefined) &&
+      <p>{t("No service quote recorded. Confirm the price at reception.", "سعر الخدمات لسه مش متسجّل. أكّد السعر مع الاستقبال.")}</p>}
+    {quoted && <div className="service-summary-total">
       <b>{coveredPrice !== undefined || coveragePending || collect ? t("Service total", "إجمالي الخدمات") : t("Total", "الإجمالي")}</b>
       <strong>{money(total)}</strong>
     </div>}
     {coveragePending ? <p role="status">{t("Pass coverage unavailable. Refresh before collecting.", "قيمة تغطية الاشتراك مش متاحة. حدّث الصفحة قبل التحصيل.")}</p>
-      : (coveredPrice !== undefined || collect && Boolean(services?.items.length)) && <>
+      : quoted && (coveredPrice !== undefined || collect) && <>
         {coveredPrice !== undefined && <div className="service-summary-total">
           <span>{t("Covered by wash pass", "الاشتراك بيغطّي")}</span>{money(coveredPrice)}
         </div>}

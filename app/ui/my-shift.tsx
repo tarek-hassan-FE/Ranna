@@ -121,7 +121,7 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
   {flags.length>0&&<ul className="shift-flags">{flags.map(f=><li key={f} className={f}><TriangleAlert size={14} aria-hidden/>{attentionText(t,f)}</li>)}</ul>}
   {v.stage==="called"&&g?.deadlineAt&&!expired&&<p className="shift-hint">{t("Arrive before ","الوصول قبل ")}<bdi dir="ltr">{clock(t,g.deadlineAt)}</bdi></p>}
   {((v.stage==="called"&&g?.keysHandedOver!==true)||v.stage==="ready")&&<p className="shift-hint">{(g?.acknowledgedAt??ticket?.acknowledgedAt)?t("Customer saw the alert. Arrival is not confirmed.","العميل شاف التنبيه. الوصول لسه مش مؤكد."):t("Customer hasn’t acknowledged the alert yet.","العميل لسه ما أكدش إنه شاف التنبيه.")}</p>}
-  <ServiceSummary services={g?.services??ticket?.services} t={t} collect={v.stage==="ready"}
+  <ServiceSummary services={g?.services??ticket?.services} t={t} collect={v.stage==="ready"} showUnquoted
     coveredPrice={coverage?.state === "released" ? undefined : coverage?.coveredPrice}
     coveragePending={Boolean(ticket?.washPassId && !coverage)}/>
   {coverage?.state==="released"&&<p className="shift-hint">{t("Pass reservation released","اتلغى حجز غسلة الاشتراك")}</p>}

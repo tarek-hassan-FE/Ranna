@@ -36,6 +36,32 @@ test("guest choices are snapshotted, linked to service tickets and safely projec
  const cmd:Command={action:"ticket.status",id:s.tickets[0].id,status:"ready"};const next=preservePlanData(run(source,cmd),s,"starter",cmd);assert.deepEqual(next.business.services,s.business.services);assert.deepEqual(next.tickets[0].services,g.services);
  assert.throws(()=>run(source,{...join(),id:crypto.randomUUID(),phone:"01012345679"} as Command),/unavailable/);
 });
+test("reception snapshots the branch quote and can still register an unquoted vehicle", () => {
+ const create:Command={action:"guest.create",name:"Guest",size:1,phone:"01012345678",carModel:"Toyota",plate:"ABC123",note:"Staff only",reference:"",services:{...request,note:""}};
+ assert.equal(canCommand("cashier",create),true);
+ assert.equal(canCommand("counter",create),false);
+ assert.equal(commandFeature(create),"services");
+ const original=setup();
+ assert.throws(()=>run(original,{...create,services:{...request,revision:0}}),/changed/);
+ const branch=run(original,{action:"services.availability",hiddenIds:[polish.id]});
+ assert.throws(()=>run(branch,{...create,services:{...request,revision:2}}),/unavailable/);
+ let s=run(original,create);
+ const guest=s.guests[0];
+ assert.equal(guest.services?.total,35025);
+ s=run(s,{action:"services.configure",items:[{...wash,price:17000},polish]});
+ s=run(s,{action:"guest.start",id:guest.id});
+ assert.deepEqual(s.tickets[0].services,guest.services);
+ const claims={workspace:crypto.randomUUID(),id:guest.id,kind:"guest" as const,exp:Date.now()+10000};
+ const publicVisit=customerWorkspace(s,claims).guests[0];
+ assert.equal(publicVisit.note,undefined);
+ assert.deepEqual(publicVisit.services,guest.services);
+ const manual=run(workspaceForPlan(original,"starter"),{...create,services:undefined});
+ assert.equal(manual.guests[0].services,undefined);
+ const id=manual.guests[0].id;
+ assert.throws(()=>run(manual,{action:"guest.start",id,washPassId:crypto.randomUUID()}),/priced wash/);
+ assert.doesNotThrow(()=>run(manual,{action:"guest.start",id}));
+});
+
 test("legacy QR intake keeps guest instructions separate from staff notes; old clients and skipped services work",()=>{
  let s=setup();s.tickets=[{id:crypto.randomUUID(),number:1,name:"",reference:"",note:"Staff only",status:"preparing",createdAt:Date.now()}];
  s=run(s,{action:"ticket.details",id:s.tickets[0].id,details:{name:"Guest",phone:"01012345678",carModel:"Toyota",plate:""},services:request});assert.equal(s.tickets[0].note,"Staff only");assert.equal(s.tickets[0].services?.total,35025);
