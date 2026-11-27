@@ -1,3 +1,4 @@
+import { vehiclePickupInstruction } from "./business.ts";
 import type { Workspace } from "./model.ts";
 import { z } from "./validation.ts";
 
@@ -12,7 +13,7 @@ export function memberBranches(businessId: string, role: string, assigned: strin
 
 export function branchSetupDefaults(business: Workspace["business"]) {
   return {
-    primaryName: business.branch, pickup: business.pickup,
+    pickup: vehiclePickupInstruction,
     menuEnabled: Boolean(business.servicesEnabled && business.services?.items.some(item => item.active)),
     policyPublished: Boolean(business.placePolicy),
   };

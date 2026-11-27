@@ -96,3 +96,14 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
 });
 export {expect};
 export async function noOverflow(page:Page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'page must fit viewport').toBe(true);}
+
+export async function confirmEntranceKeys(page: Page, t: (en: string, ar: string) => string) {
+  const handover = page.getByRole('button', {name: t('I’ve handed over my keys', 'سلّمت المفتاح'), exact: true});
+  const handedChoice = page.getByRole('radio', {name: t('Handed to the team', 'سلّمته للفريق'), exact: true});
+  await expect(handover.or(handedChoice)).toBeVisible();
+  if (await handover.isVisible()) await handover.click();
+  else {
+    await handedChoice.check();
+    await page.locator('.guest-key-step').getByRole('button', {name: t('Continue', 'كمّل'), exact: true}).click();
+  }
+}

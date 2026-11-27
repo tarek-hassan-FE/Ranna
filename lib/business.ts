@@ -13,3 +13,6 @@ export function initialBusinessType(value: unknown): BusinessType {
   const result = ownerBusinessTypeSchema.safeParse(value);
   return result.success ? result.data : "generic";
 }
+
+export const vehiclePickupInstruction = "Please collect your vehicle at reception · استلم عربيتك من الاستقبال";
+export const genericPickupInstruction = "Collect at the pickup counter · الاستلام من الكاونتر";

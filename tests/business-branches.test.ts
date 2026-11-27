@@ -45,7 +45,7 @@ test("four branches share a plan and keep queue data and staff permissions isola
     async function join(wid: string, actor: string) {
       const {data,version}=(await db.query<{data:Workspace;version:number}>("select data,version from public.ranna_workspaces where id=$1",[wid])).rows[0];
       const rid=crypto.randomUUID();
-      const command=actor.startsWith("join:") ? {action:"guest.join",id:rid,keysHandedOver:false,name:"Guest",phone:"01012345555",carModel:"Sedan"} as const :
+      const command=actor.startsWith("join:") ? {action:"guest.join",id:rid,keysHandedOver:true,name:"Guest",phone:"01012345555",carModel:"Sedan"} as const :
         {action:"guest.create",name:"Guest",size:1,phone:"010"+String(10000000+Number.parseInt(rid.slice(0,6),16)).slice(-8),carModel:"Sedan"} as const;
       const next=applyCommand(data,command,rid);
       return db.query("select public.ranna_commit($1,$2,$3,$4,$5,$6,null)", [wid,version,JSON.stringify(next),rid,actor,command.action]);

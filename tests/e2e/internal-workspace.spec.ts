@@ -41,13 +41,18 @@ test("QR maintenance link preserves the selected branch", async ({ page, state, 
   await expect(page.getByRole("button", { name: t("Replace entrance QR", "غيّر كود المدخل") })).toBeVisible();
 });
 
-test("Business onboarding resumes at the service menu choice", async ({ page, state, t }) => {
-  state.workspace.business.configured = false;
-  state.workspace.business.onboarding = { step: 8, waitlist: true, completed: false };
-  await page.goto("/?view=overview");
-  await expect(page.getByRole("heading", { name: t("Offer service packages", "قدّم باقات خدمات") })).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole("checkbox", { name: new RegExp(t("Enable service packages", "فعّل باقات الخدمات")) })).toBeVisible();
+
+test("Business owners finish setup before editing the service menu", async ({page,state,t}) => {
+ state.workspace.business.configured=false;
+ state.workspace.business.onboarding={step:8,waitlist:true,completed:false};
+ await page.goto("/?view=overview");
+ const branch=page.getByLabel(t("Branch name","اسم الفرع"),{exact:true});
+ await expect(branch).toBeVisible();
+ await page.reload();
+ await expect(branch).toBeVisible();
+ await page.locator(".onboarding-next").click();
+ await expect(page.locator(".app-shell")).toBeVisible();
+ expect(state.posts.map(post=>post.body.command?.action)).toEqual(["business.setup"]);
 });
 
 test("a cashier can create a wash pass before looking up a customer", async ({ page, state, t }) => {

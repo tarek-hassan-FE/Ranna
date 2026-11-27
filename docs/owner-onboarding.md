@@ -1,23 +1,21 @@
 # Owner onboarding
 
-Verified, authorized owners with an unconfigured workspace see a full-screen setup flow before any operational view. Signup, email verification and creator approval/provisioning remain unchanged. Staff and already-configured businesses keep their existing screens.
+Approved owners with an unconfigured vehicle workspace answer two questions. The display name accepts Arabic or English and appears in the ticket preview. The branch name completes setup. The workspace opens at branch Overview, where the owner can open the staff check-in form and print or preview the entrance QR. Additional branches only ask for a branch name, and the map link can be added in Center profile. Existing generic workspaces also ask whether staff use a waiting list.
 
-The eight screens are welcome, business names/location, always-available check-in and pickup instructions, optional waiting list and entrance QR, arrival grace/missed-turn rules, service timing/follow-up flags, team role presets, and review. Check-in is never presented as an alternative to the waiting list. Entrance QR joins the waiting list and requires it to be enabled. If the queue is off, the arrival screen explains that its rules do not apply and lets the owner continue without entering irrelevant fields. The business category comes from registration/provisioning. Team access, employees/shifts, loyalty, promotions and packages remain in Settings; onboarding never grants paid features.
+## Defaults and settings
 
-Continue saves names/location/pickup instructions and an `onboarding` checkpoint in the existing private workspace snapshot, using `business.details` through the normal authenticated API/CAS transaction. `onboarding.waitlist`, `joinEnabled`, `waitPolicy` and `operations` are drafts until the final submit. The final command atomically applies those settings and sets the existing `business.configured` flag. A disabled queue forces entrance intake off. Older checkpoints without the new optional settings remain valid; unfinished owners continue through the added screens, while completed owners stay dismissed. After that the onboarding UI stays dismissed across sessions/devices. No migration, new table, environment variable or browser draft storage is needed.
+| Setting | New vehicle branch | Edit later |
+| --- | --- | --- |
+| Entrance QR check-in | On | Waiting & check-in |
+| Join while keeping the keys | Off | Waiting & check-in |
+| Pickup instructions | Standard reception text | Center profile |
 
-Back retains local answers. Refresh or signing back in resumes the most recently saved Continue checkpoint. Unsubmitted edits are not saved by Sign out. Checkpoints are owner-only; stale onboarding writes after completion fail. Existing settings commands remain compatible, and legacy full-settings payloads ignore onboarding metadata. Auth, membership, plan enforcement and PostgreSQL commit checks remain in force. The UI gate guides setup; it is not an additional authorization boundary for all staff operations.
+The entrance QR shows any published center policy first, then asks about keys. When the branch requires keys, guests explicitly confirm handover before entering their details. When the owner allows guests to keep their keys, they can join the queue and return when called. When a branch changes the rule during check-in, the guest sees the current requirement and keeps the details they entered. Managers and receptionists with check-in access can still create visits manually through My shift. External booking availability is controlled separately.
 
-The flow uses Ranna tokens/fonts, code-native decorative bell/storefront/ticket/queue/clock illustrations, Arabic-first copy, RTL layout, keyboard heading focus, native form validation, save/retry feedback, and reduced-motion support. It scrolls naturally on short/mobile screens; desktop uses a two-column composition.
+The branch checklist links to the service menu, center policy, team access, shifts, timing and payment instructions. The owner can add priced services, offer passes and assign roles once those workflows are needed.
 
-Validation:
+## Saving and rollout
 
-- `node --experimental-strip-types --test tests/owner-onboarding.test.ts tests/settings-pages.test.ts tests/business.test.ts tests/security.test.ts`
-- `npm run build`
-- `PLAYWRIGHT_MODULE=/path/to/playwright node --experimental-strip-types scripts/owner-onboarding-browser-check.mjs` against a local app at port 3011 (override with `BROWSER_TEST_URL`). The harness intercepts all API calls with synthetic data and checks resume, errors, completion, staff exclusion, focus, RTL/LTR, 320/390/768/1440px and reduced motion. It does not provision or authenticate a real owner.
+The owner-only `business.setup` command saves the drafts and finishes through the existing workspace transaction. Refresh resumes from the saved name or generic branch, and a failed save keeps the form answer. Legacy drafts retain saved settings and prior pickup instructions. Completed branches retain their configuration and QR codes. Apply `20261128010000_new_branch_check_in_defaults.sql` to update the branch creation function before rolling out this UI.
 
-Ignored visual evidence/report: `artifacts/owner-onboarding/`.
-
-The role step offers reception, service, combined reception/service and operations manager presets with explicit permission summaries. Continue adds the chosen presets through the owner-only `/api/roles` endpoint before saving the workspace checkpoint. Duplicate names are ignored, preserving existing role permissions and assignments. These two saves are separate: if the checkpoint fails, retry safely keeps roles already added. Selection is retained in `onboarding.rolePresets` for refresh/back; deselection never deletes an existing role. No staff account or assignment is created. Existing database-seeded starter roles remain available even when unselected. Team access, role administration, packages, reports and guest directory remain owner-only.
-
-Targeted browser coverage: `npx playwright test tests/e2e/roles-design.spec.ts` (requires a production build).
+Run `npm test` for domain and embedded PostgreSQL coverage. The Playwright suites in `tests/e2e/operation-flows.spec.ts`, `guest-validation.spec.ts`, and `pilot-followups.spec.ts` cover wizard resume, both key flows, stale rule recovery and branch handoff with synthetic APIs. For the focused standalone check, run `node scripts/owner-onboarding-browser-check.mjs` against a local Ranna server and set `BROWSER_TEST_URL` if the server uses a port other than 3011.

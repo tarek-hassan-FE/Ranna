@@ -6,7 +6,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "./validation.ts";
 import type { Command, Workspace } from "./model.ts";
 import { queueInfo, activePromotions, promotionsEnabled, cardExpired, currentProgram, programOpen } from "./vehicle.ts";
-import { initialBusinessType } from "./business.ts";
+import { genericPickupInstruction, vehiclePickupInstruction, initialBusinessType } from "./business.ts";
 import { publicCatalog } from "./service-packages.ts";
 import { activePayment } from "./payment.ts";
 
@@ -29,7 +29,7 @@ export function canCommand(role: Role, command: Command, permissions?:readonly s
   if(["guest.reorder","guest.cancelQr","employee.assign"].includes(command.action))return role==="owner"||role==="admin"||(permissions ? permissions.includes(command.action==="employee.assign"?"employee_assign":"queue_manage") : role==="operator");
   if (["demo.reset","guest.join","queue.expire","ticket.details","member.enroll","member.link"].includes(command.action)) return false;
   if (command.action === "alert.acknowledge") return false;
-  if(command.action === "business.details" && command.onboarding) return role === "owner";
+  if(command.action === "business.setup" || command.action === "business.details" && command.onboarding) return role === "owner";
   if(command.action === "loyalty.void") return role === "owner";
   if (role === "owner" || role === "admin") return true;
   if(role === "operator") return canCommand("cashier",command) || canCommand("counter",command);
@@ -40,7 +40,7 @@ export function canCommand(role: Role, command: Command, permissions?:readonly s
 export function emptyWorkspace(businessType?: unknown): Workspace {
   const type = initialBusinessType(businessType);
   const vehicleBusiness = type !== "generic";
-  return { business: { type, name: "Your business", nameAr: "نشاطك", branch: "Egypt", pickup: vehicleBusiness ? "Please collect your vehicle at reception · استلم عربيتك من الاستقبال" : "Collect at the pickup counter · الاستلام من الكاونتر", configured: false, waitlist: vehicleBusiness, loyalty: false, target: 8 }, tickets: [], guests: [], members: [], activities: [], nextTicket: 1, nextGuest: 1, requests: [] };
+  return { business: { type, name: "Your business", nameAr: "نشاطك", branch: "Egypt", pickup: vehicleBusiness ? vehiclePickupInstruction : genericPickupInstruction, configured: false, waitlist: vehicleBusiness, loyalty: false, target: 8 }, tickets: [], guests: [], members: [], activities: [], nextTicket: 1, nextGuest: 1, requests: [] };
 }
 const claimsSchema = z.object({ workspace: z.string().uuid(), id: z.string().uuid(), kind: z.enum(["ticket", "guest"]), exp: z.number().int() });
 export type Claims = z.infer<typeof claimsSchema>;

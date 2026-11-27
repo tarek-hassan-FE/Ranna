@@ -62,3 +62,66 @@ test('role preset checkpoint resumes at the final review and validates preset id
  assert.equal(saved.business.configured,false);
  assert.equal(commandSchema.safeParse({...details,onboarding:{...onboarding,rolePresets:['owner']}}).success,false);
 });
+
+test("two-question vehicle setup keeps a private draft and applies branch defaults atomically", () => {
+  const name = "بلو باي";
+  const draft = run(initial, {action:"business.setup", name});
+  assert.equal(draft.business.name, "Your business");
+  assert.equal(draft.business.configured, false);
+  assert.equal(draft.business.joinEnabled, undefined);
+  assert.deepEqual(draft.business.setupDraft, {version:1, name, branch:undefined});
+  assert.throws(() => run(draft, {action:"business.setup", name:"Stale", branch:"Maadi"}), /saved center name has changed/);
+
+  const complete = {action:"business.setup", name, branch:"Maadi"} as const;
+  const done = run(draft, complete);
+  assert.equal(done.business.name, name);
+  assert.equal(done.business.nameAr, "");
+  assert.equal(done.business.branch, "Maadi");
+  assert.equal(done.business.configured, true);
+  assert.equal(done.business.joinEnabled, true);
+  assert.equal(done.business.returnEnabled, false);
+  assert.equal(done.business.setupDraft, undefined);
+  assert.equal(canCommand("admin", complete), false);
+  assert.throws(() => run(done, complete), /already complete/);
+
+  const customer = {id:crypto.randomUUID(), name:"Guest", phone:"01012345678", carModel:"", plate:"ABC123"};
+  assert.throws(() => run(done, {action:"guest.join", ...customer, keysHandedOver:false}), /Hand over your keys/);
+  for (const role of ["admin", "cashier"] as const) {
+    const walkIn = {action:"guest.create", ...customer, size:1} as const;
+    const {id: _id, ...command} = walkIn;
+    assert.equal(canCommand(role, command), true);
+    assert.doesNotThrow(() => run(done, command));
+  }
+  const optedIn = run(done, {action:"feature.toggle", feature:"return", enabled:true});
+  const joined = run(optedIn, {action:"guest.join", ...customer, keysHandedOver:false});
+  assert.equal(joined.guests[0].keysHandedOver, false);
+  assert.equal(joined.guests[0].status, "waiting");
+});
+
+test("new setup can resume a legacy draft without discarding configured preferences", () => {
+  const legacy = run(initial, {...details, onboarding:{
+    step:8, waitlist:true, completed:false, waitPolicy:{mode:"manual",graceMinutes:8},
+    payment:{enabled:true,instructions:"Cash",url:""},
+  }});
+  legacy.business.returnEnabled = true;
+  legacy.business.joinEnabled = false;
+  const done = run(legacy, {action:"business.setup", name:legacy.business.name, branch:legacy.business.branch});
+  assert.equal(done.business.nameAr, details.nameAr);
+  assert.equal(done.business.pickup, details.pickup);
+  assert.equal(done.business.returnEnabled, true);
+  assert.equal(done.business.joinEnabled, false);
+  assert.equal(done.business.waitPolicy?.graceMinutes, 8);
+  assert.equal(done.business.payment?.instructions, "Cash");
+});
+
+test("generic setup checkpoints the branch before asking about the waiting list", () => {
+  const first = run(emptyWorkspace(), {action:"business.setup", name:"Counter"});
+  const second = run(first, {action:"business.setup", name:"Counter", branch:"Dokki"});
+  assert.equal(second.business.configured, false);
+  assert.equal(second.business.setupDraft?.branch, "Dokki");
+  const done = run(second, {action:"business.setup", name:"Counter", branch:"Dokki", waitlist:true});
+  assert.equal(done.business.configured, true);
+  assert.equal(done.business.waitlist, true);
+  assert.equal(done.business.returnEnabled, undefined);
+  assert.equal(done.business.joinEnabled, undefined);
+});

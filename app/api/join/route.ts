@@ -9,7 +9,7 @@ import { body, failure, HttpError, json, ticketSecret, readWorkspace } from "../
 import { cookies } from "next/headers";
 import { publicBusiness, signTicket, verifyJoin, signJoinDevice, verifyJoinDevice } from "../../../lib/access";
 import { guestVehicleDetailsSchema } from "../../../lib/guest-vehicle";
-import { joinSchema, isVehicleBusiness, activeGuest } from "../../../lib/vehicle";
+import { joinSchema, isVehicleBusiness, activeGuest, keyHandoverRequired } from "../../../lib/vehicle";
 import type { Workspace } from "../../../lib/model";
 import { mutate } from "../../../lib/mutations";
 import { settleQueue } from "../../../lib/queue-server";
@@ -52,5 +52,9 @@ export async function POST(request:Request) {let monitoringWorkspace:string|unde
     const site=process.env.NEXT_PUBLIC_SITE_URL;
     (await cookies()).set(deviceCookie,signJoinDevice({workspace:claims.workspace,id:guest.id,exp:Date.now()+86400000},ticketSecret()),{httpOnly:true,secure:!site||new URL(site).protocol==="https:",sameSite:"lax",path:"/api/join",maxAge:86400});
     return json({url:visitUrl(claims.workspace,guest)});
-  }catch(e){return failure(e,{workspaceId:monitoringWorkspace,route:"/api/join"});}
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 409 && error.message === keyHandoverRequired)
+      return json({ error: error.message, code: "keys_required" }, 409);
+    return failure(error, { workspaceId: monitoringWorkspace, route: "/api/join" });
+  }
 }
