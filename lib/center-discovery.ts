@@ -52,4 +52,4 @@ export function publicCenter(row:CenterRow,now=Date.now()) {
     services:b.servicesEnabled?publicCatalog(b.services):undefined,
     rating:row.rating,reviewCount:row.review_count,reviews:row.reviews??[],wait:centerWait(view,now)};
 }
-export type PublicCenter=ReturnType<typeof publicCenter>;
+export type PublicCenter=ReturnType<typeof publicCenter> & {photoUrl?:string};

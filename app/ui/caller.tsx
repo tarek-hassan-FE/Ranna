@@ -55,6 +55,7 @@ import { branchFetch, currentBranch, withBranch } from "./branch-navigation";
 import { WashPassDesk, WashPassStatus } from "./wash-passes";
 import type { WashPassSummary } from "../../lib/wash-passes";
 import { PolicyPrompt, PolicySettings } from "./place-policy";
+import { LocationPhotos } from "./location-photos";
 import { BranchSelect, BranchSettings } from "./branch-settings";
 import { code, waitCode, type Command, type Guest, type Ticket, type Workspace } from "../../lib/model";
 
@@ -209,7 +210,7 @@ export default function Ranna() {
       {view === "waitlist" && !isVehicleBusiness(workspace) && <Waitlist role={role} state={workspace} t={t} run={run} busy={busy} copy={copy}/>}
       {view === "loyalty" && isVehicleBusiness(workspace) && <FeatureGate t={t} feature="loyalty"><VehicleSettings key="loyalty" section="loyalty" state={workspace} t={t} run={run} busy={busy}/></FeatureGate>}
       {view === "loyalty" && !isVehicleBusiness(workspace) && <FeatureGate t={t} feature="loyalty"><Loyalty state={workspace} t={t} run={run} busy={busy} owner={role==="owner"}/></FeatureGate>}
-      {(view === "settings" || view === "setup") && <div className="settings-single-page"><SettingsForm key={view} state={workspace} t={t} run={run} busy={busy} owner={role==="owner"} setup={view === "setup"} go={go}/>{role==="owner"&&vehicle&&view==="settings"&&workspace.business.configured&&<><BranchSettings branches={branches} active={branchId} t={t}/><PolicySettings policy={workspace.business.placePolicy} t={t} refresh={load}/><WashPassDesk catalog={workspace.business.servicesEnabled?workspace.business.services:undefined} owner t={t}/></>}</div>}
+      {(view === "settings" || view === "setup") && <div className="settings-single-page"><SettingsForm key={view} state={workspace} t={t} run={run} busy={busy} owner={role==="owner"} setup={view === "setup"} go={go}/>{role==="owner"&&vehicle&&view==="settings"&&workspace.business.configured&&<><BranchSettings branches={branches} active={branchId} t={t}/>{branchId&&<LocationPhotos key={branchId} branchId={branchId} branchName={workspace.business.branch} t={t}/>}<PolicySettings policy={workspace.business.placePolicy} t={t} refresh={load}/><WashPassDesk catalog={workspace.business.servicesEnabled?workspace.business.services:undefined} owner t={t}/></>}</div>}
       {settingPage&&view!=="settings"&&<div className="settings-single-page">
         {["settings-team","settings-shifts","settings-roles"].includes(view)&&<TeamTabs view={view} role={role} t={t} go={go}/>}
         {view==="settings-roles"&&role==="owner"&&<RoleSettings t={t}/>}

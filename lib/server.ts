@@ -25,6 +25,10 @@ export async function failure(error: unknown, monitoring?:{workspaceId?:string;r
 export async function body(request: Request, maxBytes = 8192) {
   validateMutationHeaders(request);
   if(!["/api/ticket","/api/alerts","/api/join","/api/customer/loyalty"].includes(new URL(request.url).pathname))query(request,emptyQuery);
+  return JSON.parse((await readBodyBytes(request,maxBytes)).toString("utf8"));
+}
+export async function readBodyBytes(request:Request,maxBytes:number) {
+  if (Number(request.headers.get("content-length")) > maxBytes) throw new HttpError(413, "Request too large.");
   const reader = request.body?.getReader();
   if (!reader) throw new HttpError(400, "Missing request body.");
   const chunks: Uint8Array[] = []; let length = 0;
@@ -34,7 +38,7 @@ export async function body(request: Request, maxBytes = 8192) {
     if (length > maxBytes) { await reader.cancel(); throw new HttpError(413, "Request too large."); }
     chunks.push(value);
   }
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  return Buffer.concat(chunks,length);
 }
 export function ownerAllowed(email: string) {
   return (process.env.OWNER_EMAILS || "").split(",").map(s => s.trim().toLowerCase()).includes(email.toLowerCase());
