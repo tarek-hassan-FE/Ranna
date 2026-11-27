@@ -64,7 +64,7 @@ export function PolicySettings({ policy, t, refresh }: { policy?: PlacePolicy; t
   }
 
   return <section className="panel form-panel">
-    <h2>{t("Center policy", "سياسة المركز")}</h2>
+    <h2>{t("Policy text", "نص السياسة")}</h2>
     <p>{t("Publish the policy guests will see before check-in at every branch.", "انشر السياسة اللي العميل هيقراها قبل التسجيل في كل الفروع.")}</p>
     <form onSubmit={publish}>
       <label>{t("Policy in Arabic", "السياسة بالعربي")}
@@ -76,7 +76,7 @@ export function PolicySettings({ policy, t, refresh }: { policy?: PlacePolicy; t
       {preview ? <>
         <p className="place-policy-copy" lang="ar" dir="rtl">{draft.ar.trim()}</p>
         {draft.en.trim() && <p className="place-policy-copy" lang="en" dir="ltr">{draft.en.trim()}</p>}
-        <button className="btn primary" disabled={busy}>{t("Publish policy", "انشر السياسة")}</button>
+        <button className="btn primary" disabled={busy}>{t("Publish to all branches", "انشر لكل الفروع")}</button>
       </> : <button type="button" className="btn secondary" disabled={busy || !draft.ar.trim()} onClick={() => setPreview(true)}>{t("Preview policy", "عاين السياسة")}</button>}
     </form>
     {saved && <p role="status">{t("Policy published.", "اتنشرت السياسة.")}</p>}

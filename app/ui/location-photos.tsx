@@ -57,16 +57,16 @@ export function LocationPhotos({branchId, branchName, t}: {branchId:string;branc
     {!photos && !error && <p role="status">{t("Loading photos…","بنحمّل الصور…")}</p>}
     {error && <p role="alert">{error} <button type="button" className="text-link" onClick={()=>void load()}>{t("Retry","حاول تاني")}</button></p>}
     {photos && <div className="location-photo-grid">
-      <PhotoEditor scope="center" title={t("Center photo","صورة المركز")} id={photos.center} branchId={branchId} t={t}
+      <PhotoEditor scope="center" title={t("Center photo · All branches","صورة المركز · كل الفروع")} id={photos.center} branchId={branchId} t={t}
         refreshing={refreshing} refresh={load} saved={id=>setPhotos(current=>({...current!,center:id}))}/>
-      <PhotoEditor scope="branch" title={t(`Branch photo · ${branchName}`,`صورة الفرع · ${branchName}`)} id={photos.branch} branchId={branchId} t={t}
+      <PhotoEditor scope="branch" title={t(`Photo override · ${branchName}`,`صورة خاصة بفرع ${branchName}`)} id={photos.branch} inherited={photos.center} branchId={branchId} t={t}
         refreshing={refreshing} refresh={load} saved={id=>setPhotos(current=>({...current!,branch:id}))}/>
     </div>}
   </section>;
 }
 
-function PhotoEditor({scope,title,id,branchId,t,refreshing,refresh,saved}: {
-  scope:PhotoScope; title:string; id:string|null; branchId:string; t:T;
+function PhotoEditor({scope,title,id,inherited,branchId,t,refreshing,refresh,saved}: {
+  scope:PhotoScope; title:string; id:string|null; inherited?:string|null; branchId:string; t:T;
   refreshing:boolean; refresh:()=>Promise<void>; saved:(id:string|null)=>void;
 }) {
   const field=useRef<HTMLInputElement>(null);
@@ -115,9 +115,11 @@ function PhotoEditor({scope,title,id,branchId,t,refreshing,refresh,saved}: {
     void save(false);
   }
 
-  const source=preview||active;
+  const fallback = !id && inherited ? "/api/location-photos?" + new URLSearchParams({ scope:"center", id:inherited, branch:branchId }) : undefined;
+  const source = preview || active || fallback;
   return <form className="location-photo-editor" onSubmit={submit}>
     <h3>{title}</h3>
+    {!preview && fallback && <p className="workspace-scope">{t("Using the center photo", "الفرع بيستخدم صورة المركز")}</p>}
     {source&&<div className="location-photo-preview"><Image src={source} alt="" fill unoptimized sizes="320px" /></div>}
     <label>{t("Choose photo","اختار صورة")} <span>{t("JPEG, PNG, or WebP","JPEG أو PNG أو WebP")}</span>
       <input ref={field} type="file" accept={photoTypes.join(",")} disabled={busy} aria-describedby={statusId}

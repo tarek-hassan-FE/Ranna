@@ -1,4 +1,5 @@
 "use client";
+import { withBranch } from "./branch-navigation";
 import { useEffect, useRef, useState } from "react";
 import {SettingsTitle} from "./settings-help";
 import { CircleCheck, CircleX, Clock3, RefreshCw, TriangleAlert, X } from "lucide-react";
@@ -67,7 +68,7 @@ export default function BusinessPlan({ t, compact = false }: { t: T; compact?: b
     // Dashboard: render only when the owner has something to know or do.
     if (!plan || (!trialEnding && !requestNotice)) return null;
     return <section className="plan-alerts" aria-label={t("Package", "الباقة")}>
-      {trialEnding && <div className={`plan-notice ${state?.expired ? "is-rejected" : "is-pending"}`} role="status"><TriangleAlert size={20} aria-hidden="true"/><div><b>{trialText}</b></div><a className="plan-notice-action" href="/?view=settings-plan#business-plan">{t("View package", "شوف الباقة")}</a></div>}
+      {trialEnding && <div className={`plan-notice ${state?.expired ? "is-rejected" : "is-pending"}`} role="status"><TriangleAlert size={20} aria-hidden="true"/><div><b>{trialText}</b></div><a className="plan-notice-action" href={withBranch("/?view=settings-plan#business-plan")}>{t("View package", "شوف الباقة")}</a></div>}
       {requestNotice}
     </section>;
   }

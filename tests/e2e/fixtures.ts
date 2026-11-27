@@ -5,7 +5,7 @@ import {test as base,expect,type Page} from '@playwright/test';
 import {emptyWorkspace,customerWorkspace} from '../../lib/access.ts';
 import {applyCommand,type Workspace} from '../../lib/model.ts';
 import {reportMonth,summarize,performanceCsv} from '../../lib/reports.ts';
-type State={workspace:Workspace;role:string;selectedPlan:PlanId;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string;self?:{memberId:string;employeeId?:string}};
+type State={branches?:{id:string;name:string}[];coverage?:Record<string,import("../../lib/wash-passes").VisitCoverage>;workspace:Workspace;role:string;selectedPlan:PlanId;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string;self?:{memberId:string;employeeId?:string}};
 export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>string;healthy:void}>({
  ar:async({},use,info)=>use(info.project.metadata.language==='ar'),
  t:async({ar},use)=>use((en,arabic)=>ar?arabic:en),
@@ -39,7 +39,8 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
    if(url.pathname==='/api/customer/account')return json({account:null});
    if(url.pathname==='/api/workspace'||url.pathname==='/api/ticket'){
     if(input){state.workspace=applyCommand(state.workspace,input.command,input.requestId);version++;}
-    return json({workspace:url.pathname==='/api/ticket'?customerWorkspace(state.workspace,{kind:'ticket',id:'ticket-one',workspace:'synthetic-workspace',exp:Date.now()/1000+3600}):state.workspace,version,role:url.pathname==='/api/ticket'?'customer':state.role,self:url.pathname==='/api/ticket'?undefined:state.self,tokens:Object.fromEntries(state.workspace.tickets.map(ticket=>[ticket.id,'synthetic-capability'])),joinAccess:'synthetic-join',planAccess:{selected_plan:plan.id,staffLimit:plan.staff}});
+    const branchId = state.branches && (req.headers()["x-ranna-branch"] || state.branches[0].id);
+    return json({branchId, branches:state.branches, primaryBranchId:state.branches?.[0].id, coverage:state.coverage, workspace:url.pathname==='/api/ticket'?customerWorkspace(state.workspace,{kind:'ticket',id:'ticket-one',workspace:'synthetic-workspace',exp:Date.now()/1000+3600}):state.workspace,version,role:url.pathname==='/api/ticket'?'customer':state.role,self:url.pathname==='/api/ticket'?undefined:state.self,tokens:Object.fromEntries(state.workspace.tickets.map(ticket=>[ticket.id,'synthetic-capability'])),joinAccess:'synthetic-join',planAccess:{selected_plan:plan.id,staffLimit:plan.staff}});
    }
    if(url.pathname==='/api/roles'){
     if(input?.action==='save'){
@@ -59,6 +60,7 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
    if(url.pathname==='/api/alerts/pair')return json({paired:false,enabled:false});
    if(url.pathname==='/api/alerts')return json({enabled:false,publicKey:null,event:null});
    if(url.pathname==='/api/manifest')return json({name:'Ranna E2E',start_url:'/',display:'standalone'});
+   if(url.pathname==='/api/location-photos')return json({photos:{center:null,branch:null}});
    if(url.pathname==='/api/plan')return json({plan:{selected_plan:plan.id,billing_cycle:'monthly',access_mode:'pilot',trial_started_at:null,trial_ends_at:null}});
    if(url.pathname==='/api/loyalty-links')return json({requests:[],total:1});
    if(url.pathname==='/api/customer/profile')return json({profile:null});

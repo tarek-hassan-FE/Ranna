@@ -1,7 +1,6 @@
 /* My shift: one phone-first board for check-in, queue and service.
    Uses system.css tokens; status colours match shared badges. */
 .app-shell .my-shift { display: grid; gap: var(--rn-space-4); }
-.app-shell .my-shift-heading { margin-bottom: 0; }
 .app-shell .my-shift-heading .btn { flex-shrink: 0; }
 .app-shell .my-shift-intake .form-panel { max-width: 640px; }
 
@@ -100,3 +99,11 @@
 .app-shell .handover-banner p { margin: 0; font-size: var(--rn-type-small); }
 .app-shell .my-cars-toggle { display: inline-flex; align-items: center; gap: var(--rn-space-2); min-height: 44px; margin: 0; font-weight: 700; justify-self: start; }
 .app-shell .my-cars-toggle input { width: 20px; height: 20px; margin: 0; }
+
+.app-shell .my-shift .my-shift-heading { flex-direction: row; flex-wrap: wrap; align-items: center; margin-block-end: 0; }
+.app-shell .my-shift .my-shift-heading h1 { font-size: clamp(1.5rem, 4vw, 2rem); margin: 0; }
+.shift-shortcuts, .shift-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rn-space-2) var(--rn-space-4); }
+.shift-shortcuts a { display: inline-flex; align-items: center; min-block-size: 44px; }
+.app-shell .shift-team-tools { padding: var(--rn-space-3) var(--rn-space-4); }
+.shift-team-tools > summary { min-block-size: 44px; align-content: center; cursor: pointer; }
+.app-shell .attention-strip > summary { display: flex; align-items: center; gap: var(--rn-space-2); min-block-size: 44px; cursor: pointer; font-weight: 700; }

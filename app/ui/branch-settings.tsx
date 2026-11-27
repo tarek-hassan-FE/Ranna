@@ -6,14 +6,14 @@ import { branchFetch, openBranch } from "./branch-navigation";
 
 type Translate = (en: string, ar: string) => string;
 
-export function BranchSelect({ branches, active, busy, t }: {
-  branches: Branch[]; active?: string; busy: boolean; t: Translate;
+export function BranchSelect({ branches, active, fallback, busy, t }: {
+  branches: Branch[]; active?: string; fallback: string; busy: boolean; t: Translate;
 }) {
   if (branches.length < 2) {
-    const only = branches[0]?.name;
+    const only = branches[0]?.name ?? fallback;
     return only ? <span className="branch-select branch-label" title={only}>{only}</span> : null;
   }
-  return <select className="branch-select" aria-label={t("Active branch", "الفرع الحالي")}
+  return <select className="branch-select" title={branches.find(branch => branch.id === active)?.name} aria-label={t("Active branch", "الفرع الحالي")}
     disabled={busy} value={active} onChange={event => openBranch(event.target.value)}>
     {branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
   </select>;

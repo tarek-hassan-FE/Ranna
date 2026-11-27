@@ -28,3 +28,5 @@ export type WashPeriod = {
   uses?:{ workspace_id:string; ticket_id:string; guest_id:string; visit_number:number; branch?:string; staff?:string; closed_staff?:string; staff_actor:string; state:WashPassSummary["state"]; reserved_at:string; closed_at?:string; closed_by?:string }[];
   adjustments?:{ id:string; delta:number; reason:string; staff?:string; created_at:string; workspace_id:string; staff_actor:string }[];
 };
+
+export type VisitCoverage = Pick<WashPassSummary, "coveredPrice" | "state">;

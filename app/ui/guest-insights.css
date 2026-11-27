@@ -1,4 +1,4 @@
-/* Owner overview: guest visit frequency and lapsed regulars. Spacing/colors come from system.css tokens. */
+/* Guest directory: guest visit frequency and lapsed regulars. Spacing/colors come from system.css tokens. */
 .app-shell .guest-insights { padding: var(--rn-card-padding); margin-block: var(--rn-space-5); min-width: 0; }
 .app-shell .guest-insights h2 { margin: 0 0 var(--rn-space-2); font-size: var(--rn-type-section); }
 .app-shell .guest-insights p { margin: 0; color: var(--rn-secondary); font-size: var(--rn-type-small); line-height: 1.7; }

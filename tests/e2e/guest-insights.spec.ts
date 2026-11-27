@@ -1,6 +1,6 @@
 import {test,expect,noOverflow} from './fixtures';
-test('owner sees visit frequency and lapsed regulars on the overview',async({page,t},info)=>{
- await page.goto('/?view=overview');
+test('owner sees visit frequency and lapsed regulars in the guest directory',async({page,t},info)=>{
+ await page.goto('/?view=guests');
  const section=page.locator('.guest-insights');
  await expect(section.locator('.guest-insights-stats')).toContainText('40');
  await expect(section.locator('.guest-insights-stats')).toContainText('60%');
@@ -17,8 +17,7 @@ test('owner sees visit frequency and lapsed regulars on the overview',async({pag
  await expect(section.locator('.lapsed-list li')).toHaveCount(2);
  await expect(section.locator('.lapsed-summary')).toContainText('7');
  await noOverflow(page);await section.screenshot({path:info.outputPath('guest-insights.png')});
- await section.getByRole('button',{name:t('Guest directory','سجل العملاء'),exact:true}).click();
- await expect(page).toHaveURL(/view=guests/);
+ await expect(page.locator('.guest-directory-page')).toBeVisible();
 });
 test('guest insights stay hidden from non-owners',async({page,state})=>{
  state.role='admin';

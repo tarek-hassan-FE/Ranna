@@ -1,5 +1,6 @@
 "use client";
-import { WashPassDesk } from "./wash-passes";
+import { withBranch } from "./branch-navigation";
+import type { VisitCoverage } from "../../lib/wash-passes";
 import { StaffPolicy } from "./place-policy";
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {CarFront,CheckCircle2,ChevronDown,Clock3,Hourglass,Loader2,Phone,Plus,Search,TriangleAlert,UserCheck,X} from "lucide-react";
@@ -18,7 +19,7 @@ import "./my-shift.css";
 
 type T=(en:string,ar:string)=>string;
 type Run=(command:Command,message?:string)=>Promise<Workspace|null>;
-type Props={state:Workspace;t:T;run:Run;busy:boolean;role?:string;permissions?:string[];selfEmployeeId?:string;link:(id:string,kind?:string)=>string};
+type Props={state:Workspace;filter?:string;coverage:Record<string,VisitCoverage>;t:T;run:Run;busy:boolean;role?:string;permissions?:string[];selfEmployeeId?:string;link:(id:string,kind?:string)=>string};
 type Act=(visit:Visit,command:Command,message:string)=>Promise<boolean>;
 const tabKey="ranna-shift-tab",scrollKey="ranna-shift-scroll",mineKey="ranna-shift-mine";
 // Per-viewer conveniences only: storage can be unavailable, the board still works.
@@ -27,10 +28,11 @@ const write=(key:string,value:string)=>{try{sessionStorage.setItem(key,value);}c
 const minutes=(since:number)=>Math.max(0,Math.floor((Date.now()-since)/60000));
 const clock=(t:T,at:number)=>new Date(at).toLocaleTimeString(t("en-GB","ar-EG-u-nu-latn"),{hour:"2-digit",minute:"2-digit",timeZone:"Africa/Cairo"});
 
-export default function MyShift({state:s,t,run,busy,role,permissions,selfEmployeeId,link}:Props){
- const [tab,setTab]=useState<Stage>(()=>{const saved=read(tabKey) as Stage|null;return saved&&stages.includes(saved)?saved:"waiting";});
+export default function MyShift({state:s,t,run,busy,role,permissions,selfEmployeeId,link,filter,coverage}:Props){
+ const [attentionFilter,setAttentionFilter]=useState<Attention | undefined>(filter === "arrival_expired" || filter === "missing_details" ? filter : undefined);
+ const [tab,setTab]=useState<Stage>(()=>{if(filter==="ready")return "ready";const saved=read(tabKey) as Stage|null;return saved&&stages.includes(saved)?saved:"waiting";});
  const [query,setQuery]=useState("");const [intake,setIntake]=useState(false);
- const [mine,setMine]=useState(()=>read(mineKey)==="1");const onlyMine=Boolean(s.business.assignmentEnabled!==false&&selfEmployeeId&&mine);
+ const [mine,setMine]=useState(()=>read(mineKey)==="1");const onlyMine=Boolean(s.business.assignmentEnabled!==false&&selfEmployeeId&&mine&&!filter);
  const [working,setWorking]=useState<string>();const [result,setResult]=useState<{id:string;ok:boolean}>();
  const scrolls=useRef<Partial<Record<Stage,number>>>((()=>{try{return JSON.parse(read(scrollKey)||"{}");}catch{return {};}})());
  const focusAfter=useRef<string|null>(null);const restored=useRef(false);
@@ -38,11 +40,11 @@ export default function MyShift({state:s,t,run,busy,role,permissions,selfEmploye
  const visits=shiftVisits(s).filter(v=>!onlyMine||v.employeeId===selfEmployeeId),now=Date.now();
  const canStatus=["owner","admin","counter","operator"].includes(role||"")||Boolean(permissions?.includes("employee_assign"));
  const attention=visits.flatMap(v=>visitAttention(s,v,now).map(kind=>({visit:v,kind})));
- const shown=query.trim()?searchVisits(visits,query):visits.filter(v=>v.stage===tab);
+ const shown=query.trim()?searchVisits(visits,query):attentionFilter?visits.filter(v=>visitAttention(s,v,now).includes(attentionFilter)):visits.filter(v=>v.stage===tab);
  const labels:Record<Stage,string>={waiting:t("Waiting","مستني"),called:t("Called","اتنادى"),in_service:t("In service","في الخدمة"),ready:t("Ready","جاهزة")};
  const tabRef=useRef(tab);tabRef.current=tab;
  const remember=()=>{scrolls.current[tabRef.current]=window.scrollY;write(scrollKey,JSON.stringify(scrolls.current));};
- function choose(next:Stage){if(next===tab)return;remember();setTab(next);write(tabKey,next);}
+ function choose(next:Stage){setAttentionFilter(undefined);if(next===tab)return;remember();setTab(next);write(tabKey,next);}
  useLayoutEffect(()=>{
   // Restore the remembered position for this tab once on mount and on every tab switch.
   if(focusAfter.current)return;
@@ -57,28 +59,39 @@ export default function MyShift({state:s,t,run,busy,role,permissions,selfEmploye
   const card=document.getElementById("shift-visit-"+id);if(!card)return;
   card.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});card.focus({preventScroll:true});
  });
- function jump(v:Visit){remember();focusAfter.current=v.id;setQuery("");setTab(v.stage);write(tabKey,v.stage);}
+ function jump(v:Visit){setAttentionFilter(undefined);remember();focusAfter.current=v.id;setQuery("");setTab(v.stage);write(tabKey,v.stage);}
  const act:Act=async(v,command,message)=>{setWorking(v.id);setResult(undefined);const done=await run(command,message);setWorking(undefined);setResult({id:v.id,ok:Boolean(done)});return Boolean(done);};
  return <div className="my-shift">
-  <div className="vehicle-heading my-shift-heading"><div><span className="eyebrow">{t("MY SHIFT","ورديتي")}</span><h1>{t("Every vehicle, one screen.","كل العربيات في شاشة واحدة.")}</h1><p>{t("Find a vehicle, check its status and do the next step.","دوّر على العربية، شوف حالتها واعمل الخطوة اللي بعدها.")}</p></div>{create&&<button type="button" className="btn secondary" aria-expanded={intake} aria-controls="shift-intake" onClick={()=>setIntake(!intake)}>{intake?<X size={17}/>:<Plus size={17}/>}{intake?t("Close check-in","اقفل التسجيل"):t("Check in a guest","سجّل عميل")}</button>}</div>
-  {intake&&<div id="shift-intake" className="my-shift-intake"><StaffVehicleIntake link={link} state={s} t={t} run={run} busy={busy}/></div>}
-  {canManageQueue(role,permissions)&&<QrCheckinReview state={s} t={t} run={run} busy={busy} role={role}/>}
+  <div className="vehicle-heading my-shift-heading"><div><h1>{t("My shift","ورديتي")}</h1></div>{create&&<button type="button" className="btn primary" aria-expanded={intake} aria-controls="shift-intake" onClick={()=>setIntake(!intake)}>{intake?<X size={17}/>:<Plus size={17}/>}{intake?t("Close check-in","اقفل التسجيل"):t("Check in a guest","سجّل عميل")}</button>}</div>
+  {create&&<div className="shift-shortcuts">
+    <a className="text-link" href={withBranch("/?view=reception")}>{t("Entrance QR","كود المدخل")}</a>
+    {s.business.servicesEnabled&&<a className="text-link" href={withBranch("/?view=reception&id=passes")}>{t("Wash passes","اشتراكات الغسيل")}</a>}
+  </div>}
+  {intake&&<div id="shift-intake" className="my-shift-intake"><StaffVehicleIntake onQueued={id=>{focusAfter.current=id;setQuery("");setAttentionFilter(undefined);setMine(false);setTab("waiting");write(tabKey,"waiting");setIntake(false);}} link={link} state={s} t={t} run={run} busy={busy}/></div>}
   {["owner","admin"].includes(role||"")&&<HandoverBanner state={s} t={t} run={run} busy={busy}/>}
-  <TeamStrip state={s} t={t} run={run} busy={busy} canStatus={canStatus} selfEmployeeId={selfEmployeeId}/>
-  {s.business.assignmentEnabled!==false&&selfEmployeeId&&<label className="my-cars-toggle"><input type="checkbox" checked={mine} onChange={e=>{setMine(e.target.checked);try{sessionStorage.setItem(mineKey,e.target.checked?"1":"0");}catch{}}}/>{t("Only my cars","عربياتي بس")}</label>}
+  {s.business.assignmentEnabled!==false&&selfEmployeeId&&!filter&&<label className="my-cars-toggle"><input type="checkbox" checked={mine} onChange={e=>{setMine(e.target.checked);try{sessionStorage.setItem(mineKey,e.target.checked?"1":"0");}catch{}}}/>{t("Only my cars","عربياتي بس")}</label>}
 
   <label className="my-shift-search"><span className="sr-only">{t("Find a visit","دوّر على زيارة")}</span><Search size={18} aria-hidden/><input type="search" inputMode="search" enterKeyHint="search" autoComplete="off" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t("Ticket number, phone or plate","رقم التذكرة أو الموبايل أو اللوحة")} aria-label={t("Find a visit","دوّر على زيارة")}/>{query&&<button type="button" className="icon-button" aria-label={t("Clear search","امسح البحث")} onClick={()=>setQuery("")}><X size={16}/></button>}</label>
-  {attention.length>0&&<section className="attention-strip" aria-label={t("Needs attention","محتاج متابعة")}><h2><TriangleAlert size={17} aria-hidden/>{t("Needs attention","محتاج متابعة")} <span>{attention.length}</span></h2><ul>{attention.map(({visit:v,kind})=><li key={v.id+kind}><button type="button" className={`attention-chip ${kind}`} onClick={()=>jump(v)}><b dir="ltr">{v.number}</b><span>{attentionText(t,kind)}</span></button></li>)}</ul></section>}
-  {query.trim()?<p className="my-shift-results" role="status">{t(`${shown.length} matching active visit${shown.length===1?"":"s"}`,`${shown.length} زيارة حالية مطابقة`)}</p>:
-   <div className="shift-tabs" role="tablist" aria-label={t("Visit status","حالة الزيارة")}>{stages.map(stage=>{const count=visits.filter(v=>v.stage===stage).length;return <button key={stage} type="button" role="tab" id={"shift-tab-"+stage} aria-selected={tab===stage} aria-controls="shift-panel" className={`stage-${stage}`} onClick={()=>choose(stage)}><span>{labels[stage]}</span><b>{count}</b></button>;})}</div>}
-  <section id="shift-panel" className="shift-list" role={query.trim()?undefined:"tabpanel"} aria-labelledby={query.trim()?undefined:"shift-tab-"+tab}>
-   {shown.map(v=><ShiftCard key={v.id} visit={v} state={s} t={t} run={run} act={act} busy={busy} can={can} role={role} permissions={permissions} link={link} label={labels[v.stage]} showStage={Boolean(query.trim())} working={working===v.id} result={result?.id===v.id?result.ok:undefined}/>)}
-   {!shown.length&&<div className="shift-empty"><CheckCircle2 size={28} aria-hidden/><h2>{query.trim()?t("No active visit matches","مفيش زيارة حالية مطابقة"):t("Nothing here right now","مفيش حاجة هنا دلوقتي")}</h2><p>{query.trim()?t("Check the number, or search by phone or plate.","راجع الرقم، أو دوّر بالموبايل أو اللوحة."):t("New visits appear automatically.","الزيارات الجديدة بتظهر لوحدها.")}</p></div>}
+  {attention.length>0&&<details className="attention-strip" role="region" aria-label={t("Needs attention","محتاج متابعة")}><summary><TriangleAlert size={17} aria-hidden/>{t("Needs attention","محتاج متابعة")} <span>{attention.length}</span></summary><ul>{attention.map(({visit:v,kind})=><li key={v.id+kind}><button type="button" className={`attention-chip ${kind}`} onClick={()=>jump(v)}><b dir="ltr">{v.number}</b><span>{attentionText(t,kind)}</span></button></li>)}</ul></details>}
+  {attentionFilter&&!query.trim()?<div className="shift-filter"><b>{attentionText(t,attentionFilter)}</b><button type="button" className="btn secondary" onClick={()=>setAttentionFilter(undefined)}>{t("Show all stages","اعرض كل المراحل")}</button></div>:query.trim()?<p className="my-shift-results" role="status">{t(`${shown.length} matching active visit${shown.length===1?"":"s"}`,`${shown.length} زيارة حالية مطابقة`)}</p>:
+   <div className="shift-tabs" role="tablist" aria-label={t("Visit status","حالة الزيارة")} onKeyDown={event=>{
+     const rtl = document.documentElement.dir === "rtl";
+     const direction = event.key === (rtl ? "ArrowLeft" : "ArrowRight") ? 1 : event.key === (rtl ? "ArrowRight" : "ArrowLeft") ? -1 : 0;
+     const next = event.key === "Home" ? stages[0] : event.key === "End" ? stages.at(-1) : direction ? stages[(stages.indexOf(tab)+direction+stages.length)%stages.length] : undefined;
+     if (!next) return;
+     event.preventDefault();
+     choose(next);
+     document.getElementById("shift-tab-"+next)?.focus();
+   }}>{stages.map(stage=>{const count=visits.filter(v=>v.stage===stage).length;return <button key={stage} type="button" role="tab" id={"shift-tab-"+stage} aria-selected={tab===stage} tabIndex={tab===stage?0:-1} aria-controls="shift-panel" className={`stage-${stage}`} onClick={()=>choose(stage)}><span>{labels[stage]}</span><b>{count}</b></button>;})}</div>}
+  <section id="shift-panel" className="shift-list" role={query.trim()||attentionFilter?undefined:"tabpanel"} aria-labelledby={query.trim()||attentionFilter?undefined:"shift-tab-"+tab}>
+   {shown.map(v=><ShiftCard key={v.id} visit={v} state={s} coverage={v.ticket ? coverage[v.ticket.id] : undefined} t={t} run={run} act={act} busy={busy} can={can} role={role} permissions={permissions} link={link} label={labels[v.stage]} showStage={Boolean(query.trim() || attentionFilter)} working={working===v.id} result={result?.id===v.id?result.ok:undefined}/>)}
+   {!shown.length&&<div className="shift-empty"><CheckCircle2 size={28} aria-hidden/><h2>{query.trim()?t("No active visit matches","مفيش زيارة حالية مطابقة"):attentionFilter?t("No visits need this follow-up","مفيش زيارات محتاجة المتابعة دي"):t("No vehicles in this stage","مفيش عربيات في المرحلة دي")}</h2><p>{query.trim()?t("Check the number, or search by phone or plate.","راجع الرقم، أو دوّر بالموبايل أو اللوحة."):labels[tab]}</p>{!query.trim()&&!attentionFilter&&stages.filter(stage=>stage!==tab&&visits.some(v=>v.stage===stage)).map(stage=><button type="button" className="btn secondary" key={stage} onClick={()=>choose(stage)}>{labels[stage]} · {visits.filter(v=>v.stage===stage).length}</button>)}</div>}
   </section>
-  {create&&s.business.servicesEnabled&&<details className="panel form-panel">
-    <summary>{t("Wash passes","اشتراكات الغسيل")}</summary>
-    <WashPassDesk catalog={s.business.services} owner={role==="owner"} t={t}/>
-  </details>}
+  <details className="panel shift-team-tools" open={selfEmployeeId ? true : undefined}>
+    <summary>{t("Team availability","حالة الفريق")}</summary>
+    <TeamStrip state={s} t={t} run={run} busy={busy} canStatus={canStatus} selfEmployeeId={selfEmployeeId}/>
+  </details>
+  {canManageQueue(role,permissions)&&<QrCheckinReview state={s} t={t} run={run} busy={busy} role={role}/>}
   {create&&<FeatureGate t={t} feature="loyalty"><LoyaltyLinkReview t={t}/></FeatureGate>}
  </div>;
 }
@@ -86,11 +99,12 @@ function attentionText(t:T,kind:Attention){
  return kind==="arrival_expired"?t("Arrival allowance expired","مهلة الوصول خلصت"):kind==="missing_details"?t("Customer details missing","بيانات العميل ناقصة"):kind==="long_service"?t("Service running long","الخدمة طوّلت"):t("Collection overdue","الاستلام متأخر");
 }
 
-function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,label,showStage,working,result}:{visit:Visit;state:Workspace;t:T;run:Run;act:Act;busy:boolean;can:Abilities;role?:string;permissions?:string[];link:(id:string,kind?:string)=>string;label:string;showStage:boolean;working:boolean;result?:boolean}){
+function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,label,showStage,working,result,coverage}:{visit:Visit;state:Workspace;t:T;run:Run;act:Act;busy:boolean;can:Abilities;role?:string;permissions?:string[];link:(id:string,kind?:string)=>string;label:string;showStage:boolean;working:boolean;result?:boolean;coverage?:VisitCoverage}){
  const g=v.guest,ticket=v.ticket,flags=visitAttention(s,v);
  const action=nextAction(s,v,can),assignment=assignmentLabel(s,v);
  const priority=canManageQueue(role,permissions);
  const expired=flags.includes("arrival_expired");
+ const pendingPolicy = Boolean((g ?? ticket)?.policyRequired && !(g ?? ticket)?.policyReceipt);
  const position=g&&(v.stage==="waiting"||v.stage==="called")?queueInfo(s,g.id).position:0;
  const linkId=g?g.id:v.id,linkKind=g?"guest":"ticket";
  const nextFree=g&&!assignment?.assigned&&activeEmployees(s).length?suggestedEmployee(s,g.id)?.name:undefined;
@@ -107,11 +121,14 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
   {flags.length>0&&<ul className="shift-flags">{flags.map(f=><li key={f} className={f}><TriangleAlert size={14} aria-hidden/>{attentionText(t,f)}</li>)}</ul>}
   {v.stage==="called"&&g?.deadlineAt&&!expired&&<p className="shift-hint">{t("Arrive before ","الوصول قبل ")}<bdi dir="ltr">{clock(t,g.deadlineAt)}</bdi></p>}
   {((v.stage==="called"&&g?.keysHandedOver!==true)||v.stage==="ready")&&<p className="shift-hint">{(g?.acknowledgedAt??ticket?.acknowledgedAt)?t("Customer saw the alert. Arrival is not confirmed.","العميل شاف التنبيه. الوصول لسه مش مؤكد."):t("Customer hasn’t acknowledged the alert yet.","العميل لسه ما أكدش إنه شاف التنبيه.")}</p>}
-  <ServiceSummary services={g?.services??ticket?.services} t={t}/>
-  {ticket?.washPassId&&<p className="shift-hint">{t("Prepaid wash applied","الغسلة من الاشتراك")}</p>}
+  <ServiceSummary services={g?.services??ticket?.services} t={t} collect={v.stage==="ready"}
+    coveredPrice={coverage?.state === "released" ? undefined : coverage?.coveredPrice}
+    coveragePending={Boolean(ticket?.washPassId && !coverage)}/>
+  {coverage?.state==="released"&&<p className="shift-hint">{t("Pass reservation released","اتلغى حجز غسلة الاشتراك")}</p>}
   {(g||ticket)&&<StaffPolicy entry={(g||ticket)!} kind={linkKind} policy={s.business.placePolicy} link={link(linkId,linkKind)} run={run} busy={busy} t={t}/>}
   {v.stage==="ready"&&ticket&&!ticket.washPassId&&<RewardRedeem state={s} ticket={ticket} t={t} run={run} busy={busy}/>}
   <div className="shift-actions">
+   {pendingPolicy && ["start","ready"].includes(action) && <p className="shift-waiting-note">{t("Guest must acknowledge the policy before continuing.","العميل لازم يأكّد إنه قرأ السياسة قبل ما تكمّل.")}</p>}
    {action==="call"&&primary(t("Call","نادي"),{action:"guest.status",id:g!.id,status:"called"},t("Customer called","اتنادى العميل"))}
    {action==="start"&&start()}
    {action==="ready"&&primary(t("Mark ready","جاهزة للاستلام"),{action:"ticket.status",id:ticket!.id,status:"ready"},t("Vehicle marked ready","العربية جاهزة"))}
@@ -134,7 +151,7 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
    {can.manage&&g&&v.stage==="called"&&g.keysHandedOver!==true&&!expired&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>void act(v,{action:"guest.extend",id:g.id,minutes:5},t("Allowance extended","المهلة اتمدّت"))}>{t("Extend 5 min","مدّد 5 د")}</button>}
    {priority&&g&&v.stage==="waiting"&&serviceQueue(s).filter(x=>x.status==="waiting").length>1&&<QueuePriority guest={g} state={s} t={t} run={run} busy={busy}/>}
    {can.assign&&ticket&&v.stage==="in_service"&&<FeatureGate t={t} feature="assignment"><AssignmentControl state={s} t={t} run={run} busy={busy} kind="ticket" id={ticket.id}/></FeatureGate>}
-   {action==="await_details"&&ticket&&<BrandedQR value={link(ticket.id)} caption="CHECK IN" label={t("Customer scans to add details","العميل يمسح الكود ويكمّل بياناته")} loading={t("Preparing QR…","بنجهّز الكود…")} error={t("Use the customer link","استخدم رابط العميل")}/>}
+   {flags.includes("missing_details")&&ticket&&<BrandedQR value={link(ticket.id)} caption="CHECK IN" label={t("Customer scans to add details","العميل يمسح الكود ويكمّل بياناته")} loading={t("Preparing QR…","بنجهّز الكود…")} error={t("Use the customer link","استخدم رابط العميل")}/>}
    {(g?.assignments??ticket?.assignments)?.length?<div className="shift-history"><b>{t("Assignment history","سجل التعيين")}</b>{(g?.assignments??ticket?.assignments)!.map((a,i)=><p key={i}>{s.employees?.find(e=>e.id===a.employeeId)?.name||a.employeeId} · {new Date(a.at).toLocaleString(t("en-GB","ar-EG-u-nu-latn"),{timeZone:"Africa/Cairo"})}{a.reason?" · "+a.reason:""}</p>)}</div>:null}
    <div className="shift-actions secondary">
     {can.manage&&v.stage==="ready"&&ticket&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>void act(v,{action:"ticket.status",id:ticket.id,status:"preparing"},t("Returned to service","رجعت للخدمة"))}>{t("Return to service","رجّع للخدمة")}</button>}
