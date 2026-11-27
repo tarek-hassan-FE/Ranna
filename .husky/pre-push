@@ -1,0 +1,6 @@
+# Build with the same synthetic Supabase configuration as the E2E server.
+NEXT_PUBLIC_SITE_URL=https://127.0.0.1:3011 \
+NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:3012 \
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=synthetic-publishable \
+SUPABASE_SECRET_KEY=synthetic-service \
+npm run build && CI=true npm run test:e2e
