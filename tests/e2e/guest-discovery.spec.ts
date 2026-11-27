@@ -46,6 +46,25 @@ test('offers shortcut only appears when its destination contains active offers',
  await expect(page.locator('#center-offers')).toBeInViewport();
 });
 
+test('ratings and wait shortcuts describe their anchored information and move keyboard focus',async({page,t})=>{
+ await page.goto('/guest');
+ const ratings=page.getByRole('link',{name:t('Browse ratings','تصفّح التقييمات'),exact:true});
+ const wait=page.getByRole('link',{name:t('About wait estimates','عن وقت الانتظار'),exact:true});
+ await expect(ratings).toHaveAttribute('href','#center-results');
+ await expect(wait).toHaveAttribute('href','#center-results-foot');
+ await expect(page.getByRole('link',{name:t('Guest rated','تقييمات العملاء'),exact:true})).toHaveCount(0);
+ await expect(page.getByRole('link',{name:t('Wait times','وقت الانتظار'),exact:true})).toHaveCount(0);
+ await ratings.focus();
+ await page.keyboard.press('Enter');
+ await expect(page).toHaveURL(/#center-results$/);
+ await expect(page.locator('#center-results')).toBeFocused();
+ await wait.focus();
+ await page.keyboard.press('Enter');
+ await expect(page).toHaveURL(/#center-results-foot$/);
+ await expect(page.locator('#center-results-foot')).toBeFocused();
+ await expect(page.locator('#center-results-foot')).toContainText(t('Wait times are estimates','وقت الانتظار تقديري'));
+});
+
 test('guest booking stays gated behind the payment flag even through the direct intent link',async({page,state,t},info)=>{
  state.workspace.business.phone='+2021234567890';state.workspace.business.mapUrl='https://maps.example.test/branch';
  state.workspace.business.promotionsEnabled=true;state.workspace.business.promotions=[{id:'offer-1',title:'Foam month',description:'Free foam wax on washes this month.',url:'https://example.test/offer',startAt:null,endAt:null}];
