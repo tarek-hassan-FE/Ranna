@@ -31,7 +31,7 @@ test('steps validate their own fields, focus the first input, preserve back navi
 
 test('handover-only entry requires explicit choice and supports keyboard selection',async({page,state,t})=>{
  state.workspace.business.returnEnabled=false;await page.goto('/join?access=synthetic');
- await page.locator('[name=phone]').fill('01112345678');await next(page,t).click();await page.locator('[name=carModel]').fill('Corolla');await next(page,t).click();
+ await page.locator('[name=phone]').fill('01112345678');await next(page,t).click();await page.locator('[name=carModel]').fill('Corolla');await page.getByRole('option',{name:/Toyota Corolla/}).first().click();await next(page,t).click();
  const choice=page.getByRole('radio');await expect(choice).toHaveCount(1);await expect(choice).toBeFocused();await expect(choice).not.toBeChecked();await choice.press('Space');await expect(choice).toBeChecked();await noOverflow(page);
 });
 
@@ -48,12 +48,12 @@ test('pickup steps save before optional notification setup, which can be skipped
  await form.locator('[name=phone]').fill('01512345678');await next(page,t).click();await expect(form.locator('[name=carModel]')).toBeFocused();
  await form.getByRole('button',{name:t('Save and follow my vehicle','احفظ وتابع عربيتك')}).click();await expect(form.locator('[name=carModel]')).toBeFocused();
  await page.evaluate(()=>{const event=new Event('beforeinstallprompt',{cancelable:true});Object.assign(event,{prompt:async()=>{},userChoice:Promise.resolve({outcome:'dismissed'})});window.dispatchEvent(event);});
- await form.locator('[name=carModel]').fill('Corolla');await form.getByRole('button',{name:t('Save and follow my vehicle','احفظ وتابع عربيتك')}).click();
+ await form.locator('[name=carModel]').fill('Corolla');await page.getByRole('option',{name:/Toyota Corolla/}).first().click();await form.getByRole('button',{name:t('Save and follow my vehicle','احفظ وتابع عربيتك')}).click();
  await expect(page.locator('.guest-notification-step')).toBeVisible();await expect(page.locator('.guest-notification-step h1')).toBeFocused();
  await expect(page.locator('.guest-notification-options')).toBeHidden();
  await page.getByRole('button',{name:t('Set up notifications','فعّل التنبيهات'),exact:true}).click();
  await expect(page.getByRole('button',{name:t('Install Ranna','ثبّت رنّة'),exact:true})).toBeVisible();
- expect(state.posts.filter(p=>p.path==='/api/ticket')).toHaveLength(1);expect(state.workspace.tickets[0].phone).toBe('+201512345678');await expect(page).toHaveURL(/setup=notifications/);
+ expect(state.posts.filter(p=>p.path==='/api/ticket')).toHaveLength(1);expect(state.workspace.tickets[0].phone).toBe('+201512345678');expect(state.workspace.tickets[0].carModel).toBe('Toyota Corolla');await expect(page).toHaveURL(/setup=notifications/);
  await noOverflow(page);await page.screenshot({path:`artifacts/guest-steps/${info.project.name}-optional.png`,fullPage:true});
  await page.getByRole('button',{name:t('Not now','مش دلوقتي')}).click();await expect(page.locator('.guest-status-hero')).toBeVisible();await expect(page).not.toHaveURL(/setup=/);
  expect(state.posts.filter(p=>p.path==='/api/ticket')).toHaveLength(1);
@@ -93,4 +93,41 @@ test('step transitions respect reduced motion and preserve the draft through lan
  await page.getByRole('button',{name:t('العربية','English'),exact:true}).click();await expect(car).toHaveValue('Corolla');await page.emulateMedia({reducedMotion:'reduce'});await expect.poll(async()=>panel.evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
  await noOverflow(page);await page.screenshot({path:`artifacts/guest-steps/${info.project.name}-vehicle.png`,fullPage:true});
  await page.locator('.guest-step-actions button[type=button]').click();await expect(page.locator('.guest-step-heading h1')).toBeFocused();expect(await page.locator('[data-step-panel="0"]').evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
+});
+
+
+test('car search starts at two characters, requires selection, and submits the canonical model',async({page,t})=>{
+ await page.goto('/join?access=synthetic');
+ await page.locator('[name=phone]').fill('01012345678');
+ await next(page,t).click();
+ const car=page.getByRole('combobox');
+ const list=page.getByRole('listbox');
+ await car.fill(t('N','ن'));
+ await expect(list).toBeHidden();
+ await car.fill('Toyota Corolla');
+ await car.press('Enter');
+ await expect(car).toHaveAttribute('aria-invalid','true');
+ await car.fill('zzzz');
+ await expect(page.getByRole('status').filter({hasText:t('No matching model','مفيش موديل مطابق')})).toBeVisible();
+ await car.fill(t('cor','كور'));
+ await expect(list.getByRole('option',{name:/Toyota Corolla/}).first()).toBeVisible();
+ await car.fill(t('sun','صني'));
+ await expect(list.getByRole('option',{name:/Nissan Sunny/})).toBeVisible();
+ await expect(list.getByRole('option',{name:/Toyota Corolla/})).toHaveCount(0);
+ await car.press('ArrowDown');
+ await car.press('Enter');
+ await expect(car).toHaveValue('Nissan Sunny');
+ await expect(car).not.toHaveAttribute('aria-invalid','true');
+ await expect(list).toBeHidden();
+ await next(page,t).click();
+ await page.getByRole('radio',{name:t('Handed to the team','سلّمته للفريق')}).check();
+ let model;
+ await page.route('**/api/join?*',async route=>{
+  if(route.request().method()!=='POST')return route.fallback();
+  model=route.request().postDataJSON().details.carModel;
+  return route.fulfill({status:409,json:{error:'Captured registration'}});
+ });
+ await page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();
+ await expect(page.locator('.join-error')).toHaveText('Captured registration');
+ expect(model).toBe('Nissan Sunny');
 });

@@ -8,6 +8,7 @@ import { z } from "../../../lib/validation.ts";
 import { body, failure, HttpError, json, ticketSecret, readWorkspace } from "../../../lib/server";
 import { cookies } from "next/headers";
 import { publicBusiness, signTicket, verifyJoin, signJoinDevice, verifyJoinDevice } from "../../../lib/access";
+import { guestVehicleDetailsSchema } from "../../../lib/guest-vehicle";
 import { joinSchema, isVehicleBusiness, activeGuest } from "../../../lib/vehicle";
 import type { Workspace } from "../../../lib/model";
 import { mutate } from "../../../lib/mutations";
@@ -45,7 +46,7 @@ export async function POST(request:Request) {let monitoringWorkspace:string|unde
     // One active visit per browser: send it back to its current visit instead of adding another.
     const existing=await deviceVisit(claims.workspace,workspace);
     if(existing)return json({url:existing,existing:true});
-    const s=await mutate(claims.workspace,{action:"guest.join",id:requestId,...details,keysHandedOver,services,acceptance},requestId,"join:"+claims.workspace+":"+claims.version,(await customerAccount())?.user.id);
+    const s=await mutate(claims.workspace,{action:"guest.join",id:requestId,...guestVehicleDetailsSchema.parse(details),keysHandedOver,services,acceptance},requestId,"join:"+claims.workspace+":"+claims.version,(await customerAccount())?.user.id);
     const guest=s.workspace.guests.find(g=>g.id===requestId);
     if(!guest)throw new HttpError(409,"Check-in unavailable. Please ask reception.");
     const site=process.env.NEXT_PUBLIC_SITE_URL;

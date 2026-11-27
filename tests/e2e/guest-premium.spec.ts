@@ -8,7 +8,7 @@ test('saved guest details confirm compactly and editing filled steps keeps the k
  await page.screenshot({path:`artifacts/guest-premium/${info.project.name}-saved.png`,fullPage:true});
  await page.getByRole('button',{name:t('Change details','غيّر البيانات')}).click();
  await expect(page.locator('[name=phone]')).toHaveValue('+201012345678');await expect(page.locator('.guest-step-heading h1')).toBeFocused();
- await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();await expect(page.locator('[name=carModel]')).toHaveValue('Corolla');await expect(page.locator('.guest-step-heading h1')).toBeFocused();
+ await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();await expect(page.locator('[name=carModel]')).toHaveValue('Toyota Corolla');await expect(page.locator('.guest-step-heading h1')).toBeFocused();
  await noOverflow(page);
 });
 

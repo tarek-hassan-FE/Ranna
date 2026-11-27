@@ -5,6 +5,8 @@ import type { ServiceCatalog, ServiceRequest } from "../../lib/service-packages"
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { joinSchema } from "../../lib/vehicle";
+import { guestVehicleDetailsSchema } from "../../lib/guest-vehicle";
+import { savedCatalogVehicle } from "../../lib/vehicle-catalog";
 import { CarFront, Phone, UserRound, RectangleEllipsis } from "lucide-react";
 import { recalledGuest, type GuestDetails } from "../../lib/guest-memory";
 import { VehicleFields, KeyChoice, useGuestValidation, type GuestField } from "./guest-fields";
@@ -38,7 +40,11 @@ export default function GuestIntakeSteps({ t, withKeys = false, returnEnabled = 
     function restore(details?: GuestDetails) {
       if (cancelled) return;
       const parsed = joinSchema.safeParse(details && {name:details.name || "", phone:details.phone, carModel:details.carModel, plate:details.plate});
-      if (parsed.success) { setSaved(parsed.data); setReview(true); }
+      if (parsed.success) {
+        const carModel = savedCatalogVehicle(parsed.data.carModel);
+        setSaved({ ...parsed.data, carModel: carModel || parsed.data.carModel });
+        setReview(!parsed.data.carModel || Boolean(carModel));
+      }
       setLoaded(true);
     }
     const local = recalledGuest();
@@ -66,7 +72,7 @@ export default function GuestIntakeSteps({ t, withKeys = false, returnEnabled = 
     target?.scrollIntoView({ block: "center", behavior: "instant" });
   }
   // Initial navigation has no tap to preserve; focus is still useful with hardware keyboards.
-  useLayoutEffect(() => { if (loaded && !saved) focusStep(0); }, [loaded, saved]);
+  useLayoutEffect(() => { if (loaded && !review) focusStep(0); }, [loaded, saved]);
   function move(next: number) {
     flushSync(() => { setDirection(next < step ? "back" : "forward"); setStep(next); });
     // Keep this synchronous with Next/Back, before any animation or async work.
@@ -80,7 +86,7 @@ export default function GuestIntakeSteps({ t, withKeys = false, returnEnabled = 
     if (!review && step < lastStep) { move(step + 1); return; }
     if (!validation.check(event.currentTarget, withKeys ? all : [...contact, ...vehicle], field => setStep(contact.includes(field) ? 0 : vehicle.includes(field) ? 1 : 2))) return;
     const fields = new FormData(event.currentTarget);
-    const parsed = joinSchema.safeParse(Object.fromEntries(["name", "phone", "carModel", "plate"].map(key => [key, fields.get(key) || ""])));
+    const parsed = guestVehicleDetailsSchema.safeParse(Object.fromEntries(["name", "phone", "carModel", "plate"].map(key => [key, fields.get(key) || ""])));
     if (parsed.success && review && servicesEnabled) { flushSync(()=>setReview(false));move(lastStep);return; }
     if (parsed.success) await onSubmit(parsed.data, choice === "yes",servicesEnabled?selection:undefined);
   }
@@ -98,7 +104,7 @@ export default function GuestIntakeSteps({ t, withKeys = false, returnEnabled = 
     </section> : <><GuestStepProgress step={step} withKeys={withKeys} withServices={servicesEnabled} t={t}/>
     {step<=detailsLastStep&&<div className="guest-step-heading"><h1 tabIndex={-1}>{titles[step]}</h1></div>}</>}
     <div className="guest-step-fields" hidden={review}>
-      <VehicleFields t={t} includeName errors={validation.errors} activeGroup={step>detailsLastStep?"keys":step === 0 ? "contact" : step === 1 ? "vehicle" : "keys"} direction={direction} remember={false} initialDetails={saved}/>
+      <VehicleFields t={t} includeName errors={validation.errors} onModelSelection={validation.onModelSelection} activeGroup={step>detailsLastStep?"keys":step === 0 ? "contact" : step === 1 ? "vehicle" : "keys"} direction={direction} remember={false} initialDetails={saved}/>
       {withKeys && <div className="guest-step-panel" data-step-panel="2" data-direction={direction} hidden={step !== 2}>
         <KeyChoice value={choice} onChange={setChoice} returnEnabled={returnEnabled} error={validation.errors.keys} t={t}/>
       </div>}

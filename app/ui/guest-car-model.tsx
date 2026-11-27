@@ -1,0 +1,95 @@
+"use client";
+
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { MIN_VEHICLE_QUERY, searchVehicleCatalog, vehicleQuery } from "../../lib/vehicle-catalog";
+
+type Props = {
+  id: string;
+  value: string;
+  selected: string;
+  error: string;
+  helpId: string;
+  t: (en: string, ar: string) => string;
+  onEdit: (value: string) => void;
+  onSelect: (value: string, form: HTMLFormElement | null) => void;
+};
+
+export function GuestCarModel({ id, value, selected, error, helpId, t, onEdit, onSelect }: Props) {
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [results, setResults] = useState<{ value: string; options: ReturnType<typeof searchVehicleCatalog> }>();
+  const query = vehicleQuery(value);
+  const searchable = !selected && query.replaceAll(" ", "").length >= MIN_VEHICLE_QUERY;
+  const canSearch = open && searchable;
+  const current = canSearch && results?.value === value ? results : undefined;
+  const options = current?.options ?? [];
+  const expanded = options.length > 0;
+  const listId = `${id}-options`;
+  const arabic = t("en", "ar") === "ar";
+
+  useEffect(() => {
+    if (!canSearch) return;
+    const timeout = window.setTimeout(() => setResults({ value, options: searchVehicleCatalog(query) }), 200);
+    return () => window.clearTimeout(timeout);
+  }, [canSearch, query, value]);
+
+  useEffect(() => {
+    if (expanded && active >= 0) list.current?.children[active]?.scrollIntoView({ block: "nearest" });
+  }, [expanded, active]);
+
+  function choose(label: string) {
+    setOpen(false);
+    setActive(-1);
+    onSelect(label, input.current?.form ?? null);
+  }
+
+  function handleKey(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === "Escape" && open) {
+      event.preventDefault();
+      setOpen(false);
+      setActive(-1);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      if (!searchable) return;
+      event.preventDefault();
+      setOpen(true);
+      if (!expanded) return;
+      const last = options.length - 1;
+      setActive(index => event.key === "ArrowDown" ? (index === last ? 0 : index + 1) : (index <= 0 ? last : index - 1));
+    } else if (event.key === "Enter" && expanded && options[active]) {
+      event.preventDefault();
+      choose(options[active].label);
+    }
+  }
+
+  return <div className="guest-field">
+    <label htmlFor={id}>{t("Car make and model", "ماركة وموديل العربية")}</label>
+    <div className="guest-car-model">
+      <input ref={input} id={id} name="carModel" role="combobox" aria-autocomplete="list"
+        aria-expanded={expanded} aria-controls={expanded ? listId : undefined}
+        aria-activedescendant={expanded && options[active] ? `${listId}-${active}` : undefined}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error ${helpId}` : helpId} data-selected-model={selected}
+        autoComplete="off" dir="auto" maxLength={60} value={value}
+        placeholder={t("e.g. Toyota Corolla", "مثلاً تويوتا كورولا")}
+        onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
+        onBlur={() => { setOpen(false); setActive(-1); }}
+        onChange={event => { onEdit(event.target.value); setOpen(true); setActive(-1); }}
+        onKeyDown={handleKey}/>
+      {expanded && <ul className="guest-car-options" id={listId} ref={list} role="listbox"
+        aria-label={t("Matching car models", "موديلات العربيات المطابقة")}>
+        {options.map(({ label, arabic: localLabel }, index) => <li key={label} id={`${listId}-${index}`}
+          role="option" aria-selected={index === active}
+          onPointerDown={event => event.preventDefault()} onClick={() => choose(label)}>
+          <span dir="auto">{t(label, localLabel)}</span>{arabic && <small dir="ltr">{label}</small>}
+        </li>)}
+      </ul>}
+    </div>
+    <span className="guest-car-search-status" role="status">
+      {current && !expanded ? t("No matching model. Try another search or clear this field and enter your plate.", "مفيش موديل مطابق. جرّب بحث تاني أو امسح البحث واكتب رقم اللوحة.") : ""}
+    </span>
+    {error && <small className="guest-field-error" id={`${id}-error`}>{error}</small>}
+  </div>;
+}
