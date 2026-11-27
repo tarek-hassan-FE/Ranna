@@ -1,4 +1,5 @@
 "use client";
+import CreatorNavigation from "./creator-navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Brand from "./ranna-brand";
 import Pagination from "./pagination";
@@ -69,7 +70,7 @@ export default function CreatorPlaces() {
   }
   return <main className="creator-page creator-requests creator-places">
     <header><Brand /><a className="btn secondary" href="/creator">متابعة المنصّة</a></header>
-    <nav className="creator-nav" aria-label="إدارة المنتج"><a href="/creator">نظرة عامة</a><a href="/creator/requests">طلبات التجربة</a><a href="/creator/places" aria-current="page">الأماكن والمدفوعات</a><a href="/creator/pricing">الباقات والأسعار</a></nav>
+    <CreatorNavigation current="/creator/places"/>
     <section className="creator-heading"><span className="eyebrow">رنّة · إدارة المنتج</span><h1>الأماكن والمدفوعات</h1><p>كل الأماكن المسجّلة وباقاتها وآخر دفعة سجّلتها يدويًا. التواريخ بتوقيت القاهرة.</p><button className="btn secondary" disabled={loading || saving || !!draft} onClick={() => void load()}>حدّث القائمة</button></section>
     <section className="creator-filters"><label>ابحث باسم المكان أو إيميل صاحبه<input type="search" maxLength={80} value={search} disabled={saving || !!draft} onChange={e => { setSearch(e.target.value); setPage(1); }} /></label><label><input type="checkbox" checked={demos} disabled={saving || !!draft} onChange={e => { setDemos(e.target.checked); setPage(1); }} />اعرض مراكز الاختبار كمان</label></section>
     {error && !draft && <p className="creator-error" role="alert">{error}</p>}

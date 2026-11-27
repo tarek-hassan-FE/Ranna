@@ -1,4 +1,5 @@
 "use client";
+import { currentBranch, withBranch } from "./branch-navigation";
 import { Fragment, useState, type ComponentType } from "react";
 import { CarFront, Droplets, Armchair, Wind, Sparkles, ShieldCheck, CircleDot, Cog, PanelsTopLeft, Waves, Check, Plus, Trash2 } from "lucide-react";
 import { groupServices, publicCatalog, serviceIcons, servicePrice, type ServiceCategory, type ServiceCatalog, type ServicePackage, type ServiceRequest, type ServiceSelection } from "../../lib/service-packages";
@@ -32,11 +33,35 @@ export function ServiceChoices({catalog,selection,onChange,t,disabled}:{catalog?
   <div className="service-total" role="status" aria-live="polite"><span>{t("Selected services total","إجمالي الخدمات المختارة")}<small>{t(`${selection.ids.length} selected`,`${selection.ids.length} خدمات مختارة`)}</small></span><strong><bdi>{servicePrice(total)}</bdi> {t("EGP","ج.م")}</strong></div>
  </section>;
 }
-export function ServiceSummary({services,t,coveredPrice}:{services?:ServiceSelection;t:T;coveredPrice?:number}){
- if(!services||(!services.items.length&&!services.note))return null;
- return <section className="service-summary" aria-label={t("Requested services","الخدمات المطلوبة")}><h3>{t("Service packages","باقات الخدمات")}</h3>{services.items.map(item=><div className="service-summary-row" key={item.id}><ServiceIcon icon={item.icon}/><span>{item.title}</span><bdi>{servicePrice(item.price)} {t("EGP","ج.م")}</bdi></div>)}{services.items.length>0&&<div className="service-summary-total"><b>{coveredPrice?t("Payable after prepaid wash","المطلوب بعد غسلة الاشتراك"):t("Total","الإجمالي")}</b><strong><bdi>{servicePrice(Math.max(0,services.total-(coveredPrice??0)))} {t("EGP","ج.م")}</bdi></strong></div>}{services.note&&<div className="service-summary-note"><small>{t("Guest instructions","تعليمات العميل")}</small><p>{services.note}</p></div>}</section>;
+export function ServiceSummary({ services, t, coveredPrice, coveragePending = false, collect = false }: {
+  services?: ServiceSelection; t: T; coveredPrice?: number; coveragePending?: boolean; collect?: boolean;
+}) {
+  if (!services?.items.length && !services?.note && coveredPrice === undefined && !coveragePending) return null;
+  const total = services?.total ?? 0;
+  const money = (amount: number) => <bdi>{servicePrice(amount)} {t("EGP", "ج.م")}</bdi>;
+  return <section className="service-summary" aria-label={t("Requested services", "الخدمات المطلوبة")}>
+    <h3>{t("Service packages", "باقات الخدمات")}</h3>
+    {services?.items.map(item => <div className="service-summary-row" key={item.id}>
+      <ServiceIcon icon={item.icon}/><span>{item.title}</span>{money(item.price)}
+    </div>)}
+    {(Boolean(services?.items.length) || coveredPrice !== undefined) && <div className="service-summary-total">
+      <b>{coveredPrice !== undefined || coveragePending || collect ? t("Service total", "إجمالي الخدمات") : t("Total", "الإجمالي")}</b>
+      <strong>{money(total)}</strong>
+    </div>}
+    {coveragePending ? <p role="status">{t("Pass coverage unavailable. Refresh before collecting.", "قيمة تغطية الاشتراك مش متاحة. حدّث الصفحة قبل التحصيل.")}</p>
+      : (coveredPrice !== undefined || collect && Boolean(services?.items.length)) && <>
+        {coveredPrice !== undefined && <div className="service-summary-total">
+          <span>{t("Covered by wash pass", "الاشتراك بيغطّي")}</span>{money(coveredPrice)}
+        </div>}
+        <div className="service-summary-total"><b>{collect ? t("Collect at handover", "المطلوب عند التسليم") : t("Payable after prepaid wash", "المطلوب بعد غسلة الاشتراك")}</b>
+          <strong>{money(Math.max(0, total - (coveredPrice ?? 0)))}</strong>
+        </div>
+      </>}
+    {services?.note && <div className="service-summary-note"><small>{t("Guest instructions", "تعليمات العميل")}</small><p>{services.note}</p></div>}
+  </section>;
 }
 export function ServicePackageSettings({state,busy,run,t}:{state:Workspace;busy:boolean;run:(cmd:Command,message?:string)=>Promise<Workspace|null>;t:T}){
+ const returnBranch = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("returnBranch");
  const [items,setItems]=useState<ServicePackage[]>(()=>state.business.services?.items??[]);
  const [categories,setCategories]=useState<ServiceCategory[]>(()=>state.business.services?.categories??[]);
  const [error,setError]=useState("");
@@ -52,7 +77,8 @@ export function ServicePackageSettings({state,busy,run,t}:{state:Workspace;busy:
    setItems(current=>current.map(item=>item.categoryId===id?{...item,categoryId:undefined}:item));
  }
  const change=(id:string,patch:Partial<ServicePackage>)=>setItems(current=>current.map(i=>i.id===id?{...i,...patch}:i));
- return <section className="panel form-panel service-settings"><header className="service-settings-heading"><div><span className="service-settings-eyebrow">{t("YOUR MENU","قائمة خدماتك")}</span><div className="settings-section-title"><h2>{t("Service packages","باقات الخدمات")}</h2><SettingsHelp title={t("Service packages","باقات الخدمات")} topic="services" t={t}/></div></div><span className="service-feature-status" data-enabled={Boolean(state.business.servicesEnabled)}>{state.business.servicesEnabled?t("Enabled","مفعّلة"):t("Disabled","متوقفة")}</span></header><p>{t("Set your service names and prices in EGP. Saved visits keep their original prices.","حدّد أسماء خدماتك وأسعارها بالجنيه المصري. الزيارات المسجلة بتحتفظ بأسعارها الأصلية.")} <a href="/?view=settings">{t("Manage availability in Business details","إدارة التشغيل من بيانات النشاط")}</a></p>
+ return <section className="panel form-panel service-settings"><header className="service-settings-heading"><div><span className="service-settings-eyebrow">{t("YOUR MENU","قائمة خدماتك")}</span><div className="settings-section-title"><h2>{t("Service packages","باقات الخدمات")}</h2><SettingsHelp title={t("Service packages","باقات الخدمات")} topic="services" t={t}/></div></div><span className="service-feature-status" data-enabled={Boolean(state.business.servicesEnabled)}>{state.business.servicesEnabled?t("Enabled","مفعّلة"):t("Disabled","متوقفة")}</span></header><p>{t("Set your service names and prices in EGP. Saved visits keep their original prices.","حدّد أسماء خدماتك وأسعارها بالجنيه المصري. الزيارات المسجلة بتحتفظ بأسعارها الأصلية.")}</p>
+ {returnBranch&&<a className="text-link" href={withBranch("/?view=settings-services",returnBranch)}>{t("Return to branch availability","ارجع لخدمات الفرع")}</a>}
  <form onSubmit={async e=>{e.preventDefault();setError("");const data=new FormData(e.currentTarget);const next=items.map(i=>{const raw=digits(String(data.get(`price-${i.id}`)??"")).trim();return {...i,price:/^\d+(\.\d{1,2})?$/.test(raw)?Math.round(Number(raw)*100):NaN};});if(next.some(i=>!Number.isSafeInteger(i.price)||i.price<0||i.price>10000000)){setError(t("Use prices from 0 to 100,000 EGP, with up to two decimals.","السعر من 0 إلى 100,000 جنيه وبحد أقصى رقمين بعد العلامة."));return;}if(await run({action:"services.configure",items:next,categories},t("Service packages saved","اتحفظت باقات الخدمات")))setItems(next);}}>
  <div className="service-editor-list">
   {categories.map((category,index)=><fieldset className="service-editor" key={category.id} disabled={busy}>
@@ -79,14 +105,15 @@ export function ServicePackageSettings({state,busy,run,t}:{state:Workspace;busy:
 }
 
 
-export function BranchServiceAvailability({ catalog, t, run, busy }: {
-  catalog?: ServiceCatalog; t:T; run:(command:Command,message?:string)=>Promise<Workspace|null>; busy:boolean;
+export function BranchServiceAvailability({ catalog, primaryBranch, t, run, busy }: {
+  catalog?: ServiceCatalog; primaryBranch?: string; t:T; run:(command:Command,message?:string)=>Promise<Workspace|null>; busy:boolean;
 }) {
   const [hidden,setHidden]=useState(()=>catalog?.hiddenIds??[]);
   const items=catalog?.items.filter(item=>item.active)??[];
   return <section className="panel form-panel">
     <h2>{t("Branch service menu","خدمات الفرع")}</h2>
     <p>{t("Manage categories, names and prices from the primary branch. Choose which services are available here.","عدّل التصنيفات والأسماء والأسعار من الفرع الرئيسي، واختار الخدمات المتاحة هنا.")}</p>
+    {primaryBranch&&<a className="text-link" href={withBranch("/?view=settings-services&returnBranch="+encodeURIComponent(typeof location === "undefined" ? "" : currentBranch() ?? ""),primaryBranch)}>{t("Edit the shared menu","عدّل قائمة كل الفروع")}</a>}
     {items.length>0&&<form onSubmit={event=>{event.preventDefault();void run({action:"services.availability",hiddenIds:hidden},t("Branch menu saved","اتحفظت خدمات الفرع"));}}>
       {items.map(item=><label className="policy-assisted" key={item.id}>
         <input type="checkbox" checked={!hidden.includes(item.id)} disabled={busy}

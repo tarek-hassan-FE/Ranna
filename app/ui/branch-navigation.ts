@@ -4,11 +4,11 @@ export function currentBranch() {
   return new URLSearchParams(location.search).get("branch");
 }
 
-export function withBranch(path: string) {
-  const url = new URL(path, location.origin);
-  const branch = currentBranch();
-  if (branch) url.searchParams.set("branch", branch);
-  return url.pathname + url.search;
+export function withBranch(path: string, branch = typeof location === "undefined" ? null : currentBranch()) {
+  if (!branch) return path;
+  const url = new URL(path, "https://ranna.invalid");
+  url.searchParams.set("branch", branch);
+  return url.pathname + url.search + url.hash;
 }
 
 export function branchFetch(path: string, options: RequestInit = {}, branch = currentBranch()) {

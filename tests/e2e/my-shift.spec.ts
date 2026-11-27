@@ -22,6 +22,7 @@ test('operator finds a vehicle, sees its status and does the next step from one 
  await page.getByRole('button',{name:t('Clear search','امسح البحث')}).click();
  // Needs attention jumps to the called visit with the expired allowance.
  const strip=page.getByRole('region',{name:t('Needs attention','محتاج متابعة')});
+ await strip.locator("summary").click();
  await strip.getByRole('button',{name:/W-02/}).click();
  await expect(tabs.getByRole('tab',{name:new RegExp(t('Called','اتنادى'))})).toHaveAttribute('aria-selected','true');
  const called=page.locator('#shift-visit-guest-called');await expect(called).toBeFocused();

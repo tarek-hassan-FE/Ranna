@@ -31,5 +31,5 @@ test('team save validates roles, recovers after API failure and keeps selections
  await page.locator('.role-select summary').click();await page.getByRole('checkbox',{name:t('Check-in','الاستقبال'),exact:true}).check();
  state.failNext='/api/staff';await save.click();await expect(page.locator('.staff-access-panel').getByRole('alert')).toContainText('Synthetic retryable failure');
  await page.locator('.role-select summary').click();await expect(page.getByRole('checkbox',{name:t('Check-in','الاستقبال'),exact:true})).toBeChecked();await save.click();
- await expect(page.locator('.staff-access-panel').getByRole('status')).toContainText(t('Saved.','اتحفظ.'));await expect(save).toBeEnabled();
+ await expect(page.locator('.staff-access-panel').getByRole('status')).toContainText(t('Access saved.','الصلاحية اتحفظت.'));await expect(save).toBeEnabled();
 });

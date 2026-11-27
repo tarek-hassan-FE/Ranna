@@ -19,7 +19,7 @@ export default function OwnerOnboarding({state,t,run,busy,languageButton,signOut
   const hasCustomerQr=state.business.type!=="generic";
   const hasServicePackages=planAllows(useContext(PlanContext),"services");
   const [step,setStep]=useState(()=>{
-    const saved=state.business.onboarding?.step??0;
+    const saved = Math.min(state.business.onboarding?.step ?? 0, hasServicePackages ? 9 : 8);
     return hasCustomerQr&&saved>=3?Math.max(3,saved-1):saved;
   });
   const [draft,setDraft]=useState(()=>{
@@ -67,9 +67,10 @@ export default function OwnerOnboarding({state,t,run,busy,languageButton,signOut
   const chips=[t("Less waiting. More living.","انتظار أقل. راحة أكتر."),draft.branch||t("Your corner of the world","مكانك في الدنيا"),t("From check-in to handover","من الاستقبال للاستلام"),t("Every customer, in the loop","كل عميل عارف دوره"),t("A fair turn for everyone","دور واضح لكل عميل"),t("Stay one step ahead","خليك سابق بخطوة"),t("A team that works together","فريق يكمل بعضه"),t("Paid in a tap","الدفع بلمسة"),...(hasServicePackages?[t("Services, your way","الخدمات على مزاجك")]:[]),t("Let’s welcome your first customer","نستقبل أول عميل؟")];
   const submit=async(e:FormEvent)=>{
     e.preventDefault();setError("");
+    const finishNow = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("name") === "finish_setup";
     const payment={...draft.payment,instructions:draft.payment.instructions.trim(),url:draft.payment.url.trim()};
     if(screenStep===7){const problem=paymentError(payment,t);if(problem){setError(problem);return;}}
-    if(screenStep===6){
+    if(screenStep===6&&!finishNow){
       setSavingRoles(true);
       try{
         const response=await fetch("/api/roles",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"presets",presets:selectedRoles})});
@@ -82,10 +83,10 @@ export default function OwnerOnboarding({state,t,run,busy,languageButton,signOut
     }
     const next=Math.min(titles.length-1,step+1);
     const savedStep=hasCustomerQr&&next>=3?next+1:next;
-    const saved=await run({action:"business.details",type:draft.type??"generic",name:draft.name.trim()||state.business.name,nameAr:draft.nameAr.trim(),branch:draft.branch.trim()||state.business.branch,pickup:draft.pickup.trim(),onboarding:{step:savedStep,rolePresets:selectedRoles as (typeof rolePresets)[number]["id"][],waitlist:draft.waitlist,joinEnabled:hasCustomerQr?true:draft.joinEnabled,waitPolicy:draft.waitPolicy,operations:draft.operations,payment,completed:screenStep===reviewStep}});
+    const saved=await run({action:"business.details",type:draft.type??"generic",name:draft.name.trim()||state.business.name,nameAr:draft.nameAr.trim(),branch:draft.branch.trim()||state.business.branch,pickup:draft.pickup.trim(),onboarding:{step:savedStep,rolePresets:selectedRoles as (typeof rolePresets)[number]["id"][],waitlist:draft.waitlist,joinEnabled:hasCustomerQr?true:draft.joinEnabled,waitPolicy:draft.waitPolicy,operations:draft.operations,payment,completed:finishNow||screenStep===reviewStep}});
     if(!saved){setSavingRoles(false);setError(t("We couldn’t save this step. Your answers are still here. Please try again.","الخطوة ماتحفظتش. إجاباتك لسه موجودة، جرّب تاني."));return;}
     setSavingRoles(false);
-    if(screenStep===reviewStep)finish();else setStep(next);
+    if(finishNow||screenStep===reviewStep)finish();else setStep(next);
   };
   return <div className="owner-onboarding" dir={t("ltr","rtl")}>
     <header className="onboarding-header"><Brand/>{languageButton}<button type="button" onClick={signOut} disabled={locked}>{t("Sign out","تسجيل الخروج")}</button></header>
@@ -119,6 +120,7 @@ export default function OwnerOnboarding({state,t,run,busy,languageButton,signOut
         </section>
         {error&&<p className="onboarding-error" role="alert">{error}</p>}
         <div className="onboarding-actions"><button className="onboarding-next" disabled={locked}>{locked?t("Saving…","بنحفظ…"):step===0?t("Let’s get started","يلا نبدأ"):step===titles.length-1?t("Open my workspace","افتح مساحة شغلي"):t("Continue","كمّل")}<ArrowRight size={18}/></button>{step>0&&<button type="button" className="onboarding-back" disabled={locked} onClick={()=>{setError("");setStep(step-1);}}><ArrowLeft size={17}/>{t("Back","رجوع")}</button>}</div>
+        {screenStep>=4&&screenStep<reviewStep&&<button type="submit" name="finish_setup" className="onboarding-finish" disabled={locked}>{t("Finish with current settings","خلص الإعداد بالاختيارات الحالية")}</button>}
         <p className="onboarding-save-note">{t("Continue saves this step securely to your workspace.","لما تدوس كمّل، الخطوة بتتحفظ بأمان في مساحة شغلك.")}</p>
       </form>
     </main>

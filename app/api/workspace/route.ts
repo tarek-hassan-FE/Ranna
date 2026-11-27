@@ -14,11 +14,29 @@ import { drainJobs } from "../../../lib/delivery";
 export const dynamic="force-dynamic";
 const selfOf=(workspace:import("../../../lib/model").Workspace,memberId:string)=>({memberId,employeeId:workspace.employees?.find(e=>e.memberId===memberId&&!e.archivedAt)?.id});
 export const maxDuration=60;
+
+async function visitCoverage(ctx: Awaited<ReturnType<typeof context>>, workspace: Parameters<typeof staffWorkspace>[0]) {
+  const covered = workspace.tickets
+    .filter(ticket => ticket.washPassId && (ticket.status === "preparing" || ticket.status === "ready"))
+    .map(ticket => ticket.id);
+  if (!covered.length) return {};
+  const { data, error } = await ctx.db.from("ranna_wash_uses")
+    .select("ticket_id,covered_piasters,state")
+    .eq("workspace_id", ctx.workspaceId)
+    .in("ticket_id", covered);
+  // Keep successful writes usable if the read fails. The staff view treats missing
+  // coverage as unknown and never presents the full price as payable.
+  if (error) return {};
+  return Object.fromEntries(data.map(row => [row.ticket_id, {
+    coveredPrice: row.covered_piasters,
+    state: row.state,
+  }]));
+}
 export async function GET(request:Request) {let monitoringWorkspace:string|undefined;
   try {query(request,emptyQuery);
     const ctx=await context(request);monitoringWorkspace=ctx.workspaceId; const result=await settleQueue(ctx.workspaceId);
-    const [planAccess,branches]=await Promise.all([readPlanAccess(ctx.workspaceId),listBranches(ctx)]);
-    return json({...result,branchId:ctx.workspaceId,primaryBranchId:ctx.businessId,branches,workspace:workspaceForPlan(staffWorkspace(result.workspace,ctx.role),planAccess.selected_plan),role:ctx.role,permissions:ctx.permissions,self:selfOf(result.workspace,ctx.memberId),planAccess,joinAccess:["owner","admin","cashier","operator"].includes(ctx.role) ? signJoin(ctx.workspaceId,result.workspace.business.joinVersion ?? 0,ticketSecret()) : undefined,tokens:ctx.role==="display"?{}:ticketLinks(ctx.workspaceId,result.workspace)});
+    const [planAccess,branches,coverage]=await Promise.all([readPlanAccess(ctx.workspaceId),listBranches(ctx),visitCoverage(ctx,result.workspace)]);
+    return json({...result,coverage,branchId:ctx.workspaceId,primaryBranchId:ctx.businessId,branches,workspace:workspaceForPlan(staffWorkspace(result.workspace,ctx.role),planAccess.selected_plan),role:ctx.role,permissions:ctx.permissions,self:selfOf(result.workspace,ctx.memberId),planAccess,joinAccess:["owner","admin","cashier","operator"].includes(ctx.role) ? signJoin(ctx.workspaceId,result.workspace.business.joinVersion ?? 0,ticketSecret()) : undefined,tokens:ctx.role==="display"?{}:ticketLinks(ctx.workspaceId,result.workspace)});
   } catch(e) { return failure(e,{workspaceId:monitoringWorkspace,route:"/api/workspace"}); }
 }
 export async function POST(request:Request) {let monitoringWorkspace:string|undefined;
@@ -37,7 +55,7 @@ export async function POST(request:Request) {let monitoringWorkspace:string|unde
     const result=await mutate(ctx.workspaceId,input.command,input.requestId,ctx.user.id);
     let alertWarning=false;
     try { alertWarning=(await drainJobs(ctx.workspaceId))>0; } catch { alertWarning=true; }
-    const [planAccess,branches]=await Promise.all([readPlanAccess(ctx.workspaceId),listBranches(ctx)]);
-    return json({...result,branchId:ctx.workspaceId,primaryBranchId:ctx.businessId,branches,workspace:workspaceForPlan(staffWorkspace(result.workspace,ctx.role),planAccess.selected_plan),role:ctx.role,permissions:ctx.permissions,self:selfOf(result.workspace,ctx.memberId),planAccess,joinAccess:["owner","admin","cashier","operator"].includes(ctx.role) ? signJoin(ctx.workspaceId,result.workspace.business.joinVersion ?? 0,ticketSecret()) : undefined,tokens:ticketLinks(ctx.workspaceId,result.workspace),alertWarning});
+    const [planAccess,branches,coverage]=await Promise.all([readPlanAccess(ctx.workspaceId),listBranches(ctx),visitCoverage(ctx,result.workspace)]);
+    return json({...result,coverage,branchId:ctx.workspaceId,primaryBranchId:ctx.businessId,branches,workspace:workspaceForPlan(staffWorkspace(result.workspace,ctx.role),planAccess.selected_plan),role:ctx.role,permissions:ctx.permissions,self:selfOf(result.workspace,ctx.memberId),planAccess,joinAccess:["owner","admin","cashier","operator"].includes(ctx.role) ? signJoin(ctx.workspaceId,result.workspace.business.joinVersion ?? 0,ticketSecret()) : undefined,tokens:ticketLinks(ctx.workspaceId,result.workspace),alertWarning});
   } catch(e) {return failure(e,{workspaceId:monitoringWorkspace,route:"/api/workspace"});}
 }

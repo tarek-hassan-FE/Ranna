@@ -8,7 +8,7 @@ import {reportMonth,type ReportSummary,type Visit} from '../../lib/reports';
 import Pagination from './pagination';
 type T=(en:string,ar:string)=>string;
 type Data={summary:ReportSummary;previous:ReportSummary;generatedAt:string;snapshot:boolean;partial:boolean;settings:{email_enabled:boolean;captured_since:string};emailConfigured:boolean;delivery:{status:string;sent_at:string|null}|null;visits:Visit[];page:number;pages:number;count:number};
-export default function MonthlyReports({t}:{t:T}){
+export default function MonthlyReports({t, branch}:{branch?:string;t:T}){
  const plan=useContext(PlanContext);const [month,setMonth]=useState(()=>{if(typeof location==='undefined')return reportMonth();const value=new URLSearchParams(location.search).get('month');return value&&/^20\d{2}-(0[1-9]|1[0-2])$/.test(value)&&value<=reportMonth()?value:reportMonth();});
  const [data,setData]=useState<Data>();const [error,setError]=useState('');const [page,setPage]=useState(1);const [reload,setReload]=useState(0);const [saving,setSaving]=useState(false);const [loading,setLoading]=useState(false);
  const visitsHeading=useRef<HTMLHeadingElement>(null);const paging=useRef(false);
@@ -21,8 +21,8 @@ export default function MonthlyReports({t}:{t:T}){
  const summary=data?.summary;
  const delta=summary&&data.previous.visits?Math.round((summary.visits-data.previous.visits)/data.previous.visits*100):null;
  const peak=summary?.hours.reduce((a,b)=>b.visits>a.visits?b:a,{hour:0,visits:0});
- return <div className="monthly-reports"><div className="page-heading"><div><span className="eyebrow">{t('BUSINESS REPORTS','تقارير نشاطك')}</span><h1>{t('Your centre, month by month','شغل مركزك، شهر بشهر')}</h1><p>{t('Performance and visits in Cairo time. Available to the owner on Business.','الأداء والزيارات بتوقيت القاهرة. متاحة لصاحب النشاط في باقة الأعمال.')}</p></div><BarChart3 aria-hidden="true"/></div>
- {!allowed?<section className="panel report-section"><LockKeyhole/><h2>{t('Monthly records on Business','سجل شهري مع باقة الأعمال')}</h2><p>{t('Compare performance, review visits and download CSV reports.','قارن أداء الشهور، راجع الزيارات، ونزّل تقارير CSV.')}</p><a className="btn primary" href="/?view=settings-plan">{t('Upgrade to Business','رقّي لباقة الأعمال')}</a></section>:<>
+ return <div className="monthly-reports"><div className="page-heading"><div><h1>{t("Monthly reports","التقارير الشهرية")}</h1>{branch&&<p className="workspace-scope">{branch}</p>}<p>{t('Performance and visits in Cairo time. Available to the owner on Business.','الأداء والزيارات بتوقيت القاهرة. متاحة لصاحب النشاط في باقة الأعمال.')}</p></div><BarChart3 aria-hidden="true"/></div>
+ {!allowed?<section className="panel report-section"><LockKeyhole/><h2>{t('Monthly records on Business','سجل شهري مع باقة الأعمال')}</h2><p>{t('Compare performance, review visits and download CSV reports.','قارن أداء الشهور، راجع الزيارات، ونزّل تقارير CSV.')}</p><a className="btn primary" href={withBranch("/?view=settings-plan")}>{t('Upgrade to Business','رقّي لباقة الأعمال')}</a></section>:<>
  <section className="panel report-section report-toolbar"><label>{t('Report month','شهر التقرير')}<input type="month" dir="ltr" min="2000-01" max={reportMonth()} value={month} onChange={e=>{if(/^20\d{2}-(0[1-9]|1[0-2])$/.test(e.target.value)){setMonth(e.target.value);setPage(1);setData(undefined);}}}/></label><button type="button" className="btn secondary" disabled={loading} onClick={()=>setReload(n=>n+1)}><RefreshCw size={18}/>{t('Refresh','حدّث التقرير')}</button></section>
  {error&&<p role="alert" className="auth-error">{error}</p>}{loading&&<p role="status">{t('Loading report…','بنحمّل التقرير…')}</p>}
  {data&&summary&&<>
