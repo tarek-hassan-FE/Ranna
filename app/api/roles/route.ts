@@ -1,11 +1,11 @@
-import {rolePresets} from "../../../lib/role-presets";
+import {rolePresets, vehicleHandoverPermission} from "../../../lib/role-presets";
 import {z} from "../../../lib/validation";
 import {body,context,failure,json,HttpError} from "../../../lib/server";
 import {query,emptyQuery} from "../../../lib/http-security";
 import {rateLimit} from "../../../lib/rate-limit";
 export const dynamic="force-dynamic";
 const schema=z.discriminatedUnion("action",[
- z.strictObject({action:z.literal("save"),id:z.string().uuid().optional(),name:z.string().trim().min(1).max(60),permissions:z.array(z.enum(["cashier","counter","admin","queue_manage","employee_assign"])).min(1).max(5).refine(p=>p.some(x=>["cashier","counter","admin"].includes(x)),"Choose reception, service or management access.")}),
+ z.strictObject({action:z.literal("save"),id:z.string().uuid().optional(),name:z.string().trim().min(1).max(60),permissions:z.array(z.enum(["cashier","counter","admin","queue_manage","employee_assign",vehicleHandoverPermission])).min(1).max(6).refine(p=>p.some(x=>["cashier","counter","admin"].includes(x)) || p.every(x=>x===vehicleHandoverPermission),"Choose reception, service, management or vehicle handover access.")}),
  z.strictObject({action:z.literal("presets"),presets:z.array(z.enum(["reception","service","operator","manager"])).max(4)}),
  z.strictObject({action:z.literal("delete"),id:z.string().uuid()})
 ]);

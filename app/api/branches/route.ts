@@ -1,14 +1,28 @@
-import { branchId } from "../../../lib/branches";
+import { readPlanAccess } from "../../../lib/business-plan";
+import { workspaceForPlan } from "../../../lib/entitlements";
+import { branchId, branchSetupDefaults } from "../../../lib/branches";
 import { mapUrlSchema } from "../../../lib/vehicle";
 import { z } from "../../../lib/validation";
-import { body, context, failure, HttpError, json } from "../../../lib/server";
+import { body, context, failure, HttpError, json, readWorkspace } from "../../../lib/server";
 import { rateLimit } from "../../../lib/rate-limit";
+import { emptyQuery, query } from "../../../lib/http-security";
 
 const branchInput = z.strictObject({
   id: branchId,
   name: z.string().trim().min(1).max(70),
   mapUrl: mapUrlSchema,
 });
+
+export async function GET(request: Request) {
+  try {
+    query(request, emptyQuery);
+    const ctx = await context(request);
+    if (ctx.role !== "owner") throw new HttpError(403, "Owner access required.");
+    await rateLimit(request, "branches-read", ctx.user.id, 45);
+    const [{workspace},plan] = await Promise.all([readWorkspace(ctx.businessId),readPlanAccess(ctx.businessId)]);
+    return json(branchSetupDefaults(workspaceForPlan(workspace,plan.selected_plan).business));
+  } catch (error) { return failure(error, { route: "/api/branches" }); }
+}
 
 export async function POST(request: Request) {
   try {

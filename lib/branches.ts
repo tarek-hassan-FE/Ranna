@@ -1,3 +1,4 @@
+import type { Workspace } from "./model.ts";
 import { z } from "./validation.ts";
 
 export const branchHeader = "x-ranna-branch";
@@ -7,4 +8,12 @@ export type Branch = { id: string; name: string };
 
 export function memberBranches(businessId: string, role: string, assigned: string[] | null) {
   return role === "owner" ? null : assigned ?? [businessId];
+}
+
+export function branchSetupDefaults(business: Workspace["business"]) {
+  return {
+    primaryName: business.branch, pickup: business.pickup,
+    menuEnabled: Boolean(business.servicesEnabled && business.services?.items.some(item => item.active)),
+    policyPublished: Boolean(business.placePolicy),
+  };
 }

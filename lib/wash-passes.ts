@@ -29,4 +29,6 @@ export type WashPeriod = {
   adjustments?:{ id:string; delta:number; reason:string; staff?:string; created_at:string; workspace_id:string; staff_actor:string }[];
 };
 
+export type WashPassReceipt = Pick<WashPeriod,"id"|"plate"|"service_title"|"quantity"|"price_piasters"|"starts_at"|"expires_at">;
+
 export type VisitCoverage = Pick<WashPassSummary, "coveredPrice" | "state">;

@@ -1,0 +1,150 @@
+import {test,expect,noOverflow} from "./fixtures";
+import type {DailyClose} from "../../lib/daily-close";
+
+const main="00000000-0000-4000-8000-000000000011";
+const branch="00000000-0000-4000-8000-000000000012";
+const visit="00000000-0000-4000-8000-000000000013";
+
+test("handover is available to the designated receptionist and the service team",async({page,state,t})=>{
+  state.branches=[{id:main,name:"Maadi"},{id:branch,name:"New Cairo"}];
+  state.role="cashier";
+  const ticket=state.workspace.tickets[0];
+  Object.assign(ticket,{status:"ready",readyAt:Date.now(),plate:"QA123",washPassId:main,services:{currency:"EGP",note:"",total:20000,items:[
+    {id:main,title:"Exterior wash",icon:"wash",price:15000},
+    {id:branch,title:"Wax",icon:"polish",price:5000},
+  ]}});
+  state.coverage={ [ticket.id]:{coveredPrice:15000,state:"reserved"} };
+  await page.goto("/?view=shift&id=ready&branch="+branch);
+  const card=page.locator(".shift-card");
+  const handover=page.getByRole("button",{name:t("Hand over","سلّم العربية"),exact:true});
+  await expect(card).toContainText(t("Ask your service team","اطلب من فريق الخدمة"));
+  await expect(handover).toHaveCount(0);
+
+  state.permissions=["cashier","vehicle_handover"];
+  await page.reload();
+  await expect(card).toContainText(t("50 EGP","50 ج.م"));
+  await expect(handover).toBeVisible();
+  await expect(page.getByRole("button",{name:t("Mark ready","جاهزة للاستلام"),exact:true})).toHaveCount(0);
+  await noOverflow(page);
+  await handover.click();
+  await expect.poll(()=>state.workspace.tickets[0].status).toBe("collected");
+  expect(state.posts.at(-1)?.body.command).toMatchObject({action:"ticket.status",status:"collected"});
+
+  state.role="counter";
+  state.permissions=["counter"];
+  state.workspace.tickets[0].status="ready";
+  await page.reload();
+  await expect(handover).toBeVisible();
+});
+
+test("the branch checklist stays available after intake and can be hidden per branch",async({page,state,t})=>{
+  state.branches=[{id:main,name:"Maadi"},{id:branch,name:"New Cairo"}];
+  state.workspace.business.branch="New Cairo";
+  state.workspace.business.servicesEnabled=true;
+  state.workspace.business.services={revision:1,hiddenIds:[branch],items:[
+    {id:main,title:"Exterior wash",price:15000,active:true,icon:"wash"},
+    {id:branch,title:"Wax",price:5000,active:true,icon:"polish"},
+  ]};
+  state.workspace.guests.push({id:visit,number:1,createdAt:Date.now(),status:"waiting",name:"",size:1});
+  await page.goto("/?view=overview&branch="+branch);
+  const checklist=page.locator(".branch-readiness");
+  await expect(checklist).toContainText(t("Finish branch setup","كمّل إعداد الفرع"));
+  await expect(checklist).toContainText(t("This branch · 1 available","الفرع ده · 1 خدمة متاحة"));
+  await expect(checklist.getByRole("link",{name:t("Guest preview","معاينة العميل")})).toHaveAttribute("href","/join?access=synthetic-join");
+  const policy=checklist.getByRole("link",{name:t("Review policy","راجع السياسة")});
+  await expect(policy).toHaveAttribute("href",new RegExp(`returnBranch=${branch}&branch=${main}`));
+  await checklist.getByRole("button",{name:t("Hide checklist","اخفي القائمة")}).click();
+  await page.reload();
+  const show=page.getByRole("button",{name:t("Show branch setup","اعرض إعداد الفرع")});
+  await expect(show).toBeVisible();
+  await show.click();
+  await expect(checklist).toBeVisible();
+  await noOverflow(page);
+});
+
+test("overview distinguishes employees outside the active shift",async({page,state,t})=>{
+  state.role="admin";
+  state.workspace.business.rotation={mode:"round_robin",shiftId:"evening"};
+  state.workspace.employees=[
+    {id:"morning-worker",name:"Mina",order:1,availability:"available",shiftIds:["morning"]},
+    {id:"evening-worker",name:"Nour",order:2,availability:"available",shiftIds:["evening"]},
+  ];
+  await page.goto("/?view=overview");
+  await expect(page.locator(".employee-summary > div").filter({hasText:"Mina"})).toContainText(t("Outside active shift","خارج الوردية النشطة"));
+  await expect(page.locator(".employee-summary > div").filter({hasText:"Nour"})).toContainText(t("Available","متاح"));
+});
+
+test("daily close separates pass payments from due amounts and opens the exact live visit",async({page,state,t})=>{
+  state.branches=[{id:main,name:"Maadi"},{id:branch,name:"New Cairo"}];
+  state.workspace.business.branch="New Cairo";
+  state.role="admin";
+  state.workspace.guests=[
+    {id:visit,number:1,createdAt:Date.now(),status:"waiting",name:"",size:1,plate:"QA123"},
+    {id:main,number:2,createdAt:Date.now(),status:"waiting",name:"",size:1,plate:"QA456"},
+  ];
+  await page.route("**/api/daily-close?*",async route=>{
+    expect(route.request().headers()["x-ranna-branch"]).toBe(branch);
+    const day=new URL(route.request().url()).searchParams.get("day")!;
+    const data:DailyClose={day,branch:"New Cairo",today:true,activeShift:"Evening",
+      totals:{outstanding:1,completed:1,skipped:1,cancelled:0,completedDue:5000,outstandingDue:0,unknown:1,approximate:0},
+      passes:{sold:0,received:0,redeemed:1,coverage:15000,released:0},count:2,
+      visits:[{id:visit,kind:"guest",number:1,plate:"QA123",status:"waiting",disposition:"outstanding",at:new Date().toISOString(),
+        estimatedDate:false,quoted:null,covered:null,due:null,passState:null}]};
+    return route.fulfill({json:data});
+  });
+  await page.goto("/?view=close&branch="+branch);
+  await expect(page.getByRole("heading",{name:t("Daily close","إغلاق اليوم")})).toBeVisible();
+  await expect(page.locator(".close-totals")).toContainText(t("Due at completed handovers","المطلوب عند التسليمات المكتملة"));
+  await expect(page.locator(".close-totals")).toContainText(t("50 EGP","50 ج.م"));
+  await expect(page.locator(".close-totals")).toContainText(t("150 EGP","150 ج.م"));
+  await noOverflow(page);
+  await page.getByRole("link",{name:t("Open in My shift","افتح في ورديتي")}).click();
+  await expect(page.locator(".shift-card")).toHaveCount(1);
+  await expect(page.locator(".shift-card")).toContainText("QA123");
+  await expect(page).toHaveURL(new RegExp("branch="+branch));
+});
+
+test("owners preview local defaults before adding the three pilot branches",async({page,state,t})=>{
+  state.branches=[{id:main,name:"Maadi"}];
+  state.workspace.business.configured=false;
+  state.workspace.business.pickup="Collect keys at reception";
+  await page.goto("/?view=overview&branch="+main);
+  const wizard=page.locator(".onboarding-content");
+  const title=wizard.getByRole("heading",{level:1});
+  const next=wizard.locator(".onboarding-next");
+  await expect(title).toBeVisible();
+  await next.click();
+  await wizard.getByLabel(t("Business name","اسم النشاط"),{exact:true}).fill("Blue Bay");
+  await wizard.getByLabel(t("Branch or location","الفرع أو المكان")).fill("Maadi");
+  for(let step=1;step<8;step++){
+    const before=await title.textContent();
+    await next.click();
+    await expect(title).not.toHaveText(before!);
+  }
+  await expect(title).toHaveText(t("Review your setup","راجع إعدادات مكانك"));
+  await next.click();
+  await expect(page.locator(".branch-readiness")).toContainText("Maadi");
+
+  await page.route("**/api/branches",async route=>{
+    if(route.request().method()==="GET")
+      return route.fulfill({json:{primaryName:"Maadi",pickup:"Collect keys at reception",menuEnabled:false,policyPublished:false}});
+    const {id,name}=route.request().postDataJSON();
+    state.workspace.business.branch=name;
+    state.branches!.push({id,name});
+    return route.fulfill({json:{id}});
+  });
+  let active=main;
+  for(const name of ["New Cairo","Sheikh Zayed","Heliopolis"]){
+    await page.goto("/?view=settings&branch="+active);
+    const defaults=page.locator(".branch-defaults");
+    await expect(defaults).toContainText("Collect keys at reception");
+    await expect(defaults).toContainText(t("5 min · staff confirm skips","5 د · الفريق يأكّد التخطي"));
+    await expect(defaults).toContainText(t("Off until configured for this branch","متوقفة لحد ما تضبطها للفرع ده"));
+    await page.getByLabel(t("Branch name or location","اسم الفرع أو المكان")).fill(name);
+    await page.getByRole("button",{name:t("Add branch","ضيف فرع"),exact:true}).click();
+    await expect(page.locator(".branch-readiness")).toContainText(name);
+    active=state.branches!.at(-1)!.id;
+    await expect(page).toHaveURL(new RegExp("view=overview&branch="+active));
+    await noOverflow(page);
+  }
+});

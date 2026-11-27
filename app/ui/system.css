@@ -381,3 +381,48 @@
   .vehicle-join-qr :is(.btn, small) { display: none !important; }
   .app-shell:has(.reception-tools .vehicle-join-qr) .app-main { width: 100%; margin: 0; }
 }
+
+.branch-defaults dl {
+  display: grid;
+  gap: var(--rn-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+}
+
+.branch-defaults dd {
+  margin-inline-start: 0;
+  overflow-wrap: anywhere;
+}
+
+.branch-readiness .staff-list small {
+  display: block;
+}
+
+.branch-readiness .staff-list li {
+  flex-wrap: wrap;
+}
+
+.daily-close {
+  display: grid;
+  gap: var(--rn-space-5);
+}
+
+.close-totals {
+  display: grid;
+  gap: var(--rn-space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  margin: var(--rn-space-4) 0;
+}
+
+.close-totals dd {
+  margin-inline-start: 0;
+  font-weight: 700;
+}
+
+.close-visits li {
+  flex-wrap: wrap;
+  gap: var(--rn-space-3);
+}
+
+.close-visits small {
+  display: block;
+}

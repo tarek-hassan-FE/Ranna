@@ -80,6 +80,10 @@ test("branches share the menu, policy revisions, and a transactional prepaid bal
     Object.assign(original.business,{name:"Pilot",branch:"First",configured:true,joinEnabled:true});
     await db.query("insert into auth.users values ($1)",[owner]);
     await db.query("select public.ranna_provision_owner($1,$2,$3)",[owner,"pilot@example.test",JSON.stringify(original)]);
+    const receptionist=crypto.randomUUID();
+    await db.query("insert into auth.users values ($1)",[receptionist]);
+    await db.query("insert into public.ranna_members(workspace_id,user_id,email,role,branch_ids) values ($1,$2,'reception@example.test','cashier',array[$3]::uuid[])",
+      [owner,receptionist,branch]);
     await db.exec("set role service_role");
     await db.query("select public.ranna_create_branch($1,$2,$3,$4,$5)",[owner,branch,owner,"Second",""]);
     const get=async(wid:string)=>(await db.query<{data:Workspace;version:number}>("select data,version from public.ranna_workspaces where id=$1",[wid])).rows[0];
@@ -91,7 +95,7 @@ test("branches share the menu, policy revisions, and a transactional prepaid bal
       assert.equal(result.rows[0].saved,true);
       return next;
     }
-    const items=[{id:wash,title:"Exterior Wash",icon:"wash" as const,price:15000,active:true,categoryId:category},
+    const items=[{id:wash,title:"Exterior Wash",icon:"wash" as const,price:15000,active:true,passEligible:true,categoryId:category},
                  {id:extra,title:"Interior Add-on",icon:"interior" as const,price:5000,active:true,categoryId:category}];
     await commit(owner,{action:"services.configure",categories:[{id:category,ar:"غسيل",en:"Washes"}],items});
     await commit(owner,{action:"feature.toggle",feature:"services",enabled:true});
@@ -109,16 +113,34 @@ test("branches share the menu, policy revisions, and a transactional prepaid bal
     const second=await publish("السياسة الثانية");
     await assert.rejects(commit(branch,enter(b,first.version,(await get(branch)).data.business.services!.revision),b,"join:"+branch+":0"),/current center policy/);
     await assert.rejects(commit(branch,enter(b,second.version,(await get(branch)).data.business.services!.revision,[extra]),b,"join:"+branch+":0"),/unavailable/);
-    const staffed=await commit(branch,{action:"guest.create",name:"Guest",size:1,phone:mobile,carModel:"Sedan",plate});
+    const sale="select public.ranna_sell_wash_pass($1,$2,$3,$4,$5,$6,1,45000,now()-interval '1 day',now()+interval '30 days',null)";
+    await db.query(sale,[owner,owner,pass,mobile,plate,wash]);
+    const manual={action:"guest.create",name:"Guest",size:1,phone:mobile,carModel:"Sedan",plate} as const;
+    const unquoted=await commit(branch,manual);
+    const unquotedId=unquoted.guests.at(-1)!.id;
+    const lookup="select public.ranna_read_wash_passes($1,$2,null,$3) passes";
+    assert.deepEqual((await db.query(lookup,[branch,owner,unquotedId])).rows[0],{passes:[]});
+    await commit(branch,{action:"policy.acknowledge",kind:"guest",id:unquotedId,acceptance:{version:second.version,language:"ar"},source:"staff"});
+    const snapshot=await get(branch);
+    const forgedId=crypto.randomUUID();
+    const forged=applyCommand(snapshot.data,{action:"guest.start",id:unquotedId},forgedId);
+    forged.guests.at(-1)!.washPassId=pass;
+    forged.tickets.at(-1)!.washPassId=pass;
+    await assert.rejects(db.query("select public.ranna_commit($1,$2,$3,$4,$5,'guest.start',null)",
+      [branch,snapshot.version,JSON.stringify(forged),forgedId,owner]),/quoted service/);
+    await commit(branch,{action:"guest.status",id:unquotedId,status:"cancelled"});
+
+    const catalogRevision=(await get(branch)).data.business.services!.revision;
+    const staffed=await commit(branch,{...manual,services:{revision:catalogRevision,ids:[wash],note:""}},crypto.randomUUID(),receptionist);
     const staffedId=staffed.guests.at(-1)!.id;
     await assert.rejects(commit(branch,{action:"guest.start",id:staffedId}),/Acknowledge the center policy/);
     await commit(branch,{action:"policy.acknowledge",kind:"guest",id:staffedId,acceptance:{version:second.version,language:"ar"},source:"staff"});
     assert.equal((await get(owner)).data.guests[0].policyReceipt?.version,first.version);
-    assert.equal((await get(branch)).data.guests[0].policyReceipt?.by,owner);
+    assert.equal((await get(branch)).data.guests.find(g=>g.id===staffedId)?.policyReceipt?.by,owner);
     assert.equal((await db.query("select 1 from public.ranna_place_policies where business_id=$1",[owner])).rows.length,2);
 
-    const sale="select public.ranna_sell_wash_pass($1,$2,$3,$4,$5,$6,1,45000,now()-interval '1 day',now()+interval '30 days',null)";
-    await db.query(sale,[owner,owner,pass,mobile,plate,wash]);
+    const eligible=(await db.query<{passes:{id:string}[]}>(lookup,[branch,owner,staffedId])).rows[0].passes;
+    assert.equal(eligible[0]?.id,pass);
     const start=(wid:string,id:string,rid?:string)=>commit(wid,{action:"guest.start",id,washPassId:pass},rid);
     const expected=(await db.query<{available:number}>("select public.ranna_pass_balance($1) available",[pass])).rows[0];
     assert.equal(expected.available,1);
@@ -141,7 +163,7 @@ test("branches share the menu, policy revisions, and a transactional prepaid bal
     const applied=(await db.query<{summary:{remaining:number;state:string;coveredPrice:number}}>(
       "select public.ranna_visit_wash_pass($1,'guest',$2) summary",[loser,waiting])).rows[0].summary;
     assert.deepEqual({remaining:applied.remaining,state:applied.state,coveredPrice:applied.coveredPrice},
-      {remaining:0,state:"redeemed",coveredPrice:loser===owner?15000:0});
+      {remaining:0,state:"redeemed",coveredPrice:15000});
 
     const adjust="select public.ranna_adjust_wash_pass($1,$2,$3,$4,1,'Manual correction')";
     await db.query(adjust,[owner,owner,correction,pass]);

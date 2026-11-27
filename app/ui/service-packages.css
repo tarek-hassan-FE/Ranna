@@ -347,3 +347,33 @@
 
 .service-group-title { margin-block: 1.25rem .5rem; font-size: 1rem; }
 .service-category-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+.reception-service-choice {
+  gap: var(--rn-space-3);
+}
+
+.reception-service-choice .service-card-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rn-space-2);
+}
+
+.reception-service-choice .service-choice-card {
+  flex-direction: row;
+  align-items: center;
+  min-height: 44px;
+  padding: var(--rn-space-3);
+}
+
+.reception-service-choice .service-art {
+  display: none;
+}
+
+.reception-service-choice .service-check {
+  position: static;
+  flex-shrink: 0;
+}
+
+.reception-service-choice .service-card-price {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}

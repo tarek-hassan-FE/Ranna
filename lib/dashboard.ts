@@ -1,5 +1,6 @@
-import type { Workspace } from "./model.ts";
-import { employeeAssignment } from "./vehicle.ts";
+import { code,waitCode,type Workspace } from "./model.ts";
+import { employeeAssignment, employeeOnShift } from "./vehicle.ts";
+import { teamMemberStatus } from "./shift-board.ts";
 import { serviceSince } from "./operations.ts";
 import { cairoDate } from "./cairo-time.ts";
 
@@ -25,6 +26,11 @@ export function dashboard(s:Workspace,now=Date.now()) {
     longestWait:Math.max(0,...s.guests.filter(g=>g.status==="waiting").map(g=>Math.floor((now-g.createdAt)/60000))),
     noShows:s.guests.filter(g=>g.status==="no_show"&&isToday(g.calledAt)).length,
     buckets:Array.from({length:6},(_,i)=>({hour:i*4,arrivals:arrivals.filter(e=>Math.floor(hour(e.createdAt)/4)===i).length,completed:completed.filter(e=>Math.floor(hour(e.collectedAt!)/4)===i).length})),
-    employees:(s.employees??[]).map(e=>({...e,busy:Boolean(employeeAssignment(s,e.id)),completed:completed.filter(t=>t.employeeId===e.id).length})),
+    employees:(s.employees??[]).map(employee => {
+      const job = employeeAssignment(s,employee.id);
+      return {...employee,status:teamMemberStatus(s,employee,job),finishing:Boolean(job?.kind==="ticket" && !employeeOnShift(s,employee)),
+        assignment:job && (job.kind==="ticket" ? code(job.number) : waitCode(job.number)),
+        completed:completed.filter(t=>t.employeeId===employee.id).length};
+    }),
   };
 }

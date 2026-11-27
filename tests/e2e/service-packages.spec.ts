@@ -48,3 +48,48 @@ test('remembered pickup details continue into services before completing legacy 
  await page.getByRole('button',{name:t('Save and follow my vehicle','احفظ وتابع عربيتك'),exact:true}).click();
  await expect.poll(()=>state.workspace.tickets[0].services?.total).toBe(15025);expect(state.workspace.tickets[0].note).toBe('Staff-only note');expect(state.workspace.tickets[0].services?.note).toBe('Handle mirror carefully');
 });
+
+test('reception reviews an updated branch quote before checking in a walk-in',async({page,state,t})=>{
+ const primary='00000000-0000-4000-8000-000000000021';
+ const branch='00000000-0000-4000-8000-000000000022';
+ state.branches=[{id:primary,name:'Maadi'},{id:branch,name:'New Cairo'}];
+ state.role='cashier';state.workspace.business.branch='New Cairo';state.workspace.tickets=[];
+ enable(state);
+ await page.goto('/?view=shift&branch='+branch);
+ await page.getByRole('button',{name:t('Check in a guest','سجّل عميل'),exact:true}).click();
+ const intake=page.locator('#shift-intake');
+ const submit=intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true});
+ const phone=intake.locator('[name=phone]');
+ await phone.fill('01012345678');
+ await intake.locator('[name=plate]').fill('QA123');
+ await expect(intake.locator('.service-choice')).toContainText('New Cairo');
+ await expect(intake.locator('.service-total')).toContainText(t('No service quote yet','لسه مفيش سعر متسجّل للخدمات'));
+ await intake.getByRole('checkbox',{name:/Exterior wash/}).check();
+ await intake.getByRole('checkbox',{name:/Interior detail/}).check();
+ await expect(intake.locator('.service-total')).toContainText('400.25');
+
+ let changed=false;
+ await page.route('**/api/workspace',async route=>{
+  if(route.request().method()!=='POST'||changed)return route.fallback();
+  expect(route.request().headers()['x-ranna-branch']).toBe(branch);
+  changed=true;
+  state.workspace.business.services={revision:2,items:[{...items[0],price:17500},items[1]],hiddenIds:[items[1].id]};
+  return route.fulfill({status:409,json:{error:'Services or prices changed.'}});
+ });
+ await submit.click();
+ const review=intake.getByRole('button',{name:t('Review updated quote','راجع السعر الجديد'),exact:true});
+ await expect(review).toBeVisible();
+ await expect(submit).toBeDisabled();
+ await expect(phone).toHaveValue('01012345678');
+ await expect(intake.getByRole('checkbox',{name:/Interior detail/})).toHaveCount(0);
+ await review.click();
+ await expect(intake.locator('.service-total')).toContainText('175');
+ await noOverflow(page);
+ await submit.click();
+ const card=page.locator('.shift-card').filter({hasText:'QA123'});
+ await expect(card).toBeFocused();
+ await expect(card.locator('.service-summary')).toContainText('175');
+ expect(state.workspace.guests[0].services?.items.map(item=>item.id)).toEqual([items[0].id]);
+ expect(state.posts.find(post=>post.body.command?.action==='guest.create')?.body.command.services)
+  .toEqual({revision:2,ids:[items[0].id],note:''});
+});

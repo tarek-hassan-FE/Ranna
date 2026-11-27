@@ -3,9 +3,9 @@
 import { useContext, useRef, useState, type FormEvent } from "react";
 import { cairoDate } from "../../lib/cairo-time";
 import { planAllows } from "../../lib/entitlements";
-import { publicCatalog, servicePrice, type ServiceCatalog } from "../../lib/service-packages";
+import { passSaleServices, servicePrice, type ServiceCatalog } from "../../lib/service-packages";
 import { digits } from "../../lib/vehicle";
-import type { WashPassSummary, WashPeriod } from "../../lib/wash-passes";
+import type { WashPassReceipt, WashPassSummary, WashPeriod } from "../../lib/wash-passes";
 import { branchFetch, withBranch } from "./branch-navigation";
 import { PlanContext } from "./plan-access";
 
@@ -67,7 +67,7 @@ export function WashPassStatus({ pass, t }: { pass:WashPassSummary; t:Translate 
 
 export function WashPassDesk({ catalog, owner, t }: { catalog?:ServiceCatalog; owner:boolean; t:Translate }) {
   const servicesIncluded=planAllows(useContext(PlanContext),"services");
-  const items=publicCatalog(catalog).items;
+  const items=passSaleServices(catalog);
   const canSell=servicesIncluded && items.length>0;
   const [phone,setPhone]=useState("");
   const [passes,setPasses]=useState<WashPeriod[]>();
@@ -79,6 +79,8 @@ export function WashPassDesk({ catalog, owner, t }: { catalog?:ServiceCatalog; o
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [saved,setSaved]=useState("");
+  const [receipt,setReceipt]=useState<WashPassReceipt>();
+  const [lookupWarning,setLookupWarning]=useState(false);
   const pending=useRef(false), request=useRef<{ key:string; id:string }|undefined>(undefined);
   const today=cairoDate(Date.now());
 
@@ -93,7 +95,6 @@ export function WashPassDesk({ catalog, owner, t }: { catalog?:ServiceCatalog; o
     pending.current=true;
     setBusy(true);
     setError("");
-    setSaved("");
     try { await callback(); }
     catch(failure){setError(failure instanceof Error?failure.message:t("Could not save.","تعذّر الحفظ."));}
     finally{pending.current=false;setBusy(false);}
@@ -107,10 +108,19 @@ export function WashPassDesk({ catalog, owner, t }: { catalog?:ServiceCatalog; o
     const data=await response.json();
     if(!response.ok)throw new Error(data.error);
     request.current=undefined;
+    return data as {receipt?:WashPassReceipt};
+  }
+
+  async function refreshAfterSale(mobile:string) {
+    setLookupWarning(false);
+    try { await lookup(mobile); } catch {
+      setPasses(undefined);
+      setLookupWarning(true);
+    }
   }
   function newSale(pass?:WashPeriod) {
     const firstDay=pass ? [today, day(pass.expires_at)].sort()[1] : today;
-    setStart(firstDay);setThrough(monthThrough(firstDay));setRenew(pass);setSale(true);setError("");setSaved("");
+    setStart(firstDay);setThrough(monthThrough(firstDay));setRenew(pass);setSale(true);setError("");setSaved("");setReceipt(undefined);setLookupWarning(false);
   }
   function sell(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -119,12 +129,13 @@ export function WashPassDesk({ catalog, owner, t }: { catalog?:ServiceCatalog; o
     const paid=digits(String(data.get("paid")??"")).trim();
     if(!/^\d+(\.\d{1,2})?$/.test(paid)||Number(paid)<=0){setError(t("Enter the amount received in EGP.","ادخل المبلغ اللي استلمته بالجنيه."));return;}
     void work(async()=>{
-      await send({action:"sell",phone:mobile,plate:data.get("plate"),serviceId:data.get("service"),quantity:Number(digits(String(data.get("quantity")))),paid:Math.round(Number(paid)*100),start,through,renewedFrom:renew?.id});
+      const result = await send({action:"sell",phone:mobile,plate:data.get("plate"),serviceId:data.get("service"),quantity:Number(digits(String(data.get("quantity")))),paid:Math.round(Number(paid)*100),start,through,renewedFrom:renew?.id});
       if(mobile!==phone)setPasses(undefined);
       setPhone(mobile);
       setSale(false);setRenew(undefined);
       setSaved(t("Wash pass recorded.","اتسجّل اشتراك الغسيل."));
-      await lookup(mobile);
+      setReceipt(result.receipt);
+      await refreshAfterSale(mobile);
     });
   }
   return <section className="panel form-panel wash-pass-desk">
@@ -136,16 +147,25 @@ export function WashPassDesk({ catalog, owner, t }: { catalog?:ServiceCatalog; o
     </header>
     {!canSell&&<p>
       {servicesIncluded
-        ? t("To sell wash passes, enable Service packages and make at least one wash available at this branch.","علشان تبيع اشتراكات الغسيل، فعّل باقات الخدمات وخلّي غسلة واحدة على الأقل متاحة في الفرع ده.")
+        ? t("To sell a pass, the owner must mark a priced service as pass-eligible and make it available at this branch.","علشان تبيع اشتراك، صاحب المركز لازم يحدد خدمة بسعر للاشتراكات ويخلّيها متاحة في الفرع ده.")
         : t("Selling wash passes requires a Growth or Business plan.","بيع اشتراكات الغسيل متاح على باقة النمو أو الأعمال.")}
       {owner&&<> <a className="text-link" href={withBranch(servicesIncluded?"/?view=settings-services":"/?view=settings-plan")}>
         {servicesIncluded?t("Open service menu","افتح قائمة الخدمات"):t("View Ranna plan","شوف باقة رنّة")}
       </a></>}
     </p>}
-    {!sale&&<form onSubmit={event=>{event.preventDefault();void work(()=>lookup(phone));}}>
+    {receipt && <section className="service-summary" aria-label={t("Saved wash pass","اشتراك الغسيل المحفوظ")}>
+      <h3>{t("Sale receipt","إيصال البيع")}</h3>
+      <p>{receipt.service_title} · <bdi>{receipt.plate}</bdi></p>
+      <p>{t(`${receipt.quantity} washes`,`${receipt.quantity} غسلات`)} · <bdi>{day(receipt.starts_at)} – {day(receipt.expires_at,true)}</bdi></p>
+      <p>{t("Amount received","المبلغ المستلم")} · <bdi>{servicePrice(receipt.price_piasters)} {t("EGP","ج.م")}</bdi></p>
+    </section>}
+    {lookupWarning && <p role="alert">{t("The pass is saved. The balance list could not refresh.","الاشتراك اتحفظ. تعذّر تحديث قائمة الأرصدة.")}{" "}
+      <button type="button" className="text-link" disabled={busy} onClick={()=>void work(()=>refreshAfterSale(phone))}>{t("Retry lookup","حاول البحث تاني")}</button>
+    </p>}
+    {!sale&&<form onSubmit={event=>{event.preventDefault();void work(receipt?()=>refreshAfterSale(phone):()=>lookup(phone));}}>
       <label>{t("Customer mobile","موبايل العميل")}
         <input type="tel" required dir="ltr" value={phone} maxLength={40} disabled={busy}
-          onChange={event=>{setPhone(event.target.value);setPasses(undefined);setAdjust(undefined);setError("");setSaved("");}}/>
+          onChange={event=>{setPhone(event.target.value);setPasses(undefined);setAdjust(undefined);setError("");setSaved("");setReceipt(undefined);setLookupWarning(false);}}/>
       </label>
       <button className="btn secondary" disabled={busy}>{t("Find passes","دوّر على الاشتراكات")}</button>
     </form>}
@@ -154,7 +174,9 @@ export function WashPassDesk({ catalog, owner, t }: { catalog?:ServiceCatalog; o
       {passes.map(pass=><article key={pass.id} className="service-summary">
         <h3>{pass.service_title} · <bdi>{pass.plate}</bdi></h3>
         <p>{t(`${pass.remaining} washes available`,`الغسلات المتاحة: ${pass.remaining}`)} · <bdi>{day(pass.starts_at)} – {day(pass.expires_at,true)}</bdi></p>
-        {canSell&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>newSale(pass)}>{t("Renew pass","جدّد الاشتراك")}</button>}
+        {canSell && items.some(item=>item.id===pass.service_id)
+          ? <button type="button" className="btn secondary" disabled={busy} onClick={()=>newSale(pass)}>{t("Renew pass","جدّد الاشتراك")}</button>
+          : <p className="workspace-scope">{t("Renewal is unavailable for this service at this branch. The recorded pass terms still apply.","التجديد للخدمة دي مش متاح في الفرع ده. شروط الاشتراك المسجّل لسه سارية.")}</p>}
         {owner&&<details><summary>{t("Usage and corrections","الاستخدام وتصحيح الرصيد")}</summary>
           {pass.uses?.map(use=><p key={use.ticket_id}>
             {use.branch||use.workspace_id} · <bdi>{use.visit_number}</bdi> · {use.state==="reserved"?t("Reserved","محجوز"):use.state==="redeemed"?t("Used","اتخصم"):t("Released","اتلغى الحجز")}
@@ -178,18 +200,20 @@ export function WashPassDesk({ catalog, owner, t }: { catalog?:ServiceCatalog; o
       <label>{t("Customer mobile","موبايل العميل")}
         <input name="phone" type="tel" required dir="ltr" maxLength={40} defaultValue={renew?.phone??phone} readOnly={Boolean(renew)} autoFocus={!renew}/>
       </label>
-      <label>{t("Vehicle plate","لوحة العربية")}<input name="plate" dir="auto" maxLength={24} defaultValue={renew?.plate} required autoFocus={Boolean(renew)}/></label>
-      <label>{t("Covered wash","الغسلة المشمولة")}<select name="service" defaultValue={items.some(item=>item.id===renew?.service_id)?renew?.service_id:""} required>
+      <label>{t("Vehicle plate","لوحة العربية")}<input name="plate" dir="auto" maxLength={24} defaultValue={renew?.plate} readOnly={Boolean(renew)} required autoFocus={Boolean(renew)}/></label>
+      <label>{t("Covered wash","الغسلة المشمولة")}{renew ?
+        <><input type="hidden" name="service" value={renew.service_id}/><input readOnly value={items.find(item=>item.id===renew.service_id)?.title ?? renew.service_title}/></>
+        : <select name="service" defaultValue="" required>
         <option value="" disabled>{t("Choose a service","اختار الخدمة")}</option>
         {items.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}
-      </select></label>
+      </select>}</label>
       <div className="form-row">
         <label>{t("Number of washes","عدد الغسلات")}<input name="quantity" inputMode="numeric" defaultValue={renew?.quantity} required/></label>
         <label>{t("Amount received (EGP)","المبلغ المستلم (جنيه)")}<input name="paid" inputMode="decimal" defaultValue={renew?servicePrice(renew.price_piasters).replaceAll(",",""):undefined} required/></label>
         <label>{t("Valid from","صالح من")}<input type="date" value={start} required onChange={event=>{setStart(event.target.value);if(event.target.value)setThrough(monthThrough(event.target.value));}}/></label>
         <label>{t("Valid through","صالح لحد")}<input type="date" value={through} min={start} required onChange={event=>setThrough(event.target.value)}/></label>
       </div>
-      <button className="btn primary" disabled={busy||!canSell}>{t("Save paid pass","احفظ الاشتراك")}</button>
+      <button className="btn primary" disabled={busy||!canSell||Boolean(renew && !items.some(item=>item.id===renew.service_id))}>{t("Save paid pass","احفظ الاشتراك")}</button>
       <button type="button" className="btn secondary" disabled={busy} onClick={()=>{setSale(false);setError("");}}>{t("Cancel","إلغاء")}</button>
     </form>}
     {error&&<p role="alert">{error}</p>}
