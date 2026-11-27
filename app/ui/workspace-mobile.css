@@ -9,3 +9,17 @@
 
 /* Phones: the six-column guest directory becomes one readable card per guest instead of a sideways-scrolling table. */
 @media(max-width:640px){.guest-table-scroll{overflow:visible;border:0;border-radius:0}.app-shell .guest-table{min-width:0;font-size:15px}.guest-table caption{padding:0 0 10px;font-weight:750}.guest-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.guest-table tbody{display:grid;gap:10px}.guest-table tr{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;padding:14px;border:1px solid #d8dee8;border-radius:14px;background:#fff}.app-shell .guest-table tbody td{display:grid;gap:2px;padding:0;border:0;white-space:normal;overflow-wrap:anywhere;min-width:0;font-size:15px}.app-shell .guest-table tbody td:first-child{grid-column:1/-1;font-weight:750;font-size:16px}.guest-table td[data-label]:not(:first-child):before{content:attr(data-label);color:#5f6b62;font-size:12px;font-weight:650}.guest-table-empty td{grid-column:1/-1}}
+
+.branch-select {
+  max-inline-size: clamp(7rem, 22vw, 14rem);
+  min-block-size: 2.5rem;
+  padding-inline: .5rem;
+}
+
+.branch-label {
+  display: inline-block;
+  min-block-size: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

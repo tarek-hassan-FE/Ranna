@@ -1,4 +1,6 @@
 "use client";
+import { WashPassDesk } from "./wash-passes";
+import { StaffPolicy } from "./place-policy";
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {CarFront,CheckCircle2,ChevronDown,Clock3,Hourglass,Loader2,Phone,Plus,Search,TriangleAlert,UserCheck,X} from "lucide-react";
 import type {Command,Workspace} from "../../lib/model";
@@ -73,6 +75,10 @@ export default function MyShift({state:s,t,run,busy,role,permissions,selfEmploye
    {shown.map(v=><ShiftCard key={v.id} visit={v} state={s} t={t} run={run} act={act} busy={busy} can={can} role={role} permissions={permissions} link={link} label={labels[v.stage]} showStage={Boolean(query.trim())} working={working===v.id} result={result?.id===v.id?result.ok:undefined}/>)}
    {!shown.length&&<div className="shift-empty"><CheckCircle2 size={28} aria-hidden/><h2>{query.trim()?t("No active visit matches","مفيش زيارة حالية مطابقة"):t("Nothing here right now","مفيش حاجة هنا دلوقتي")}</h2><p>{query.trim()?t("Check the number, or search by phone or plate.","راجع الرقم، أو دوّر بالموبايل أو اللوحة."):t("New visits appear automatically.","الزيارات الجديدة بتظهر لوحدها.")}</p></div>}
   </section>
+  {create&&s.business.servicesEnabled&&<details className="panel form-panel">
+    <summary>{t("Wash passes","اشتراكات الغسيل")}</summary>
+    <WashPassDesk catalog={s.business.services} owner={role==="owner"} t={t}/>
+  </details>}
   {create&&<FeatureGate t={t} feature="loyalty"><LoyaltyLinkReview t={t}/></FeatureGate>}
  </div>;
 }
@@ -90,7 +96,7 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
  const nextFree=g&&!assignment?.assigned&&activeEmployees(s).length?suggestedEmployee(s,g.id)?.name:undefined;
  const start=(secondary?:boolean)=>g&&<StartService state={s} t={t} guest={g} can={can} busy={busy} working={working} secondary={secondary} act={(command,message)=>act(v,command,message)}/>;
  const cancel=()=>{if(confirm(t("Cancel this vehicle?","إلغاء العربية دي؟")))void act(v,ticket?{action:"ticket.status",id:ticket.id,status:"cancelled"}:{action:"guest.status",id:g!.id,status:"cancelled"},t("Visit cancelled","اتلغت الزيارة"));};
- const primary=(text:string,command:Command,message:string)=><button type="button" className="btn primary shift-primary" disabled={busy} onClick={()=>void act(v,command,message)}>{working?<><Loader2 className="spin" size={17} aria-hidden/>{t("Saving…","بنحفظ…")}</>:text}</button>;
+ const primary=(text:string,command:Command,message:string)=><button type="button" className="btn primary shift-primary" disabled={busy||(command.action==="ticket.status"&&command.status==="ready"&&ticket?.policyRequired&&!ticket.policyReceipt)} onClick={()=>void act(v,command,message)}>{working?<><Loader2 className="spin" size={17} aria-hidden/>{t("Saving…","بنحفظ…")}</>:text}</button>;
  return <article id={"shift-visit-"+v.id} tabIndex={-1} className={`shift-card stage-${v.stage}${flags.length?" has-attention":""}`} aria-labelledby={"shift-number-"+v.id}>
   <header><h3 id={"shift-number-"+v.id} dir="ltr">{v.number}{g&&ticket&&<small> · {code(ticket.number)}</small>}</h3><span className={`status ${v.stage==="in_service"?"in_service":v.stage}`}>{label}</span></header>
   <p className="shift-vehicle"><CarFront size={18} aria-hidden/><b dir="auto">{v.plate||t("No plate","بدون لوحة")}</b>{v.carModel&&<span dir="auto">{v.carModel}</span>}</p>
@@ -102,7 +108,9 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
   {v.stage==="called"&&g?.deadlineAt&&!expired&&<p className="shift-hint">{t("Arrive before ","الوصول قبل ")}<bdi dir="ltr">{clock(t,g.deadlineAt)}</bdi></p>}
   {((v.stage==="called"&&g?.keysHandedOver!==true)||v.stage==="ready")&&<p className="shift-hint">{(g?.acknowledgedAt??ticket?.acknowledgedAt)?t("Customer saw the alert. Arrival is not confirmed.","العميل شاف التنبيه. الوصول لسه مش مؤكد."):t("Customer hasn’t acknowledged the alert yet.","العميل لسه ما أكدش إنه شاف التنبيه.")}</p>}
   <ServiceSummary services={g?.services??ticket?.services} t={t}/>
-  {v.stage==="ready"&&ticket&&<RewardRedeem state={s} ticket={ticket} t={t} run={run} busy={busy}/>}
+  {ticket?.washPassId&&<p className="shift-hint">{t("Prepaid wash applied","الغسلة من الاشتراك")}</p>}
+  {(g||ticket)&&<StaffPolicy entry={(g||ticket)!} kind={linkKind} policy={s.business.placePolicy} link={link(linkId,linkKind)} run={run} busy={busy} t={t}/>}
+  {v.stage==="ready"&&ticket&&!ticket.washPassId&&<RewardRedeem state={s} ticket={ticket} t={t} run={run} busy={busy}/>}
   <div className="shift-actions">
    {action==="call"&&primary(t("Call","نادي"),{action:"guest.status",id:g!.id,status:"called"},t("Customer called","اتنادى العميل"))}
    {action==="start"&&start()}

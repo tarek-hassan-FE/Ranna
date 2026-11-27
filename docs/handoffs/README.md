@@ -23,6 +23,7 @@ One file per calendar day; append to today's file if it exists.
 
 | Date | Contents |
 | --- | --- |
+| [27 November 2026](./2026-11-27.md) | Four-branch car wash pilot |
 | [26 November 2026](./2026-11-26.md) | `Remove monthly visit limits` |
 | [5 November 2026](./2026-11-05-offset-ink-brand.md) | `Offset ink brand rollout across landing, auth, guest, ticket and workspace` |
 | [5 November 2026](./2026-11-05-creator-pricing.md) | `Creator plan prices, public discounts and annual saving` |

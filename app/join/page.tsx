@@ -1,4 +1,6 @@
 "use client";
+import { PolicyPrompt } from "../ui/place-policy";
+import type { PolicyAcceptance } from "../../lib/place-policy";
 import type { ServiceRequest } from "../../lib/service-packages";
 import { useEffect, useRef, useState } from "react";
 import type { Workspace } from "../../lib/model";
@@ -14,6 +16,7 @@ export default function JoinPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [access, setAccess] = useState("");
+  const [acceptance,setAcceptance]=useState<PolicyAcceptance>();
   const [activeVisit, setActiveVisit] = useState("");
   const requestId = useRef("");
   const t = (en: string, arabic: string) => ar ? arabic : en;
@@ -40,10 +43,17 @@ export default function JoinPage() {
       requestId.current ||= crypto.randomUUID();
       const res = await fetch("/api/join?access=" + encodeURIComponent(access), {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requestId: requestId.current, details, keysHandedOver, services }),
+        body: JSON.stringify({ requestId: requestId.current, details, keysHandedOver, services, acceptance }),
       });
       const data = await res.json();
-      if (!res.ok) { requestId.current = ""; throw new Error(data.error); }
+      if (!res.ok) {
+        requestId.current = "";
+        if (res.status === 409 && /center policy/i.test(data.error || "")) {
+          const current = await fetch("/api/join?access=" + encodeURIComponent(access), { cache:"no-store" });
+          if (current.ok) { setBusiness((await current.json()).business); setAcceptance(undefined); }
+        }
+        throw new Error(data.error);
+      }
       rememberGuest(details);
       const ticket = new URL(data.url, location.origin);
       ticket.searchParams.set("setup", "notifications");
@@ -63,10 +73,12 @@ export default function JoinPage() {
         {activeVisit ? <div className="join-active" role="status">
           <p><b>{t("You already have an active visit here.", "عندك زيارة شغالة هنا بالفعل.")}</b> {t("Follow it from your ticket. Ask reception if you need to register another vehicle.", "تابعها من تذكرتك. لو محتاج تسجّل عربية تانية اسأل الاستقبال.")}</p>
           <a className="btn primary full" href={activeVisit}>{t("Open my ticket", "افتح تذكرتي")}</a>
-        </div> : <GuestIntakeSteps servicesEnabled={business.servicesEnabled} catalog={business.services} t={t} withKeys returnEnabled={business.returnEnabled !== false} busy={busy} error={error} submitLabel={t("Check in", "سجّل وصولي")} onSubmit={submit}/>}
+        </div> : business.placePolicy && acceptance?.version !== business.placePolicy.version
+          ? <PolicyPrompt key={business.placePolicy.version} policy={business.placePolicy} accept={choice=>{setError("");setAcceptance(choice);}} t={t} busy={busy}/>
+          : <GuestIntakeSteps servicesEnabled={business.servicesEnabled} catalog={business.services} t={t} withKeys returnEnabled={business.returnEnabled !== false} busy={busy} error={error} submitLabel={t("Check in", "سجّل وصولي")} onSubmit={submit}/>}
 
       </>}
-      {error && (!business || activeVisit) && <p className="join-error" role="alert">{error}</p>}
+      {error && (!business || activeVisit || business.placePolicy && acceptance?.version!==business.placePolicy.version) && <p className="join-error" role="alert">{error}</p>}
       {!business && !error && <p role="status">{t("Loading check-in…", "بنجهز التسجيل…")}</p>}
     </section>
     <GuestPrivacyFooter t={t}/>

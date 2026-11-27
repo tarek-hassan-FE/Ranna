@@ -5,7 +5,7 @@ export function commandFeature(command: Command): PlanFeature | undefined {
   if (command.action === "feature.toggle" && command.enabled && ["assignment", "loyalty", "promotions", "services"].includes(command.feature)) return command.feature as PlanFeature;
   if (/^(employee|shift|rotation)\./.test(command.action) || (command.action === "guest.start" && command.employeeId)) return "assignment";
   if (command.action.startsWith("member.") || ["visit.redeem", "loyalty.void", "loyalty.configure"].includes(command.action) || (command.action === "module.toggle" && command.module === "loyalty" && command.enabled)) return "loyalty";
-  if (command.action === "services.configure") return "services";
+  if (command.action === "services.configure" || command.action === "services.availability") return "services";
   if (command.action === "promotions.configure") return "promotions";
 }
 export const planAllows = (access: Pick<PlanAccess, "selected_plan"> | undefined, feature: PlanFeature) => hasPlanFeature(access?.selected_plan, feature);
