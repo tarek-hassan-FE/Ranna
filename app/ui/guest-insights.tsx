@@ -1,4 +1,5 @@
 "use client";
+import { branchFetch } from "./branch-navigation";
 import {useEffect,useState} from "react";
 import {Phone,UserRoundX,Repeat2} from "lucide-react";
 import Pagination from "./pagination";
@@ -10,7 +11,7 @@ export default function GuestInsights({t,openDirectory}:{t:T;openDirectory:()=>v
   const [data,setData]=useState<Insights|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(true);
   const format=(n:number)=>n.toLocaleString(t("en-GB","ar-EG-u-nu-latn"));
   useEffect(()=>{const abort=new AbortController();setLoading(true);
-    fetch(`/api/guest-insights?${new URLSearchParams({days:String(days),page:String(page)})}`,{signal:abort.signal,cache:"no-store"}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error);setData(d);setError("");})
+    branchFetch(`/api/guest-insights?${new URLSearchParams({days:String(days),page:String(page)})}`,{signal:abort.signal,cache:"no-store"}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error);setData(d);setError("");})
       .catch(e=>{if(!abort.signal.aborted)setError(e instanceof Error?e.message:t("Unable to load guest insights","مقدرناش نحمّل بيانات العملاء"));})
       .finally(()=>{if(!abort.signal.aborted)setLoading(false);});
     return()=>abort.abort();},[days,page]);

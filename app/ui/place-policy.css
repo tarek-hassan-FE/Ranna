@@ -1,0 +1,21 @@
+.place-policy-copy {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  text-align: start;
+}
+.place-policy-prompt, .policy-reception {
+  display: grid;
+  gap: .75rem;
+}
+.policy-reception .btn { margin-block: .25rem; }
+.form-panel label.policy-assisted {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+}
+.form-panel .policy-assisted input {
+  flex: none;
+  width: 1.25rem;
+  min-height: 1.25rem;
+}

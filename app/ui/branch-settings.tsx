@@ -1,0 +1,71 @@
+"use client";
+
+import { useRef, useState, type FormEvent } from "react";
+import type { Branch } from "../../lib/branches";
+import { branchFetch, openBranch } from "./branch-navigation";
+
+type Translate = (en: string, ar: string) => string;
+
+export function BranchSelect({ branches, active, busy, t }: {
+  branches: Branch[]; active?: string; busy: boolean; t: Translate;
+}) {
+  if (branches.length < 2) {
+    const only = branches[0]?.name;
+    return only ? <span className="branch-select branch-label" title={only}>{only}</span> : null;
+  }
+  return <select className="branch-select" aria-label={t("Active branch", "الفرع الحالي")}
+    disabled={busy} value={active} onChange={event => openBranch(event.target.value)}>
+    {branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+  </select>;
+}
+
+export function BranchSettings({ branches, active, t }: {
+  branches: Branch[]; active?: string; t: Translate;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const requestId = useRef<string | undefined>(undefined);
+  async function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const fields = new FormData(event.currentTarget);
+    requestId.current ??= crypto.randomUUID();
+    setBusy(true);
+    setError("");
+    try {
+      const response = await branchFetch("/api/branches", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: requestId.current, name: fields.get("name"), mapUrl: fields.get("mapUrl") }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        if (response.status < 500) requestId.current = undefined;
+        throw new Error(result.error);
+      }
+      openBranch(result.id);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : t("Could not save branch.", "تعذّر حفظ الفرع."));
+      setBusy(false);
+    }
+  }
+
+  return <section className="panel form-panel">
+    <h2>{t("Branches", "الفروع")}</h2>
+    <ul className="staff-list">
+      {branches.map(branch => <li key={branch.id}>
+        <b>{branch.name}</b>
+        {branch.id === active
+          ? <span>{t("Current branch", "الفرع الحالي")}</span>
+          : <button type="button" className="btn secondary" onClick={() => openBranch(branch.id)}>{t("Open branch", "افتح الفرع")}</button>}
+      </li>)}
+    </ul>
+    <form onSubmit={add}>
+      <label>{t("Branch name or location", "اسم الفرع أو المكان")}
+        <input name="name" maxLength={70} required disabled={busy} /></label>
+      <label>{t("Map link (optional)", "رابط الموقع (اختياري)")}
+        <input name="mapUrl" type="url" maxLength={500} dir="ltr" disabled={busy} /></label>
+      <button className="btn primary" disabled={busy}>{t("Add branch", "ضيف فرع")}</button>
+    </form>
+    {error && <p role="alert">{error}</p>}
+  </section>;
+}

@@ -34,6 +34,10 @@ export async function mutate(wid: string, command: Command, requestId: string, a
     try { const source=workspaceForPlan(snapshot.workspace,plan);
       next = applyCommand(source,command,requestId,Date.now(),customerId);
       if(["guest.reorder","employee.assign","employee.status","guest.start","guest.keysReceived"].includes(command.action)&&next.activities[0]?.id!==snapshot.workspace.activities[0]?.id)next.activities[0].actor=actor;
+      if(command.action==="policy.acknowledge"&&command.source==="staff"){
+        const entry=(command.kind==="guest"?next.guests:next.tickets).find(item=>item.id===command.id);
+        if(entry?.policyReceipt)entry.policyReceipt.by=actor;
+      }
       if(command.action==="guest.keysReceived")next.guests.find(g=>g.id===command.id)!.keysReceivedBy=actor;
       // Loyalty records keep the verified staff member who handed over, redeemed or voided.
       if(command.action==="ticket.status"&&command.status==="collected"){const award=next.tickets.find(t=>t.id===command.id)?.loyaltyAward;if(award&&!snapshot.workspace.tickets.find(t=>t.id===command.id)?.loyaltyAward)award.by=actor;}
@@ -57,6 +61,10 @@ export async function mutate(wid: string, command: Command, requestId: string, a
       if (saveError.message.includes("Online check-in unavailable")) throw new HttpError(404,"This entrance QR is no longer available. Please ask reception.");
       if (saveError.message.includes("Employee busy or unavailable")) throw new HttpError(409,"That employee is no longer free. Refresh and choose another. الموظف ده مبقاش فاضي. حدّث الصفحة واختار غيره.");
       if (saveError.message.includes("Follow queue order")) throw new HttpError(409,"The queue changed. Refresh and serve the first car in line. الدور اتغيّر. حدّث الصفحة وخدّم أول عربية.");
+      if (/Wash pass|Wash service/.test(saveError.message))
+        throw new HttpError(409,"This wash pass is no longer available for this visit. Refresh and check the balance. الاشتراك مش متاح للزيارة دي؛ حدّث الصفحة وراجع الرصيد.");
+      if (/policy acknowledgement|policy requirement/i.test(saveError.message))
+        throw new HttpError(409,"Read and acknowledge the current center policy. اقرأ وأكّد اطلاعك على سياسة المركز الحالية.");
       if (saveError.message.includes("Membership revoked")) throw new HttpError(403,"Your access has changed. Please sign in again.");
       throw saveError;
     }

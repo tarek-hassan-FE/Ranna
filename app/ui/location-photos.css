@@ -1,0 +1,50 @@
+.location-photos {
+  margin-block: 1rem;
+}
+
+.location-photo-grid {
+  display: grid;
+  gap: 1rem;
+}
+
+.location-photo-editor {
+  min-inline-size: 0;
+  padding: 1rem;
+  border: 1px solid var(--rn-line, #d7dce4);
+  border-radius: 1rem;
+}
+
+.location-photo-editor h3 {
+  margin-block: 0 .5rem;
+  overflow-wrap: anywhere;
+}
+
+.location-photo-editor input[type="file"] {
+  width: 100%;
+  min-inline-size: 0;
+  font: inherit;
+}
+
+.location-photo-preview {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: .75rem;
+  background: #eef0ec;
+}
+
+.location-photo-preview img {
+  object-fit: cover;
+}
+
+.location-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+@media (min-width: 680px) {
+  .location-photo-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

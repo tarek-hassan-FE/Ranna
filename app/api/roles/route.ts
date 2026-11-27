@@ -10,20 +10,20 @@ const schema=z.discriminatedUnion("action",[
  z.strictObject({action:z.literal("delete"),id:z.string().uuid()})
 ]);
 export async function GET(request:Request){try{
- query(request,emptyQuery);const ctx=await context();if(ctx.role!=="owner")throw new HttpError(403,"Owner access required.");
- const {data,error}=await ctx.db.from("ranna_roles").select("id,name,permissions").eq("workspace_id",ctx.workspaceId).order("name");if(error)throw error;
+ query(request,emptyQuery);const ctx=await context(request);if(ctx.role!=="owner")throw new HttpError(403,"Owner access required.");
+ const {data,error}=await ctx.db.from("ranna_roles").select("id,name,permissions").eq("workspace_id",ctx.businessId).order("name");if(error)throw error;
  return json({roles:data});
 }catch(e){return failure(e,{route:"/api/roles"});}}
 export async function POST(request:Request){try{
- const input=schema.parse(await body(request));const ctx=await context();if(ctx.role!=="owner")throw new HttpError(403,"Owner access required.");await rateLimit(request,"roles-write",ctx.user.id,120);
+ const input=schema.parse(await body(request));const ctx=await context(request);if(ctx.role!=="owner")throw new HttpError(403,"Owner access required.");await rateLimit(request,"roles-write",ctx.user.id,120);
  if(input.action==="presets"){
-  const rows=rolePresets.filter(p=>input.presets.includes(p.id)).map(p=>({workspace_id:ctx.workspaceId,name:p.name,permissions:[...p.permissions]}));
+  const rows=rolePresets.filter(p=>input.presets.includes(p.id)).map(p=>({workspace_id:ctx.businessId,name:p.name,permissions:[...p.permissions]}));
   if(rows.length){const {error}=await ctx.db.from("ranna_roles").upsert(rows,{onConflict:"workspace_id,name",ignoreDuplicates:true});if(error)throw error;}
   return json({ok:true});
  }
- const result=input.action==="delete"?await ctx.db.from("ranna_roles").delete().eq("workspace_id",ctx.workspaceId).eq("id",input.id).select("id"):
- input.id?await ctx.db.from("ranna_roles").update({name:input.name,permissions:[...new Set(input.permissions)]}).eq("workspace_id",ctx.workspaceId).eq("id",input.id).select("id"):
- await ctx.db.from("ranna_roles").insert({workspace_id:ctx.workspaceId,name:input.name,permissions:[...new Set(input.permissions)]}).select("id");
+ const result=input.action==="delete"?await ctx.db.from("ranna_roles").delete().eq("workspace_id",ctx.businessId).eq("id",input.id).select("id"):
+ input.id?await ctx.db.from("ranna_roles").update({name:input.name,permissions:[...new Set(input.permissions)]}).eq("workspace_id",ctx.businessId).eq("id",input.id).select("id"):
+ await ctx.db.from("ranna_roles").insert({workspace_id:ctx.businessId,name:input.name,permissions:[...new Set(input.permissions)]}).select("id");
  if(result.error){if(result.error.code==="23505")throw new HttpError(409,"Role name already exists. اسم الدور موجود بالفعل.");if(result.error.message.includes("assigned"))throw new HttpError(409,"Reassign team members before deleting this role. غيّر أدوار الموظفين قبل حذف الدور.");throw result.error;}
  if(!result.data?.length)throw new HttpError(404,"Role not found.");return json({ok:true});
 }catch(e){return failure(e,{route:"/api/roles"});}}

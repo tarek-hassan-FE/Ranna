@@ -7,7 +7,7 @@ export const dynamic="force-dynamic";
 const date=z.union([z.literal(""),z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>{const d=new Date(v+"T00:00:00Z");return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v;})]).default("");
 const literal=(value:string)=>value.replace(/[\\%_]/g,"\\$&");
 export async function GET(request:Request){let monitoringWorkspace:string|undefined;try{
-  const ctx=await context();monitoringWorkspace=ctx.workspaceId;if(ctx.role!=="owner")throw new HttpError(403,"Owner access required. السجل متاح لصاحب النشاط بس.");
+  const ctx=await context(request);monitoringWorkspace=ctx.workspaceId;if(ctx.role!=="owner")throw new HttpError(403,"Owner access required. السجل متاح لصاحب النشاط بس.");
   const p=query(request,z.strictObject({page:pageParameter,phone:z.string().max(60).default(""),name:z.string().max(60).default(""),plate:z.string().max(60).default(""),car:z.string().max(60).default(""),visits:z.enum(["all","first","repeat"]).default("all"),from:date,to:date}));
   if(p.from&&p.to&&p.from>p.to)throw new HttpError(400,"Check the date range. راجع فترة البحث.");
   let lookup=ctx.db.from("ranna_guest_profiles").select("phone,name,car_model,plate,visits,last_seen",{count:"exact"}).eq("workspace_id",ctx.workspaceId).order("last_seen",{ascending:false}).order("phone");

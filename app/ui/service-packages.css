@@ -344,3 +344,6 @@
     transition: none;
   }
 }
+
+.service-group-title { margin-block: 1.25rem .5rem; font-size: 1rem; }
+.service-category-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
