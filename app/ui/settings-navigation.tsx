@@ -1,5 +1,6 @@
 "use client";
 
+import { withBranch } from "./branch-navigation";
 import { ChevronRight, Settings2 } from "lucide-react";
 import { permittedSettings, type SettingsView } from "../../lib/settings-pages";
 
@@ -22,7 +23,7 @@ export default function SettingsNavigation({ role, view, go, t }: Navigation & {
   </nav>;
 }
 
-export function SettingsIndex({ role, go, t, vehicle }: Navigation) {
+export function SettingsIndex({ role, t, vehicle }: Omit<Navigation, "go">) {
   const pages = permittedSettings(role).filter(page => page.view !== "settings-home"
     && (vehicle || page.view !== "settings-policy"));
   return <div className="settings-index">
@@ -35,9 +36,9 @@ export function SettingsIndex({ role, go, t, vehicle }: Navigation) {
         return <section key={group.en} className="panel form-panel">
           <h2>{t(group.en, group.ar)}</h2>
           {links.filter(page => !["settings-team", "settings-shifts", "settings-roles"].includes(page.view) || page.view === teamEntry)
-            .map(page => <button type="button" key={page.view} className="settings-index-link" onClick={() => go(page.view)}>
+            .map(page => <a key={page.view} className="settings-index-link" href={withBranch(`/?view=${page.view}`)}>
               <span>{page.view === "settings-team" ? t("Team", "الفريق") : t(page.en, page.ar)}</span><ChevronRight size={17} aria-hidden/>
-            </button>)}
+            </a>)}
         </section>;
       })}
     </div>

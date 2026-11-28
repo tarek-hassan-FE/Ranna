@@ -403,3 +403,16 @@
 .close-visits small {
   display: block;
 }
+
+.overview-metrics { margin-block: var(--rn-space-5); }
+.overview-metrics h2 { margin: 0 0 var(--rn-space-3); font-size: var(--rn-type-section); }
+.branch-now-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--rn-space-3); }
+.overview-wait { display: inline-flex; align-items: center; min-block-size: var(--rn-target-min); }
+.overview-totals { display: grid; margin: 0; }
+.overview-totals > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--rn-space-3); padding-block: var(--rn-space-2); border-block-end: 1px solid var(--rn-line); }
+.overview-totals dt { color: var(--rn-secondary); }
+.overview-totals dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (min-width: 851px) {
+  .branch-now-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .overview-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--rn-space-5); }
+}

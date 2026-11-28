@@ -65,13 +65,13 @@ export function WashPassStatus({ pass, t }: { pass:WashPassSummary; t:Translate 
   </section>;
 }
 
-export function WashPassDesk({ catalog, owner, t }: { catalog?:ServiceCatalog; owner:boolean; t:Translate }) {
+export function WashPassDesk({ catalog, owner, t, startSale = false }: { startSale?:boolean; catalog?:ServiceCatalog; owner:boolean; t:Translate }) {
   const servicesIncluded=planAllows(useContext(PlanContext),"services");
   const items=passSaleServices(catalog);
   const canSell=servicesIncluded && items.length>0;
   const [phone,setPhone]=useState("");
   const [passes,setPasses]=useState<WashPeriod[]>();
-  const [sale,setSale]=useState(false);
+  const [sale,setSale]=useState(startSale && canSell);
   const [renew,setRenew]=useState<WashPeriod>();
   const [adjust,setAdjust]=useState<string>();
   const [start,setStart]=useState(()=>cairoDate(Date.now()));
@@ -142,7 +142,7 @@ export function WashPassDesk({ catalog, owner, t }: { catalog?:ServiceCatalog; o
     <header className="panel-heading">
       <h2>{t("Wash passes","اشتراكات الغسيل")}</h2>
       {!sale&&<button type="button" className="btn primary" disabled={busy||!canSell} onClick={()=>newSale()}>
-        {t("Create wash pass","اشتراك غسيل جديد")}
+        {t("Sell a wash pass","بيع اشتراك غسيل")}
       </button>}
     </header>
     {!canSell&&<p>
@@ -213,7 +213,7 @@ export function WashPassDesk({ catalog, owner, t }: { catalog?:ServiceCatalog; o
         <label>{t("Valid from","صالح من")}<input type="date" value={start} required onChange={event=>{setStart(event.target.value);if(event.target.value)setThrough(monthThrough(event.target.value));}}/></label>
         <label>{t("Valid through","صالح لحد")}<input type="date" value={through} min={start} required onChange={event=>setThrough(event.target.value)}/></label>
       </div>
-      <button className="btn primary" disabled={busy||!canSell||Boolean(renew && !items.some(item=>item.id===renew.service_id))}>{t("Save paid pass","احفظ الاشتراك")}</button>
+      <button className="btn primary" disabled={busy||!canSell||Boolean(renew && !items.some(item=>item.id===renew.service_id))}>{t("Record paid pass","سجّل الاشتراك المدفوع")}</button>
       <button type="button" className="btn secondary" disabled={busy} onClick={()=>{setSale(false);setError("");}}>{t("Cancel","إلغاء")}</button>
     </form>}
     {error&&<p role="alert">{error}</p>}

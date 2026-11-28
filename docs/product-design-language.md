@@ -48,6 +48,10 @@ Use logical padding, margins and alignment. At 320px, stack actions that cannot 
 | Confirm a high-consequence action | Named dialog with consequence and explicit action | Replace an entrance QR. Name the branch, identify which QR stops working, and return focus to the trigger. |
 | Explain an input or error | Inline text associated with the input | Say how to fix the value. Preserve the draft. Use a toast for transient confirmation only. |
 
+An action label must predict the very next screen or change. “Sell a wash pass” / “بيع اشتراك غسيل” opens the sale form. “Find a pass” / “دوّر على اشتراك” opens lookup. The final save records a payment already received at the branch.
+
+Use visual weight to convey urgency. On the branch overview, put actionable exceptions first, group the current queue separately, and show daily totals as quieter rows. Show a wait duration beside a link to the queue while someone is waiting.
+
 ## Type, color and product language
 
 - Use 16px for input and body text, 14px for labels, actions and explanatory text, 12px for timestamps and secondary metadata, and 20px for section headings. A routine workspace title can scale from 26px to 36px. Give the customer’s ticket number its own display scale.
