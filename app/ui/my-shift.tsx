@@ -1,22 +1,22 @@
 "use client";
+import { DropdownMenu } from "radix-ui";
 import { withBranch } from "./branch-navigation";
 import type { VisitCoverage } from "../../lib/wash-passes";
 import { StaffPolicy } from "./place-policy";
 import { planAllows } from "../../lib/entitlements";
 import { passSaleServices } from "../../lib/service-packages";
 import {useContext,useEffect,useLayoutEffect,useRef,useState} from "react";
-import {CarFront,CheckCircle2,ChevronDown,Clock3,Hourglass,Loader2,Phone,Plus,Search,TriangleAlert,UserCheck,X} from "lucide-react";
+import {CarFront,CheckCircle2,ChevronDown,Clock3,Hourglass,Loader2,Phone,Plus,QrCode,Search,TriangleAlert,UserCheck,WalletCards,X} from "lucide-react";
 import type {Command,Workspace} from "../../lib/model";
 import {code} from "../../lib/model";
-import {activeEmployees,canStartVisit,queueInfo,serviceQueue,suggestedEmployee} from "../../lib/vehicle";
+import {activeEmployees,queueInfo,serviceQueue,suggestedEmployee} from "../../lib/vehicle";
 import {abilities,assignmentLabel,nextAction,searchVisits,shiftVisits,stages,visitAttention,type Abilities,type Attention,type Stage,type Visit} from "../../lib/shift-board";
-import {AssignmentControl,LoyaltyInstruction,QueuePriority,QrCheckinReview,StaffVehicleIntake,canManageQueue} from "./vehicle-workspace";
+import {AssignmentControl,LoyaltyInstruction,QueuePriority,StaffVehicleIntake,canManageQueue} from "./vehicle-workspace";
 import {FeatureGate,PlanContext} from "./plan-access";
 import {HandoverBanner,StartService,TeamStrip} from "./shift-team";
 import {ServiceSummary} from "./service-packages";
 import {RewardRedeem} from "./loyalty-visit";
 import BrandedQR from "./branded-qr";
-import LoyaltyLinkReview from "./loyalty-link-review";
 import "./my-shift.css";
 
 type T=(en:string,ar:string)=>string;
@@ -67,12 +67,20 @@ export default function MyShift({state:s,t,run,busy,role,permissions,selfEmploye
  function jump(v:Visit){setSelectedVisit(undefined);setAttentionFilter(undefined);remember();focusAfter.current=v.id;setQuery("");setTab(v.stage);write(tabKey,v.stage);}
  const act:Act=async(v,command,message)=>{setWorking(v.id);setResult(undefined);const done=await run(command,message);setWorking(undefined);setResult({id:v.id,ok:Boolean(done)});return Boolean(done);};
  return <div className="my-shift">
-  <div className="vehicle-heading my-shift-heading"><div><h1>{t("My shift","ورديتي")}</h1></div>{create&&<button type="button" className="btn primary" aria-expanded={intake} aria-controls="shift-intake" onClick={()=>setIntake(!intake)}>{intake?<X size={17}/>:<Plus size={17}/>}{intake?t("Close check-in","اقفل التسجيل"):t("Check in a guest","سجّل عميل")}</button>}</div>
-  {create&&<div className="shift-shortcuts">
-    <a className="text-link" href={withBranch("/?view=reception")}>{t("Entrance QR","كود المدخل")}</a>
-    {canSell && <a className="text-link" href={withBranch("/?view=reception&id=sell-pass")}>{t("Sell a wash pass","بيع اشتراك غسيل")}</a>}
-    {s.business.servicesEnabled&&<a className="text-link" href={withBranch("/?view=reception&id=passes")}>{t("Find a pass","دوّر على اشتراك")}</a>}
-  </div>}
+  <div className="vehicle-heading my-shift-heading">
+   <h1>{t("My shift","ورديتي")}</h1>
+   {create&&<DropdownMenu.Root dir={t("en","ar")==="en"?"ltr":"rtl"}>
+    <DropdownMenu.Trigger className="btn primary">{t("Check in a guest","سجّل عميل")}<ChevronDown size={16} aria-hidden/></DropdownMenu.Trigger>
+    <DropdownMenu.Content className="shift-check-in-menu" align="end" sideOffset={6} collisionPadding={12}>
+     <DropdownMenu.Item onSelect={()=>setIntake(!intake)}>
+      {intake?<X size={17} aria-hidden/>:<Plus size={17} aria-hidden/>}{intake?t("Close manual check-in","اقفل التسجيل اليدوي"):t("Check in manually","سجّل يدوي")}
+     </DropdownMenu.Item>
+     <DropdownMenu.Item asChild><a href={withBranch("/?view=reception")}><QrCode size={17} aria-hidden/>{t("Entrance QR","كود المدخل")}</a></DropdownMenu.Item>
+     {canSell&&<DropdownMenu.Item asChild><a href={withBranch("/?view=reception&id=sell-pass")}><WalletCards size={17} aria-hidden/>{t("Sell a wash pass","بيع اشتراك غسيل")}</a></DropdownMenu.Item>}
+     {s.business.servicesEnabled&&<DropdownMenu.Item asChild><a href={withBranch("/?view=reception&id=passes")}><Search size={17} aria-hidden/>{t("Find a pass","دوّر على اشتراك")}</a></DropdownMenu.Item>}
+    </DropdownMenu.Content>
+   </DropdownMenu.Root>}
+  </div>
   {intake&&<div id="shift-intake" className="my-shift-intake"><StaffVehicleIntake onQueued={id=>{focusAfter.current=id;setQuery("");setSelectedVisit(undefined);setAttentionFilter(undefined);setMine(false);setTab("waiting");write(tabKey,"waiting");setIntake(false);}} link={link} state={s} t={t} run={run} busy={busy}/></div>}
   {["owner","admin"].includes(role||"")&&<HandoverBanner state={s} t={t} run={run} busy={busy}/>}
   {s.business.assignmentEnabled!==false&&selfEmployeeId&&!filter&&<label className="my-cars-toggle"><input type="checkbox" checked={mine} onChange={e=>{setMine(e.target.checked);try{sessionStorage.setItem(mineKey,e.target.checked?"1":"0");}catch{}}}/>{t("Only my cars","عربياتي بس")}</label>}
@@ -98,8 +106,6 @@ export default function MyShift({state:s,t,run,busy,role,permissions,selfEmploye
     <summary>{t("Team availability","حالة الفريق")}</summary>
     <TeamStrip state={s} t={t} run={run} busy={busy} canStatus={canStatus} selfEmployeeId={selfEmployeeId}/>
   </details>}
-  {canManageQueue(role,permissions)&&<QrCheckinReview state={s} t={t} run={run} busy={busy} role={role}/>}
-  {create&&<FeatureGate t={t} feature="loyalty"><LoyaltyLinkReview t={t}/></FeatureGate>}
  </div>;
 }
 function attentionText(t:T,kind:Attention){
@@ -115,10 +121,9 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
  const position=g&&(v.stage==="waiting"||v.stage==="called")?queueInfo(s,g.id).position:0;
  const linkId=g?g.id:v.id,linkKind=g?"guest":"ticket";
  const nextFree=g&&!assignment?.assigned&&activeEmployees(s).length?suggestedEmployee(s,g.id)?.name:undefined;
- const start=(secondary?:boolean)=>g&&<StartService state={s} t={t} guest={g} can={can} busy={busy} working={working} secondary={secondary} act={(command,message)=>act(v,command,message)}/>;
  const cancel=()=>{if(confirm(t("Cancel this vehicle?","إلغاء العربية دي؟")))void act(v,ticket?{action:"ticket.status",id:ticket.id,status:"cancelled"}:{action:"guest.status",id:g!.id,status:"cancelled"},t("Visit cancelled","اتلغت الزيارة"));};
  const primary=(text:string,command:Command,message:string)=><button type="button" className="btn primary shift-primary" disabled={busy||(command.action==="ticket.status"&&command.status==="ready"&&ticket?.policyRequired&&!ticket.policyReceipt)} onClick={()=>void act(v,command,message)}>{working?<><Loader2 className="spin" size={17} aria-hidden/>{t("Saving…","بنحفظ…")}</>:text}</button>;
- return <article id={"shift-visit-"+v.id} tabIndex={-1} className={`shift-card stage-${v.stage}${flags.length?" has-attention":""}`} aria-labelledby={"shift-number-"+v.id}>
+ return <article id={"shift-visit-"+v.id} tabIndex={-1} className={`shift-card${flags.length?" has-attention":""}`} aria-labelledby={"shift-number-"+v.id}>
   <header><h3 id={"shift-number-"+v.id} dir="ltr">{v.number}{g&&ticket&&<small> · {code(ticket.number)}</small>}</h3><span className={`status ${v.stage==="in_service"?"in_service":v.stage}`}>{label}</span></header>
   <p className="shift-vehicle"><CarFront size={18} aria-hidden/><b dir="auto">{v.plate||t("No plate","بدون لوحة")}</b>{v.carModel&&<span dir="auto">{v.carModel}</span>}</p>
   <p className="shift-meta">{v.phone&&<span><Phone size={15} aria-hidden/><bdi dir="ltr">{v.phone}</bdi></span>}<span><Clock3 size={15} aria-hidden/>{v.stage==="waiting"?t(`Position ${position} · ${minutes(v.since)} min`,`المركز ${position} · ${minutes(v.since)} د`):v.stage==="called"?t(`Called ${minutes(v.since)} min ago`,`اتنادى من ${minutes(v.since)} د`):v.stage==="in_service"?t(`In service ${minutes(v.since)} min`,`في الخدمة من ${minutes(v.since)} د`):t(`Ready ${minutes(v.since)} min`,`جاهزة من ${minutes(v.since)} د`)}</span></p>
@@ -137,7 +142,7 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
   <div className="shift-actions">
    {pendingPolicy && ["start","ready"].includes(action) && <p className="shift-waiting-note">{t("Guest must acknowledge the policy before continuing.","العميل لازم يأكّد إنه قرأ السياسة قبل ما تكمّل.")}</p>}
    {action==="call"&&primary(t("Call","نادي"),{action:"guest.status",id:g!.id,status:"called"},t("Customer called","اتنادى العميل"))}
-   {action==="start"&&start()}
+   {action==="start"&&g&&<StartService state={s} t={t} guest={g} can={can} busy={busy} working={working} act={(command,message)=>act(v,command,message)}/>}
    {action==="ready"&&primary(t("Mark ready","جاهزة للاستلام"),{action:"ticket.status",id:ticket!.id,status:"ready"},t("Vehicle marked ready","العربية جاهزة"))}
    {v.stage==="ready"&&action!=="handover"&&<p className="shift-waiting-note">{t("Tell the guest their car is ready. Ask your service team or a staff member with handover access to release it.","بلّغ العميل إن العربية جاهزة. اطلب من فريق الخدمة أو من موظف عنده صلاحية التسليم يسلّمها.")}</p>}
    {action==="handover"&&ticket&&primary(t("Hand over","سلّم العربية"),{action:"ticket.status",id:ticket.id,status:"collected"},t("Vehicle handed over","العربية اتسلّمت"))}
@@ -155,17 +160,16 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
    {(g?.note||ticket?.note)&&<p>{t("Staff notes: ","ملاحظات الفريق: ")}{g?.note||ticket?.note}</p>}
    {(g?.reference||(!g&&ticket?.reference))&&<p>{t("Reference: ","المرجع: ")}{g?.reference||ticket?.reference}</p>}
    {ticket?.loyaltyAward?.note?<p className="vehicle-note">{ticket.loyaltyAward.note}</p>:<LoyaltyInstruction state={s} memberId={g?.memberId??ticket?.memberId} t={t}/>}
-   {can.manage&&g&&v.stage==="waiting"&&canStartVisit(s,g.id)&&start(true)}
    {can.manage&&g&&v.stage==="called"&&g.keysHandedOver!==true&&!expired&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>void act(v,{action:"guest.extend",id:g.id,minutes:5},t("Allowance extended","المهلة اتمدّت"))}>{t("Extend 5 min","مدّد 5 د")}</button>}
    {priority&&g&&v.stage==="waiting"&&serviceQueue(s).filter(x=>x.status==="waiting").length>1&&<QueuePriority guest={g} state={s} t={t} run={run} busy={busy}/>}
    {can.assign&&ticket&&v.stage==="in_service"&&<FeatureGate t={t} feature="assignment"><AssignmentControl state={s} t={t} run={run} busy={busy} kind="ticket" id={ticket.id}/></FeatureGate>}
    {flags.includes("missing_details")&&ticket&&<BrandedQR value={link(ticket.id)} caption="CHECK IN" label={t("Customer scans to add details","العميل يمسح الكود ويكمّل بياناته")} loading={t("Preparing QR…","بنجهّز الكود…")} error={t("Use the customer link","استخدم رابط العميل")}/>}
    {(g?.assignments??ticket?.assignments)?.length?<div className="shift-history"><b>{t("Assignment history","سجل التعيين")}</b>{(g?.assignments??ticket?.assignments)!.map((a,i)=><p key={i}>{s.employees?.find(e=>e.id===a.employeeId)?.name||a.employeeId} · {new Date(a.at).toLocaleString(t("en-GB","ar-EG-u-nu-latn"),{timeZone:"Africa/Cairo"})}{a.reason?" · "+a.reason:""}</p>)}</div>:null}
-   <div className="shift-actions secondary">
+   {(can.manage||v.stage!=="waiting")&&<div className="shift-actions secondary">
     {can.manage&&v.stage==="ready"&&ticket&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>void act(v,{action:"ticket.status",id:ticket.id,status:"preparing"},t("Returned to service","رجعت للخدمة"))}>{t("Return to service","رجّع للخدمة")}</button>}
-    <a className="btn secondary" href={link(linkId,linkKind)} target="_blank" rel="noreferrer">{t("Customer ticket","تذكرة العميل")}</a>
+    {v.stage!=="waiting"&&<a className="btn secondary" href={link(linkId,linkKind)} target="_blank" rel="noreferrer">{t("Customer ticket","تذكرة العميل")}</a>}
     {can.manage&&<button type="button" className="btn secondary shift-cancel" disabled={busy} onClick={cancel}>{t("Cancel visit","إلغاء الزيارة")}</button>}
-   </div>
+   </div>}
   </div></details>
  </article>;
 }

@@ -36,7 +36,7 @@ test("QR maintenance link preserves the selected branch", async ({ page, state, 
   state.workspace.guests.push({
     id: secondary, number: 1, status: "waiting", name: "", size: 1, source: "qr", createdAt: Date.now(),
   });
-  await page.goto("/?view=shift&branch=" + secondary);
+  await page.goto("/?view=reception&branch=" + secondary);
   await page.locator(".qr-review summary").click();
   await page.getByRole("link", { name: t("waiting list settings", "إعدادات الانتظار") }).click();
   await expect(page).toHaveURL(new RegExp("view=settings-waiting.*branch=" + secondary));
@@ -134,7 +134,7 @@ test("reception explains why wash pass sales are unavailable", async ({ page, st
   const create = page.getByRole("button", { name: t("Sell a wash pass", "بيع اشتراك غسيل") });
   await expect(create).toBeDisabled();
   await expect(page.getByRole("link", { name: t("Open service menu", "افتح قائمة الخدمات") }))
-    .toHaveAttribute("href", "/?view=settings-services&branch=" + secondary);
+    .toHaveAttribute("href", "/?view=services&branch=" + secondary);
   await expect(page.getByRole("button", { name: t("Find passes", "دوّر على الاشتراكات") })).toBeEnabled();
   await noOverflow(page);
 
@@ -144,17 +144,20 @@ test("reception explains why wash pass sales are unavailable", async ({ page, st
   await expect(page.getByRole("link", { name: t("View Ranna plan", "شوف باقة رنّة") })).toBeVisible();
 });
 
-test("settings index destinations keep the active branch in their links and history", async ({page, state, t}) => {
+test("the service menu has its own navigation item and keeps the active branch", async ({page, state, t}) => {
   state.branches = [{id:primary,name:"Maadi"},{id:secondary,name:"New Cairo"}];
   const index = "/?view=settings-home&branch=" + secondary;
   await page.goto(index);
   const settings = page.locator(".settings-index");
   const team = settings.getByRole("link", {name:t("Team","الفريق"),exact:true});
   await expect(team).toHaveAttribute("href", "/?view=settings-team&branch=" + secondary);
-  const services = settings.getByRole("link", {name:t("Service menu","قائمة الخدمات")});
-  await expect(services).toHaveAttribute("href", "/?view=settings-services&branch=" + secondary);
-  await services.click();
-  await expect(page).toHaveURL(new RegExp("view=settings-services&branch=" + secondary));
+  await expect(settings.getByRole("link", {name:t("Service menu","قائمة الخدمات"),exact:true})).toHaveCount(0);
+  const mobileMenu = page.getByRole("button", {name:t("Open menu","افتح القائمة")});
+  if (await mobileMenu.isVisible()) await mobileMenu.click();
+  await page.locator(".sidebar-nav").getByRole("button", {name:t("Service menu","قائمة الخدمات"),exact:true}).click();
+  await expect(page).toHaveURL(new RegExp("view=services&branch=" + secondary));
+  await expect(page.getByRole("heading", {name:t("Branch service menu", "خدمات الفرع")})).toBeVisible();
+  await expect(page.locator(".workspace-footer")).toHaveCount(0);
   await page.goBack();
   await expect(team).toBeVisible();
 });

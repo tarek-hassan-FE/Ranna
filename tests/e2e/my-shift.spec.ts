@@ -63,6 +63,14 @@ test('queue managers bulk-cancel recent unstarted QR check-ins; others never see
  const now=Date.now(),qr=(id:string,number:number,status:Guest['status']='waiting'):Guest=>({id,number,status,name:'',size:1,createdAt:now-120000,phone:'+2010555000'+number,carModel:'Spam',plate:'',queueOrder:number,source:'qr'});
  state.workspace.guests=[qr('00000000-0000-4000-8000-0000000000a1',1),qr('00000000-0000-4000-8000-0000000000a2',2),{...qr('00000000-0000-4000-8000-0000000000a3',3),source:undefined},qr('00000000-0000-4000-8000-0000000000a4',4,'in_service')];state.workspace.nextGuest=5;
  state.role='owner';await page.goto('/?view=shift');
+ await expect(page.getByRole('button',{name:t('Check in a guest','سجّل عميل'),exact:true})).toBeVisible();
+ await expect(page.locator('details.qr-review,.legacy-links')).toHaveCount(0);
+ await page.goto('/?view=reception');
+ await expect(page.locator('.legacy-links')).toBeVisible();
+ const qrCard=page.locator('.vehicle-join-qr');
+ await expect(qrCard.getByRole('button',{name:t('Print QR','اطبع الكود')})).toBeVisible();
+ await expect(qrCard.getByRole('link')).toHaveCount(0);
+ await expect(qrCard.locator('.qr-print-branch')).toBeHidden();
  const panel=page.locator('details.qr-review');await expect(panel.locator('summary')).toContainText('2');
  await panel.locator('summary').click();await expect(panel.getByRole('checkbox')).toHaveCount(2);
  const cancel=panel.getByRole('button',{name:new RegExp(t('Cancel selected','الغي المختار'))});await expect(cancel).toBeDisabled();
@@ -70,6 +78,6 @@ test('queue managers bulk-cancel recent unstarted QR check-ins; others never see
  page.once('dialog',d=>d.accept());await cancel.click();
  await expect.poll(()=>state.workspace.guests.map(g=>g.status)).toEqual(['cancelled','cancelled','waiting','in_service']);
  await expect(panel).toHaveCount(0);await noOverflow(page);
- state.role='cashier';state.workspace.guests[0].status='waiting';await page.goto('/?view=shift');
+ state.role='cashier';state.workspace.guests[0].status='waiting';await page.goto('/?view=reception');
  await expect(page.getByRole('heading',{level:1})).toBeVisible();await expect(page.locator('details.qr-review')).toHaveCount(0);
 });

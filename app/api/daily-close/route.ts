@@ -22,7 +22,7 @@ export async function GET(request:Request) {
     ]));
     const ctx = await context(request);
     workspaceId = ctx.workspaceId;
-    if (ctx.role!=="owner" && ctx.role!=="admin") throw new HttpError(403,"Ask a branch manager or owner to open Daily close. اطلب من مدير الفرع أو صاحب المركز يفتح إغلاق اليوم.");
+    if (ctx.role!=="owner" && ctx.role!=="admin") throw new HttpError(403,"Only branch managers and owners can view this report. التقرير ده متاح لمدير الفرع وصاحب المركز.");
     await rateLimit(request,"daily-close",ctx.user.id,60);
     if ("visit" in input) {
       const {data,error} = await ctx.db.from("ranna_ticket_archive").select("kind,data")

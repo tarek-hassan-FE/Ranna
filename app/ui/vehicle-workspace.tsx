@@ -1,6 +1,6 @@
 "use client";
-import { branchFetch, withBranch } from "./branch-navigation";
-import { use, useEffect, useState, type FormEvent } from "react";
+import { withBranch } from "./branch-navigation";
+import { use, useState, type FormEvent } from "react";
 import { ShieldAlert } from "lucide-react";
 import {operationDefaults} from "../../lib/operations";
 import {SettingsTitle} from "./settings-help";
@@ -11,14 +11,13 @@ import {PaymentSettings} from "./payment-instructions";
 import PromotionSettings from "./promotion-settings";
 import BrandedQR from "./branded-qr";
 import PositiveInput from "./positive-input";
-import Pagination,{usePage} from "./pagination";
 import {VehicleFields} from "./guest-fields";
 import {ServiceChoices, ServiceSummary} from "./service-packages";
-import {publicCatalog, type ServiceRequest, type ServiceSelection} from "../../lib/service-packages";
+import {publicCatalog, type ServiceRequest} from "../../lib/service-packages";
 import type { Command, Guest, Member, Workspace } from "../../lib/model";
 import { cairoBoundary, cairoDate } from "../../lib/cairo-time";
 import { code, waitCode } from "../../lib/model";
-import { waitingDefaults, canStartVisit, serviceQueue, queueInfo, activeGuest, cardExpired, currentProgram, employeeAssignment, employeeQueue, employeeBusy, employeeOnShift, joinSchema, guestPosition, programOpen, promotionsEnabled, type Program } from "../../lib/vehicle";
+import { waitingDefaults, serviceQueue, queueInfo, activeGuest, cardExpired, currentProgram, employeeAssignment, employeeQueue, employeeBusy, employeeOnShift, joinSchema, guestPosition, programOpen, promotionsEnabled, type Program } from "../../lib/vehicle";
 
 type T = (en:string,ar:string)=>string;
 type Run = (command:Command,message?:string)=>Promise<Workspace|null>;
@@ -43,59 +42,6 @@ export function LoyaltyInstruction({state:s,memberId,t}:{state:Workspace;memberI
   const m=s.members.find(m=>m.id===memberId);if(!m)return null;
   const p=m.program??currentProgram(s);const note=p.milestones.find(n=>n.visit===m.stamps+1)?.note;
   return <aside className="vehicle-note"><b>{t("Loyalty","الولاء")}: {m.stamps}/{p.target}</b>{(cardExpired(m,Date.now())||!programOpen(p,Date.now()))?<p>{t("Card expired. Renew it before earning another visit.","الكارت انتهى. جدده قبل إضافة زيارة جديدة.")}</p>:note?<p>{t(`Next completed visit (${m.stamps+1}): `,`الزيارة اللي جاية بعد ما تخلص (${m.stamps+1}): `)}{note}</p>:null}</aside>;
-}
-export function VehicleHistory({ state, t, run, busy, role, link, filter }: Props & {
-  role?: string; filter?:string; link: (id: string, kind?: string) => string;
-}) {
-  const [search, setSearch] = useState("");
-  const [selectedVisit,setSelectedVisit] = useState(()=>filter?.startsWith("visit:") ? filter.slice(6) : undefined);
-  const rows = [
-    ...state.guests.filter(guest => ["completed", "cancelled", "no_show", "seated"].includes(guest.status))
-      .map(guest => ({ ...guest, kind: "guest", label: waitCode(guest.number) })),
-    ...state.tickets.filter(ticket => !ticket.guestId && ["collected", "cancelled"].includes(ticket.status))
-      .map(ticket => ({ ...ticket, kind: "ticket", label: code(ticket.number) })),
-  ].filter(visit => (!selectedVisit || visit.id===selectedVisit) && [visit.label, visit.name, visit.phone, visit.plate, visit.carModel]
-    .some(value => value?.toLowerCase().includes(search.trim().toLowerCase())))
-    .sort((a, b) => b.createdAt - a.createdAt);
-  const page = usePage(rows, search);
-  const [archive,setArchive] = useState<{kind:string;number:number;plate?:string;status:string;services?:ServiceSelection}>();
-  const [archiveStatus,setArchiveStatus] = useState<"loading"|"missing">();
-  const resolveArchive = Boolean(selectedVisit && !rows.length && (role==="owner" || role==="admin") && !search.trim());
-  useEffect(()=>{
-    if(!resolveArchive || !selectedVisit)return;
-    const controller = new AbortController();
-    setArchiveStatus("loading");
-    branchFetch("/api/daily-close?visit="+encodeURIComponent(selectedVisit),{signal:controller.signal,cache:"no-store"})
-      .then(async response=>{
-        if(!response.ok)throw new Error();
-        const result = await response.json();
-        if(!controller.signal.aborted){setArchive(result);setArchiveStatus(undefined);}
-      }).catch(()=>{if(!controller.signal.aborted)setArchiveStatus("missing");});
-    return ()=>controller.abort();
-  },[resolveArchive,selectedVisit]);
-  const canRestore = ["owner", "admin", "counter", "operator"].includes(role ?? "");
-  return <>
-    <h1>{t("Visit history", "سجل الزيارات")}</h1>
-    <section className="panel form-panel">
-      {selectedVisit && <button type="button" className="btn secondary" onClick={()=>setSelectedVisit(undefined)}>{t("Show all recent visits","اعرض كل الزيارات الأخيرة")}</button>}
-      <label>{t("Search recent visits", "دوّر في الزيارات الأخيرة")}
-        <input type="search" value={search} onChange={event => setSearch(event.target.value)} />
-      </label>
-      <ul className="staff-list">{page.items.map(visit => <li key={visit.id}>
-        <div><bdi>{visit.label}</bdi> · <bdi>{visit.plate || visit.carModel || visit.name}</bdi>
-          <small>{visit.status === "cancelled" ? t("Cancelled", "ملغية")
-            : visit.status === "no_show" ? t("Skipped", "الدور اتخطى") : t("Handed over", "اتسلّمت")}</small>
-        </div>
-        <a className="btn secondary" href={link(visit.id, visit.kind)} target="_blank" rel="noreferrer">{t("Customer ticket", "تذكرة العميل")}</a>
-        {canRestore && visit.status === "no_show" && <button type="button" className="btn secondary" disabled={busy}
-          onClick={() => void run({ action: "guest.status", id: visit.id, status: "waiting" }, t("Visit rejoined at the end", "الزيارة رجعت لآخر الدور"))}>
-          {t("Rejoin at end", "رجّع لآخر الطابور")}
-        </button>}
-      </li>)}</ul>
-      {!rows.length && <p>{t("No matching recent visits.", "مفيش زيارات أخيرة مطابقة.")}</p>}
-      <Pagination page={page.page} total={page.total} onChange={page.setPage} t={t}/>
-    </section>
-  </>;
 }
 export function StaffVehicleIntake({state:s,t,run,busy,link,onQueued}:Props&{link?:(id:string,kind?:string)=>string;onQueued?:(id:string)=>void}){
  const [direct,setDirect]=useState("");
@@ -156,7 +102,7 @@ export function QrCheckinReview({state:s,t,run,busy,role}:Props&{role?:string}){
  if(!recent.length)return null;
  async function cancel(){if(!selected.length||!confirm(t(`Cancel ${selected.length} QR check-ins? Guests will see their visit as cancelled.`,`إلغاء ${selected.length} تسجيل من الكود؟ العميل هيشوف إن زيارته اتلغت.`)))return;if(await run({action:"guest.cancelQr",ids:selected},t("QR check-ins cancelled","اتلغت تسجيلات الكود")))setPicked([]);}
  return <details className="panel qr-review"><summary><ShieldAlert size={18} aria-hidden="true"/><span>{t("Recent QR check-ins not started","تسجيلات الكود اللي لسه ما بدأتش")} <b>{recent.length}</b></span></summary>
-  <p>{t("Seeing check-ins that look like spam? Select and cancel them. Visits from the QR count toward your package only when service starts.","فيه تسجيلات شكلها مش حقيقية؟ اختارها والغيها. تسجيلات الكود بتتحسب على باقتك بس لما الخدمة تبدأ.")}</p>
+  <p>{t("Select suspicious check-ins to cancel. Only visits that haven’t started appear here.","اختار التسجيلات اللي شكلها مش حقيقي والغيها. هنا بتظهر بس الزيارات اللي لسه ما بدأتش.")}</p>
   <button type="button" className="text-link small" onClick={()=>setPicked(selected.length===recent.length?[]:recent.map(g=>g.id))}>{selected.length===recent.length?t("Clear selection","الغي الاختيار"):t("Select all","اختار الكل")}</button>
   <ul>{recent.map(g=><li key={g.id}><label><input type="checkbox" checked={selected.includes(g.id)} onChange={e=>setPicked(e.target.checked?[...selected,g.id]:selected.filter(id=>id!==g.id))}/><b dir="ltr">{waitCode(g.number)}</b><span>{new Date(g.createdAt).toLocaleTimeString(t("en-GB","ar-EG-u-nu-latn"),{hour:"2-digit",minute:"2-digit",timeZone:"Africa/Cairo"})}</span><span dir="auto">{[g.name,g.carModel,g.plate].filter(Boolean).join(" · ")||"—"}</span>{g.phone&&<bdi dir="ltr">…{g.phone.slice(-4)}</bdi>}</label></li>)}</ul>
   <button type="button" className="btn secondary full" disabled={busy||!selected.length} onClick={()=>void cancel()}>{t(`Cancel selected (${selected.length})`,`الغي المختار (${selected.length})`)}</button>
@@ -165,7 +111,15 @@ export function QrCheckinReview({state:s,t,run,busy,role}:Props&{role?:string}){
 }
 export function JoinQR({access,enabled,t,branch}:{access:string;enabled:boolean;t:T;branch:string}){
   const url=typeof location!=="undefined"?location.origin+"/join?access="+encodeURIComponent(access):"";
-  return <section className="panel form-panel vehicle-join-qr"><h2>{t("Entrance check-in QR","كود التسجيل عند المدخل")}</h2><p className="qr-print-branch">{branch}</p><p>{enabled?t("Customers scan to enter phone and vehicle details.","العميل يمسح الكود ويسجّل الموبايل والعربية."):t("Enable online check-in in Settings before displaying this QR.","فعّل التسجيل الذاتي من الإعدادات قبل عرض الكود.")}</p>{enabled&&<BrandedQR value={url} caption="CHECK IN" label={t("Scan to check in","امسح الكود للتسجيل")} loading={t("Preparing QR…","بنجهّز الكود…")} error={t("QR unavailable. Use the check-in link below.","الكود مش متاح. استخدم رابط التسجيل بالأسفل.")}/>}{enabled&&<><a className="btn secondary" href={url} target="_blank" rel="noreferrer">{t("Open check-in page","افتح صفحة التسجيل")}</a><button className="btn secondary" onClick={()=>window.print()}>{t("Print QR","اطبع الكود")}</button></>}<small>{t("This is a public entrance link. Customer tracking links remain private.","ده رابط التسجيل العام. روابط متابعة العملاء بتفضل خاصة.")}</small></section>;
+  return <section className="panel form-panel vehicle-join-qr">
+    <h2>{t("Entrance check-in QR","كود التسجيل عند المدخل")}</h2>
+    <p className="qr-print-branch">{branch}</p>
+    {enabled ? <>
+      <p>{t("Guests scan this code to check in.","العميل يمسح الكود ده علشان يسجّل وصوله.")}</p>
+      <BrandedQR value={url} caption="CHECK IN" label={t("Scan to check in","امسح الكود للتسجيل")} loading={t("Preparing QR…","بنجهّز الكود…")} error={t("QR unavailable. Refresh this page to try again.","الكود مش متاح. حدّث الصفحة وحاول تاني.")}/>
+      <button type="button" className="btn primary full" onClick={()=>window.print()}>{t("Print QR","اطبع الكود")}</button>
+    </> : <p>{t("Enable online check-in in Settings to print this QR.","فعّل التسجيل الذاتي من الإعدادات علشان تطبع الكود.")}</p>}
+  </section>;
 }
 const dateValue=(n:number|null|undefined)=>n?cairoDate(n):"";
 const dateInput=(form:HTMLFormElement,name:string,end=false)=>{const d=value(form,name);return d?cairoBoundary(d,end):null;};
