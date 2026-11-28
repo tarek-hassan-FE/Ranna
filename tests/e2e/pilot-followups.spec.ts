@@ -37,7 +37,7 @@ test("handover is available to the designated receptionist and the service team"
   await expect(handover).toBeVisible();
 });
 
-test("the branch checklist stays available after intake and can be hidden per branch",async({page,state,t})=>{
+test("optional branch setup shows progress and scoped settings links after intake",async({page,state,t})=>{
   state.branches=[{id:main,name:"Maadi"},{id:branch,name:"New Cairo"}];
   state.workspace.business.branch="New Cairo";
   state.workspace.business.servicesEnabled=true;
@@ -46,19 +46,29 @@ test("the branch checklist stays available after intake and can be hidden per br
     {id:branch,title:"Wax",price:5000,active:true,icon:"polish"},
   ]};
   state.workspace.guests.push({id:visit,number:1,createdAt:Date.now(),status:"waiting",name:"",size:1});
+  state.members.push({id:visit,email:"desk@example.com",role:"cashier",role_ids:[],revoked_at:null,branchIds:[main]});
   await page.goto("/?view=overview&branch="+branch);
-  const checklist=page.locator(".branch-readiness");
-  await expect(checklist).toContainText(t("Branch setup","إعداد الفرع"));
-  await expect(checklist).toContainText(t("This branch · 1 available","الفرع ده · 1 خدمة متاحة"));
-  await expect(checklist.getByRole("link",{name:t("Guest preview","معاينة العميل")})).toHaveAttribute("href","/join?access=synthetic-join");
-  const policy=checklist.getByRole("link",{name:t("Review policy","راجع السياسة")});
-  await expect(policy).toHaveAttribute("href",new RegExp(`returnBranch=${branch}&branch=${main}`));
-  await checklist.getByRole("button",{name:t("Hide checklist","اخفي القائمة")}).click();
+  const summary=page.getByRole("region",{name:t("Optional branch setup","إعدادات إضافية للفرع")});
+  const progress=summary.getByRole("progressbar");
+  await expect(progress).toHaveAccessibleDescription(t("1 of 4 complete","1 من 4 خلصوا"));
+  await expect(progress).toHaveAttribute("value","1");
+  await expect(progress).toHaveAttribute("max","4");
+  await expect(summary.getByRole("link",{name:t("Set up service menu","اضبط قائمة الخدمات")})).toHaveCount(0);
+  await expect(summary.getByRole("link",{name:t("Set up team access","اضبط صلاحيات الفريق")})).toHaveAttribute("href",`/?view=settings-team&branch=${branch}`);
+  await expect(summary.getByRole("link",{name:t("Publish center policy","انشر سياسة المركز")})).toHaveAttribute("href",`/?view=settings-policy&returnBranch=${branch}&branch=${main}`);
+  await noOverflow(page);
+  await summary.getByRole("button",{name:t("Hide","اخفي"),exact:true}).click();
   await page.reload();
   const show=page.getByRole("button",{name:t("Show branch setup","اعرض إعداد الفرع")});
   await expect(show).toBeVisible();
+
+  state.selectedPlan="starter";
+  await page.goto("/?view=overview&branch="+main);
+  await expect(progress).toHaveAccessibleDescription(t("1 of 2 complete","1 من 2 خلصوا"));
+  await expect(summary.getByRole("link")).toHaveCount(1);
+  await page.goto("/?view=overview&branch="+branch);
   await show.click();
-  await expect(checklist).toBeVisible();
+  await expect(progress).toHaveAccessibleDescription(t("0 of 2 complete","0 من 2 خلصوا"));
   await noOverflow(page);
 });
 
@@ -116,7 +126,7 @@ test("owners preview local defaults before adding the three pilot branches",asyn
   await wizard.getByLabel(t("Branch name","اسم الفرع"),{exact:true}).fill("Maadi");
   await next.click();
   await finishSetupAtCounter(page,t);
-  await expect(page.locator(".branch-readiness")).toContainText("Maadi");
+  await expect(page.locator(".page-heading")).toContainText("Maadi");
 
   await page.route("**/api/branches",async route=>{
     if(route.request().method()==="GET")
@@ -136,7 +146,7 @@ test("owners preview local defaults before adding the three pilot branches",asyn
     await expect(defaults).toContainText(t("Off until configured for this branch","متوقفة لحد ما تضبطها للفرع ده"));
     await page.getByLabel(t("Branch name or location","اسم الفرع أو المكان")).fill(name);
     await page.getByRole("button",{name:t("Add branch","ضيف فرع"),exact:true}).click();
-    await expect(page.locator(".branch-readiness")).toContainText(name);
+    await expect(page.locator(".page-heading")).toContainText(name);
     active=state.branches!.at(-1)!.id;
     await expect(page).toHaveURL(new RegExp("view=overview&branch="+active));
     await noOverflow(page);

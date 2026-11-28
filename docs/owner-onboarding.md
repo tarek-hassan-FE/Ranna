@@ -15,7 +15,7 @@ If the center needs a policy, the owner enters existing Arabic policy text and r
 | Pickup instructions | Standard reception text | Center profile |
 | Estimate for a typical wash | 20 minutes | Timing & follow-up |
 
-Public contact details, map link, additional services, shifts, wash passes and loyalty are available in Settings. Additional branches still start by naming the branch. Generic businesses keep their waiting-list setup.
+The overview shows compact progress for optional setup and links to the remaining policy, team, service menu and shift settings that apply to the branch. Reception tools keeps the entrance QR available. Public contact details, map link, wash passes and loyalty are available in Settings. Additional branches still start by naming the branch. Generic businesses keep their waiting-list setup.
 
 ## Saving and rollout
 

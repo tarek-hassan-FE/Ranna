@@ -90,13 +90,13 @@
 .app-shell .settings-navigation nav { margin-inline-start: var(--rn-space-5); padding-inline-start: var(--rn-space-3); border-color: var(--rn-line); }
 .app-shell .settings-navigation nav button { border-radius: var(--rn-radius-control); }
 /* Switch track is inside a 44px touch target; thumb stays centred in both directions. */
-.app-shell .toggle { position: relative; display: inline-flex; align-items: center; width: 56px; min-width: 56px; height: 44px; padding: 0 4px; border: 0; border-radius: 999px; background: transparent; isolation: isolate; }
-.app-shell .toggle::before { content: ''; position: absolute; inset: 6px 0; border-radius: inherit; background: var(--rn-line-strong); z-index: -1; }
-.app-shell .toggle.on::before { background: var(--rn-ink); }
-.app-shell .toggle>span { position: static; width: 24px; height: 24px; flex-shrink: 0; background: white; transform: none; }
-.app-shell .toggle.on>span { background: var(--rn-yellow); transform: translateX(24px); }
-[dir=rtl] .app-shell .toggle.on>span { transform: translateX(-24px); }
-.app-shell .toggle:disabled { opacity: .5; }
+:is(.app-shell, .onboarding-switch) .toggle { position: relative; display: inline-flex; align-items: center; width: 56px; min-width: 56px; height: 44px; padding: 0 4px; border: 0; border-radius: 999px; background: transparent; isolation: isolate; }
+:is(.app-shell, .onboarding-switch) .toggle::before { content: ''; position: absolute; inset: 6px 0; border-radius: inherit; background: var(--rn-line-strong); z-index: -1; }
+:is(.app-shell, .onboarding-switch) .toggle.on::before { background: var(--rn-ink); }
+:is(.app-shell, .onboarding-switch) .toggle>span { position: static; width: 24px; height: 24px; flex-shrink: 0; background: white; transform: none; }
+:is(.app-shell, .onboarding-switch) .toggle.on>span { background: var(--rn-yellow); transform: translateX(24px); }
+[dir=rtl] :is(.app-shell, .onboarding-switch) .toggle.on>span { transform: translateX(-24px); }
+:is(.app-shell, .onboarding-switch) .toggle:disabled { opacity: .5; }
 .settings-section-title { margin-bottom: var(--rn-space-4); gap: var(--rn-space-3); }
 .settings-info { background: var(--rn-ground); color: var(--rn-secondary); border-color: var(--rn-line); }
 .settings-help-dialog { padding: var(--rn-space-5); border-radius: var(--rn-radius-dialog); border-color: var(--rn-line); color: var(--rn-ink); }
@@ -370,12 +370,66 @@
   overflow-wrap: anywhere;
 }
 
-.branch-readiness .staff-list small {
-  display: block;
+.branch-readiness {
+  padding-inline: var(--rn-space-4);
+  border: 1px solid var(--rn-line);
+  border-radius: var(--rn-radius-card);
+  background: white;
 }
 
-.branch-readiness .staff-list li {
+.branch-readiness-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--rn-space-2);
+  padding-block: var(--rn-space-2);
+}
+
+.branch-readiness-progress {
+  display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--rn-space-1) var(--rn-space-3);
+  min-inline-size: 0;
+  padding-block: var(--rn-space-2);
+}
+
+.branch-readiness-progress h2 { font-size: var(--rn-type-body); }
+.branch-readiness-progress span { color: var(--rn-secondary); font-size: var(--rn-type-small); }
+.branch-readiness-progress progress {
+  display: block;
+  flex-basis: 100%;
+  inline-size: 100%;
+  max-inline-size: 280px;
+  block-size: var(--rn-space-2);
+  margin-block-start: var(--rn-space-1);
+  appearance: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: 8px;
+  color: var(--rn-ink);
+  background: var(--rn-soft);
+}
+.branch-readiness-progress progress::-webkit-progress-bar { background: var(--rn-soft); }
+.branch-readiness-progress progress::-webkit-progress-value { background: var(--rn-ink); }
+.branch-readiness-progress progress::-moz-progress-bar { background: var(--rn-ink); }
+
+.branch-readiness-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--rn-space-4);
+  margin: 0;
+  padding: 0;
+  border-block-start: 1px solid var(--rn-line);
+  list-style: none;
+}
+
+.branch-readiness .text-link, .branch-readiness-show { min-block-size: var(--rn-target-min); }
+.branch-readiness-links .text-link {
+  color: var(--rn-ink);
+  font-size: var(--rn-type-small);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .daily-close {

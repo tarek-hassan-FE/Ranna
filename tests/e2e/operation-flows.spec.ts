@@ -70,11 +70,12 @@ test('self-run setup with counter prices opens branch check-in and QR actions', 
  await noOverflow(page);
  await setup.locator('.onboarding-next').click();
  await finishSetupAtCounter(page,t);
- const checklist=page.locator('.branch-readiness');
- await expect(checklist).toContainText('Maadi');
+ await expect(page.locator(".page-heading")).toContainText("Maadi");
  expect(state.workspace.business).toMatchObject({configured:true,joinEnabled:true,returnEnabled:false,name:'بلو باي',nameAr:'',branch:'Maadi'});
- await expect(checklist.getByRole('link',{name:t('Open and print entrance QR','افتح واطبع كود المدخل')})).toBeVisible();
- await checklist.getByRole('link',{name:t('Check in a vehicle','سجّل عربية')}).click();
+ const branchId = state.branches[0].id;
+ await page.goto(`/?view=reception&branch=${branchId}`);
+ await expect(page.getByRole("heading",{name:t("Entrance check-in QR","كود التسجيل عند المدخل")})).toBeVisible();
+ await page.goto(`/?view=shift&id=check-in&branch=${branchId}`);
  await expect(page.locator('#shift-intake')).toBeVisible();
 });
 
@@ -119,6 +120,9 @@ test('first-day setup provisions one priced wash, reception access and the revie
  await next.click();
  await expect(setup.getByRole("heading",{name:t("Ready for your first car","جاهز تستقبل أول عربية")})).toBeVisible();
  await expect(setup).toContainText(t("waiting for first sign-in","مستنيين أول تسجيل دخول"));
+ await expect(setup.getByRole("link",{name:t("Open reception","افتح الاستقبال")})).toHaveAttribute("href",`/?view=shift&id=check-in&branch=${primary}`);
+ await expect(setup.getByRole("link",{name:t("Preview guest check-in","عاين تسجيل العميل")})).toHaveAttribute("href","/join?access=synthetic-join");
+ await expect(setup.getByRole("link",{name:t("Print entrance QR","اطبع كود المدخل")})).toHaveAttribute("href",`/?view=reception&branch=${primary}`);
  expect(state.members).toHaveLength(1);
  expect(state.members[0].branchIds).toEqual([primary]);
  expect(state.posts.filter(post=>post.path==="/api/staff")).toHaveLength(1);

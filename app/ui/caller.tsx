@@ -221,7 +221,7 @@ export default function Ranna() {
       {["cashier","counter"].includes(view) && allowedViews.includes("cashier") && allowedViews.includes("counter") && <nav className="work-tabs" aria-label={t("Work screens","شاشات العمل")}><button aria-current={view==="cashier"?"page":undefined} onClick={()=>go("cashier")}>{t("Pickup / check-in","الاستقبال والاستلام")}</button><button aria-current={view==="counter"?"page":undefined} onClick={()=>go("counter")}>{t("Service team","فريق الخدمة")} <span>{workspace.tickets.filter(o=>o.status==="preparing" && o.phone).length}</span></button></nav>}
       {role === "owner" && view==="overview" && <BusinessPlan t={t} compact/>}
       {view === "overview" && <OwnerDashboard state={workspace} t={t} go={go} owner={role==="owner"}
-        branchSetup={role==="owner" && vehicle && branchId ? <BranchReadiness key={branchId} state={workspace} branch={branchId} primary={primaryBranchId} joinAccess={joinAccess} t={t}/> : undefined}/>}
+        branchSetup={role==="owner" && vehicle && branchId ? <BranchReadiness key={branchId} state={workspace} branch={branchId} primary={primaryBranchId} t={t}/> : undefined}/>}
       {view === "shift" && vehicle && <MyShift key={selected} filter={selected} coverage={coverage} state={workspace} t={t} run={run} busy={busy} role={role} permissions={permissions} selfEmployeeId={selfEmployeeId} link={ticketUrl}/>}
       {view === "reception" && <div className="reception-tools">
         <h1>{t("Reception tools", "أدوات الاستقبال")}</h1>
