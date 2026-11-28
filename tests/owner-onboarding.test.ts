@@ -125,3 +125,47 @@ test("generic setup checkpoints the branch before asking about the waiting list"
   assert.equal(done.business.returnEnabled, undefined);
   assert.equal(done.business.joinEnabled, undefined);
 });
+
+test("first-day setup resumes and a priced visit can go through check-in and handover", () => {
+  const serviceId = crypto.randomUUID();
+  const identity = {action:"business.setup", name:"Shine", branch:"Maadi"} as const;
+  const launch = {pricing:"ranna", staffing:"team", staffEmail:"Desk@Example.com", policyRequired:true, policyText:"سلّم المفتاح للاستقبال.", serviceName:"Exterior wash", servicePrice:15050, serviceId} as const;
+  const checkpoint = run(initial, {...identity, next:"review", launch});
+  const resumed = JSON.parse(JSON.stringify(checkpoint));
+  assert.equal(resumed.business.configured, false);
+  assert.equal(resumed.business.setupDraft.next, "review");
+  assert.equal(resumed.business.setupDraft.launch.staffEmail, "desk@example.com");
+  assert.throws(() => run(resumed, identity), /Refresh to finish/);
+  assert.throws(() => run(resumed, {...identity, launch}), /available wash/);
+  const priced = run(resumed, {action:"services.configure", expectedRevision:0, items:[
+    {id:serviceId,title:"Exterior wash",price:15050,icon:"wash",active:true},
+  ]});
+  assert.throws(() => run(priced, {action:"services.configure", expectedRevision:0, items:[]}), /menu changed/);
+  const enabled = run(priced, {action:"feature.toggle", feature:"services", enabled:true});
+  assert.throws(() => run(enabled, {...identity, launch}), /Publish the center policy/);
+  const version = crypto.randomUUID();
+  enabled.business.placePolicy = {ar:launch.policyText, en:"", assisted:false, version};
+  const ready = run(enabled, {...identity, launch});
+  assert.equal(ready.business.configured, true);
+  assert.equal(ready.business.joinEnabled, true);
+  assert.equal(ready.business.returnEnabled, false);
+  assert.equal(ready.business.setupDraft, undefined);
+
+  const id = crypto.randomUUID();
+  const joined = run(ready, {action:"guest.join", id, name:"Guest", phone:"01012345678", plate:"ABC123", carModel:"Toyota Corolla", keysHandedOver:true, acceptance:{version,language:"ar"},services:{revision:1,ids:[serviceId],note:""}});
+  const started = run(joined, {action:"guest.start", id, reason:""});
+  const markedReady = run(started, {action:"ticket.status", id:started.tickets[0].id, status:"ready"});
+  const collected = run(markedReady, {action:"ticket.status", id:started.tickets[0].id, status:"collected"});
+  assert.equal(collected.tickets[0].status,"collected");
+  assert.equal(collected.tickets[0].services?.total,15050);
+});
+
+test("the counter path opens reception without requiring a service, staff account, or policy", () => {
+  const ready = run(initial, {action:"business.setup", name:"Shine", branch:"Maadi", launch:{
+    pricing:"counter", staffing:"owner", policyRequired:false,
+  }});
+  assert.equal(ready.business.configured, true);
+  assert.equal(ready.business.services, undefined);
+  assert.equal(ready.business.placePolicy, undefined);
+  assert.equal(ready.business.joinEnabled, true);
+});

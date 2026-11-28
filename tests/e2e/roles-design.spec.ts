@@ -1,4 +1,4 @@
-import {test,expect,noOverflow} from './fixtures';
+import {test,expect,noOverflow, finishSetupAtCounter } from './fixtures';
 test('roles editor selects access groups, preserves failed edits and updates a saved role',async({page,t,state},info)=>{
  await page.goto('/?view=settings-roles');
  await expect(page.locator('.roles-card')).toHaveCount(3);
@@ -25,6 +25,7 @@ test('finishing legacy setup preserves existing roles without assigning or creat
  await page.goto('/?view=overview');
  await expect(page.getByRole('heading',{name:t('Which branch are you setting up?','بتجهّز أنهي فرع؟')})).toBeVisible();
  await page.locator('.onboarding-next').click();
+ await finishSetupAtCounter(page,t);
  await expect(page.locator('.app-shell')).toBeVisible();
  expect(state.roles).toEqual(roles);
  expect(state.members).toHaveLength(0);

@@ -13,7 +13,7 @@ import SettingsNavigation, { SettingsIndex } from "./settings-navigation";
 import {SettingsTitle} from "./settings-help";
 import Landing from "./landing";
 import Doodle from "./doodles";
-import OwnerOnboarding from "./owner-onboarding";
+import OwnerOnboarding, { OwnerSetupComplete, type SetupCompletion } from "./owner-onboarding";
 import {PlanContext,PlanOwnerContext,FeatureGate} from "./plan-access";
 import {LoyaltyActivity,LoyaltyMembers,RewardRedeem} from "./loyalty-visit";
 import {planAllows} from "../../lib/entitlements";
@@ -107,6 +107,7 @@ export default function Ranna() {
   const standalone=useStandalone();
   const [,setClock]=useState(0);
   const clock=useCallback(()=>setClock(n=>n+1),[]);
+  const [setupCompletion, setSetupCompletion] = useState<SetupCompletion>();
   const version = useRef(-1); const pending = useRef(false); const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const t: T = (en, ar) => language === "ar" ? ar : en;
   const showToast = (message: string, kind: typeof toastKind = "success") => { setToastKind(kind); setToast(message); if (toastTimer.current) clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(""), 3800); };
@@ -193,7 +194,15 @@ export default function Ranna() {
   if (accessError) return <div className="loading-screen"><Brand/><h1>{t("Access unavailable","الدخول مش متاح")}</h1><p role="alert">{error}</p><Button onClick={load}>{t("Retry", "حاول تاني")}</Button><a href="/?view=overview">{t("Open your workspace","افتح مساحة عملك")}</a><a href="/auth">{t("Sign in","تسجيل الدخول")}</a><button onClick={signOut}>{t("Sign out","تسجيل الخروج")}</button></div>;
   if (!workspace) return <div className="loading-screen"><Brand onClick={() => go("home")}/>{auth ? <><ShieldCheck size={44}/><h1>{t("Your workspace awaits.", "مساحة عملك مستنياك.")}</h1><p>{t("Sign in to open your business workspace.", "سجّل الدخول علشان تفتح مساحة نشاطك.")}</p><a className="btn primary" href={"/auth"} target="_top">{t("Sign in", "تسجيل الدخول")}</a></> : <><Loader2 className="spin" size={30}/><h2>{error || t("Getting your counter ready…", "بنجهّز الكاونتر…")}</h2>{error && <Button onClick={load}>{t("Retry", "حاول تاني")}</Button>}</>}</div>;
   if (view === "ticket" || view === "guest") return <div className="customer-page"><header><Brand href="/guest"/><div className="customer-header-actions"><a className="text-link" href="/guest?tab=visits">{t("My visits","زياراتي")}</a>{languageButton}</div></header><GuestVisitMemory state={workspace} kind={view} id={selected}/><CustomerView state={workspace} washPass={washPass} id={selected} kind={view} t={t} online={online} run={run} busy={busy}/><CurrentVisit state={workspace} id={selected} kind={view} t={t}/><GuestPrivacyFooter t={t}/><p className="customer-demo-note">{t("Private ticket link · do not share it with others", "رابط خاص بتذكرتك · متشاركوش مع حد")}</p>{notices}</div>;
-  if (role === "owner" && !workspace.business.configured) return <OwnerOnboarding key={branchId} state={workspace} t={t} run={command=>{setToast("");return run(command);}} busy={busy} languageButton={languageButton} signOut={signOut} finish={()=>go(vehicle ? "overview" : "cashier")}/>;
+  if (role === "owner" && !workspace.business.configured) return <OwnerOnboarding key={branchId} state={workspace} t={t}
+    branchId={branchId} allowPricing={planAllows(planAccess, "services")} run={command=>{setToast("");return run(command);}}
+    busy={busy} languageButton={languageButton} signOut={signOut} finish={completion=>{
+      setSetupCompletion(completion);
+      go(vehicle ? "overview" : "cashier");
+    }}/>;
+  if (role === "owner" && vehicle && setupCompletion && view === "overview") return <OwnerSetupComplete
+    branch={workspace.business.branch} branchId={branchId} entrance={workspace.business.joinEnabled ? joinAccess : undefined}
+    completion={setupCompletion} t={t} languageButton={languageButton} openOverview={()=>setSetupCompletion(undefined)}/>;
   if (role && !["ticket","guest"].includes(view) && !allowedViews.includes(view)) return <div className="loading-screen"><Brand/><h1>{t("Your work screen","شاشة عملك")}</h1><p>{t("Your role does not include this screen.","دورك لا يشمل الشاشة دي.")}</p>{allowedViews[0] && <Button onClick={()=>go(allowedViews[0] as View)}>{t("Open my screen","افتح شاشتي")}</Button>}<button onClick={signOut}>{t("Sign out","تسجيل الخروج")}</button></div>;
 
 
@@ -212,7 +221,7 @@ export default function Ranna() {
       {["cashier","counter"].includes(view) && allowedViews.includes("cashier") && allowedViews.includes("counter") && <nav className="work-tabs" aria-label={t("Work screens","شاشات العمل")}><button aria-current={view==="cashier"?"page":undefined} onClick={()=>go("cashier")}>{t("Pickup / check-in","الاستقبال والاستلام")}</button><button aria-current={view==="counter"?"page":undefined} onClick={()=>go("counter")}>{t("Service team","فريق الخدمة")} <span>{workspace.tickets.filter(o=>o.status==="preparing" && o.phone).length}</span></button></nav>}
       {role === "owner" && view==="overview" && <BusinessPlan t={t} compact/>}
       {view === "overview" && <OwnerDashboard state={workspace} t={t} go={go} owner={role==="owner"}
-        branchSetup={role==="owner" && vehicle && branchId ? <BranchReadiness key={branchId} state={workspace} branch={branchId} primary={primaryBranchId} joinAccess={joinAccess} t={t}/> : undefined}/>}
+        branchSetup={role==="owner" && vehicle && branchId ? <BranchReadiness key={branchId} state={workspace} branch={branchId} primary={primaryBranchId} t={t}/> : undefined}/>}
       {view === "shift" && vehicle && <MyShift key={selected} filter={selected} coverage={coverage} state={workspace} t={t} run={run} busy={busy} role={role} permissions={permissions} selfEmployeeId={selfEmployeeId} link={ticketUrl}/>}
       {view === "reception" && <div className="reception-tools">
         <h1>{t("Reception tools", "أدوات الاستقبال")}</h1>
