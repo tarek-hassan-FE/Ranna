@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown, MapPin, Plus } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { branchSetupDefaults, type Branch } from "../../lib/branches";
 import type { Workspace } from "../../lib/model";
@@ -25,6 +26,7 @@ export function BranchSelect({ branches, active, fallback, busy, t }: {
 export function BranchSettings({ branches, active, primary, business, t }: {
   branches: Branch[]; active?: string; primary?: string; business: Workspace["business"]; t: Translate;
 }) {
+  const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const requestId = useRef<string | undefined>(undefined);
@@ -34,14 +36,14 @@ export function BranchSettings({ branches, active, primary, business, t }: {
   const defaults = !primary || active === primary ? branchSetupDefaults(business) : remoteDefaults;
 
   useEffect(() => {
-    if (!primary || active === primary) return;
+    if (!creating || !primary || active === primary || remoteDefaults) return;
     const controller = new AbortController();
     branchFetch("/api/branches", { signal:controller.signal, cache:"no-store" }).then(async response => {
       if (!response.ok) throw new Error("Branch settings unavailable");
       setRemoteDefaults(await response.json());
     }).catch(() => { if (!controller.signal.aborted) setDefaultsError(true); });
     return () => controller.abort();
-  }, [active, primary, attempt]);
+  }, [active, primary, attempt, creating, remoteDefaults]);
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !defaults) return;
@@ -66,37 +68,41 @@ export function BranchSettings({ branches, active, primary, business, t }: {
     }
   }
 
-  return <section className="panel form-panel">
-    <h2>{t("Branches", "الفروع")}</h2>
-    <ul className="staff-list">
+  return <section className="center-profile-card" aria-labelledby="profile-branches">
+    <h2 id="profile-branches"><MapPin size={20} aria-hidden />{t("Branches", "الفروع")}</h2>
+    {branches.length > 0 && <ul className="center-profile-branch-list">
       {branches.map(branch => <li key={branch.id}>
-        <b>{branch.name}</b>
+        <bdi><b>{branch.name}</b></bdi>
         {branch.id === active
-          ? <span>{t("Current branch", "الفرع الحالي")}</span>
-          : <button type="button" className="btn secondary" onClick={() => openBranch(branch.id)}>{t("Open branch", "افتح الفرع")}</button>}
+          ? <span className="workspace-scope">{t("Current branch", "الفرع الحالي")}</span>
+          : <a className="btn secondary" href={withBranch("/?view=settings", branch.id)}>{t("Open branch", "افتح الفرع")}</a>}
       </li>)}
-    </ul>
-    <form onSubmit={add}>
-      <h3>{t("What’s the new branch called?","اسم الفرع الجديد إيه؟")}</h3>
-      {defaults ? <div className="branch-defaults">
-        <p>{t("The center name, shared photos, menu and policy come from the center. The new branch has its own queue, team and settings.","اسم المركز والصور المشتركة والقائمة والسياسة من إعدادات المركز. الفرع الجديد له طابور وفريق وإعدادات خاصة بيه.")}</p>
-        <dl>
-          <div><dt>{t("Shared menu","قائمة الخدمات المشتركة")}</dt><dd>{defaults.menuEnabled?t("Enabled","مفعّلة"):t("No active menu","مفيش قائمة مفعّلة")}</dd></div>
-          <div><dt>{t("Center policy","سياسة المركز")}</dt><dd>{defaults.policyPublished?t("Published","منشورة"):t("Optional · unpublished","اختيارية · لسه متَنشرتش")}</dd></div>
-          <div><dt>{t("Check-in options","طرق تسجيل العملاء")}</dt><dd>{t("Entrance QR and direct pickup are on. QR check-in requires key handover.","كود المدخل والاستلام المباشر شغّالين. التسجيل بالكود بيحتاج تسليم المفتاح.")}</dd></div>
-          <div><dt>{t("Arrival allowance","مهلة الوصول")}</dt><dd>{t(`${waitingDefaults.graceMinutes} min · staff confirm skips`,`${waitingDefaults.graceMinutes} د · الفريق يأكّد التخطي`)}</dd></div>
-          <div><dt>{t("Service and alerts","مدد الخدمة والمتابعة")}</dt><dd>{t(`${operationDefaults.serviceMinutes} min usual service · follow up at ${operationDefaults.stalledMinutes} min in service and ${operationDefaults.pickupMinutes} min after ready`,`${operationDefaults.serviceMinutes} د مدة الخدمة · متابعة بعد ${operationDefaults.stalledMinutes} د في الخدمة و${operationDefaults.pickupMinutes} د بعد الجاهزية`)}</dd></div>
-          <div><dt>{t("Handover instructions","تعليمات التسليم")}</dt><dd dir="auto">{defaults.pickup || t("None set","مفيش تعليمات")}</dd></div>
-          <div><dt>{t("Payment instructions","تعليمات الدفع")}</dt><dd>{t("Off until configured for this branch","متوقفة لحد ما تضبطها للفرع ده")}</dd></div>
-        </dl>
-      </div> : defaultsError ? <p role="alert">{t("Could not load the new branch settings.","تعذّر تحميل إعدادات الفرع الجديد.")} <button type="button" className="text-link" onClick={()=>{setDefaultsError(false);setAttempt(n=>n+1);}}>{t("Retry","حاول تاني")}</button></p> : <p role="status">{t("Loading branch settings…","بنحمّل إعدادات الفرع…")}</p>}
+    </ul>}
+    <details className="center-profile-create-branch" onToggle={event => setCreating(event.currentTarget.open)}>
+      <summary><Plus size={18} aria-hidden />{t("Add a branch", "ضيف فرع جديد")}<ChevronDown size={18} aria-hidden /></summary>
+      <form onSubmit={add}>
+        <label>{t("Branch name or location", "اسم الفرع أو المكان")}
+          <input name="name" maxLength={70} required disabled={busy} /></label>
+        {defaults ? <div className="branch-defaults">
+          <p>{t("The center name, shared photos, menu and policy come from the center. The new branch has its own queue, team and settings.","اسم المركز والصور المشتركة والقائمة والسياسة من إعدادات المركز. الفرع الجديد له طابور وفريق وإعدادات خاصة بيه.")}</p>
+          <dl>
+            <div><dt>{t("Shared menu","قائمة الخدمات المشتركة")}</dt><dd>{defaults.menuEnabled?t("Enabled","مفعّلة"):t("No active menu","مفيش قائمة مفعّلة")}</dd></div>
+            <div><dt>{t("Center policy","سياسة المركز")}</dt><dd>{defaults.policyPublished?t("Published","منشورة"):t("Optional · unpublished","اختيارية · لسه متَنشرتش")}</dd></div>
+            <div><dt>{t("Check-in options","طرق تسجيل العملاء")}</dt><dd>{t("Entrance QR and direct pickup are on. QR check-in requires key handover.","كود المدخل والاستلام المباشر شغّالين. التسجيل بالكود بيحتاج تسليم المفتاح.")}</dd></div>
+            <div><dt>{t("Arrival allowance","مهلة الوصول")}</dt><dd>{t(`${waitingDefaults.graceMinutes} min · staff confirm skips`,`${waitingDefaults.graceMinutes} د · الفريق يأكّد التخطي`)}</dd></div>
+            <div><dt>{t("Service and alerts","مدد الخدمة والمتابعة")}</dt><dd>{t(`${operationDefaults.serviceMinutes} min usual service · follow up at ${operationDefaults.stalledMinutes} min in service and ${operationDefaults.pickupMinutes} min after ready`,`${operationDefaults.serviceMinutes} د مدة الخدمة · متابعة بعد ${operationDefaults.stalledMinutes} د في الخدمة و${operationDefaults.pickupMinutes} د بعد الجاهزية`)}</dd></div>
+            <div><dt>{t("Handover instructions","تعليمات التسليم")}</dt><dd dir="auto">{defaults.pickup || t("None set","مفيش تعليمات")}</dd></div>
+            <div><dt>{t("Payment instructions","تعليمات الدفع")}</dt><dd>{t("Off until configured for this branch","متوقفة لحد ما تضبطها للفرع ده")}</dd></div>
+          </dl>
+        </div> : defaultsError ? <p role="alert">{t("Could not load the new branch settings.","تعذّر تحميل إعدادات الفرع الجديد.")} <button type="button" className="text-link" onClick={()=>{setDefaultsError(false);setAttempt(n=>n+1);}}>{t("Retry","حاول تاني")}</button></p> : <p role="status">{t("Loading branch settings…","بنحمّل إعدادات الفرع…")}</p>}
 
-      <label>{t("Branch name or location", "اسم الفرع أو المكان")}
-        <input name="name" maxLength={70} required disabled={busy} /></label>
-      <label>{t("Map link (optional)", "رابط الموقع (اختياري)")}
-        <input name="mapUrl" type="url" maxLength={500} dir="ltr" disabled={busy} /></label>
-      <button className="btn primary" disabled={busy || !defaults}>{t("Add branch", "ضيف فرع")}</button>
-    </form>
-    {error && <p role="alert">{error}</p>}
+        <label>{t("Branch name or location", "اسم الفرع أو المكان")}
+          <input name="name" maxLength={70} required disabled={busy} /></label>
+        <label>{t("Map link (optional)", "رابط الموقع (اختياري)")}
+          <input name="mapUrl" type="url" maxLength={500} dir="ltr" disabled={busy} /></label>
+        <button className="btn primary" disabled={busy || !defaults}>{t("Add branch", "ضيف فرع")}</button>
+        {error && <p role="alert" className="center-profile-error">{error}</p>}
+      </form>
+    </details>
   </section>;
 }

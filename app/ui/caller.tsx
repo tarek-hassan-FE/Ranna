@@ -50,13 +50,13 @@ import GuestIntakeSteps from "./guest-intake-steps";
 import GuestNotificationStep, {useGuestInstall} from "./guest-notification-step";
 import type {GuestDetails} from "../../lib/guest-memory";
 import { isVehicleBusiness } from "../../lib/vehicle";
-import { businessTypeSchema, ownerBusinessTypes } from "../../lib/business";
 import type { Branch } from "../../lib/branches";
 import { branchFetch, currentBranch, withBranch } from "./branch-navigation";
 import { WashPassDesk, WashPassStatus } from "./wash-passes";
 import type { VisitCoverage, WashPassSummary } from "../../lib/wash-passes";
 import { PolicyPrompt, PolicySettings } from "./place-policy";
 import { LocationPhotos } from "./location-photos";
+import { CenterProfile } from "./center-profile";
 import { BranchSelect, BranchSettings } from "./branch-settings";
 import BranchReadiness from "./branch-readiness";
 import DailyClose from "./daily-close";
@@ -237,7 +237,14 @@ export default function Ranna() {
       {view === "loyalty" && isVehicleBusiness(workspace) && <FeatureGate t={t} feature="loyalty"><VehicleSettings key="loyalty" section="loyalty" state={workspace} t={t} run={run} busy={busy}/></FeatureGate>}
       {view === "loyalty" && !isVehicleBusiness(workspace) && <FeatureGate t={t} feature="loyalty"><Loyalty state={workspace} t={t} run={run} busy={busy} owner={role==="owner"}/></FeatureGate>}
       {view === "settings-home" && <SettingsIndex vehicle={vehicle} role={role} t={t}/>}
-      {(view === "settings" || view === "setup") && <div className="settings-single-page"><button type="button" className="text-link settings-back" onClick={()=>go("settings-home")}>{t("All settings","كل الإعدادات")}</button><SettingsForm key={branchId ?? view} state={workspace} t={t} run={run} busy={busy} setup={view === "setup"} go={go}/>{role==="owner"&&vehicle&&view==="settings"&&workspace.business.configured&&<><BranchSettings key={branchId} branches={branches} active={branchId} primary={primaryBranchId} business={workspace.business} t={t}/>{branchId&&<LocationPhotos key={branchId} branchId={branchId} branchName={workspace.business.branch} t={t}/>}</>}</div>}
+      {(view === "settings" || view === "setup") &&
+        <CenterProfile key={`${view}:${branchId ?? ""}`} business={workspace.business} branchId={branchId}
+          t={t} run={run} busy={busy} setup={view === "setup"} onSetupSaved={() => go("overview")}>
+          {role === "owner" && vehicle && view === "settings" && workspace.business.configured && <>
+            {branchId && <LocationPhotos branchId={branchId} branchName={workspace.business.branch} t={t}/>}
+            <BranchSettings branches={branches} active={branchId} primary={primaryBranchId} business={workspace.business} t={t}/>
+          </>}
+        </CenterProfile>}
       {settingPage&&view!=="settings"&&view!=="settings-home"&&<div className="settings-single-page">
         <button type="button" className="text-link settings-back" onClick={()=>go("settings-home")}>{t("All settings","كل الإعدادات")}</button>
         <h1>{t(settingPage.en,settingPage.ar)}</h1>
@@ -328,11 +335,6 @@ function Waitlist({ state: s, t, run, busy, copy, role }: { role: ApiData["role"
 }
 function Loyalty({ state: s, t, run, busy, owner }: { owner: boolean; state: Workspace; t: T; run: Run; busy: boolean }) {
   return <><Heading eyebrow={t("A REASON TO RETURN", "سبب للرجوع")} title={t("Good coffee. Great regulars.", "قهوة حلوة. وعملاء دايمين.")} text={t(`Customers join from their ticket with a loyalty account. A treat after ${s.business.target} visits.`, `العملاء بيشتركوا من تذكرتهم بحساب ولاء. مكافأة بعد ${s.business.target} زيارات.`)}/>{!s.business.loyalty && <div className="module-disabled"><Gift size={25}/><div><h3>{t("Loyalty is off by default", "الولاء مغلق في البداية")}</h3><p>{t("Turn it on so signed-in customers earn a visit at each handover.", "فعّله علشان العملاء المسجلين ياخدوا زيارة مع كل تسليم.")}</p></div><a className="btn secondary" href={withBranch("/?view=settings-waiting")}>{t("Waiting & check-in settings","إعدادات الانتظار وتسجيل العملاء")}</a></div>}<LoyaltyActivity state={s} t={t} run={run} busy={busy} owner={owner}/><LoyaltyMembers state={s} t={t} run={run} busy={busy}/></>;
-}
-function SettingsForm({ state: s, t, run, busy, setup, go }: { state: Workspace; t: T; run: Run; busy: boolean; setup: boolean; go: (v: View) => void }) {
-  const [draft, setDraft] = useState(s.business);
-  const submit = async (e: FormEvent) => { e.preventDefault(); if (setup && (!draft.type || draft.type === "generic")) return; const result = await run({ action: "business.details", type:draft.type,name:draft.name,nameAr:draft.nameAr,branch:draft.branch,pickup:draft.pickup,phone:draft.phone??"",mapUrl:draft.mapUrl??"" }, t("Your business settings are saved", "اتحفظ إعدادات النشاط")); if (result && setup) go("overview"); };
-  return <><Heading title={t("Center and branches", "المركز والفروع")} text={s.business.branch}/><form onSubmit={submit} className="settings-grid"><section className="panel form-panel"><div className="panel-heading"><SettingsTitle title={t("Business details","بيانات النشاط")} topic="business" t={t}/></div><label htmlFor="settings-business-type">{t("Business type", "نوع النشاط")}<select aria-label={t("Business type", "نوع النشاط")} id="settings-business-type" required value={(!draft.type || draft.type === "generic") ? (setup ? "" : "generic") : "car_wash"} onChange={e => setDraft({...draft,type:businessTypeSchema.parse(e.target.value)})}>{(!draft.type || draft.type === "generic") && <option value={setup ? "" : "generic"} disabled={setup}>{setup ? t("Choose your business type", "اختار نوع نشاطك") : t("General business (existing workspace)", "نشاط عام (مساحة موجودة)")}</option>}{ownerBusinessTypes.map(type => <option key={type.value} value={type.value}>{t(type.en,type.ar)}</option>)}</select></label><div className="form-row"><label>{t("Display name", "الاسم اللي هيظهر للعملاء")}<input required dir="auto" maxLength={60} value={draft.name} onChange={e => setDraft({...draft,name:e.target.value})}/></label><label>{t("Arabic name (optional)", "الاسم بالعربي (اختياري)")}<input maxLength={60} dir="rtl" value={draft.nameAr} onChange={e => setDraft({...draft,nameAr:e.target.value})}/></label></div><label>{t("Branch", "الفرع")}<input required maxLength={70} value={draft.branch} onChange={e => setDraft({...draft,branch:e.target.value})}/></label><label>{t("Pickup instructions", "تعليمات الاستلام")}<input required maxLength={100} value={draft.pickup} onChange={e => setDraft({...draft,pickup:e.target.value})}/><small>{t("Shown on the customer ticket.", "بتظهر على تذكرة العميل.")}</small></label><div className="form-row"><label>{t("Phone (optional)", "رقم التليفون (اختياري)")}<input type="tel" dir="ltr" maxLength={40} value={draft.phone??""} onChange={e => setDraft({...draft,phone:e.target.value})} placeholder="+20 2 1234 5678"/></label><label>{t("Google Maps link (optional)", "رابط خرائط جوجل (اختياري)")}<input type="url" dir="ltr" maxLength={500} value={draft.mapUrl??""} onChange={e => setDraft({...draft,mapUrl:e.target.value})} placeholder="https://maps.app.goo.gl/…"/></label></div><small>{t("Shown to guests on your center page so they can call or open directions.", "بتظهر للعملاء في صفحة المركز علشان يتصلوا أو يفتحوا الموقع.")}</small><div className="settings-fixed"><Globe2 size={18}/><span>{t("Egypt · Africa/Cairo · Arabic & English", "مصر · توقيت القاهرة · عربي وإنجليزي")}</span></div><Button className="primary" disabled={busy}>{busy ? <Loader2 className="spin" size={16}/> : <Check size={16}/>} {setup ? t("Save business settings", "احفظ إعدادات النشاط") : t("Save changes", "احفظ التغييرات")}</Button></section></form></>;
 }
 function CustomerView({ state: s, washPass, id, kind, t, online, run, busy }: { state: Workspace; washPass?:WashPassSummary; id: string; kind: "ticket"|"guest"; t:T; online:boolean; run:Run; busy:boolean }) {
   const install = useGuestInstall();

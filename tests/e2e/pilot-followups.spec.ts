@@ -139,6 +139,7 @@ test("owners preview local defaults before adding the three pilot branches",asyn
   let active=main;
   for(const name of ["New Cairo","Sheikh Zayed","Heliopolis"]){
     await page.goto("/?view=settings&branch="+active);
+    await page.getByText(t("Add a branch", "ضيف فرع جديد"), { exact: true }).click();
     const defaults=page.locator(".branch-defaults");
     await expect(defaults).toContainText("Please collect your vehicle at reception");
     await expect(defaults).toContainText(t("QR check-in requires key handover.","التسجيل بالكود بيحتاج تسليم المفتاح."));

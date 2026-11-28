@@ -47,3 +47,39 @@ test('shift and employee forms save overnight rosters and label-selected members
  await employee.getByRole('button',{name:t('Add to roster','أضف لقائمة الموظفين'),exact:true}).click();await expect.poll(()=>state.workspace.employees?.length).toBe(3);
  expect(state.workspace.employees?.find(e=>e.name==='Worker Three')?.shiftIds).toEqual([state.workspace.shifts![0].id]);await noOverflow(page);
 });
+
+test('center profile previews edits, keeps failed drafts and saves only on submit', async ({page,t,state}) => {
+ const branchId = '00000000-0000-4000-8000-000000000010';
+ const otherId = '00000000-0000-4000-8000-000000000011';
+ state.branches = [{id:branchId,name:'Cairo'},{id:otherId,name:'Alexandria'}];
+ await page.goto('/?view=settings&branch='+branchId);
+ const profile = page.locator('.center-profile');
+ const save = profile.getByRole('button',{name:t('Save changes','احفظ التغييرات'),exact:true});
+ const branch = profile.getByLabel(t('Branch name','اسم الفرع'),{exact:true});
+ const map = profile.getByLabel(t('Map link (optional)','لينك الخريطة (اختياري)'),{exact:true});
+ await expect(save).toBeDisabled();
+ await expect(profile.getByRole('link',{name:t('Open branch','افتح الفرع')})).toHaveAttribute('href','/?view=settings&branch='+otherId);
+ await branch.fill('Maadi · Long branch name for the customer profile layout');
+ await expect(profile.locator('.center-profile-preview')).toContainText('Maadi · Long branch name');
+ await map.fill('http://maps.example.com/maadi');
+ await save.click();
+ await expect(map).toBeFocused();
+ await expect(map).toHaveAttribute('aria-invalid','true');
+ expect(state.posts).toHaveLength(0);
+
+ await map.fill('https://maps.example.com/maadi');
+ state.failNext = '/api/workspace';
+ await save.click();
+ await expect(profile.getByText(t('Your edits are still here. Try saving again.','تعديلاتك لسه موجودة. جرّب تحفظ تاني.'))).toBeVisible();
+ await expect(branch).toHaveValue(/^Maadi/);
+ await save.click();
+ await expect(profile.getByText(t('Changes saved.','التغييرات اتحفظت.'))).toBeVisible();
+ await expect(save).toBeDisabled();
+ expect(state.posts.at(-1)?.body.command).toMatchObject({action:'business.details', mapUrl:'https://maps.example.com/maadi'});
+
+ await branch.fill('Temporary');
+ await profile.getByRole('button',{name:t('Discard changes','امسح التعديلات')}).click();
+ await expect(branch).toHaveValue(/^Maadi/);
+ await expect(save).toBeDisabled();
+ await noOverflow(page);
+});

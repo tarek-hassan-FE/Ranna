@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { ImagePlus, Images } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { photoTypes, photoUploadLimit, type CenterPhotos, type PhotoScope } from "../../lib/center-photos";
 import { branchFetch } from "./branch-navigation";
 import "./location-photos.css";
@@ -51,26 +52,25 @@ export function LocationPhotos({branchId, branchName, t}: {branchId:string;branc
   },[branchId]);
   useEffect(()=>{const request=new AbortController();void load(request.signal);return()=>request.abort();},[load]);
 
-  return <section className="panel form-panel location-photos">
-    <h2>{t("Center and branch photos","صور المركز والفرع")}</h2>
-    <p>{t("Guests see the branch photo when one is set. The center photo appears at branches without their own photo.","ضيف صورة للفرع عشان تظهر للعملاء. صورة المركز بتظهر في الفروع اللي ملهاش صورة خاصة.")}</p>
+  return <section className="center-profile-card location-photos" aria-labelledby="profile-photos">
+    <h2 id="profile-photos"><Images size={20} aria-hidden />{t("Customer-facing photos","الصور اللي بتظهر للعملاء")}</h2>
+    <p>{t("The center photo is shared across all branches. Add a branch photo to show it for this branch.", "صورة المركز مشتركة بين كل الفروع. ضيف صورة للفرع لو عايزها تظهر للعملاء في الفرع ده.")}</p>
     {!photos && !error && <p role="status">{t("Loading photos…","بنحمّل الصور…")}</p>}
     {error && <p role="alert">{error} <button type="button" className="text-link" onClick={()=>void load()}>{t("Retry","حاول تاني")}</button></p>}
     {photos && <div className="location-photo-grid">
-      <PhotoEditor scope="center" title={t("Center photo · All branches","صورة المركز · كل الفروع")} id={photos.center} branchId={branchId} t={t}
+      <PhotoEditor scope="center" title={t("Center photo","صورة المركز")} description={t("Shared across all branches","مشتركة بين كل الفروع")} id={photos.center} branchId={branchId} t={t}
         refreshing={refreshing} refresh={load} saved={id=>setPhotos(current=>({...current!,center:id}))}/>
-      <PhotoEditor scope="branch" title={t(`Photo override · ${branchName}`,`صورة خاصة بفرع ${branchName}`)} id={photos.branch} inherited={photos.center} branchId={branchId} t={t}
+      <PhotoEditor scope="branch" title={t("Branch photo","صورة الفرع")} description={branchName} id={photos.branch} inherited={photos.center} branchId={branchId} t={t}
         refreshing={refreshing} refresh={load} saved={id=>setPhotos(current=>({...current!,branch:id}))}/>
     </div>}
   </section>;
 }
 
-function PhotoEditor({scope,title,id,inherited,branchId,t,refreshing,refresh,saved}: {
-  scope:PhotoScope; title:string; id:string|null; inherited?:string|null; branchId:string; t:T;
+function PhotoEditor({scope,title,description,id,inherited,branchId,t,refreshing,refresh,saved}: {
+  scope:PhotoScope; title:string; description:string; id:string|null; inherited?:string|null; branchId:string; t:T;
   refreshing:boolean; refresh:()=>Promise<void>; saved:(id:string|null)=>void;
 }) {
   const field=useRef<HTMLInputElement>(null);
-  const statusId=useId();
   const [file,setFile]=useState<File>();
   const [preview,setPreview]=useState("");
   const [busy,setBusy]=useState(false);
@@ -117,26 +117,49 @@ function PhotoEditor({scope,title,id,inherited,branchId,t,refreshing,refresh,sav
 
   const fallback = !id && inherited ? "/api/location-photos?" + new URLSearchParams({ scope:"center", id:inherited, branch:branchId }) : undefined;
   const source = preview || active || fallback;
-  return <form className="location-photo-editor" onSubmit={submit}>
-    <h3>{title}</h3>
-    {!preview && fallback && <p className="workspace-scope">{t("Using the center photo", "الفرع بيستخدم صورة المركز")}</p>}
-    {source&&<div className="location-photo-preview"><Image src={source} alt="" fill unoptimized sizes="320px" /></div>}
-    <label>{t("Choose photo","اختار صورة")} <span>{t("JPEG, PNG, or WebP","JPEG أو PNG أو WebP")}</span>
-      <input ref={field} type="file" accept={photoTypes.join(",")} disabled={busy} aria-describedby={statusId}
-        onChange={event=>{const next=event.target.files?.[0];setFile(undefined);setError("");setStatus("");
-          if(!next) return;
-          if(next.size>24*1024*1024||!photoTypes.some(type=>type===next.type)){
-            event.target.value="";
-            setError(t("Use a JPEG, PNG, or WebP up to 24 MB.","اختار صورة JPEG أو PNG أو WebP لحد ٢٤ ميجابايت."));
-            return;
-          }
-          setFile(next);
-        }}/>
-    </label>
-    <div className="location-photo-actions">
-      <button className="btn primary" disabled={!file||busy||refreshing}>{busy?t("Saving…","بنحفظ…"):id?t("Replace photo","غيّر الصورة"):t("Upload photo","ارفع الصورة")}</button>
-      {id&&<button type="button" className="btn secondary" disabled={busy||refreshing} onClick={()=>void save(true)}>{t("Remove photo","احذف الصورة")}</button>}
+  function clearSelection() {
+    if (field.current) field.current.value = "";
+    setFile(undefined);
+    setError("");
+    setStatus("");
+  }
+  return <form className="location-photo-editor" onSubmit={submit} aria-busy={busy}>
+    <div>
+      <h3>{title}</h3>
+      <p className="workspace-scope" dir="auto">{description}</p>
     </div>
-    <div id={statusId}>{error?<p role="alert">{error}</p>:status?<p role="status">{status}</p>:null}</div>
+    <div className="location-photo-preview">
+      {source ? <Image src={source} alt="" fill unoptimized sizes="(min-width: 680px) 460px, 100vw" /> :
+        <span><ImagePlus size={24} aria-hidden />{t("No photo added", "لسه مفيش صورة")}</span>}
+    </div>
+    <div className="location-photo-meta">
+      {file ? <p><bdi>{file.name}</bdi> · {t("Ready to save", "جاهزة للحفظ")}</p> :
+        fallback ? <p>{t("Using the center photo", "الفرع بيستخدم صورة المركز")}</p> : null}
+      <p>{t("JPEG, PNG, or WebP · up to 24 MB", "JPEG أو PNG أو WebP · لحد ٢٤ ميجابايت")}</p>
+    </div>
+    <input ref={field} type="file" accept={photoTypes.join(",")} disabled={busy} hidden
+      aria-label={t(`Choose ${scope} photo`, scope === "center" ? "اختار صورة المركز" : "اختار صورة الفرع")}
+      onChange={event=>{
+        const next=event.target.files?.[0];
+        if(!next) return;
+        clearSelection();
+        if(next.size>24*1024*1024||!photoTypes.some(type=>type===next.type)){
+          setError(t("Use a JPEG, PNG, or WebP up to 24 MB.","اختار صورة JPEG أو PNG أو WebP لحد ٢٤ ميجابايت."));
+          return;
+        }
+        setFile(next);
+      }}/>
+    <div className="location-photo-actions">
+      <button type="button" className="btn secondary" disabled={busy||refreshing} onClick={()=>field.current?.click()}>
+        {file ? t("Choose another photo","اختار صورة تانية") : id ? t("Choose replacement","اختار صورة بديلة") : t("Choose photo","اختار صورة")}
+      </button>
+      {file ? <>
+        <button type="submit" className="btn primary" disabled={busy||refreshing}>{busy?t("Saving…","بنحفظ…"):t("Save photo","احفظ الصورة")}</button>
+        <button type="button" className="btn secondary" disabled={busy} onClick={clearSelection}>{t("Discard photo","الغي اختيار الصورة")}</button>
+      </> : id && <button type="button" className="btn secondary location-photo-remove" disabled={busy||refreshing} onClick={()=>void save(true)}>
+        {busy?t("Removing…","بنحذف…"):t("Remove photo","احذف الصورة")}
+      </button>}
+    </div>
+    <div className="location-photo-feedback">{error?<p role="alert" className="center-profile-error">{error}</p>:status?<p role="status">{status}</p>:null}</div>
   </form>;
 }
