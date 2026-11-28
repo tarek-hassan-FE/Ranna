@@ -13,7 +13,13 @@ test('steps validate their own fields, focus the first input, preserve back navi
  const form=page.locator('.guest-intake-form'),phone=form.locator('[name=phone]'),car=form.locator('[name=carModel]'),plate=form.locator('[name=plate]');
  await expect(phone).toBeFocused();await expect(car).toBeHidden();await expect(form.locator('[name=keys]').first()).toBeHidden();
  await next(page,t).click();await expect(phone).toBeFocused();await expect(phone).toHaveAttribute('aria-invalid','true');
- await expect.poll(async()=>phone.evaluate(el=>getComputedStyle(el).borderTopColor)).toBe('rgb(185, 28, 28)');
+ const field = form.locator('.guest-field').filter({has: page.locator('[name=phone]')});
+ await expect(phone).toHaveCSS('min-height', '48px');
+ await expect(phone).toHaveCSS('border-radius', '12px');
+ await expect(field).toHaveCSS('row-gap', '8px');
+ await expect(field.locator('.guest-field-hint')).toBeVisible();
+ const errorColor = await field.locator('.guest-field-error').evaluate(el => getComputedStyle(el).color);
+ await expect(phone).toHaveCSS('border-top-color', errorColor);
  await expect(form.locator('.guest-field-error')).toHaveCount(1);expect(state.posts).toHaveLength(0);
  await expect.poll(async()=>phone.evaluate(el=>{const b=el.getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight;})).toBe(true);
  await phone.fill('+201012345');await expect(phone).toHaveAttribute('aria-invalid','true');

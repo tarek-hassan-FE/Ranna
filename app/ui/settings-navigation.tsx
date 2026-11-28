@@ -30,6 +30,7 @@ export function SettingsIndex({ role, go, t, vehicle }: Navigation) {
     <div className="settings-index-grid">
       {groups.map(group => {
         const links = pages.filter(page => group.views.some(view => view === page.view));
+        if (!links.length) return null;
         const teamEntry = links.some(page => page.view === "settings-team") ? "settings-team" : "settings-shifts";
         return <section key={group.en} className="panel form-panel">
           <h2>{t(group.en, group.ar)}</h2>

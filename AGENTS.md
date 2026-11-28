@@ -86,6 +86,10 @@ Current provider state:
 - Owner setup/settings/team controls, restricted navigation, read-only display projection. Vehicle loyalty is staff-confirmed and phone-linked; generic legacy cards remain name-based. Neither is a self-service customer account/recovery system.
 - Environment template, local-secret generator, environment checker, Vercel config, local CI definition and setup docs.
 
+## Product UI
+
+Use [the product design language](docs/product-design-language.md) for operational screens, owner setup and guest check-in. It defines spacing ownership, element choice, state feedback and bilingual layout.
+
 ## Source map
 
 | File | Responsibility |

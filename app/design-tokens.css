@@ -76,3 +76,30 @@
   --shadow-2xl: 0 25px 50px -12px rgb(21 60 50 / 0.22);
   --shadow-none: none;
 }
+
+/* Operational metrics shared by owner, staff and guest surfaces. */
+:root {
+  --rn-space-1: 4px;
+  --rn-space-2: 8px;
+  --rn-space-3: 12px;
+  --rn-space-4: 16px;
+  --rn-space-5: 24px;
+  --rn-space-6: 32px;
+  --rn-space-7: 48px;
+  --rn-radius-control: 12px;
+  --rn-radius-card: 16px;
+  --rn-radius-dialog: 20px;
+  --rn-target-min: 44px;
+  --rn-focus: var(--color-primary-700);
+  --rn-control-height: 48px;
+  --rn-type-caption: 12px;
+  --rn-type-small: 14px;
+  --rn-type-body: 16px;
+  --rn-type-section: 20px;
+  --rn-status-service-bg: var(--color-primary-50);
+  --rn-status-service-text: var(--color-primary-800);
+  --rn-status-ready-bg: var(--color-yellow-100);
+  --rn-status-ready-text: var(--color-yellow-950);
+  --rn-status-done-bg: var(--color-success-50);
+  --rn-status-done-text: var(--color-success-700);
+}
