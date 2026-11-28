@@ -88,10 +88,7 @@ export function StaffPolicy({ entry, kind, policy, link, run, busy, t }: {
   entry: PolicyVisit & { id:string }; kind: "guest"|"ticket"; policy?: PlacePolicy;
   link:string; run:Run; busy:boolean; t:Translate;
 }) {
-  if (!entry.policyRequired || !policy) return null;
-  if (entry.policyReceipt) return <p className="shift-hint">{entry.policyReceipt.source === "staff"
-    ? t("Policy acknowledgement recorded by staff", "الفريق سجّل تأكيد السياسة")
-    : t("Guest acknowledged the policy", "العميل أكّد الاطلاع على السياسة")}</p>;
+  if (!entry.policyRequired || entry.policyReceipt || !policy) return null;
   const language = policy.en && t("en", "ar") === "en" ? "en" : "ar";
   return <details className="policy-reception">
     <summary>{t("Policy acknowledgement pending", "مستنيين تأكيد الاطلاع على السياسة")}</summary>

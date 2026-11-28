@@ -11,7 +11,7 @@ type Feature = Extract<Command, { action: "feature.toggle" }>["feature"] | "wait
 export default function BusinessFeatures({state:s,busy,run,t,features,owner,scope}:Props){
  const plan=useContext(PlanContext);
  const rows=[
-  {id:"services",en:"Service packages",ar:"باقات الخدمات",description:t("Let guests choose services, see prices and leave instructions. Configure your menu below.","العميل يختار الخدمات ويشوف أسعارها ويضيف تعليماته. جهّز القائمة هنا."),on:Boolean(s.business.servicesEnabled),capability:"services"},
+  {id:"services",en:"Service packages",ar:"باقات الخدمات",description:t("Let guests choose services, see prices and leave instructions.","العميل يختار الخدمات ويشوف أسعارها ويضيف تعليماته."),on:Boolean(s.business.servicesEnabled),capability:"services"},
   {id:"waitlist",en:"Waiting list",ar:"قائمة الانتظار",description:t("Let staff add guests to the queue.","خلّي الفريق يضيف عملاء للدور."),on:s.business.waitlist},
   {id:"pickup",en:"Direct pickup tickets",ar:"تذاكر الاستلام المباشرة",description:t("Create a ticket without joining the waiting queue.","إنشاء تذكرة مباشرة من غير الدخول في طابور الانتظار."),on:s.business.pickupEnabled!==false},
   {id:"join",en:"Entrance QR check-in",ar:"التسجيل بكود المدخل",description:t("Guests register themselves through the entrance QR.","العملاء يسجّلوا بياناتهم من كود المدخل."),on:Boolean(s.business.joinEnabled)},

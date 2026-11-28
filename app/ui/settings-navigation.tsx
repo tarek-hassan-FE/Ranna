@@ -10,7 +10,7 @@ type Navigation = { role?: string; go: (view: SettingsView) => void; t: Translat
 const groups = [
   { en: "Center and branches", ar: "المركز والفروع", views: ["settings"] },
   { en: "Check-in and service", ar: "الاستقبال والخدمة", views: ["settings-waiting", "settings-timing", "settings-policy"] },
-  { en: "Services and guest experience", ar: "الخدمات وتجربة العميل", views: ["settings-services", "settings-loyalty", "settings-promotions", "settings-payments"] },
+  { en: "Services and guest experience", ar: "الخدمات وتجربة العميل", views: ["settings-loyalty", "settings-promotions", "settings-payments"] },
   { en: "Team and account", ar: "الفريق والحساب", views: ["settings-team", "settings-shifts", "settings-roles", "settings-plan"] },
 ] as const;
 

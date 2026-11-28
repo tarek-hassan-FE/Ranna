@@ -149,7 +149,7 @@ export function WashPassDesk({ catalog, owner, t, startSale = false }: { startSa
       {servicesIncluded
         ? t("To sell a pass, the owner must mark a priced service as pass-eligible and make it available at this branch.","علشان تبيع اشتراك، صاحب المركز لازم يحدد خدمة بسعر للاشتراكات ويخلّيها متاحة في الفرع ده.")
         : t("Selling wash passes requires a Growth or Business plan.","بيع اشتراكات الغسيل متاح على باقة النمو أو الأعمال.")}
-      {owner&&<> <a className="text-link" href={withBranch(servicesIncluded?"/?view=settings-services":"/?view=settings-plan")}>
+      {owner&&<> <a className="text-link" href={withBranch(servicesIncluded?"/?view=services":"/?view=settings-plan")}>
         {servicesIncluded?t("Open service menu","افتح قائمة الخدمات"):t("View Ranna plan","شوف باقة رنّة")}
       </a></>}
     </p>}

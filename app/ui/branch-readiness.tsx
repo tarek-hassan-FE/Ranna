@@ -60,7 +60,7 @@ export default function BranchReadiness({state, branch, primary, t}: {
     {
       applicable: planAllows(plan, "services"),
       complete: business.servicesEnabled && publicCatalog(business.services).items.length > 0,
-      href: withBranch("/?view=settings-services", branch),
+      href: withBranch("/?view=services", branch),
       label: t("Set up service menu", "اضبط قائمة الخدمات"),
     },
     {

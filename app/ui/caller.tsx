@@ -4,7 +4,7 @@ import type { ServiceRequest } from "../../lib/service-packages";
 
 import {createRefreshQueue,startWorkspaceSync,liveViews} from "./workspace-sync";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowRight, ArrowUpRight, Bell, Check, CheckCircle2, CarFront,Phone,RectangleEllipsis,ChevronDown, ChevronRight, Clock3, Coffee, Copy, ExternalLink, Gift, Globe2, LayoutDashboard, Loader2, Menu, Plus, QrCode, ReceiptText, TriangleAlert, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Users, UtensilsCrossed, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Bell, Check, CheckCircle2, CarFront,Phone,RectangleEllipsis,ChevronDown, ChevronRight, Clock3, Coffee, Copy, ExternalLink, Gift, Globe2, LayoutDashboard, List, Loader2, Menu, Plus, QrCode, ReceiptText, TriangleAlert, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Users, UtensilsCrossed, X } from "lucide-react";
 import {settingsPages,permittedSettings,type SettingsView} from "../../lib/settings-pages";
 import {paymentVisible} from "../../lib/payment";
 import {PaymentCard} from "./payment-instructions";
@@ -45,7 +45,7 @@ import StaffSettings from "./staff-settings";
 import MyShift from "./my-shift";
 import { abilities } from "../../lib/shift-board";
 import { TeamTabs } from "./settings-navigation";
-import { VehicleHistory, JoinQR, VehicleSettings, AssignmentControl, LoyaltyInstruction } from "./vehicle-workspace";
+import { JoinQR, QrCheckinReview, VehicleSettings, AssignmentControl, LoyaltyInstruction, canManageQueue } from "./vehicle-workspace";
 import GuestIntakeSteps from "./guest-intake-steps";
 import GuestNotificationStep, {useGuestInstall} from "./guest-notification-step";
 import type {GuestDetails} from "../../lib/guest-memory";
@@ -59,14 +59,14 @@ import { LocationPhotos } from "./location-photos";
 import { CenterProfile } from "./center-profile";
 import { BranchSelect, BranchSettings } from "./branch-settings";
 import BranchReadiness from "./branch-readiness";
-import DailyClose from "./daily-close";
+import { DailyStats, VisitActivity } from "./daily-close";
 import { code, waitCode, type Command, type Guest, type Ticket, type Workspace } from "../../lib/model";
 
-type View = SettingsView | "home" | "overview" | "shift" | "reception" | "cashier" | "counter" | "waitlist" | "loyalty" | "settings" | "setup" | "ticket" | "guests" | "reports" | "close" | "guest";
+type View = SettingsView | "home" | "overview" | "shift" | "reception" | "cashier" | "counter" | "waitlist" | "loyalty" | "settings" | "setup" | "ticket" | "guests" | "reports" | "services" | "guest";
 type T = (en: string, ar: string) => string;
 type ApiData = { coverage?: Record<string, VisitCoverage>; washPass?:WashPassSummary; branchId?: string; primaryBranchId?: string; branches?: Branch[]; workspace: Workspace; version: number; error?: string; alertWarning?: boolean; role?: "owner" | "cashier" | "counter" | "operator" | "admin" | "handover" | "display"; tokens?: Record<string,string>; joinAccess?:string; planAccess?:PlanAccess; permissions?:string[]; self?:{memberId:string;employeeId?:string} };
 type Run = (cmd: Command, success?: string) => Promise<Workspace | null>;
-const views: View[] = ["home", "overview", "shift", "reception", "cashier", "counter", "waitlist", "loyalty", "settings", "setup", "ticket", "guests", "reports", "close", "guest",...settingsPages.map(p=>p.view)];
+const views: View[] = ["home", "overview", "shift", "reception", "cashier", "counter", "waitlist", "loyalty", "settings", "setup", "ticket", "guests", "reports", "services", "guest",...settingsPages.map(p=>p.view)];
 const age = (time: number) => Math.max(0, Math.floor((Date.now() - time) / 60000));
 const field = (e: FormEvent<HTMLFormElement>, name: string) => String(new FormData(e.currentTarget).get(name) || "");
 let ticketTokens: Record<string,string> = {};
@@ -100,7 +100,7 @@ export default function Ranna() {
   // Vehicle businesses run check-in, queue and service from one My shift screen.
   const vehicle=Boolean(workspace&&isVehicleBusiness(workspace));
   const settingViews = permittedSettings(role).filter(p=>vehicle||p.view!=="settings-policy").map(p=>p.view);
-  const allowedViews = workViews(role,vehicle,settingViews);
+  const allowedViews = workViews(role,vehicle,settingViews,permissions);
   const [busy, setBusy] = useState(false); const [online, setOnline] = useState(true); const [auth, setAuth] = useState(false);
   const [error, setError] = useState(""); const [toast, setToast] = useState(""); const [toastKind, setToastKind] = useState<"success" | "warning" | "error">("success"); const [menu, setMenu] = useState(false); const [info, setInfo] = useState(false);
   const refreshQueue=useRef<ReturnType<typeof createRefreshQueue>|null>(null);
@@ -118,7 +118,7 @@ export default function Ranna() {
         url.searchParams.set("branch",data.branchId);
         history.replaceState(history.state,"",url);
       }
-    } if(data.planAccess)setPlanAccess(data.planAccess); if(data.tokens) ticketTokens=data.tokens; if(data.role) setJoinAccess(data.joinAccess); setPermissions(data.permissions); setSelfEmployeeId(data.self?.employeeId); if(data.role) { setRole(data.role); const current=new URLSearchParams(location.search).get("view"); const vehicleData=isVehicleBusiness(data.workspace); const first=workViews(data.role,vehicleData,[])[0]; if(current==="overview" && !["owner","admin"].includes(data.role) || vehicleData&&(current==="cashier"||current==="counter")) { setView(first as View);history.replaceState({},"",withBranch("/?view="+first)); } } setAccessError(false); if (data.version >= version.current) { setWashPass(data.washPass); setCoverage(data.coverage ?? {}); if(data.role === "owner" && !data.workspace.business.configured && new URLSearchParams(location.search).get("view") !== "setup") { setView("setup"); history.replaceState({}, "", withBranch("/?view=setup")); } version.current = data.version; setWorkspace(data.workspace); } setOnline(true); setAuth(false); setError(""); }, []);
+    } if(data.planAccess)setPlanAccess(data.planAccess); if(data.tokens) ticketTokens=data.tokens; if(data.role) setJoinAccess(data.joinAccess); setPermissions(data.permissions); setSelfEmployeeId(data.self?.employeeId); if(data.role) { setRole(data.role); const current=new URLSearchParams(location.search).get("view"); const vehicleData=isVehicleBusiness(data.workspace); const first=workViews(data.role,vehicleData,[],data.permissions)[0]; if(current==="overview" && !["owner","admin"].includes(data.role) || vehicleData&&["cashier","counter","waitlist"].includes(current ?? "")) { const target = vehicleData && current==="waitlist" ? "shift" : first; setView(target as View); setSelected(""); history.replaceState({},"",withBranch("/?view="+target)); } } setAccessError(false); if (data.version >= version.current) { setWashPass(data.washPass); setCoverage(data.coverage ?? {}); if(data.role === "owner" && !data.workspace.business.configured && new URLSearchParams(location.search).get("view") !== "setup") { setView("setup"); history.replaceState({}, "", withBranch("/?view=setup")); } version.current = data.version; setWorkspace(data.workspace); } setOnline(true); setAuth(false); setError(""); }, []);
   const load = useCallback(() => {
     if(!refreshQueue.current)refreshQueue.current=createRefreshQueue(async signal=>{
       const endpoint=workspaceEndpoint(), branch=currentBranch();
@@ -137,7 +137,18 @@ export default function Ranna() {
     return refreshQueue.current.request();
   }, [receive]);
   useEffect(() => {
-    const sync = () => { const p = new URLSearchParams(location.search); const next = p.get("view") as View; setView(views.includes(next) ? next : "home"); setSelected(p.get("id") || ""); if (views.includes(next) && next !== "home") void load(); };
+    const sync = () => {
+      const url = new URL(location.href);
+      const legacy = url.searchParams.get("view");
+      const next = (legacy === "settings-services" ? "services" : legacy === "close" ? "overview" : legacy) as View;
+      if (next !== legacy) {
+        url.searchParams.set("view", next);
+        history.replaceState(history.state, "", url);
+      }
+      setView(views.includes(next) ? next : "home");
+      setSelected(url.searchParams.get("id") || "");
+      if (views.includes(next) && next !== "home") void load();
+    };
     sync(); try { setLanguage(localStorage.getItem("ranna-language-v2") || "ar"); } catch {} setInitialized(true); window.addEventListener("popstate", sync);
     const suspend=()=>{refreshQueue.current?.stop();refreshQueue.current=null;};
     window.addEventListener("beforeunload",suspend);window.addEventListener("pagehide",suspend);
@@ -206,10 +217,10 @@ export default function Ranna() {
   if (role && !["ticket","guest"].includes(view) && !allowedViews.includes(view)) return <div className="loading-screen"><Brand/><h1>{t("Your work screen","شاشة عملك")}</h1><p>{t("Your role does not include this screen.","دورك لا يشمل الشاشة دي.")}</p>{allowedViews[0] && <Button onClick={()=>go(allowedViews[0] as View)}>{t("Open my screen","افتح شاشتي")}</Button>}<button onClick={signOut}>{t("Sign out","تسجيل الخروج")}</button></div>;
 
 
-  const nav = [{ view: "overview" as View, en: "Overview", ar: "نظرة عامة", Icon: LayoutDashboard }, { view: "shift" as View, en: "My shift", ar: "ورديتي", Icon: ReceiptText }, { view: "cashier" as View, en: "Check-in", ar: "الاستقبال", Icon: ReceiptText }, { view: "counter" as View, en: "Service team", ar: "فريق الخدمة", Icon: Bell }, { view: "waitlist" as View, en: vehicle ? "Visit history" : "Waiting list", ar: vehicle ? "سجل الزيارات" : "قائمة الانتظار", Icon: Users }, {view:"close" as View,en:"Daily close",ar:"إغلاق اليوم",Icon:ReceiptText}, {view:"reception" as View,en:"Reception tools",ar:"أدوات الاستقبال",Icon:QrCode}, {view:"guests" as View,en:"Guest directory",ar:"سجل العملاء",Icon:Users}, {view:"reports" as View,en:"Monthly reports",ar:"التقارير الشهرية",Icon:LayoutDashboard}];
+  const nav = [{ view: "overview" as View, en: "Overview", ar: "نظرة عامة", Icon: LayoutDashboard }, { view: "shift" as View, en: "My shift", ar: "ورديتي", Icon: ReceiptText }, { view: "cashier" as View, en: "Check-in", ar: "الاستقبال", Icon: ReceiptText }, { view: "counter" as View, en: "Service team", ar: "فريق الخدمة", Icon: Bell }, { view: "waitlist" as View, en: "Waiting list", ar: "قائمة الانتظار", Icon: Users }, {view:"services" as View,en:"Service menu",ar:"قائمة الخدمات",Icon:List}, {view:"reception" as View,en:"Reception tools",ar:"أدوات الاستقبال",Icon:QrCode}, {view:"guests" as View,en:"Guest directory",ar:"سجل العملاء",Icon:Users}, {view:"reports" as View,en:"Monthly reports",ar:"التقارير الشهرية",Icon:LayoutDashboard}];
   const activeBranchName = branches.find(branch => branch.id === branchId)?.name ?? workspace.business.branch;
   const name = language === "ar" && workspace.business.nameAr ? workspace.business.nameAr : workspace.business.name;
-  return <PlanContext value={planAccess}><PlanOwnerContext value={role==="owner"}><div className="app-shell"><aside id="workspace-navigation" aria-label={t("Workspace navigation", "التنقل في مساحة العمل")} className={`sidebar ${menu ? "mobile-open" : ""}`}><div className="sidebar-logo"><Brand onClick={() => go("home")}/><button className="icon-button mobile-only" onClick={() => setMenu(false)} aria-label={t("Close menu","اقفل القائمة")}><X/></button></div><button className="business-switch" onClick={() => go(manager ? "settings-home" : allowedViews[0] as View)}><span className="business-icon"><ReceiptText size={21}/></span><span><b>{name}</b><small>{t("Business settings","إعدادات النشاط")}</small></span><ChevronRight size={15}/></button><span className="nav-label">{t("WORKSPACE", "مساحة العمل")}</span><nav className="sidebar-nav">{nav.filter(n=>allowedViews.includes(n.view)).map(n => <button key={n.view} className={view === n.view ? "active" : ""} title={n.view==="loyalty"&&!planAllows(planAccess,"loyalty")?t("Upgrade to get this feature","رقّي الباقة لاستخدام الميزة"):undefined} onClick={() => go(n.view)}><n.Icon size={19}/><span>{t(n.en, n.ar)}</span>{n.view === "shift" && <span className="nav-count">{workspace.guests.filter(g=>["waiting","called","in_service","ready"].includes(g.status)).length+workspace.tickets.filter(o=>!o.guestId&&["preparing","ready"].includes(o.status)).length}</span>}{n.view === "counter" && <span className="nav-count">{workspace.tickets.filter(x => x.status === "preparing").length}</span>}{(n.view === "waitlist" && !workspace.business.waitlist || n.view === "loyalty" && (!workspace.business.loyalty || !planAllows(planAccess,"loyalty"))) && <span className="off-label">{t("Off", "مغلق")}</span>}</button>)}</nav><span className="nav-label">{t("YOUR BUSINESS", "نشاطك")}</span><SettingsNavigation role={role} view={view} go={go} t={t}/><div className="sidebar-bottom"><div className="owner"><span className="avatar">{name.charAt(0)}</span><div><b>{t(role === "owner" ? "Business owner" : "Team member", role === "owner" ? "صاحب النشاط" : "عضو الفريق")}</b><small>{t("Business workspace", "مساحة النشاط")}</small></div><ShieldCheck size={17}/></div></div></aside>
+  return <PlanContext value={planAccess}><PlanOwnerContext value={role==="owner"}><div className="app-shell"><aside id="workspace-navigation" aria-label={t("Workspace navigation", "التنقل في مساحة العمل")} className={`sidebar ${menu ? "mobile-open" : ""}`}><div className="sidebar-logo"><Brand onClick={() => go("home")}/><button className="icon-button mobile-only" onClick={() => setMenu(false)} aria-label={t("Close menu","اقفل القائمة")}><X/></button></div><button className="business-switch" onClick={() => go(manager ? "settings-home" : allowedViews[0] as View)}><span className="business-icon"><ReceiptText size={21}/></span><span><b>{name}</b><small>{t("Business settings","إعدادات النشاط")}</small></span><ChevronRight size={15}/></button><span className="nav-label">{t("WORKSPACE", "مساحة العمل")}</span><nav className="sidebar-nav">{nav.filter(n=>allowedViews.includes(n.view)).map(n => <button key={n.view} className={view === n.view ? "active" : ""} aria-current={view === n.view ? "page" : undefined} title={n.view==="loyalty"&&!planAllows(planAccess,"loyalty")?t("Upgrade to get this feature","رقّي الباقة لاستخدام الميزة"):undefined} onClick={() => go(n.view)}><n.Icon size={19}/><span>{t(n.en, n.ar)}</span>{n.view === "shift" && <span className="nav-count">{workspace.guests.filter(g=>["waiting","called","in_service","ready"].includes(g.status)).length+workspace.tickets.filter(o=>!o.guestId&&["preparing","ready"].includes(o.status)).length}</span>}{n.view === "counter" && <span className="nav-count">{workspace.tickets.filter(x => x.status === "preparing").length}</span>}{(n.view === "waitlist" && !workspace.business.waitlist || n.view === "loyalty" && (!workspace.business.loyalty || !planAllows(planAccess,"loyalty"))) && <span className="off-label">{t("Off", "مغلق")}</span>}</button>)}</nav><span className="nav-label">{t("YOUR BUSINESS", "نشاطك")}</span><SettingsNavigation role={role} view={view} go={go} t={t}/><div className="sidebar-bottom"><div className="owner"><span className="avatar">{name.charAt(0)}</span><div><b>{t(role === "owner" ? "Business owner" : "Team member", role === "owner" ? "صاحب النشاط" : "عضو الفريق")}</b><small>{t("Business workspace", "مساحة النشاط")}</small></div><ShieldCheck size={17}/></div></div></aside>
     {menu && <div className="sidebar-scrim" onClick={() => setMenu(false)}/>}
     <div className="app-main" inert={menu || undefined}><header className="topbar"><div className="breadcrumb"><button id="workspace-menu" className="icon-button mobile-only" onClick={() => setMenu(true)} aria-controls="workspace-navigation" aria-expanded={menu} aria-label={t("Open menu", "افتح القائمة")}><Menu/></button><span>{t("Workspace", "مساحة العمل")}</span><ChevronRight size={13}/><b>{settingPage ? t(settingPage.en,settingPage.ar) : view === "setup" ? t("Business settings", "إعدادات النشاط") : t(nav.find(n => n.view === view)?.en || "Overview", nav.find(n => n.view === view)?.ar || "نظرة عامة")}</b></div><div className="topbar-actions"><BranchSelect branches={branches} active={branchId} fallback={activeBranchName} busy={busy} t={t}/><details className="workspace-account"><summary aria-label={t("Account and language","الحساب واللغة")}><Globe2 size={18} aria-hidden/><ChevronDown size={13} aria-hidden/></summary>
       <div className="workspace-account-menu">{languageButton}<button type="button" className="btn secondary" onClick={signOut}>{t("Sign out","تسجيل الخروج")}</button></div>
@@ -217,25 +228,39 @@ export default function Ranna() {
     {!online && <div className="offline-banner" role="alert">{t("Connection interrupted. Updates may be delayed. Please wait for confirmation before repeating an action.", "الاتصال متوقف. التحديثات ممكن تتأخر. استنى التأكيد قبل تكرار أي إجراء.")}<button onClick={load}>{t("Retry", "حاول تاني")}</button></div>}
     <main className="workspace-content">
       {view==="guests"&&role==="owner"&&<><GuestDirectory t={t}/><GuestInsights t={t}/></>}{view==="reports"&&role==="owner"&&<MonthlyReports t={t} branch={workspace.business.branch}/>}
-      {view==="close" && branchId && vehicle && manager && <DailyClose key={branchId} branch={branchId} t={t}/>}
       {["cashier","counter"].includes(view) && allowedViews.includes("cashier") && allowedViews.includes("counter") && <nav className="work-tabs" aria-label={t("Work screens","شاشات العمل")}><button aria-current={view==="cashier"?"page":undefined} onClick={()=>go("cashier")}>{t("Pickup / check-in","الاستقبال والاستلام")}</button><button aria-current={view==="counter"?"page":undefined} onClick={()=>go("counter")}>{t("Service team","فريق الخدمة")} <span>{workspace.tickets.filter(o=>o.status==="preparing" && o.phone).length}</span></button></nav>}
       {role === "owner" && view==="overview" && <BusinessPlan t={t} compact/>}
       {view === "overview" && <OwnerDashboard state={workspace} t={t} go={go} owner={role==="owner"}
-        branchSetup={role==="owner" && vehicle && branchId ? <BranchReadiness key={branchId} state={workspace} branch={branchId} primary={primaryBranchId} t={t}/> : undefined}/>}
+        branchSetup={role==="owner" && vehicle && branchId ? <BranchReadiness key={branchId} state={workspace} branch={branchId} primary={primaryBranchId} t={t}/> : undefined}
+        dailyStats={vehicle && branchId && manager ? <DailyStats key={branchId} branch={branchId} t={t}/> : undefined}/>}
       {view === "shift" && vehicle && <MyShift key={selected} filter={selected} coverage={coverage} state={workspace} t={t} run={run} busy={busy} role={role} permissions={permissions} selfEmployeeId={selfEmployeeId} link={ticketUrl}/>}
+      {view === "shift" && vehicle && <VisitActivity key={branchId} branch={manager ? branchId : undefined} state={workspace} role={role} t={t} run={run} busy={busy}/>}
       {view === "reception" && <div className="reception-tools">
         <h1>{t("Reception tools", "أدوات الاستقبال")}</h1>
-        <p className="workspace-scope">{workspace.business.branch}</p>
-        {(selected === "passes" || selected === "sell-pass") && <WashPassDesk key={selected} startSale={selected === "sell-pass"} catalog={workspace.business.servicesEnabled ? workspace.business.services : undefined} owner={role === "owner"} t={t}/>}
-        {joinAccess && <JoinQR branch={workspace.business.branch} access={joinAccess} enabled={Boolean(workspace.business.joinEnabled)} t={t}/>}
-        {selected !== "passes" && selected !== "sell-pass" && (workspace.business.servicesEnabled || role==="owner") && <WashPassDesk catalog={workspace.business.servicesEnabled ? workspace.business.services : undefined} owner={role === "owner"} t={t}/>}
+        {role !== "counter" && <>
+          {(selected === "passes" || selected === "sell-pass") && <WashPassDesk key={selected} startSale={selected === "sell-pass"} catalog={workspace.business.servicesEnabled ? workspace.business.services : undefined} owner={role === "owner"} t={t}/>}
+          {joinAccess && <JoinQR branch={workspace.business.branch} access={joinAccess} enabled={Boolean(workspace.business.joinEnabled)} t={t}/>}
+          {selected !== "passes" && selected !== "sell-pass" && (workspace.business.servicesEnabled || role === "owner") && <WashPassDesk catalog={workspace.business.servicesEnabled ? workspace.business.services : undefined} owner={role === "owner"} t={t}/>}
+          {planAllows(planAccess,"loyalty") && <LoyaltyLinkReview t={t}/>}
+        </>}
+        {canManageQueue(role,permissions) && <QrCheckinReview state={workspace} t={t} run={run} busy={busy} role={role}/>}
       </div>}
       {view === "cashier" && <Cashier state={workspace} t={t} run={run} busy={busy} copy={copy}/>}
       {view === "counter" && <Counter role={role} permissions={permissions} state={workspace} t={t} run={run} busy={busy}/>}
-      {view === "waitlist" && isVehicleBusiness(workspace) && <VehicleHistory key={selected} filter={selected} state={workspace} t={t} run={run} busy={busy} role={role} link={ticketUrl}/>}
       {view === "waitlist" && !isVehicleBusiness(workspace) && <Waitlist role={role} state={workspace} t={t} run={run} busy={busy} copy={copy}/>}
       {view === "loyalty" && isVehicleBusiness(workspace) && <FeatureGate t={t} feature="loyalty"><VehicleSettings key="loyalty" section="loyalty" state={workspace} t={t} run={run} busy={busy}/></FeatureGate>}
       {view === "loyalty" && !isVehicleBusiness(workspace) && <FeatureGate t={t} feature="loyalty"><Loyalty state={workspace} t={t} run={run} busy={busy} owner={role==="owner"}/></FeatureGate>}
+      {view === "services" && role === "owner" && <section className="service-menu-page">
+        <h1>{t("Service menu","قائمة الخدمات")}</h1>
+        <FeatureGate t={t} feature="services">
+          {primaryBranchId && branchId !== primaryBranchId
+            ? <BranchServiceAvailability key={workspace.business.services?.revision ?? 0} catalog={workspace.business.services} primaryBranch={primaryBranchId} t={t} run={run} busy={busy}/>
+            : <>
+              <ServicePackageSettings key={workspace.business.services?.revision ?? 0} state={workspace} t={t} run={run} busy={busy}/>
+              <BusinessFeatures features={["services"]} owner scope={t("All branches","كل الفروع")} state={workspace} t={t} run={run} busy={busy}/>
+            </>}
+        </FeatureGate>
+      </section>}
       {view === "settings-home" && <SettingsIndex vehicle={vehicle} role={role} t={t}/>}
       {(view === "settings" || view === "setup") &&
         <CenterProfile key={`${view}:${branchId ?? ""}`} business={workspace.business} branchId={branchId}
@@ -248,7 +273,7 @@ export default function Ranna() {
       {settingPage&&view!=="settings"&&view!=="settings-home"&&<div className="settings-single-page">
         <button type="button" className="text-link settings-back" onClick={()=>go("settings-home")}>{t("All settings","كل الإعدادات")}</button>
         <h1>{t(settingPage.en,settingPage.ar)}</h1>
-        <p className="workspace-scope">{(["settings-team","settings-roles","settings-policy","settings-plan"].includes(view) || view === "settings-services" && branchId === primaryBranchId)
+        <p className="workspace-scope">{["settings-team","settings-roles","settings-policy","settings-plan"].includes(view)
           ? t("All branches","كل الفروع") : workspace.business.branch}</p>
         {view.startsWith("settings") && ({
           "settings-waiting": <BusinessFeatures features={vehicle ? ["join","return","pickup"] : ["waitlist","pickup"]} owner={role==="owner"} scope={workspace.business.branch} state={workspace} t={t} run={run} busy={busy}/>,
@@ -270,22 +295,22 @@ export default function Ranna() {
         {view==="settings-roles"&&role==="owner"&&<RoleSettings t={t} vehicle={vehicle}/>}
         {view==="settings-team"&&role==="owner"&&<StaffSettings t={t} state={workspace} run={run} roster={vehicle&&planAllows(planAccess,"assignment")} staffLimit={planAccess?.staffLimit} branches={branches} activeBranch={branchId}/>}
         {view==="settings-plan"&&role==="owner"&&<BusinessPlan t={t}/>}
-        {view==="settings-services"&&role==="owner"&&<FeatureGate t={t} feature="services">{primaryBranchId&&branchId!==primaryBranchId?<BranchServiceAvailability key={workspace.business.services?.revision??0} catalog={workspace.business.services} primaryBranch={primaryBranchId} t={t} run={run} busy={busy}/>:<><BusinessFeatures features={["services"]} owner scope={t("All branches","كل الفروع")} state={workspace} t={t} run={run} busy={busy}/><ServicePackageSettings key={workspace.business.services?.revision??0} state={workspace} t={t} run={run} busy={busy}/></>}</FeatureGate>}
         {["settings-waiting","settings-loyalty","settings-promotions","settings-payments","settings-timing","settings-shifts"].includes(view)&&<VehicleSettings key={view} section={view.replace("settings-","") as "waiting"|"loyalty"|"promotions"|"payments"|"timing"|"shifts"} state={workspace} t={t} run={run} busy={busy}/>}
       </div>}
 
-    </main><footer className="workspace-footer"><button onClick={() => setInfo(true)}>{t("About Ranna", "عن رنّة")}<ArrowUpRight size={13}/></button></footer></div>
+    </main></div>
     <nav className="mobile-workspace-nav" aria-label={t("Quick navigation", "التنقل السريع")} inert={menu || undefined}>
       {[{key:"overview" as View,label:t("Overview","الرئيسية"),Icon:LayoutDashboard},{key:"shift" as View,label:t("My shift","ورديتي"),Icon:ReceiptText},{key:"cashier" as View,label:t("Check-in","الاستقبال"),Icon:ReceiptText},{key:"counter" as View,label:t("Service team","التجهيز"),Icon:UtensilsCrossed}].filter(item=>allowedViews.includes(item.key)).map(item=><button key={item.key} aria-current={view===item.key ? "page" : undefined} onClick={()=>go(item.key)}><item.Icon size={21}/><span>{item.label}</span></button>)}
-      <button className={(view.startsWith("settings") || ["waitlist","loyalty","setup","reception","guests","reports","close"].includes(view))?"active":""} aria-expanded={menu} aria-controls="workspace-navigation" onClick={()=>setMenu(true)}><Menu size={21}/><span>{t("More","المزيد")}</span></button>
+      <button className={(view.startsWith("settings") || ["waitlist","loyalty","setup","reception","guests","reports","services"].includes(view))?"active":""} aria-expanded={menu} aria-controls="workspace-navigation" onClick={()=>setMenu(true)}><Menu size={21}/><span>{t("More","المزيد")}</span></button>
     </nav>{notices}</div></PlanOwnerContext></PlanContext>;
 }
 
-function workViews(role:ApiData["role"],vehicle:boolean,settingViews:string[]){
-  const work=vehicle?["shift","waitlist",...(["owner","admin","cashier","operator"].includes(role??"") ? ["reception"] : [])]:role==="cashier"?["cashier","waitlist"]:role==="counter"?["counter","waitlist"]:["cashier","counter","waitlist"];
+function workViews(role:ApiData["role"],vehicle:boolean,settingViews:string[],permissions?:string[]){
+  const reception = ["owner","admin","cashier","operator"].includes(role??"") || role==="counter" && canManageQueue(role,permissions);
+  const work=vehicle?["shift",...(reception ? ["reception"] : [])]:role==="cashier"?["cashier","waitlist"]:role==="counter"?["counter","waitlist"]:["cashier","counter","waitlist"];
   if(role==="handover")return vehicle ? ["shift"] : [];
   if(role==="cashier"||role==="counter"||role==="operator")return work;
-  return ["overview",...work,...(vehicle?["close"]:[]),"loyalty","setup",...(role==="admin"?[]:["guests","reports"]),...settingViews];
+  return ["overview",...work,"loyalty","setup",...(role==="admin"?[]:["guests","reports","services"]),...settingViews];
 }
 function Heading({ eyebrow, title, text, children }: { eyebrow?: string; title: string; text: string; children?: ReactNode }) { return <div className="page-heading"><div>{eyebrow && <span className="eyebrow">{eyebrow}</span>}<h1>{title}</h1><p>{text}</p></div><div className="heading-actions">{children}</div></div>; }
 

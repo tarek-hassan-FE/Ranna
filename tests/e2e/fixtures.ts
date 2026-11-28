@@ -1,3 +1,4 @@
+import {cairoDate} from "../../lib/cairo-time.ts";
 import {publicCenter} from '../../lib/center-discovery.ts';
 import {plans,type PlanId} from '../../lib/plans.ts';
 import {rolePresets} from '../../lib/role-presets.ts';
@@ -62,6 +63,12 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
    if(url.pathname==='/api/manifest')return json({name:'Ranna E2E',start_url:'/',display:'standalone'});
    if(url.pathname==='/api/location-photos')return json({photos:{center:null,branch:null}});
    if(url.pathname==='/api/plan')return json({plan:{selected_plan:plan.id,billing_cycle:'monthly',access_mode:'pilot',trial_started_at:null,trial_ends_at:null}});
+   if(url.pathname==='/api/daily-close'){
+    const today=cairoDate(Date.now()),day=url.searchParams.get('day')||today;
+    return json({day,today:day===today,branch:state.workspace.business.branch,activeShift:null,
+      totals:{completed:0,skipped:0,cancelled:0,outstanding:0,completedDue:0,outstandingDue:0,unknown:0,approximate:0},
+      passes:{sold:0,received:0,redeemed:0,coverage:0,released:0},visits:[],count:0});
+   }
    if(url.pathname==='/api/loyalty-links')return json({requests:[],total:1});
    if(url.pathname==='/api/customer/profile')return json({profile:null});
    if(url.pathname==='/api/join'&&req.method()==='GET')return json({business:state.workspace.business,activeVisit:state.joinActiveVisit});

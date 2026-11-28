@@ -28,11 +28,9 @@
 .app-shell .shift-tabs button[aria-selected="true"] b { color: var(--rn-yellow); }
 
 .app-shell .shift-list { display: grid; gap: var(--rn-space-3); align-content: start; }
-.app-shell .shift-card { display: grid; gap: var(--rn-space-2); padding: var(--rn-card-padding); background: #fff; border: 1px solid var(--rn-line); border-inline-start: 6px solid var(--rn-line-strong); border-radius: var(--rn-radius-card); scroll-margin-block: 120px; }
+.app-shell .shift-card { display: grid; gap: var(--rn-space-2); padding: var(--rn-card-padding); background: #fff; border: 1px solid var(--rn-line); border-radius: var(--rn-radius-card); scroll-margin-block: 120px; }
 .app-shell .shift-card:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
-.app-shell .shift-card.stage-called, .app-shell .shift-card.stage-ready { border-inline-start-color: var(--rn-yellow); }
-.app-shell .shift-card.stage-in_service { border-inline-start-color: var(--rn-blue); }
-.app-shell .shift-card.has-attention { border-color: var(--color-danger-200); border-inline-start-color: var(--color-danger-600); }
+.app-shell .shift-card.has-attention { border-color: var(--color-danger-200); }
 .app-shell .shift-card header { display: flex; align-items: center; justify-content: space-between; gap: var(--rn-space-2); }
 .app-shell .shift-card h3 { font-size: 24px; letter-spacing: -.5px; margin: 0; }
 .app-shell .shift-card h3 small { font-size: var(--rn-type-small); color: var(--rn-secondary); font-weight: 500; }
@@ -102,8 +100,33 @@
 
 .app-shell .my-shift .my-shift-heading { flex-direction: row; flex-wrap: wrap; align-items: center; margin-block-end: 0; }
 .app-shell .my-shift .my-shift-heading h1 { font-size: clamp(1.5rem, 4vw, 2rem); margin: 0; }
-.shift-shortcuts, .shift-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rn-space-2) var(--rn-space-4); }
-.shift-shortcuts a { display: inline-flex; align-items: center; min-block-size: 44px; }
+.shift-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rn-space-2) var(--rn-space-4); }
 .app-shell .shift-team-tools { padding: var(--rn-space-3) var(--rn-space-4); }
 .shift-team-tools > summary { min-block-size: 44px; align-content: center; cursor: pointer; }
 .app-shell .attention-strip > summary { display: flex; align-items: center; gap: var(--rn-space-2); min-block-size: 44px; cursor: pointer; font-weight: 700; }
+
+.app-shell .shift-check-in-menu {
+  z-index: 8;
+  display: grid;
+  gap: var(--rn-space-1);
+  min-inline-size: 190px;
+  max-inline-size: var(--radix-dropdown-menu-content-available-width);
+  padding: var(--rn-space-2);
+  background: var(--rn-ground);
+  border: 1px solid var(--rn-line);
+  border-radius: var(--rn-radius-card);
+  box-shadow: 0 8px 24px #153c3222;
+}
+.app-shell .shift-check-in-menu [role="menuitem"] {
+  display: flex;
+  align-items: center;
+  gap: var(--rn-space-2);
+  min-block-size: var(--rn-target-min);
+  padding: var(--rn-space-2);
+  border-radius: var(--rn-radius-control);
+  color: var(--rn-ink);
+  cursor: pointer;
+  font-size: var(--rn-type-small);
+  font-weight: 650;
+}
+.app-shell .shift-check-in-menu [data-highlighted] { background: var(--rn-soft); }

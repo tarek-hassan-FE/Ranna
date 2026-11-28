@@ -84,7 +84,7 @@ test("overview distinguishes employees outside the active shift",async({page,sta
   await expect(page.locator(".employee-summary > div").filter({hasText:"Nour"})).toContainText(t("Available","متاح"));
 });
 
-test("daily close separates pass payments from due amounts and opens the exact live visit",async({page,state,t})=>{
+test("Overview shows daily totals and My shift opens the exact live visit from its activity",async({page,state,t})=>{
   state.branches=[{id:main,name:"Maadi"},{id:branch,name:"New Cairo"}];
   state.workspace.business.branch="New Cairo";
   state.role="admin";
@@ -102,11 +102,17 @@ test("daily close separates pass payments from due amounts and opens the exact l
         estimatedDate:false,quoted:null,covered:null,due:null,passState:null}]};
     return route.fulfill({json:data});
   });
-  await page.goto("/?view=close&branch="+branch);
-  await expect(page.getByRole("heading",{name:t("Daily close","إغلاق اليوم")})).toBeVisible();
-  await expect(page.locator(".close-totals")).toContainText(t("Due at completed handovers","المطلوب عند التسليمات المكتملة"));
-  await expect(page.locator(".close-totals")).toContainText(t("50 EGP","50 ج.م"));
-  await expect(page.locator(".close-totals")).toContainText(t("150 EGP","150 ج.م"));
+  await page.goto("/?view=overview&branch="+branch);
+  const totals=page.getByRole("region",{name:t("Daily totals","إجماليات اليوم")});
+  await expect(totals).toContainText(t("Due at completed handovers","المطلوب عند التسليمات المكتملة"));
+  await expect(totals).toContainText(t("50 EGP","50 ج.م"));
+  await expect(totals).toContainText(t("150 EGP","150 ج.م"));
+  await expect(page.getByRole("region",{name:t("Visit activity","حركة الزيارات")})).toHaveCount(0);
+  await noOverflow(page);
+  await page.goto("/?view=shift&branch="+branch);
+  const activity=page.getByRole("region",{name:t("Visit activity","حركة الزيارات")});
+  await expect(activity).toContainText("QA123");
+  await expect(page.getByRole("region",{name:t("Daily totals","إجماليات اليوم")})).toHaveCount(0);
   await noOverflow(page);
   await page.getByRole("link",{name:t("Open in My shift","افتح في ورديتي")}).click();
   await expect(page.locator(".shift-card")).toHaveCount(1);
