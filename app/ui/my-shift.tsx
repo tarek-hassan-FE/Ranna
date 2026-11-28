@@ -2,14 +2,16 @@
 import { withBranch } from "./branch-navigation";
 import type { VisitCoverage } from "../../lib/wash-passes";
 import { StaffPolicy } from "./place-policy";
-import {useEffect,useLayoutEffect,useRef,useState} from "react";
+import { planAllows } from "../../lib/entitlements";
+import { passSaleServices } from "../../lib/service-packages";
+import {useContext,useEffect,useLayoutEffect,useRef,useState} from "react";
 import {CarFront,CheckCircle2,ChevronDown,Clock3,Hourglass,Loader2,Phone,Plus,Search,TriangleAlert,UserCheck,X} from "lucide-react";
 import type {Command,Workspace} from "../../lib/model";
 import {code} from "../../lib/model";
 import {activeEmployees,canStartVisit,queueInfo,serviceQueue,suggestedEmployee} from "../../lib/vehicle";
 import {abilities,assignmentLabel,nextAction,searchVisits,shiftVisits,stages,visitAttention,type Abilities,type Attention,type Stage,type Visit} from "../../lib/shift-board";
 import {AssignmentControl,LoyaltyInstruction,QueuePriority,QrCheckinReview,StaffVehicleIntake,canManageQueue} from "./vehicle-workspace";
-import {FeatureGate} from "./plan-access";
+import {FeatureGate,PlanContext} from "./plan-access";
 import {HandoverBanner,StartService,TeamStrip} from "./shift-team";
 import {ServiceSummary} from "./service-packages";
 import {RewardRedeem} from "./loyalty-visit";
@@ -31,13 +33,15 @@ const clock=(t:T,at:number)=>new Date(at).toLocaleTimeString(t("en-GB","ar-EG-u-
 export default function MyShift({state:s,t,run,busy,role,permissions,selfEmployeeId,link,filter,coverage}:Props){
  const [selectedVisit,setSelectedVisit] = useState(()=>filter?.startsWith("visit:") ? filter.slice(6) : undefined);
  const [attentionFilter,setAttentionFilter]=useState<Attention | undefined>(filter === "arrival_expired" || filter === "missing_details" ? filter : undefined);
- const [tab,setTab]=useState<Stage>(()=>{if(filter==="ready" || role==="handover")return "ready";const saved=read(tabKey) as Stage|null;return saved&&stages.includes(saved)?saved:"waiting";});
+ const [tab,setTab]=useState<Stage>(()=>{if(filter==="ready" || role==="handover")return "ready";if(filter==="waiting")return "waiting";const saved=read(tabKey) as Stage|null;return saved&&stages.includes(saved)?saved:"waiting";});
  const [query,setQuery]=useState("");const [intake,setIntake]=useState(filter === "check-in");
  const [mine,setMine]=useState(()=>read(mineKey)==="1");const onlyMine=Boolean(s.business.assignmentEnabled!==false&&selfEmployeeId&&mine&&!filter);
  const [working,setWorking]=useState<string>();const [result,setResult]=useState<{id:string;ok:boolean}>();
  const scrolls=useRef<Partial<Record<Stage,number>>>((()=>{try{return JSON.parse(read(scrollKey)||"{}");}catch{return {};}})());
  const focusAfter=useRef<string|null>(null);const restored=useRef(false);
  const can=abilities(role,permissions);const create=["owner","admin","cashier","operator"].includes(role||"");
+ const plan = useContext(PlanContext);
+ const canSell = s.business.servicesEnabled && planAllows(plan, "services") && passSaleServices(s.business.services).length > 0;
  const visits=shiftVisits(s).filter(v=>!onlyMine||v.employeeId===selfEmployeeId),now=Date.now();
  const canStatus=["owner","admin","counter","operator"].includes(role||"")||Boolean(permissions?.includes("employee_assign"));
  const attention=visits.flatMap(v=>visitAttention(s,v,now).map(kind=>({visit:v,kind})));
@@ -66,7 +70,8 @@ export default function MyShift({state:s,t,run,busy,role,permissions,selfEmploye
   <div className="vehicle-heading my-shift-heading"><div><h1>{t("My shift","ورديتي")}</h1></div>{create&&<button type="button" className="btn primary" aria-expanded={intake} aria-controls="shift-intake" onClick={()=>setIntake(!intake)}>{intake?<X size={17}/>:<Plus size={17}/>}{intake?t("Close check-in","اقفل التسجيل"):t("Check in a guest","سجّل عميل")}</button>}</div>
   {create&&<div className="shift-shortcuts">
     <a className="text-link" href={withBranch("/?view=reception")}>{t("Entrance QR","كود المدخل")}</a>
-    {s.business.servicesEnabled&&<a className="text-link" href={withBranch("/?view=reception&id=passes")}>{t("Wash passes","اشتراكات الغسيل")}</a>}
+    {canSell && <a className="text-link" href={withBranch("/?view=reception&id=sell-pass")}>{t("Sell a wash pass","بيع اشتراك غسيل")}</a>}
+    {s.business.servicesEnabled&&<a className="text-link" href={withBranch("/?view=reception&id=passes")}>{t("Find a pass","دوّر على اشتراك")}</a>}
   </div>}
   {intake&&<div id="shift-intake" className="my-shift-intake"><StaffVehicleIntake onQueued={id=>{focusAfter.current=id;setQuery("");setSelectedVisit(undefined);setAttentionFilter(undefined);setMine(false);setTab("waiting");write(tabKey,"waiting");setIntake(false);}} link={link} state={s} t={t} run={run} busy={busy}/></div>}
   {["owner","admin"].includes(role||"")&&<HandoverBanner state={s} t={t} run={run} busy={busy}/>}

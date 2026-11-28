@@ -1,29 +1,6 @@
 /* Operational design system. Imported once, after legacy and component styles.
    Layout: 4px scale; 16px phone gutters/cards, 24px desktop cards; 48px fields.
    Marketing/QR artwork deliberately keeps its own composition. */
-:root {
-  --rn-space-1: 4px;
-  --rn-space-2: 8px;
-  --rn-space-3: 12px;
-  --rn-space-4: 16px;
-  --rn-space-5: 24px;
-  --rn-space-6: 32px;
-  --rn-space-7: 48px;
-  --rn-radius-control: 12px;
-  --rn-radius-card: 16px;
-  --rn-radius-dialog: 20px;
-  --rn-control-height: 48px;
-  --rn-type-caption: 12px;
-  --rn-type-small: 14px;
-  --rn-type-body: 16px;
-  --rn-type-section: 20px;
-  --rn-status-service-bg: var(--color-primary-50);
-  --rn-status-service-text: var(--color-primary-800);
-  --rn-status-ready-bg: var(--color-yellow-100);
-  --rn-status-ready-text: var(--color-yellow-950);
-  --rn-status-done-bg: var(--color-success-50);
-  --rn-status-done-text: var(--color-success-700);
-}
 /* One field rhythm. Labels own the control gap; form grids own the field gap.
    Override the legacy global label margin that previously doubled grid spacing. */
 :is(.app-shell,.customer-page,.auth-page,.creator-page) label {
@@ -59,7 +36,7 @@
 }
 :is(.app-shell,.customer-page,.auth-page,.creator-page) select:not([multiple]):not([size]):dir(rtl) { background-position: left var(--rn-space-4) center; }
 :is(.app-shell,.customer-page,.auth-page,.creator-page) :is(button,a,input,select,textarea,summary):focus-visible {
-  outline: 3px solid var(--color-primary-500);
+  outline: 3px solid var(--rn-focus);
   outline-offset: 3px;
 }
 :is(.app-shell,.customer-page,.auth-page,.creator-page) .btn {
@@ -70,7 +47,7 @@
   line-height: 1.5;
   gap: var(--rn-space-2);
 }
-:is(.app-shell,.customer-page,.auth-page,.creator-page) .icon-button { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; flex-shrink: 0; border-radius: var(--rn-radius-control); }
+:is(.app-shell,.customer-page,.auth-page,.creator-page) .icon-button { display: inline-grid; place-items: center; width: var(--rn-target-min); height: var(--rn-target-min); padding: 0; flex-shrink: 0; border-radius: var(--rn-radius-control); }
 .app-shell { --rn-card-padding: var(--rn-space-4); }
 .app-shell .workspace-content { padding: var(--rn-space-5) var(--rn-space-4) var(--rn-space-6); max-width: 1600px; margin-inline: auto; }
 .app-shell :is(.page-heading,.vehicle-heading) { gap: var(--rn-space-4); margin: 0 0 var(--rn-space-5); }
@@ -106,7 +83,7 @@
 .app-shell .stat-card p { margin: 0; font-size: var(--rn-type-caption); line-height: 1.7; }
 .app-shell :is(.work-tabs,.mobile-counter-tabs,.tab-switch) { gap: var(--rn-space-1); padding: var(--rn-space-1); border-radius: var(--rn-radius-card); background: var(--rn-soft); }
 .app-shell .work-tabs { position: static; margin-bottom: var(--rn-space-5); }
-.app-shell :is(.work-tabs,.mobile-counter-tabs,.tab-switch) button { min-height: 48px; border-radius: var(--rn-radius-control); padding: var(--rn-space-2); font-size: var(--rn-type-small); }
+.app-shell :is(.work-tabs,.mobile-counter-tabs,.tab-switch) button { min-height: var(--rn-control-height); border-radius: var(--rn-radius-control); padding: var(--rn-space-2); font-size: var(--rn-type-small); }
 .app-shell .work-tabs button[aria-current=page] { background: var(--rn-ink); color: var(--rn-yellow); }
 .mobile-workspace-nav { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(0,1fr); }
 .app-shell .settings-navigation nav button[aria-current=page] { background: var(--rn-ink); color: var(--rn-yellow); }
@@ -266,7 +243,7 @@
 .app-shell .report-section h2 { display: flex; align-items: center; gap: var(--rn-space-2); }
 .app-shell .report-toolbar { display: flex; flex-wrap: wrap; align-items: end; }
 .app-shell .report-toolbar label { display: grid; gap: var(--rn-space-2); flex: 1; }
-.app-shell .report-toolbar input { width: 100%; min-height: 48px; }
+.app-shell .report-toolbar input { width: 100%; min-height: var(--rn-control-height); }
 .app-shell .report-downloads { display: flex; flex-wrap: wrap; gap: var(--rn-space-2); }
 .app-shell .report-email-heading { display: flex; align-items: start; justify-content: space-between; gap: var(--rn-space-4); }
 .app-shell .report-email-heading>div { display: grid; gap: var(--rn-space-2); }
@@ -425,4 +402,17 @@
 
 .close-visits small {
   display: block;
+}
+
+.overview-metrics { margin-block: var(--rn-space-5); }
+.overview-metrics h2 { margin: 0 0 var(--rn-space-3); font-size: var(--rn-type-section); }
+.branch-now-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--rn-space-3); }
+.overview-wait { display: inline-flex; align-items: center; min-block-size: var(--rn-target-min); }
+.overview-totals { display: grid; margin: 0; }
+.overview-totals > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--rn-space-3); padding-block: var(--rn-space-2); border-block-end: 1px solid var(--rn-line); }
+.overview-totals dt { color: var(--rn-secondary); }
+.overview-totals dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (min-width: 851px) {
+  .branch-now-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .overview-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--rn-space-5); }
 }

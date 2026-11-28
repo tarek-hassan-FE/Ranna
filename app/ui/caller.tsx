@@ -217,9 +217,9 @@ export default function Ranna() {
       {view === "reception" && <div className="reception-tools">
         <h1>{t("Reception tools", "أدوات الاستقبال")}</h1>
         <p className="workspace-scope">{workspace.business.branch}</p>
-        {selected === "passes" && <WashPassDesk catalog={workspace.business.servicesEnabled ? workspace.business.services : undefined} owner={role === "owner"} t={t}/>}
+        {(selected === "passes" || selected === "sell-pass") && <WashPassDesk key={selected} startSale={selected === "sell-pass"} catalog={workspace.business.servicesEnabled ? workspace.business.services : undefined} owner={role === "owner"} t={t}/>}
         {joinAccess && <JoinQR branch={workspace.business.branch} access={joinAccess} enabled={Boolean(workspace.business.joinEnabled)} t={t}/>}
-        {selected !== "passes" && (workspace.business.servicesEnabled || role==="owner") && <WashPassDesk catalog={workspace.business.servicesEnabled ? workspace.business.services : undefined} owner={role === "owner"} t={t}/>}
+        {selected !== "passes" && selected !== "sell-pass" && (workspace.business.servicesEnabled || role==="owner") && <WashPassDesk catalog={workspace.business.servicesEnabled ? workspace.business.services : undefined} owner={role === "owner"} t={t}/>}
       </div>}
       {view === "cashier" && <Cashier state={workspace} t={t} run={run} busy={busy} copy={copy}/>}
       {view === "counter" && <Counter role={role} permissions={permissions} state={workspace} t={t} run={run} busy={busy}/>}
@@ -227,7 +227,7 @@ export default function Ranna() {
       {view === "waitlist" && !isVehicleBusiness(workspace) && <Waitlist role={role} state={workspace} t={t} run={run} busy={busy} copy={copy}/>}
       {view === "loyalty" && isVehicleBusiness(workspace) && <FeatureGate t={t} feature="loyalty"><VehicleSettings key="loyalty" section="loyalty" state={workspace} t={t} run={run} busy={busy}/></FeatureGate>}
       {view === "loyalty" && !isVehicleBusiness(workspace) && <FeatureGate t={t} feature="loyalty"><Loyalty state={workspace} t={t} run={run} busy={busy} owner={role==="owner"}/></FeatureGate>}
-      {view === "settings-home" && <SettingsIndex vehicle={vehicle} role={role} go={go} t={t}/>}
+      {view === "settings-home" && <SettingsIndex vehicle={vehicle} role={role} t={t}/>}
       {(view === "settings" || view === "setup") && <div className="settings-single-page"><button type="button" className="text-link settings-back" onClick={()=>go("settings-home")}>{t("All settings","كل الإعدادات")}</button><SettingsForm key={branchId ?? view} state={workspace} t={t} run={run} busy={busy} setup={view === "setup"} go={go}/>{role==="owner"&&vehicle&&view==="settings"&&workspace.business.configured&&<><BranchSettings key={branchId} branches={branches} active={branchId} primary={primaryBranchId} business={workspace.business} t={t}/>{branchId&&<LocationPhotos key={branchId} branchId={branchId} branchName={workspace.business.branch} t={t}/>}</>}</div>}
       {settingPage&&view!=="settings"&&view!=="settings-home"&&<div className="settings-single-page">
         <button type="button" className="text-link settings-back" onClick={()=>go("settings-home")}>{t("All settings","كل الإعدادات")}</button>

@@ -14,6 +14,8 @@ test("dashboard handover opens the ready lane with the prepaid balance due", asy
   state.coverage = { "ticket-one": { coveredPrice: 15000, state: "reserved" } };
   state.branches = [{ id: primary, name: "Maadi" }, { id: secondary, name: "التجمع الخامس - القاهرة الجديدة" }];
   await page.goto("/?view=overview&branch=" + secondary);
+  await expect(page.getByRole("heading", {name:t("Branch right now","الفرع دلوقتي")})).toBeVisible();
+  await expect(page.getByRole("heading", {name:t("Today’s summary","ملخص النهارده")})).toBeVisible();
   await page.getByRole("button", { name: new RegExp(t("Ready to hand over", "جاهز للتسليم")) }).click();
   await expect(page).toHaveURL(new RegExp("view=shift.*branch=" + secondary));
   await expect(page.locator("#shift-tab-ready")).toHaveAttribute("aria-selected", "true");
@@ -85,13 +87,11 @@ test("a cashier can create a wash pass before looking up a customer", async ({ p
     }] } });
   });
 
-  await page.goto("/?view=reception&id=passes&branch=" + secondary);
+  await page.goto("/?view=shift&branch=" + secondary);
+  await expect(page.getByRole("link", {name:t("Find a pass","دوّر على اشتراك")})).toHaveAttribute("href","/?view=reception&id=passes&branch="+secondary);
+  await page.getByRole("link", {name:t("Sell a wash pass","بيع اشتراك غسيل")}).click();
   const mobile = page.getByLabel(t("Customer mobile", "موبايل العميل"));
   const find = page.getByRole("button", { name: t("Find passes", "دوّر على الاشتراكات") });
-  const create = page.getByRole("button", { name: t("Create wash pass", "اشتراك غسيل جديد") });
-  await expect(find).toBeVisible();
-  await expect(mobile).toHaveValue("");
-  await create.click();
   await expect(mobile).toBeFocused();
   await expect(find).toHaveCount(0);
   expect(lookups).toEqual([]);
@@ -103,7 +103,7 @@ test("a cashier can create a wash pass before looking up a customer", async ({ p
   await page.getByLabel(t("Number of washes", "عدد الغسلات")).fill("4");
   await page.getByLabel(t("Amount received (EGP)", "المبلغ المستلم (جنيه)")).fill("450");
   await noOverflow(page);
-  await page.getByRole("button", { name: t("Save paid pass", "احفظ الاشتراك") }).click();
+  await page.getByRole("button", { name: t("Record paid pass", "سجّل الاشتراك المدفوع") }).click();
   await expect(page.getByRole("status")).toHaveText(t("Wash pass recorded.", "اتسجّل اشتراك الغسيل."));
   await expect(mobile).toHaveValue(phone);
   const receipt=page.getByRole("region",{name:t("Saved wash pass","اشتراك الغسيل المحفوظ")});
@@ -130,7 +130,7 @@ test("reception explains why wash pass sales are unavailable", async ({ page, st
     { id: secondary, title: "Wax add-on", icon: "polish", price: 5000, active: true },
   ] };
   await page.goto("/?view=reception&id=passes&branch=" + secondary);
-  const create = page.getByRole("button", { name: t("Create wash pass", "اشتراك غسيل جديد") });
+  const create = page.getByRole("button", { name: t("Sell a wash pass", "بيع اشتراك غسيل") });
   await expect(create).toBeDisabled();
   await expect(page.getByRole("link", { name: t("Open service menu", "افتح قائمة الخدمات") }))
     .toHaveAttribute("href", "/?view=settings-services&branch=" + secondary);
@@ -141,4 +141,19 @@ test("reception explains why wash pass sales are unavailable", async ({ page, st
   await page.reload();
   await expect(create).toBeDisabled();
   await expect(page.getByRole("link", { name: t("View Ranna plan", "شوف باقة رنّة") })).toBeVisible();
+});
+
+test("settings index destinations keep the active branch in their links and history", async ({page, state, t}) => {
+  state.branches = [{id:primary,name:"Maadi"},{id:secondary,name:"New Cairo"}];
+  const index = "/?view=settings-home&branch=" + secondary;
+  await page.goto(index);
+  const settings = page.locator(".settings-index");
+  const team = settings.getByRole("link", {name:t("Team","الفريق"),exact:true});
+  await expect(team).toHaveAttribute("href", "/?view=settings-team&branch=" + secondary);
+  const services = settings.getByRole("link", {name:t("Service menu","قائمة الخدمات")});
+  await expect(services).toHaveAttribute("href", "/?view=settings-services&branch=" + secondary);
+  await services.click();
+  await expect(page).toHaveURL(new RegExp("view=settings-services&branch=" + secondary));
+  await page.goBack();
+  await expect(team).toBeVisible();
 });

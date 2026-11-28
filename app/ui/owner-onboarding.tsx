@@ -97,15 +97,15 @@ export default function OwnerOnboarding({ state, t, run, busy, languageButton, s
               placeholder={t("e.g. Maadi", "مثلاً: المعادي")} value={branch} disabled={busy}
               onChange={event => setBranch(event.target.value)} />
           </label>}
-          {question === "waitlist" && <div className="onboarding-switch">
-            <div>
-              <b id="setup-waitlist">{t("Waiting list", "قائمة الانتظار")}</b>
-              <p id="setup-waitlist-state">{waitlist ? t("On · staff can add guests to the queue.", "شغّالة · الفريق يقدر يضيف عملاء للدور.") : t("Off · staff can still create pickup tickets if enabled.", "متوقفة · الفريق يقدر يعمل تذاكر استلام لو مفعّلة.")}</p>
-            </div>
-            <button type="button" className={`toggle ${waitlist ? "on" : ""}`} role="switch" aria-checked={waitlist}
-              aria-labelledby="setup-waitlist" aria-describedby="setup-waitlist-state" disabled={busy}
-              onClick={() => setWaitlist(!waitlist)}><span /></button>
-          </div>}
+          {question === "waitlist" && <label className="onboarding-check">
+            <input type="checkbox" checked={waitlist} disabled={busy}
+              aria-labelledby="setup-waitlist" aria-describedby="setup-waitlist-state"
+              onChange={event => setWaitlist(event.target.checked)} />
+            <span>
+              <b id="setup-waitlist">{t("Enable waiting list", "فعّل قائمة الانتظار")}</b>
+              <small id="setup-waitlist-state">{t("Staff can add guests to the queue when this is enabled.", "لما تفعّلها، الفريق يقدر يضيف العملاء للدور.")}</small>
+            </span>
+          </label>}
         </div>
         {question !== "waitlist" && <aside className="onboarding-preview" aria-label={t("Guest ticket preview", "معاينة تذكرة العميل")}>
           <ReceiptText size={22} aria-hidden="true" />
