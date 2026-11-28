@@ -60,6 +60,12 @@ try {
   assert.equal(await branch.inputValue(), 'المعادي');
   await check('Language change preserves the branch answer');
   await next();
+  await page.getByRole('radio', {name: 'I’ll handle check-in', exact:true}).check();
+  await next();
+  await page.getByRole('radio', {name: 'No, we can start without one', exact:true}).check();
+  await next();
+  await page.getByRole('button', {name:'Finish setup', exact:true}).click();
+  await page.getByRole('button', {name:'Go to overview', exact:true}).click();
   await page.locator('.app-shell').waitFor();
   assert.equal(state.business.configured, true);
   assert.equal(state.business.joinEnabled, true);

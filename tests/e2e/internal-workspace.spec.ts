@@ -1,4 +1,4 @@
-import { test, expect, noOverflow } from "./fixtures";
+import { test, expect, noOverflow, finishSetupAtCounter } from "./fixtures";
 
 const primary = "00000000-0000-4000-8000-000000000011";
 const secondary = "00000000-0000-4000-8000-000000000012";
@@ -53,8 +53,9 @@ test("Business owners finish setup before editing the service menu", async ({pag
  await page.reload();
  await expect(branch).toBeVisible();
  await page.locator(".onboarding-next").click();
+ await finishSetupAtCounter(page,t);
  await expect(page.locator(".app-shell")).toBeVisible();
- expect(state.posts.map(post=>post.body.command?.action)).toEqual(["business.setup"]);
+ expect(state.posts.every(post=>post.body.command?.action==="business.setup")).toBe(true);
 });
 
 test("a cashier can create a wash pass before looking up a customer", async ({ page, state, t }) => {

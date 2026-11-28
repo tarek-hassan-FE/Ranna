@@ -2,9 +2,8 @@
 import { currentBranch, withBranch } from "./branch-navigation";
 import { Fragment, useState, type ComponentType } from "react";
 import { CarFront, Droplets, Armchair, Wind, Sparkles, ShieldCheck, CircleDot, Cog, PanelsTopLeft, Waves, Check, Plus, Trash2 } from "lucide-react";
-import { groupServices, publicCatalog, serviceIcons, servicePrice, type ServiceCategory, type ServiceCatalog, type ServicePackage, type ServiceRequest, type ServiceSelection } from "../../lib/service-packages";
+import { groupServices, parseServicePrice, publicCatalog, serviceIcons, servicePrice, type ServiceCategory, type ServiceCatalog, type ServicePackage, type ServiceRequest, type ServiceSelection } from "../../lib/service-packages";
 import type { Command, Workspace } from "../../lib/model";
-import { digits } from "../../lib/vehicle";
 import SettingsHelp from "./settings-help";
 import "./service-packages.css";
 type T=(en:string,ar:string)=>string;
@@ -94,7 +93,7 @@ export function ServicePackageSettings({state,busy,run,t}:{state:Workspace;busy:
  const change=(id:string,patch:Partial<ServicePackage>)=>setItems(current=>current.map(i=>i.id===id?{...i,...patch}:i));
  return <section className="panel form-panel service-settings"><header className="service-settings-heading"><div><span className="service-settings-eyebrow">{t("YOUR MENU","قائمة خدماتك")}</span><div className="settings-section-title"><h2>{t("Service packages","باقات الخدمات")}</h2><SettingsHelp title={t("Service packages","باقات الخدمات")} topic="services" t={t}/></div></div><span className="service-feature-status" data-enabled={Boolean(state.business.servicesEnabled)}>{state.business.servicesEnabled?t("Enabled","مفعّلة"):t("Disabled","متوقفة")}</span></header><p>{t("Set your service names and prices in EGP. Saved visits keep their original prices.","حدّد أسماء خدماتك وأسعارها بالجنيه المصري. الزيارات المسجلة بتحتفظ بأسعارها الأصلية.")}</p>
  {returnBranch&&<a className="text-link" href={withBranch("/?view=settings-services",returnBranch)}>{t("Return to branch availability","ارجع لخدمات الفرع")}</a>}
- <form onSubmit={async e=>{e.preventDefault();setError("");const data=new FormData(e.currentTarget);const next=items.map(i=>{const raw=digits(String(data.get(`price-${i.id}`)??"")).trim();return {...i,price:/^\d+(\.\d{1,2})?$/.test(raw)?Math.round(Number(raw)*100):NaN};});if(next.some(i=>!Number.isSafeInteger(i.price)||i.price<0||i.price>10000000)){setError(t("Use prices from 0 to 100,000 EGP, with up to two decimals.","السعر من 0 إلى 100,000 جنيه وبحد أقصى رقمين بعد العلامة."));return;}if(await run({action:"services.configure",items:next,categories},t("Service packages saved","اتحفظت باقات الخدمات")))setItems(next);}}>
+ <form onSubmit={async e=>{e.preventDefault();setError("");const data=new FormData(e.currentTarget);const next=items.map(i=>({...i,price:parseServicePrice(String(data.get(`price-${i.id}`)??""))}));if(next.some(i=>!Number.isSafeInteger(i.price)||i.price<0||i.price>10000000)){setError(t("Use prices from 0 to 100,000 EGP, with up to two decimals.","السعر من 0 إلى 100,000 جنيه وبحد أقصى رقمين بعد العلامة."));return;}if(await run({action:"services.configure",items:next,categories},t("Service packages saved","اتحفظت باقات الخدمات")))setItems(next);}}>
  <div className="service-editor-list">
   {categories.map((category,index)=><fieldset className="service-editor" key={category.id} disabled={busy}>
     <legend>{category.ar||t("New category","تصنيف جديد")}</legend>

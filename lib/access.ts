@@ -92,7 +92,12 @@ export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { q
   };
 }
 export function staffWorkspace(s: Workspace, role: Role): Workspace {
-  if (role === "owner" || role === "admin") return s;
+  if (role === "owner") return s;
+  if (s.business.setupDraft) {
+    const { setupDraft: _draft, ...business } = s.business;
+    s = { ...s, business };
+  }
+  if (role === "admin") return s;
   if (role === "handover") return {
     ...s, requests: [], activities: [], members: [], employees: [], shifts: [],
     tickets: s.tickets.filter(t => t.status === "ready"),

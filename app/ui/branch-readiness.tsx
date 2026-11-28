@@ -52,7 +52,7 @@ export default function BranchReadiness({state, branch, primary, joinAccess, t}:
 
   return <section className="panel form-panel branch-readiness">
     <header className="panel-heading">
-      <div><h2>{t("Finish branch setup","كمّل إعداد الفرع")}</h2>
+      <div><h2>{t("Branch setup","إعداد الفرع")}</h2>
       <p className="workspace-scope">{b.branch} · {ready ? t("Reception can check in guests","الاستقبال يقدر يسجّل العملاء") : t("Check-in needs setup","التسجيل محتاج إعداد")}</p></div>
       <button type="button" className="btn secondary" onClick={()=>setDismissed(true)}>{t("Hide checklist","اخفي القائمة")}</button>
     </header>

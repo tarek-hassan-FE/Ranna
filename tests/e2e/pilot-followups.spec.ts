@@ -1,4 +1,4 @@
-import {test,expect,noOverflow} from "./fixtures";
+import {test,expect,noOverflow, finishSetupAtCounter } from "./fixtures";
 import type {DailyClose} from "../../lib/daily-close";
 
 const main="00000000-0000-4000-8000-000000000011";
@@ -48,7 +48,7 @@ test("the branch checklist stays available after intake and can be hidden per br
   state.workspace.guests.push({id:visit,number:1,createdAt:Date.now(),status:"waiting",name:"",size:1});
   await page.goto("/?view=overview&branch="+branch);
   const checklist=page.locator(".branch-readiness");
-  await expect(checklist).toContainText(t("Finish branch setup","كمّل إعداد الفرع"));
+  await expect(checklist).toContainText(t("Branch setup","إعداد الفرع"));
   await expect(checklist).toContainText(t("This branch · 1 available","الفرع ده · 1 خدمة متاحة"));
   await expect(checklist.getByRole("link",{name:t("Guest preview","معاينة العميل")})).toHaveAttribute("href","/join?access=synthetic-join");
   const policy=checklist.getByRole("link",{name:t("Review policy","راجع السياسة")});
@@ -115,6 +115,7 @@ test("owners preview local defaults before adding the three pilot branches",asyn
   await expect(title).toBeVisible();
   await wizard.getByLabel(t("Branch name","اسم الفرع"),{exact:true}).fill("Maadi");
   await next.click();
+  await finishSetupAtCounter(page,t);
   await expect(page.locator(".branch-readiness")).toContainText("Maadi");
 
   await page.route("**/api/branches",async route=>{

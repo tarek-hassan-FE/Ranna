@@ -1,4 +1,10 @@
 import { z } from "./validation.ts";
+import { digits } from "./vehicle.ts";
+
+export function parseServicePrice(value: string) {
+  const raw = digits(value).trim().replace("٫", ".");
+  return /^\d+(\.\d{1,2})?$/.test(raw) ? Math.round(Number(raw) * 100) : NaN;
+}
 
 // Stable identifiers, never arbitrary SVG/HTML or remote image URLs.
 export const serviceIcons = ["wash", "interior", "vacuum", "polish", "ceramic", "wheels", "engine", "glass", "steam", "full"] as const;

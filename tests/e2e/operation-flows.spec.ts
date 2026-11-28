@@ -1,4 +1,4 @@
-import {test,expect,noOverflow} from './fixtures';
+import {test,expect,noOverflow, finishSetupAtCounter } from './fixtures';
 import {customerWorkspace} from '../../lib/access.ts';
 
 test('staff receives keys from a returning guest without needing the guest phone',async({page,t,state})=>{
@@ -42,7 +42,7 @@ test('generic pickup tickets describe orders through preparing, ready and collec
 });
 
 
-test('new vehicle setup saves two answers and opens branch check-in and QR actions', async ({page,t,state}) => {
+test('self-run setup with counter prices opens branch check-in and QR actions', async ({page,t,state}) => {
  state.branches=[{id:'00000000-0000-4000-8000-000000000021',name:'Egypt'}];
  Object.assign(state.workspace.business,{configured:false,name:'Your business',nameAr:'نشاطك',branch:'Egypt',joinEnabled:undefined});
  await page.goto('/?view=overview');
@@ -69,10 +69,62 @@ test('new vehicle setup saves two answers and opens branch check-in and QR actio
  await expect(branch).toHaveValue('Maadi');
  await noOverflow(page);
  await setup.locator('.onboarding-next').click();
+ await finishSetupAtCounter(page,t);
  const checklist=page.locator('.branch-readiness');
  await expect(checklist).toContainText('Maadi');
  expect(state.workspace.business).toMatchObject({configured:true,joinEnabled:true,returnEnabled:false,name:'بلو باي',nameAr:'',branch:'Maadi'});
  await expect(checklist.getByRole('link',{name:t('Open and print entrance QR','افتح واطبع كود المدخل')})).toBeVisible();
  await checklist.getByRole('link',{name:t('Check in a vehicle','سجّل عربية')}).click();
  await expect(page.locator('#shift-intake')).toBeVisible();
+});
+
+test('first-day setup provisions one priced wash, reception access and the reviewed policy, including retry', async ({page,t,state}) => {
+ const primary="00000000-0000-4000-8000-000000000021";
+ state.branches=[{id:primary,name:"Cairo"}];
+ state.workspace.business.configured=false;
+ state.roles[0].name="Check-in";
+ let policyAttempts=0;
+ await page.route("**/api/place-policy",async route=>{
+  if (++policyAttempts === 1) return route.fulfill({status:503,json:{error:"Try publishing again"}});
+  const input=route.request().postDataJSON();
+  state.workspace.business.placePolicy={...input,version:crypto.randomUUID()};
+  await route.fulfill({json:{policy:state.workspace.business.placePolicy}});
+ });
+ await page.goto("/?view=overview");
+ const setup=page.locator(".onboarding-content");
+ const next=setup.locator(".onboarding-next");
+ await next.click();
+ await setup.getByRole("radio",{name:new RegExp(t("In Ranna","في رنّة"))}).check();
+ await next.click();
+ await setup.locator('[name=serviceName]').fill("Exterior wash");
+ await next.click();
+ await setup.locator('[name=servicePrice]').fill("١٥٠٫٥٠");
+ await next.click();
+ await page.reload();
+ await setup.getByRole("radio",{name:new RegExp(t("My team will handle check-in","فريقي هيمسك الاستقبال"))}).check();
+ await next.click();
+ await setup.locator('[name=staffEmail]').fill("desk@example.com");
+ await next.click();
+ await setup.getByRole("radio",{name:new RegExp(t("Yes, show our policy","أيوه، اعرض سياسة المركز"))}).check();
+ await next.click();
+ await setup.locator('[name=policyText]').fill("يرجى تسليم المفتاح للاستقبال.");
+ await next.click();
+ await expect(setup).toContainText("150.5");
+ await expect(setup).toContainText("يرجى تسليم المفتاح للاستقبال.");
+ expect(state.workspace.business.configured).toBe(false);
+ expect(state.workspace.business.services).toBeUndefined();
+ await next.click();
+ await expect(setup.getByRole("alert")).toContainText("Try publishing again");
+ expect(state.workspace.business.configured).toBe(false);
+ await next.click();
+ await expect(setup.getByRole("heading",{name:t("Ready for your first car","جاهز تستقبل أول عربية")})).toBeVisible();
+ await expect(setup).toContainText(t("waiting for first sign-in","مستنيين أول تسجيل دخول"));
+ expect(state.members).toHaveLength(1);
+ expect(state.members[0].branchIds).toEqual([primary]);
+ expect(state.posts.filter(post=>post.path==="/api/staff")).toHaveLength(1);
+ expect(state.workspace.business.services?.items).toHaveLength(1);
+ expect(state.workspace.business.services?.items[0].price).toBe(15050);
+ expect(state.workspace.business.placePolicy?.ar).toBe("يرجى تسليم المفتاح للاستقبال.");
+ expect(state.workspace.business.configured).toBe(true);
+ await noOverflow(page);
 });

@@ -5,7 +5,7 @@ import {test as base,expect,type Page} from '@playwright/test';
 import {emptyWorkspace,customerWorkspace} from '../../lib/access.ts';
 import {applyCommand,type Workspace} from '../../lib/model.ts';
 import {reportMonth,summarize,performanceCsv} from '../../lib/reports.ts';
-type State={branches?:{id:string;name:string}[];coverage?:Record<string,import("../../lib/wash-passes").VisitCoverage>;workspace:Workspace;role:string;permissions?:string[];selectedPlan:PlanId;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string;self?:{memberId:string;employeeId?:string}};
+type State={branches?:{id:string;name:string}[];coverage?:Record<string,import("../../lib/wash-passes").VisitCoverage>;workspace:Workspace;role:string;permissions?:string[];selectedPlan:PlanId;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null;branchIds?:string[];signedIn?:boolean}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string;self?:{memberId:string;employeeId?:string}};
 export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>string;healthy:void}>({
  ar:async({},use,info)=>use(info.project.metadata.language==='ar'),
  t:async({ar},use)=>use((en,arabic)=>ar?arabic:en),
@@ -53,7 +53,7 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
    }
    if(url.pathname==='/api/staff'){
     let memberId:string|undefined;
-    if(input?.action==='add'){const permissions=new Set(state.roles.filter(r=>input.roles.includes(r.id)).flatMap(r=>r.permissions));memberId=crypto.randomUUID();state.members.push({id:memberId,email:input.email,role:permissions.has('admin')?'admin':permissions.has('cashier')&&permissions.has('counter')?'operator':permissions.has('cashier')?'cashier':'counter',role_ids:input.roles,revoked_at:null});}
+    if(input?.action==='add'){const permissions=new Set(state.roles.filter(r=>input.roles.includes(r.id)).flatMap(r=>r.permissions));memberId=crypto.randomUUID();state.members.push({id:memberId,email:input.email,role:permissions.has('admin')?'admin':permissions.has('cashier')&&permissions.has('counter')?'operator':permissions.has('cashier')?'cashier':'counter',role_ids:input.roles,revoked_at:null,branchIds:input.branches??state.branches?.slice(0,1).map(item=>item.id),signedIn:false});}
     return json(input?{ok:true,memberId}:{members:state.members});
    }
    if(url.pathname==='/api/auth')return json({message:'Synthetic confirmation instructions'});
@@ -106,4 +106,22 @@ export async function confirmEntranceKeys(page: Page, t: (en: string, ar: string
     await handedChoice.check();
     await page.locator('.guest-key-step').getByRole('button', {name: t('Continue', 'كمّل'), exact: true}).click();
   }
+}
+
+export async function finishSetupAtCounter(page: Page, t: (en: string, ar: string) => string) {
+  const setup = page.locator(".onboarding-content");
+  const next = setup.locator(".onboarding-next");
+  const counter = setup.getByRole("radio", { name: new RegExp(t("At my counter", "عند الكاشير")) });
+  const solo = setup.getByRole("radio", { name: t("I’ll handle check-in", "أنا همسك الاستقبال"), exact: true });
+  await expect(counter.or(solo)).toBeVisible();
+  if (await counter.isVisible()) {
+    await counter.check();
+    await next.click();
+  }
+  await solo.check();
+  await next.click();
+  await setup.getByRole("radio", { name: t("No, we can start without one", "لأ، نقدر نبدأ من غير سياسة"), exact: true }).check();
+  await next.click();
+  await setup.getByRole("button", { name: t("Finish setup", "خلّص الإعداد"), exact: true }).click();
+  await setup.getByRole("button", { name: t("Go to overview", "افتح النظرة العامة"), exact: true }).click();
 }

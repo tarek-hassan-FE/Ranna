@@ -58,6 +58,13 @@ export async function POST(request:Request) {let monitoringWorkspace:string|unde
       if (!handover) throw new HttpError(403,"You do not have permission for this action. الصلاحية دي مش معاك.");
     }
     if(input.command.action==="employee.link"&&input.command.memberId){const {data,error}=await ctx.db.from("ranna_members").select("id,role,branch_ids").eq("id",input.command.memberId).eq("workspace_id",ctx.businessId).is("revoked_at",null).maybeSingle();if(error)throw error;if(!data||(data.role!=="owner"&&!(data.branch_ids??[ctx.businessId]).includes(ctx.workspaceId)))throw new HttpError(409,"Choose an active team login for this branch. اختار حساب فريق شغال في الفرع ده.");}
+    if (command.action === "business.setup" && command.branch && !command.next && command.launch?.staffing === "team") {
+      const { data: member, error } = await ctx.db.from("ranna_members").select("role,branch_ids")
+        .eq("workspace_id", ctx.businessId).eq("email", command.launch.staffEmail ?? "").is("revoked_at", null).maybeSingle();
+      if (error) throw error;
+      if (!member || !["admin", "cashier", "operator"].includes(member.role) || !(member.branch_ids ?? [ctx.businessId]).includes(ctx.workspaceId))
+        throw new HttpError(409, "Add reception access for this branch before finishing. ضيف صلاحية الاستقبال للفرع ده قبل ما تخلّص.");
+    }
     const result=await mutate(ctx.workspaceId,input.command,input.requestId,ctx.user.id);
     let alertWarning=false;
     try { alertWarning=(await drainJobs(ctx.workspaceId))>0; } catch { alertWarning=true; }
