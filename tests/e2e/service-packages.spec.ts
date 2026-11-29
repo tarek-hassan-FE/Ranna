@@ -103,6 +103,8 @@ test('reception reviews an updated branch quote before checking in a walk-in',as
  await expect(intake.locator('.service-total')).toContainText('175');
  await noOverflow(page);
  await submit.click();
+ await expect(page.locator('.shift-tracking')).toBeVisible();
+ await page.locator('.shift-tracking').getByRole('button',{name:t('Done','تمام')}).click();
  const card=page.locator('.shift-card').filter({hasText:'QA123'});
  await expect(card).toBeFocused();
  await expect(card.locator('.service-summary')).toContainText('175');

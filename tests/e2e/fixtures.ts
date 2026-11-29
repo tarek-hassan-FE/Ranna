@@ -41,7 +41,7 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
    if(url.pathname==='/api/workspace'||url.pathname==='/api/ticket'){
     if(input){state.workspace=applyCommand(state.workspace,input.command,input.requestId);version++;}
     const branchId = state.branches && (req.headers()["x-ranna-branch"] || state.branches[0].id);
-    return json({branchId, branches:state.branches, primaryBranchId:state.branches?.[0].id, coverage:state.coverage, workspace:url.pathname==='/api/ticket'?customerWorkspace(state.workspace,{kind:'ticket',id:'ticket-one',workspace:'synthetic-workspace',exp:Date.now()/1000+3600}):state.workspace,version,role:url.pathname==='/api/ticket'?'customer':state.role,permissions:state.permissions,self:url.pathname==='/api/ticket'?undefined:state.self,tokens:Object.fromEntries(state.workspace.tickets.map(ticket=>[ticket.id,'synthetic-capability'])),joinAccess:'synthetic-join',planAccess:{selected_plan:plan.id,staffLimit:plan.staff}});
+    return json({branchId, branches:state.branches, primaryBranchId:state.branches?.[0].id, coverage:state.coverage, workspace:url.pathname==='/api/ticket'?customerWorkspace(state.workspace,{kind:'ticket',id:'ticket-one',workspace:'synthetic-workspace',exp:Date.now()/1000+3600}):state.workspace,version,role:url.pathname==='/api/ticket'?'customer':state.role,permissions:state.permissions,self:url.pathname==='/api/ticket'?undefined:state.self,tokens:Object.fromEntries([...state.workspace.tickets,...state.workspace.guests].map(item=>[item.id,'synthetic-capability'])),joinAccess:'synthetic-join',planAccess:{selected_plan:plan.id,staffLimit:plan.staff}});
    }
    if(url.pathname==='/api/roles'){
     if(input?.action==='save'){
