@@ -129,7 +129,7 @@ test('step transitions respect reduced motion and preserve the draft through lan
 });
 
 
-test('car search starts at two characters, requires selection, and submits the canonical model',async({page,t})=>{
+test('car search starts at two characters, suggests models, and submits the canonical model',async({page,t})=>{
  await page.goto('/join?access=synthetic');
  await confirmEntranceKeys(page,t);
  await page.locator('[name=phone]').fill('01012345678');
@@ -138,11 +138,9 @@ test('car search starts at two characters, requires selection, and submits the c
  const list=page.getByRole('listbox');
  await car.fill(t('N','ن'));
  await expect(list).toBeHidden();
- await car.fill('Toyota Corolla');
- await car.press('Enter');
- await expect(car).toHaveAttribute('aria-invalid','true');
  await car.fill('zzzz');
- await expect(page.getByRole('status').filter({hasText:t('No matching model','مفيش موديل مطابق')})).toBeVisible();
+ await expect(page.getByRole('status').filter({hasText:t('No suggestions','مفيش اقتراحات')})).toBeVisible();
+ await expect(car).not.toHaveAttribute('aria-invalid','true');
  await car.fill(t('cor','كور'));
  await expect(list.getByRole('option',{name:/Toyota Corolla/}).first()).toBeVisible();
  await car.fill(t('sun','صني'));
@@ -162,4 +160,33 @@ test('car search starts at two characters, requires selection, and submits the c
  await page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();
  await expect(page.locator('.join-error')).toHaveText('Captured registration');
  expect(model).toBe('Nissan Sunny');
+});
+
+test('tapping a suggested car model selects it on touch phones',async({page,t})=>{
+ await page.goto('/join?access=synthetic');await confirmEntranceKeys(page,t);
+ await page.locator('[name=phone]').fill('01012345678');await next(page,t).click();
+ const car=page.getByRole('combobox'),list=page.getByRole('listbox');
+ await car.pressSequentially('corol',{delay:30});
+ const option=list.getByRole('option',{name:/Toyota Corolla/}).first();await expect(option).toBeVisible();
+ if(test.info().project.use.hasTouch)await option.tap();else await option.click();
+ await expect(car).toHaveValue('Toyota Corolla');await expect(car).not.toHaveAttribute('aria-invalid','true');await expect(list).toBeHidden();
+ // A tap outside closes suggestions without changing the typed value.
+ await car.fill('Toyota Cor');await expect(list).toBeVisible();
+ await page.locator('.guest-vehicle-fields > p').click();await expect(list).toBeHidden();await expect(car).toHaveValue('Toyota Cor');
+});
+
+test('a car model typed by hand is accepted and submitted as entered',async({page,t})=>{
+ await page.goto('/join?access=synthetic');await confirmEntranceKeys(page,t);
+ await page.locator('[name=phone]').fill('01012345678');await next(page,t).click();
+ const car=page.getByRole('combobox');await car.fill('Lada 2107 Classic');
+ let model;
+ await page.route('**/api/join?*',async route=>{
+  if(route.request().method()!=='POST')return route.fallback();
+  model=route.request().postDataJSON().details.carModel;
+  return route.fulfill({status:409,json:{error:'Captured registration'}});
+ });
+ await page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();
+ await expect(car).not.toHaveAttribute('aria-invalid','true');
+ await expect(page.locator('.join-error')).toHaveText('Captured registration');
+ expect(model).toBe('Lada 2107 Classic');
 });
