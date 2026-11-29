@@ -6,7 +6,7 @@ export class HttpError extends Error {
   constructor(status: number, message: string, retryAfter?: number) { super(message); this.status=status; this.retryAfter=retryAfter; }
 }
 
-export function validateMutationHeaders(request: Request) {
+export function validateMutationOrigin(request: Request) {
   const url=new URL(request.url);
   let expectedOrigin=url.origin;
   // Next's local production server normalizes request.url to localhost even
@@ -17,6 +17,10 @@ export function validateMutationHeaders(request: Request) {
   }
   if (request.headers.get("origin") !== expectedOrigin || request.headers.get("sec-fetch-site") === "cross-site")
     throw new HttpError(403, "Invalid request origin.");
+}
+
+export function validateMutationHeaders(request: Request) {
+  validateMutationOrigin(request);
   if (!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers.get("content-type") || ""))
     throw new HttpError(415, "Use application/json.");
 }

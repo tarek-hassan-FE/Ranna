@@ -1,22 +1,23 @@
 "use client";
+import { branchFetch } from "./branch-navigation";
 import {useEffect,useState} from "react";
 import {Phone,UserRoundX,Repeat2} from "lucide-react";
 import Pagination from "./pagination";
 import {frequencyBuckets,lapseOptions,activeWindowDays,daysSince,share,type LapseDays,type GuestInsights as Insights} from "../../lib/guest-insights";
 import "./guest-insights.css";
 type T=(en:string,ar:string)=>string;
-export default function GuestInsights({t,openDirectory}:{t:T;openDirectory:()=>void}){
+export default function GuestInsights({t}:{t:T}){
   const [days,setDays]=useState<LapseDays>(60),[page,setPage]=useState(1);
   const [data,setData]=useState<Insights|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(true);
   const format=(n:number)=>n.toLocaleString(t("en-GB","ar-EG-u-nu-latn"));
   useEffect(()=>{const abort=new AbortController();setLoading(true);
-    fetch(`/api/guest-insights?${new URLSearchParams({days:String(days),page:String(page)})}`,{signal:abort.signal,cache:"no-store"}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error);setData(d);setError("");})
+    branchFetch(`/api/guest-insights?${new URLSearchParams({days:String(days),page:String(page)})}`,{signal:abort.signal,cache:"no-store"}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error);setData(d);setError("");})
       .catch(e=>{if(!abort.signal.aborted)setError(e instanceof Error?e.message:t("Unable to load guest insights","مقدرناش نحمّل بيانات العملاء"));})
       .finally(()=>{if(!abort.signal.aborted)setLoading(false);});
     return()=>abort.abort();},[days,page]);
   const total=data?.total??0,returning=total-(data?.frequency.once??0);
   return <section className="panel guest-insights" aria-busy={loading}>
-    <div className="guest-insights-heading"><div><h2>{t("Guest visit frequency","معدل زيارات العملاء")}</h2><p>{t("How often your guests come back, counted from every check-in with a phone number.","العملاء بيرجعوا قد إيه، محسوبة من كل تسجيل برقم موبايل.")}</p></div><button className="btn secondary" onClick={openDirectory}>{t("Guest directory","سجل العملاء")}</button></div>
+    <div className="guest-insights-heading"><div><h2>{t("Guest visit frequency","معدل زيارات العملاء")}</h2><p>{t("How often your guests come back, counted from every check-in with a phone number.","العملاء بيرجعوا قد إيه، محسوبة من كل تسجيل برقم موبايل.")}</p></div></div>
     {error&&<p role="alert">{error}</p>}
     {!error&&data&&!total&&<p className="guest-insights-empty">{t("Guest frequency will appear after customers check in with their phone numbers.","معدل الزيارات هيظهر لما العملاء يسجلوا بأرقام موبايلاتهم.")}</p>}
     {!error&&data&&total>0&&<>

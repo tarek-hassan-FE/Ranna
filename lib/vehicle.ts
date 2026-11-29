@@ -26,6 +26,8 @@ export const vehicleFields = {
 export const joinSchema = z.strictObject({ name: z.string().trim().max(50), phone: phoneSchema, carModel: z.string().trim().max(60), plate: z.string().trim().max(24).transform(digits) }).refine(v => Boolean(v.carModel || v.plate), {message:"Enter a car model or license plate.",path:["carModel"]});
 export const waitPolicySchema = z.strictObject({ graceMinutes: z.number().int().min(1).max(60), mode: z.enum(["manual", "auto"]) });
 export type WaitPolicy = z.infer<typeof waitPolicySchema>;
+export const keyHandoverRequired = "Hand over your keys before joining. سلّم المفتاح للفريق قبل التسجيل.";
+export const waitingDefaults = { graceMinutes:5, mode:"manual" } as const;
 export const programSchema = z.strictObject({
   target: z.number().int().min(1).max(30),
   milestones: z.array(z.strictObject({ visit: z.number().int().min(1).max(30), note: z.string().trim().min(1).max(160) })).max(30),

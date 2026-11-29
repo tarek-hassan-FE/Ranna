@@ -1,0 +1,73 @@
+.location-photo-grid,
+.location-photo-editor {
+  display: grid;
+  gap: var(--rn-space-4);
+  min-inline-size: 0;
+  align-items: start;
+}
+
+.location-photo-editor {
+  align-self: stretch;
+  grid-template-rows: auto auto 1fr auto auto;
+  padding: var(--rn-space-4);
+  border: 1px solid var(--rn-line);
+  border-radius: var(--rn-radius-card);
+}
+
+.location-photo-editor h3 {
+  margin: 0;
+  color: var(--rn-ink);
+  font-size: var(--rn-type-body);
+  line-height: 1.6;
+}
+
+.location-photo-preview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--rn-radius-control);
+  background: var(--rn-soft);
+}
+
+.location-photo-preview img {
+  object-fit: cover;
+}
+
+.location-photo-preview span {
+  display: grid;
+  justify-items: center;
+  gap: var(--rn-space-2);
+  padding: var(--rn-space-2);
+  color: var(--rn-secondary);
+  font-size: var(--rn-type-small);
+  text-align: center;
+}
+
+.location-photo-meta,
+.location-photo-feedback {
+  color: var(--rn-secondary);
+  font-size: var(--rn-type-small);
+  line-height: 1.7;
+}
+
+.location-photo-feedback:empty {
+  display: none;
+}
+
+.location-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rn-space-2);
+}
+
+.app-shell .location-photo-remove {
+  color: var(--color-danger-700);
+}
+
+@media (min-width: 680px) {
+  .location-photo-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

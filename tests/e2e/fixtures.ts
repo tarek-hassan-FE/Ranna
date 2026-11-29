@@ -1,3 +1,4 @@
+import {cairoDate} from "../../lib/cairo-time.ts";
 import {publicCenter} from '../../lib/center-discovery.ts';
 import {plans,type PlanId} from '../../lib/plans.ts';
 import {rolePresets} from '../../lib/role-presets.ts';
@@ -5,7 +6,7 @@ import {test as base,expect,type Page} from '@playwright/test';
 import {emptyWorkspace,customerWorkspace} from '../../lib/access.ts';
 import {applyCommand,type Workspace} from '../../lib/model.ts';
 import {reportMonth,summarize,performanceCsv} from '../../lib/reports.ts';
-type State={workspace:Workspace;role:string;selectedPlan:PlanId;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string;self?:{memberId:string;employeeId?:string}};
+type State={branches?:{id:string;name:string}[];coverage?:Record<string,import("../../lib/wash-passes").VisitCoverage>;workspace:Workspace;role:string;permissions?:string[];selectedPlan:PlanId;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null;branchIds?:string[];signedIn?:boolean}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string;self?:{memberId:string;employeeId?:string}};
 export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>string;healthy:void}>({
  ar:async({},use,info)=>use(info.project.metadata.language==='ar'),
  t:async({ar},use)=>use((en,arabic)=>ar?arabic:en),
@@ -39,7 +40,8 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
    if(url.pathname==='/api/customer/account')return json({account:null});
    if(url.pathname==='/api/workspace'||url.pathname==='/api/ticket'){
     if(input){state.workspace=applyCommand(state.workspace,input.command,input.requestId);version++;}
-    return json({workspace:url.pathname==='/api/ticket'?customerWorkspace(state.workspace,{kind:'ticket',id:'ticket-one',workspace:'synthetic-workspace',exp:Date.now()/1000+3600}):state.workspace,version,role:url.pathname==='/api/ticket'?'customer':state.role,self:url.pathname==='/api/ticket'?undefined:state.self,tokens:Object.fromEntries(state.workspace.tickets.map(ticket=>[ticket.id,'synthetic-capability'])),joinAccess:'synthetic-join',planAccess:{selected_plan:plan.id,staffLimit:plan.staff}});
+    const branchId = state.branches && (req.headers()["x-ranna-branch"] || state.branches[0].id);
+    return json({branchId, branches:state.branches, primaryBranchId:state.branches?.[0].id, coverage:state.coverage, workspace:url.pathname==='/api/ticket'?customerWorkspace(state.workspace,{kind:'ticket',id:'ticket-one',workspace:'synthetic-workspace',exp:Date.now()/1000+3600}):state.workspace,version,role:url.pathname==='/api/ticket'?'customer':state.role,permissions:state.permissions,self:url.pathname==='/api/ticket'?undefined:state.self,tokens:Object.fromEntries(state.workspace.tickets.map(ticket=>[ticket.id,'synthetic-capability'])),joinAccess:'synthetic-join',planAccess:{selected_plan:plan.id,staffLimit:plan.staff}});
    }
    if(url.pathname==='/api/roles'){
     if(input?.action==='save'){
@@ -52,14 +54,21 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
    }
    if(url.pathname==='/api/staff'){
     let memberId:string|undefined;
-    if(input?.action==='add'){const permissions=new Set(state.roles.filter(r=>input.roles.includes(r.id)).flatMap(r=>r.permissions));memberId=crypto.randomUUID();state.members.push({id:memberId,email:input.email,role:permissions.has('admin')?'admin':permissions.has('cashier')&&permissions.has('counter')?'operator':permissions.has('cashier')?'cashier':'counter',role_ids:input.roles,revoked_at:null});}
+    if(input?.action==='add'){const permissions=new Set(state.roles.filter(r=>input.roles.includes(r.id)).flatMap(r=>r.permissions));memberId=crypto.randomUUID();state.members.push({id:memberId,email:input.email,role:permissions.has('admin')?'admin':permissions.has('cashier')&&permissions.has('counter')?'operator':permissions.has('cashier')?'cashier':'counter',role_ids:input.roles,revoked_at:null,branchIds:input.branches??state.branches?.slice(0,1).map(item=>item.id),signedIn:false});}
     return json(input?{ok:true,memberId}:{members:state.members});
    }
    if(url.pathname==='/api/auth')return json({message:'Synthetic confirmation instructions'});
    if(url.pathname==='/api/alerts/pair')return json({paired:false,enabled:false});
    if(url.pathname==='/api/alerts')return json({enabled:false,publicKey:null,event:null});
    if(url.pathname==='/api/manifest')return json({name:'Ranna E2E',start_url:'/',display:'standalone'});
+   if(url.pathname==='/api/location-photos')return json({photos:{center:null,branch:null}});
    if(url.pathname==='/api/plan')return json({plan:{selected_plan:plan.id,billing_cycle:'monthly',access_mode:'pilot',trial_started_at:null,trial_ends_at:null}});
+   if(url.pathname==='/api/daily-close'){
+    const today=cairoDate(Date.now()),day=url.searchParams.get('day')||today;
+    return json({day,today:day===today,branch:state.workspace.business.branch,activeShift:null,
+      totals:{completed:0,skipped:0,cancelled:0,outstanding:0,completedDue:0,outstandingDue:0,unknown:0,approximate:0},
+      passes:{sold:0,received:0,redeemed:0,coverage:0,released:0},visits:[],count:0});
+   }
    if(url.pathname==='/api/loyalty-links')return json({requests:[],total:1});
    if(url.pathname==='/api/customer/profile')return json({profile:null});
    if(url.pathname==='/api/join'&&req.method()==='GET')return json({business:state.workspace.business,activeVisit:state.joinActiveVisit});
@@ -94,3 +103,32 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
 });
 export {expect};
 export async function noOverflow(page:Page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'page must fit viewport').toBe(true);}
+
+export async function confirmEntranceKeys(page: Page, t: (en: string, ar: string) => string) {
+  const handover = page.getByRole('button', {name: t('I’ve handed over my keys', 'سلّمت المفتاح'), exact: true});
+  const handedChoice = page.getByRole('radio', {name: t('Handed to the team', 'سلّمته للفريق'), exact: true});
+  await expect(handover.or(handedChoice)).toBeVisible();
+  if (await handover.isVisible()) await handover.click();
+  else {
+    await handedChoice.check();
+    await page.locator('.guest-key-step').getByRole('button', {name: t('Continue', 'كمّل'), exact: true}).click();
+  }
+}
+
+export async function finishSetupAtCounter(page: Page, t: (en: string, ar: string) => string) {
+  const setup = page.locator(".onboarding-content");
+  const next = setup.locator(".onboarding-next");
+  const counter = setup.getByRole("radio", { name: new RegExp(t("At my counter", "عند الكاشير")) });
+  const solo = setup.getByRole("radio", { name: t("I’ll handle check-in", "أنا همسك الاستقبال"), exact: true });
+  await expect(counter.or(solo)).toBeVisible();
+  if (await counter.isVisible()) {
+    await counter.check();
+    await next.click();
+  }
+  await solo.check();
+  await next.click();
+  await setup.getByRole("radio", { name: t("No, we can start without one", "لأ، نقدر نبدأ من غير سياسة"), exact: true }).check();
+  await next.click();
+  await setup.getByRole("button", { name: t("Finish setup", "خلّص الإعداد"), exact: true }).click();
+  await setup.getByRole("button", { name: t("Go to overview", "افتح النظرة العامة"), exact: true }).click();
+}

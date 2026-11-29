@@ -3,6 +3,8 @@ import {code,waitCode} from "./model.ts";
 import {ticketAttention,serviceSince} from "./operations.ts";
 import {activeEmployees,canStartVisit,digits,employeeAssignment,employeeOnShift,employeeQueue,serviceQueue,type Employee} from "./vehicle.ts";
 
+import {canHandOverVehicles} from "./role-presets.ts";
+
 // One active vehicle visit as the combined operator sees it. Linked guest/ticket
 // rows are one visit; legacy direct tickets have no guest.
 export type Stage="waiting"|"called"|"in_service"|"ready";
@@ -51,15 +53,15 @@ export function visitAttention(s:Workspace,v:Visit,now=Date.now()):Attention[]{
  return out;
 }
 
-export type Abilities={manage:boolean;assign:boolean};
+export type Abilities={manage:boolean;assign:boolean;handover?:boolean};
 export function abilities(role?:string,permissions?:readonly string[]):Abilities{
  const manager=role==="owner"||role==="admin";
- return {manage:manager||role==="counter"||role==="operator",assign:manager||(permissions?permissions.includes("employee_assign"):role==="operator")};
+ return {manage:manager||role==="counter"||role==="operator",handover:canHandOverVehicles(role,permissions),assign:manager||(permissions?permissions.includes("employee_assign"):role==="operator")};
 }
 // The single action a compact card emphasizes. Everything else lives under Details.
 export function nextAction(s:Workspace,v:Visit,can:Abilities):NextAction{
+ if(v.stage==="ready")return (can.handover ?? can.manage) ? "handover" : "none";
  if(!can.manage)return "none";
- if(v.stage==="ready")return "handover";
  if(v.stage==="in_service")return v.ticket?.phone?"ready":"await_details";
  const g=v.guest!;
  // Cars already handed over can start directly. Guests keeping their keys are called back.
@@ -77,11 +79,18 @@ export function assignmentLabel(s:Workspace,v:Visit){
 }
 
 // Today's team strip: workers on the active shift in rotation order, with what they are doing now.
-export type TeamStatus="free"|"busy"|"break"|"off";
+export type TeamStatus="free"|"busy"|"break"|"off"|"other_shift";
+export function teamMemberStatus(s: Workspace, employee: Employee, job = employeeAssignment(s, employee.id)): TeamStatus {
+ if (job) return "busy";
+ if (employee.archivedAt) return "off";
+ if (!employeeOnShift(s, employee)) return "other_shift";
+ if (employee.availability === "off_duty") return "off";
+ return employee.availability === "break" ? "break" : "free";
+}
 export function teamToday(s:Workspace){
  return employeeQueue(s).filter(e=>employeeOnShift(s,e)).map(employee=>{
   const job=employeeAssignment(s,employee.id);
-  const status:TeamStatus=job?"busy":employee.availability==="break"?"break":employee.availability==="off_duty"?"off":"free";
+  const status=teamMemberStatus(s,employee,job);
   return {employee,status,number:job?(job.kind==="ticket"?code(job.number):waitCode(job.number)):undefined};
  });
 }

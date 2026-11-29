@@ -1,4 +1,5 @@
 "use client";
+import { withBranch } from "./branch-navigation";
 import { useEffect, useRef, useState } from "react";
 import {SettingsTitle} from "./settings-help";
 import { CircleCheck, CircleX, Clock3, RefreshCw, TriangleAlert, X } from "lucide-react";
@@ -67,17 +68,17 @@ export default function BusinessPlan({ t, compact = false }: { t: T; compact?: b
     // Dashboard: render only when the owner has something to know or do.
     if (!plan || (!trialEnding && !requestNotice)) return null;
     return <section className="plan-alerts" aria-label={t("Package", "الباقة")}>
-      {trialEnding && <div className={`plan-notice ${state?.expired ? "is-rejected" : "is-pending"}`} role="status"><TriangleAlert size={20} aria-hidden="true"/><div><b>{trialText}</b></div><a className="plan-notice-action" href="/?view=settings-plan#business-plan">{t("View package", "شوف الباقة")}</a></div>}
+      {trialEnding && <div className={`plan-notice ${state?.expired ? "is-rejected" : "is-pending"}`} role="status"><TriangleAlert size={20} aria-hidden="true"/><div><b>{trialText}</b></div><a className="plan-notice-action" href={withBranch("/?view=settings-plan#business-plan")}>{t("View package", "شوف الباقة")}</a></div>}
       {requestNotice}
     </section>;
   }
 
   return <section className="business-plan panel" id="business-plan">
-    <SettingsTitle title={t("Package", "الباقة")} topic="plan" t={t}/>
+    <SettingsTitle title={t("Current package", "الباقة الحالية")} topic="plan" t={t}/>
     {error && <p role="alert">{error} <button className="btn secondary" onClick={refresh}>{t("Retry", "حاول تاني")}</button></p>}
     {!plan ? !error && <p>{t("Loading your package…", "بنحمّل تفاصيل الباقة…")}</p> : <>
       <div className="plan-summary">
-        <div><small>{t("Current package", "الباقة الحالية")}</small><strong>{packageName(plan.selected_plan)}</strong><span>{cycleName(plan.billing_cycle)}</span></div>
+        <div><strong>{packageName(plan.selected_plan)}</strong><span>{cycleName(plan.billing_cycle)}</span></div>
         <span className={`plan-badge${state?.expired ? " is-ended" : ""}`}>{plan.access_mode === "pilot" ? t("Pilot active", "تجربة مفتوحة") : state?.expired ? t("Trial ended", "التجربة خلصت") : state?.daysLeft === 1 ? t("Trial · 1 day left", "تجربة · فاضل يوم") : t(`Trial · ${state?.daysLeft} days left`, `تجربة · فاضل ${state?.daysLeft} أيام`)}</span>
       </div>
       {plan.trial_ends_at && plan.access_mode === "trial" && <p className="plan-trial-end">{state?.expired ? trialText : <>{t("Trial ends ", "التجربة بتخلص ")}{new Date(plan.trial_ends_at).toLocaleString(t("en-GB", "ar-EG-u-nu-latn"), { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" })} {t("Cairo time", "بتوقيت القاهرة")}</>}</p>}

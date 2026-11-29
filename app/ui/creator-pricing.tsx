@@ -1,4 +1,5 @@
 'use client';
+import CreatorNavigation from './creator-navigation';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Brand from './ranna-brand';
@@ -56,8 +57,8 @@ export default function CreatorPricing() {
     setPricing(current => current && ({ ...current, [key]: value === '' ? NaN : Number(value) })); setNotice('');
   }
   return <main className="creator-page creator-pricing"><header><Brand/><a href="/creator" className="btn secondary">متابعة المنصّة</a></header>
-    <nav className="creator-nav" aria-label="إدارة المنتج"><a href="/creator">نظرة عامة</a><a href="/creator/requests">طلبات التجربة</a><a href="/creator/places">الأماكن والمدفوعات</a><a href="/creator/pricing" aria-current="page">الباقات والأسعار</a></nav>
-    <section className="creator-heading"><span className="eyebrow">رنّة · إدارة المنتج</span><h1>الباقات والأسعار والخصومات</h1><p>غيّر الأسعار المنشورة لكل فرع قبل الضريبة. المعاينة تحت بتوضح المبلغ النهائي؛ الحفظ بينشر التغييرات مباشرة.</p><button className="btn secondary" disabled={saving || loading} onClick={() => void load()}>حدّث البيانات من الخادم</button></section>
+    <CreatorNavigation current="/creator/pricing"/>
+    <section className="creator-heading"><h1>الباقات والأسعار والخصومات</h1><p>غيّر الأسعار المنشورة لكل فرع قبل الضريبة. المعاينة تحت بتوضح المبلغ النهائي؛ الحفظ بينشر التغييرات مباشرة.</p><button className="btn secondary" disabled={saving || loading} onClick={() => void load()}>حدّث الأسعار</button></section>
     {error && <p className="creator-error" role="alert">{error}</p>}{notice && <p className="creator-note" role="status">{notice}</p>}
     {loading ? <p role="status">جاري تحميل الأسعار…</p> : pricing && <form onSubmit={save}>
       <fieldset disabled={saving || conflict}><legend>إعدادات الأسعار المنشورة</legend>

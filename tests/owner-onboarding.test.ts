@@ -62,3 +62,110 @@ test('role preset checkpoint resumes at the final review and validates preset id
  assert.equal(saved.business.configured,false);
  assert.equal(commandSchema.safeParse({...details,onboarding:{...onboarding,rolePresets:['owner']}}).success,false);
 });
+
+test("two-question vehicle setup keeps a private draft and applies branch defaults atomically", () => {
+  const name = "بلو باي";
+  const draft = run(initial, {action:"business.setup", name});
+  assert.equal(draft.business.name, "Your business");
+  assert.equal(draft.business.configured, false);
+  assert.equal(draft.business.joinEnabled, undefined);
+  assert.deepEqual(draft.business.setupDraft, {version:1, name, branch:undefined});
+  assert.throws(() => run(draft, {action:"business.setup", name:"Stale", branch:"Maadi"}), /saved center name has changed/);
+
+  const complete = {action:"business.setup", name, branch:"Maadi"} as const;
+  const done = run(draft, complete);
+  assert.equal(done.business.name, name);
+  assert.equal(done.business.nameAr, "");
+  assert.equal(done.business.branch, "Maadi");
+  assert.equal(done.business.configured, true);
+  assert.equal(done.business.joinEnabled, true);
+  assert.equal(done.business.returnEnabled, false);
+  assert.equal(done.business.setupDraft, undefined);
+  assert.equal(canCommand("admin", complete), false);
+  assert.throws(() => run(done, complete), /already complete/);
+
+  const customer = {id:crypto.randomUUID(), name:"Guest", phone:"01012345678", carModel:"", plate:"ABC123"};
+  assert.throws(() => run(done, {action:"guest.join", ...customer, keysHandedOver:false}), /Hand over your keys/);
+  for (const role of ["admin", "cashier"] as const) {
+    const walkIn = {action:"guest.create", ...customer, size:1} as const;
+    const {id: _id, ...command} = walkIn;
+    assert.equal(canCommand(role, command), true);
+    assert.doesNotThrow(() => run(done, command));
+  }
+  const optedIn = run(done, {action:"feature.toggle", feature:"return", enabled:true});
+  const joined = run(optedIn, {action:"guest.join", ...customer, keysHandedOver:false});
+  assert.equal(joined.guests[0].keysHandedOver, false);
+  assert.equal(joined.guests[0].status, "waiting");
+});
+
+test("new setup can resume a legacy draft without discarding configured preferences", () => {
+  const legacy = run(initial, {...details, onboarding:{
+    step:8, waitlist:true, completed:false, waitPolicy:{mode:"manual",graceMinutes:8},
+    payment:{enabled:true,instructions:"Cash",url:""},
+  }});
+  legacy.business.returnEnabled = true;
+  legacy.business.joinEnabled = false;
+  const done = run(legacy, {action:"business.setup", name:legacy.business.name, branch:legacy.business.branch});
+  assert.equal(done.business.nameAr, details.nameAr);
+  assert.equal(done.business.pickup, details.pickup);
+  assert.equal(done.business.returnEnabled, true);
+  assert.equal(done.business.joinEnabled, false);
+  assert.equal(done.business.waitPolicy?.graceMinutes, 8);
+  assert.equal(done.business.payment?.instructions, "Cash");
+});
+
+test("generic setup checkpoints the branch before asking about the waiting list", () => {
+  const first = run(emptyWorkspace(), {action:"business.setup", name:"Counter"});
+  const second = run(first, {action:"business.setup", name:"Counter", branch:"Dokki"});
+  assert.equal(second.business.configured, false);
+  assert.equal(second.business.setupDraft?.branch, "Dokki");
+  const done = run(second, {action:"business.setup", name:"Counter", branch:"Dokki", waitlist:true});
+  assert.equal(done.business.configured, true);
+  assert.equal(done.business.waitlist, true);
+  assert.equal(done.business.returnEnabled, undefined);
+  assert.equal(done.business.joinEnabled, undefined);
+});
+
+test("first-day setup resumes and a priced visit can go through check-in and handover", () => {
+  const serviceId = crypto.randomUUID();
+  const identity = {action:"business.setup", name:"Shine", branch:"Maadi"} as const;
+  const launch = {pricing:"ranna", staffing:"team", staffEmail:"Desk@Example.com", policyRequired:true, policyText:"سلّم المفتاح للاستقبال.", serviceName:"Exterior wash", servicePrice:15050, serviceId} as const;
+  const checkpoint = run(initial, {...identity, next:"review", launch});
+  const resumed = JSON.parse(JSON.stringify(checkpoint));
+  assert.equal(resumed.business.configured, false);
+  assert.equal(resumed.business.setupDraft.next, "review");
+  assert.equal(resumed.business.setupDraft.launch.staffEmail, "desk@example.com");
+  assert.throws(() => run(resumed, identity), /Refresh to finish/);
+  assert.throws(() => run(resumed, {...identity, launch}), /available wash/);
+  const priced = run(resumed, {action:"services.configure", expectedRevision:0, items:[
+    {id:serviceId,title:"Exterior wash",price:15050,icon:"wash",active:true},
+  ]});
+  assert.throws(() => run(priced, {action:"services.configure", expectedRevision:0, items:[]}), /menu changed/);
+  const enabled = run(priced, {action:"feature.toggle", feature:"services", enabled:true});
+  assert.throws(() => run(enabled, {...identity, launch}), /Publish the center policy/);
+  const version = crypto.randomUUID();
+  enabled.business.placePolicy = {ar:launch.policyText, en:"", assisted:false, version};
+  const ready = run(enabled, {...identity, launch});
+  assert.equal(ready.business.configured, true);
+  assert.equal(ready.business.joinEnabled, true);
+  assert.equal(ready.business.returnEnabled, false);
+  assert.equal(ready.business.setupDraft, undefined);
+
+  const id = crypto.randomUUID();
+  const joined = run(ready, {action:"guest.join", id, name:"Guest", phone:"01012345678", plate:"ABC123", carModel:"Toyota Corolla", keysHandedOver:true, acceptance:{version,language:"ar"},services:{revision:1,ids:[serviceId],note:""}});
+  const started = run(joined, {action:"guest.start", id, reason:""});
+  const markedReady = run(started, {action:"ticket.status", id:started.tickets[0].id, status:"ready"});
+  const collected = run(markedReady, {action:"ticket.status", id:started.tickets[0].id, status:"collected"});
+  assert.equal(collected.tickets[0].status,"collected");
+  assert.equal(collected.tickets[0].services?.total,15050);
+});
+
+test("the counter path opens reception without requiring a service, staff account, or policy", () => {
+  const ready = run(initial, {action:"business.setup", name:"Shine", branch:"Maadi", launch:{
+    pricing:"counter", staffing:"owner", policyRequired:false,
+  }});
+  assert.equal(ready.business.configured, true);
+  assert.equal(ready.business.services, undefined);
+  assert.equal(ready.business.placePolicy, undefined);
+  assert.equal(ready.business.joinEnabled, true);
+});

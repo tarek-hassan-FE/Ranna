@@ -13,7 +13,7 @@ test('operational screens refresh on invalidation without idle polling, and coal
 test('onboarding/settings open no event streams and perform no idle workspace refresh',async({page,state})=>{
  state.workspace.business.configured=false;state.workspace.business.onboarding={step:6,waitlist:true,completed:false};
  let reads=0;page.on('request',req=>{if(new URL(req.url()).pathname==='/api/workspace'&&req.method()==='GET')reads++;});
- await page.goto('/?view=overview');await expect(page.locator('.onboarding-choice')).toHaveCount(4);
+ await page.goto('/?view=overview');await expect(page.locator('.onboarding-fields input')).toHaveCount(1);
  expect(await page.evaluate(()=>(window as any).__eventStreams.length)).toBe(0);const before=reads;await page.waitForTimeout(5500);expect(reads).toBe(before);
  state.workspace.business.configured=true;await page.goto('/?view=settings-roles');await expect(page.locator('.roles-card')).toHaveCount(3);
  expect(await page.evaluate(()=>(window as any).__eventStreams.length)).toBe(0);

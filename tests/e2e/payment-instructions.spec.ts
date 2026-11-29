@@ -1,4 +1,4 @@
-import {test,expect,noOverflow} from './fixtures';
+import {test,expect,noOverflow, finishSetupAtCounter } from './fixtures';
 const link='https://ipn.eg/S/shine/instapay/abc123';
 test('owner saves payment instructions and guests see them only once the ticket is finished',async({page,t,state},info)=>{
  await page.goto('/?view=settings-payments');
@@ -24,16 +24,13 @@ test('owner saves payment instructions and guests see them only once the ticket 
  state.workspace.business.payment={...state.workspace.business.payment!,enabled:false};
  await page.reload();await expect(page.locator('.customer-ticket')).toBeVisible();await expect(page.locator('.customer-payment')).toHaveCount(0);
 });
-test('onboarding payment step is optional, validates and is applied on completion',async({page,t,state})=>{
+
+test('finishing legacy setup retains saved payment instructions',async({page,state,t})=>{
  state.workspace.business.configured=false;
- state.workspace.business.onboarding={step:7,waitlist:true,completed:false};
+ state.workspace.business.onboarding={step:8,waitlist:true,completed:false,payment:{enabled:true,instructions:'',url:link}};
  await page.goto('/?view=overview');
- const next=page.locator('.onboarding-next');
- await page.locator('.onboarding-choice input').check();await next.click();
- await expect(page.locator('.onboarding-error')).toBeVisible();
- await page.getByLabel(t('InstaPay link (optional)','لينك إنستاباي (اختياري)')).fill(link);await next.click();
- await expect(page.locator('.onboarding-review')).toContainText(t('InstaPay link added','لينك إنستاباي مضاف'));
- expect(state.workspace.business.payment).toBeUndefined();
- await next.click();await expect(page.locator('.app-shell')).toBeVisible();
+ await page.locator('.onboarding-next').click();
+ await finishSetupAtCounter(page,t);
+ await expect(page.locator('.app-shell')).toBeVisible();
  expect(state.workspace.business.payment).toEqual({enabled:true,instructions:'',url:link});
 });

@@ -1,29 +1,52 @@
 "use client";
-import {useContext} from "react";
-import {planAllows} from "../../lib/entitlements";
-import {PlanContext} from "./plan-access";
+import {withBranch} from "./branch-navigation";
+import {type ReactNode} from "react";
 import OperationalAlerts from "./operational-alerts";
-import GuestInsights from "./guest-insights";
 import type { Workspace } from "../../lib/model";
+import { isVehicleBusiness } from "../../lib/vehicle";
 import { dashboard } from "../../lib/dashboard";
 type T=(en:string,ar:string)=>string;
-export default function OwnerDashboard({state:s,t,go,owner=false}:{state:Workspace;t:T;owner?:boolean;go:(view:"cashier"|"counter"|"waitlist"|"settings-team"|"settings-shifts"|"guests")=>void}) {
-  const assignmentAllowed=planAllows(useContext(PlanContext),"assignment");
+export default function OwnerDashboard({state:s,t,go,branchSetup,dailyStats}:{state:Workspace;t:T;branchSetup?:ReactNode;dailyStats?:ReactNode;go:(view:"shift"|"cashier"|"counter"|"waitlist", filter?: string)=>void}) {
+  const vehicle = isVehicleBusiness(s);
+  const availability = {
+    free:t("Available","متاح"), busy:t("In service","في الخدمة"), break:t("On break","استراحة"),
+    off:t("Off duty","خارج الشغل"), other_shift:t("Outside active shift","خارج الوردية النشطة"),
+  };
   const d=dashboard(s);const format=(n:number)=>n.toLocaleString(t("en-GB","ar-EG-u-nu-latn"));
   const max=Math.max(1,...d.buckets.flatMap(b=>[b.arrivals,b.completed]));
-  const metrics=[
-    [t("Waiting / called","مستني دوره / تم النداء"),`${format(d.waiting)} / ${format(d.called)}`,t("Reception queue","طابور الاستقبال")],
-    [t("In service","في الخدمة"),format(d.inService),t("Confirmed vehicles","عربيات مسجلة")],
-    [t("Ready for pickup","جاهز للاستلام"),format(d.ready),t("Awaiting handover","مستنيين التسليم")],
-    [t("Completed today","تم تسليمها اليوم"),format(d.completed),t("Confirmed handovers","عمليات تسليم مؤكدة")],
-    [t("Median service time today","وسيط مدة الخدمة اليوم"),d.median===null?"—":`${format(d.median)} ${t("min","د")}`,t("From service order to ready","من إنشاء طلب الخدمة لحد الجاهزية")],
-    [t("Longest current wait","أطول انتظار حالي"),`${format(d.longestWait)} ${t("min","د")}`,t("Before calling the customer","قبل نداء العميل")],
+  const metrics = [
+    [t("Waiting", "مستنيين دورهم"), format(d.waiting)],
+    [t("Called", "اتنادى عليهم"), format(d.called)],
+    [t("In service", "في الخدمة"), format(d.inService)],
+    [t("Ready for pickup", "جاهزين للاستلام"), format(d.ready)],
   ];
-  return <><div className="page-heading"><div><span className="eyebrow">{t("TODAY AT YOUR CENTER","النهارده في مركزك")}</span><h1>{t("Your operations today","متابعة شغل المركز")}</h1><p>{t("Live workload and today's recorded activity · Cairo time","ضغط الشغل الحالي وحركة اليوم المسجلة · بتوقيت القاهرة")}</p></div></div>
-    {owner&&!s.tickets.some(x=>x.phone)&&!s.guests.length&&<section className="panel owner-actions"><h2>{t("Get ready for your first vehicle","جهّز المركز لأول عربية")}</h2><p>{t("Employee records manage rotation; team accounts control who can sign in. Add your team, then create a QR ticket for your first guest. Rotation is available on Growth and Business.","سجل الموظفين بينظّم الدور، وحسابات الفريق بتحدد مين يدخل النظام. ضيف فريقك وبعدين اعمل تذكرة بكود لأول عميل. دور الموظفين متاح في باقة النمو والأعمال.")}</p><div>{assignmentAllowed&&<button className="btn secondary" onClick={()=>go("settings-shifts")}>{t("1. Employees & shifts","1. الموظفين والورديات")}</button>}<button className="btn secondary" onClick={()=>go("settings-team")}>{t("2. Team access","2. صلاحيات الفريق")}</button><button className="btn primary" onClick={()=>go("cashier")}>{t("3. First ticket","3. أول تذكرة")}</button></div></section>}<div className="stats-grid owner-stats">{metrics.map(([label,value,detail])=><article className="stat-card" key={label}><span>{label}</span><strong>{value}</strong><p>{detail}</p></article>)}</div>
-    <section className="panel owner-actions"><h2>{t("Needs attention","محتاج متابعة")}</h2><div><button className="btn secondary" onClick={()=>go("cashier")}>{t("Awaiting customer details","مستنيين بيانات العميل")}: {format(d.pending)}</button><button className="btn secondary" onClick={()=>go("waitlist")}>{t("Overdue arrivals","تأخروا عن مهلة الوصول")}: {format(d.overdue)}</button><button className="btn primary" onClick={()=>go("counter")}>{t("Ready to hand over","جاهز للتسليم")}: {format(d.ready)}</button></div><p>{t("Arrivals today","تسجيلات اليوم")}: {format(d.arrivals)} · {t("No-shows today","مجاش اليوم")}: {format(d.noShows)}</p></section>
-    <OperationalAlerts state={s} t={t}/><div className="owner-insights"><section className="panel owner-chart"><h2>{t("Arrivals and handovers today","التسجيلات والتسليمات النهارده")}</h2><p>{t("Arrivals","التسجيلات")} <i className="chart-key arrivals"/> · {t("Handovers","التسليمات")} <i className="chart-key completed"/></p><div className="bar-chart">{d.buckets.map(b=><div className="chart-bucket" key={b.hour}><div className="bar-pair" aria-hidden="true"><i className="arrivals" style={{height:`${b.arrivals/max*100}%`}}/><i className="completed" style={{height:`${b.completed/max*100}%`}}/></div><b dir="ltr">{format(b.hour)}–{format(b.hour+4)}</b><small>{format(b.arrivals)} / {format(b.completed)}</small><span className="sr-only">{t("Arrivals / handovers","التسجيلات / التسليمات")}</span></div>)}</div>{!d.arrivals&&!d.completed&&<p>{t("Activity will appear when customers check in.","الحركة هتظهر لما العملاء يسجلوا بياناتهم.")}</p>}</section>
-    <section className="panel employee-summary"><h2>{t("Employee workload","توزيع شغل الموظفين")}</h2>{!d.employees.length&&<p>{t("Add employees in Settings to see their workload.","ضيف الموظفين من الإعدادات علشان تتابع توزيع الشغل.")}</p>}{d.employees.map(e=><div key={e.id}><b>{e.name}</b><span>{e.busy?t("In service","مشغول"):e.availability==="available"?t("Available","متاح"):e.availability==="break"?t("On break","استراحة"):t("Off duty","خارج العمل")}</span><small>{t("Handovers today","تسليمات اليوم")}: {format(e.completed)}</small></div>)}</section></div>
-    {owner&&<GuestInsights t={t} openDirectory={()=>go("guests")}/>}
+  const dailyTotals = [
+    [t("Arrivals", "زيارات بدأت"), format(d.arrivals)],
+    [t("Handovers", vehicle ? "عربيات اتسلّمت" : "طلبات اتسلّمت"), format(d.completed)],
+    [t("No-shows", "ماجوش بعد النداء"), format(d.noShows)],
+    [t("Median service time", "وسيط وقت الخدمة"), d.median === null ? "—" : t(`${format(d.median)} min`, `${format(d.median)} د`)],
+  ];
+  return <><div className="page-heading"><div><h1>{t("Branch overview","متابعة الفرع")}</h1><p>{s.business.branch} · {t("Today, Cairo time","النهارده، بتوقيت القاهرة")}</p></div></div>
+    {(d.pending > 0 || d.overdue > 0 || d.ready > 0) && <section className="panel owner-actions"><h2>{t("Needs attention","محتاج متابعة")}</h2><div>{d.pending > 0 && <button className="btn secondary" onClick={()=>vehicle ? go("shift","missing_details") : go("cashier")}>{t("Awaiting customer details","مستنيين بيانات العميل")}: {format(d.pending)}</button>}{d.overdue > 0 && <button className="btn secondary" onClick={()=>vehicle ? go("shift","arrival_expired") : go("waitlist")}>{t("Overdue arrivals","تأخروا عن مهلة الوصول")}: {format(d.overdue)}</button>}{d.ready > 0 && <button className="btn primary" onClick={()=>vehicle ? go("shift","ready") : go("counter")}>{t("Ready to hand over","جاهز للتسليم")}: {format(d.ready)}</button>}</div></section>}
+    {branchSetup}
+    <OperationalAlerts state={s} t={t}/>
+    <section className="overview-metrics" aria-labelledby="branch-now">
+      <h2 id="branch-now">{t("Branch right now","الفرع دلوقتي")}</h2>
+      <dl className="owner-stats branch-now-grid">{metrics.map(([label,value]) =>
+        <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+      )}</dl>
+      {d.waiting > 0 && <a className="text-link overview-wait" href={withBranch(vehicle ? "/?view=shift&id=waiting" : "/?view=waitlist")}>
+        {t(`Open queue · longest wait ${format(d.longestWait)} min`, `افتح الطابور · أطول انتظار ${format(d.longestWait)} د`)}
+      </a>}
+    </section>
+    <section className="overview-metrics" aria-labelledby="branch-today">
+      <h2 id="branch-today">{t("Today’s summary","ملخص النهارده")}</h2>
+      <dl className="overview-totals">{dailyTotals.map(([label,value]) =>
+        <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+      )}</dl>
+    </section>
+    {dailyStats}
+    <div className="owner-insights"><section className="panel owner-chart"><h2>{t("Arrivals and handovers today","التسجيلات والتسليمات النهارده")}</h2>{d.arrivals || d.completed ? <><p>{t("Arrivals","التسجيلات")} <i className="chart-key arrivals"/> · {t("Handovers","التسليمات")} <i className="chart-key completed"/></p><div className="bar-chart">{d.buckets.map(b=><div className="chart-bucket" key={b.hour}><div className="bar-pair" aria-hidden="true"><i className="arrivals" style={{height:`${b.arrivals/max*100}%`}}/><i className="completed" style={{height:`${b.completed/max*100}%`}}/></div><b dir="ltr">{format(b.hour)}–{format(b.hour+4)}</b><small>{format(b.arrivals)} / {format(b.completed)}</small><span className="sr-only">{t("Arrivals / handovers","التسجيلات / التسليمات")}</span></div>)}</div></> : <p>{t("Activity will appear when customers check in.","الحركة هتظهر لما العملاء يسجلوا بياناتهم.")}</p>}</section>
+    <section className="panel employee-summary"><h2>{t("Employee workload","توزيع شغل الموظفين")}</h2>{!d.employees.length&&<p>{t("Add employees in Settings to see their workload.","ضيف الموظفين من الإعدادات علشان تتابع توزيع الشغل.")}</p>}{d.employees.map(e=><div key={e.id}><b>{e.name}</b><span>{e.finishing?t("Finishing assigned car · outside active shift","بيخلّص عربية اتعيّنت له · خارج الوردية النشطة"):availability[e.status]}{e.assignment && <> · <bdi>{e.assignment}</bdi></>}</span><small>{t("Handovers today","تسليمات اليوم")}: {format(e.completed)}</small></div>)}</section></div>
     <p className="subtle-note">{t("Daily totals and timings use the recent operational history retained in this workspace, not a complete historical report. Linked waiting entries and service orders count as one arrival.","إحصائيات اليوم والمدد محسوبة من سجل التشغيل الأخير الموجود في مساحة العمل، مش تقرير تاريخي كامل. تسجيل الانتظار وطلب الخدمة المرتبط بيه بيتحسبوا زيارة واحدة.")}</p></>;
 }

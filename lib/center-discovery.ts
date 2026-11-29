@@ -1,3 +1,4 @@
+import { publicCatalog } from './service-packages.ts';
 import type { Workspace } from './model.ts';
 import { activePromotions, employeeOnShift, serviceQueue } from './vehicle.ts';
 import { operationDefaults, serviceSince } from './operations.ts';
@@ -47,7 +48,8 @@ export function publicCenter(row:CenterRow,now=Date.now()) {
     bookable:guestBookingEnabled&&Boolean(b.joinEnabled&&b.returnEnabled!==false&&(row.access_mode==='pilot'||Date.parse(row.trial_ends_at||'')>now)),
     phone:b.phone,mapUrl:b.mapUrl,
     promotions:b.promotionsEnabled?activePromotions(view,now).map(({id,title,description,url})=>({id,title,description,url})):[],
-    services:b.servicesEnabled?{revision:b.services?.revision??0,items:(b.services?.items??[]).filter(i=>i.active).map(({id,title,price,icon})=>({id,title,price,icon,active:true}))}:undefined,
+    placePolicy:b.placePolicy?{ar:b.placePolicy.ar,en:b.placePolicy.en}:undefined,
+    services:b.servicesEnabled?publicCatalog(b.services):undefined,
     rating:row.rating,reviewCount:row.review_count,reviews:row.reviews??[],wait:centerWait(view,now)};
 }
-export type PublicCenter=ReturnType<typeof publicCenter>;
+export type PublicCenter=ReturnType<typeof publicCenter> & {photoUrl?:string};

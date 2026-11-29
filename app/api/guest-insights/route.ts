@@ -4,7 +4,7 @@ import {context,json,failure,HttpError} from "../../../lib/server";
 import {frequencyBuckets,activeWindowDays,lapsedMinVisits,insightsPageSize,cutoff,type LapseDays,type GuestInsights,type LapsedGuest} from "../../../lib/guest-insights";
 export const dynamic="force-dynamic";
 export async function GET(request:Request){let monitoringWorkspace:string|undefined;try{
-  const ctx=await context();monitoringWorkspace=ctx.workspaceId;if(ctx.role!=="owner")throw new HttpError(403,"Owner access required. بيانات العملاء متاحة لصاحب النشاط بس.");
+  const ctx=await context(request);monitoringWorkspace=ctx.workspaceId;if(ctx.role!=="owner")throw new HttpError(403,"Owner access required. بيانات العملاء متاحة لصاحب النشاط بس.");
   const p=query(request,z.strictObject({page:pageParameter,days:z.enum(["30","60","90"]).default("60")}));
   const days=Number(p.days) as LapseDays,now=Date.now(),since=cutoff(days,now);
   const guests=()=>ctx.db.from("ranna_guest_profiles").select("phone",{count:"exact",head:true}).eq("workspace_id",ctx.workspaceId);

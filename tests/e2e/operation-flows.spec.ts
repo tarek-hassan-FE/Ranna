@@ -1,4 +1,4 @@
-import {test,expect,noOverflow} from './fixtures';
+import {test,expect,noOverflow, finishSetupAtCounter } from './fixtures';
 import {customerWorkspace} from '../../lib/access.ts';
 
 test('staff receives keys from a returning guest without needing the guest phone',async({page,t,state})=>{
@@ -41,14 +41,94 @@ test('generic pickup tickets describe orders through preparing, ready and collec
  }
 });
 
-test('vehicle setup skips the redundant QR choice and enables customer QR check-in by default',async({page,t,state})=>{
- state.workspace.business.configured=false;state.workspace.business.onboarding={step:2,waitlist:false,joinEnabled:false,completed:false};
+
+test('self-run setup with counter prices opens branch check-in and QR actions', async ({page,t,state}) => {
+ state.branches=[{id:'00000000-0000-4000-8000-000000000021',name:'Egypt'}];
+ Object.assign(state.workspace.business,{configured:false,name:'Your business',nameAr:'نشاطك',branch:'Egypt',joinEnabled:undefined});
  await page.goto('/?view=overview');
- await expect(page.locator('.onboarding-content')).toContainText(t('Private tickets for every visit','تذكرة خاصة لكل زيارة'));
- await expect(page.locator('.onboarding-content')).not.toContainText(t('How should guests check in?','العملاء يسجّلوا إزاي؟'));
- await page.locator('.onboarding-next').click();
- await expect(page.getByRole('heading',{name:t('Give every turn a little time.','ادي لكل دور وقته')})).toBeVisible();
- await expect(page.getByRole('checkbox')).toHaveCount(0);
- await expect.poll(()=>state.workspace.business.onboarding?.joinEnabled).toBe(true);expect(state.workspace.business.onboarding?.waitlist).toBe(true);
- await page.reload();await page.locator('.onboarding-back').click();await expect(page.locator('.onboarding-content')).toContainText(t('Private tickets for every visit','تذكرة خاصة لكل زيارة'));await noOverflow(page);
+ const setup=page.locator('.onboarding-content');
+ const name=setup.getByLabel(t('Display name','الاسم اللي هيظهر للعملاء'),{exact:true});
+ await expect(name).toBeVisible();
+ await setup.locator('.onboarding-next').click();
+ expect(state.posts).toHaveLength(0);
+ await name.fill('بلو باي');
+ await expect(setup.locator('.onboarding-preview')).toContainText('بلو باي');
+ await setup.locator('.onboarding-next').click();
+ const branch=setup.getByLabel(t('Branch name','اسم الفرع'),{exact:true});
+ await expect(branch).toBeVisible();
+ expect(state.workspace.business.name).toBe('Your business');
+ await page.reload();
+ await expect(branch).toBeVisible();
+ await setup.locator('.onboarding-back').click();
+ await expect(name).toHaveValue('بلو باي');
+ await setup.locator('.onboarding-next').click();
+ await branch.fill('Maadi');
+ state.failNext='/api/workspace';
+ await setup.locator('.onboarding-next').click();
+ await expect(setup.getByRole('alert')).toBeVisible();
+ await expect(branch).toHaveValue('Maadi');
+ await noOverflow(page);
+ await setup.locator('.onboarding-next').click();
+ await finishSetupAtCounter(page,t);
+ await expect(page.locator(".page-heading")).toContainText("Maadi");
+ expect(state.workspace.business).toMatchObject({configured:true,joinEnabled:true,returnEnabled:false,name:'بلو باي',nameAr:'',branch:'Maadi'});
+ const branchId = state.branches[0].id;
+ await page.goto(`/?view=reception&branch=${branchId}`);
+ await expect(page.getByRole("heading",{name:t("Entrance check-in QR","كود التسجيل عند المدخل")})).toBeVisible();
+ await page.goto(`/?view=shift&id=check-in&branch=${branchId}`);
+ await expect(page.locator('#shift-intake')).toBeVisible();
+});
+
+test('first-day setup provisions one priced wash, reception access and the reviewed policy, including retry', async ({page,t,state}) => {
+ const primary="00000000-0000-4000-8000-000000000021";
+ state.branches=[{id:primary,name:"Cairo"}];
+ state.workspace.business.configured=false;
+ state.roles[0].name="Check-in";
+ let policyAttempts=0;
+ await page.route("**/api/place-policy",async route=>{
+  if (++policyAttempts === 1) return route.fulfill({status:503,json:{error:"Try publishing again"}});
+  const input=route.request().postDataJSON();
+  state.workspace.business.placePolicy={...input,version:crypto.randomUUID()};
+  await route.fulfill({json:{policy:state.workspace.business.placePolicy}});
+ });
+ await page.goto("/?view=overview");
+ const setup=page.locator(".onboarding-content");
+ const next=setup.locator(".onboarding-next");
+ await next.click();
+ await setup.getByRole("radio",{name:new RegExp(t("In Ranna","في رنّة"))}).check();
+ await next.click();
+ await setup.locator('[name=serviceName]').fill("Exterior wash");
+ await next.click();
+ await setup.locator('[name=servicePrice]').fill("١٥٠٫٥٠");
+ await next.click();
+ await page.reload();
+ await setup.getByRole("radio",{name:new RegExp(t("My team will handle check-in","فريقي هيمسك الاستقبال"))}).check();
+ await next.click();
+ await setup.locator('[name=staffEmail]').fill("desk@example.com");
+ await next.click();
+ await setup.getByRole("radio",{name:new RegExp(t("Yes, show our policy","أيوه، اعرض سياسة المركز"))}).check();
+ await next.click();
+ await setup.locator('[name=policyText]').fill("يرجى تسليم المفتاح للاستقبال.");
+ await next.click();
+ await expect(setup).toContainText("150.5");
+ await expect(setup).toContainText("يرجى تسليم المفتاح للاستقبال.");
+ expect(state.workspace.business.configured).toBe(false);
+ expect(state.workspace.business.services).toBeUndefined();
+ await next.click();
+ await expect(setup.getByRole("alert")).toContainText("Try publishing again");
+ expect(state.workspace.business.configured).toBe(false);
+ await next.click();
+ await expect(setup.getByRole("heading",{name:t("Ready for your first car","جاهز تستقبل أول عربية")})).toBeVisible();
+ await expect(setup).toContainText(t("waiting for first sign-in","مستنيين أول تسجيل دخول"));
+ await expect(setup.getByRole("link",{name:t("Open reception","افتح الاستقبال")})).toHaveAttribute("href",`/?view=shift&id=check-in&branch=${primary}`);
+ await expect(setup.getByRole("link",{name:t("Preview guest check-in","عاين تسجيل العميل")})).toHaveAttribute("href","/join?access=synthetic-join");
+ await expect(setup.getByRole("link",{name:t("Print entrance QR","اطبع كود المدخل")})).toHaveAttribute("href",`/?view=reception&branch=${primary}`);
+ expect(state.members).toHaveLength(1);
+ expect(state.members[0].branchIds).toEqual([primary]);
+ expect(state.posts.filter(post=>post.path==="/api/staff")).toHaveLength(1);
+ expect(state.workspace.business.services?.items).toHaveLength(1);
+ expect(state.workspace.business.services?.items[0].price).toBe(15050);
+ expect(state.workspace.business.placePolicy?.ar).toBe("يرجى تسليم المفتاح للاستقبال.");
+ expect(state.workspace.business.configured).toBe(true);
+ await noOverflow(page);
 });

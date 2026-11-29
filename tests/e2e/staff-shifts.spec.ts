@@ -5,6 +5,7 @@ const cairoTime=(offsetMinutes:number)=>new Intl.DateTimeFormat('en-GB',{timeZon
 
 test("today's team strip shows who is free and toggles a break in one tap",async({page,t,state})=>{
  state.role='operator';await page.goto('/?view=shift');
+ await page.getByText(t("Team availability","حالة الفريق"),{exact:true}).click();
  const strip=page.getByRole('region',{name:t("Today's team",'فريق النهارده')});
  await expect(strip).toContainText(t('2/2 free','2/2 فاضي'));
  await strip.getByRole('button',{name:/أحمد/}).click();
@@ -25,8 +26,8 @@ test('handover banner suggests the shift that started and the manager confirms o
  await banner.getByRole('button',{name:t('Not now','مش دلوقتي')}).click();await expect(banner).toHaveCount(0);
  // Wait for the board to load after each reload so no workspace read is cut off by the next navigation.
  const team=page.getByRole('region',{name:t("Today's team",'فريق النهارده')});
- await page.reload();await expect(team).toBeVisible();await expect(page.locator('.handover-banner')).toHaveCount(0);
- await page.evaluate(()=>sessionStorage.clear());await page.reload();await expect(team).toBeVisible();
+ await page.reload();await page.getByText(t("Team availability","حالة الفريق"),{exact:true}).click();await expect(team).toBeVisible();await expect(page.locator('.handover-banner')).toHaveCount(0);
+ await page.evaluate(()=>sessionStorage.clear());await page.reload();await page.getByText(t("Team availability","حالة الفريق"),{exact:true}).click();await expect(team).toBeVisible();
  await page.getByRole('button',{name:t('Start Evening','ابدأ Evening'),exact:true}).click();
  await expect.poll(()=>state.workspace.business.rotation?.shiftId).toBe(current.id);
  await expect(page.locator('.handover-banner')).toHaveCount(0);await noOverflow(page);

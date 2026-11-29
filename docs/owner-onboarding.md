@@ -1,23 +1,24 @@
 # Owner onboarding
 
-Verified, authorized owners with an unconfigured workspace see a full-screen setup flow before any operational view. Signup, email verification and creator approval/provisioning remain unchanged. Staff and already-configured businesses keep their existing screens.
+An approved car-wash owner names the center and first branch, then answers only the questions that affect day-one operations. Each screen asks one question. The branch can run reception with the existing till, or record prices in Ranna when the selected plan supports service menus. The owner only enters a wash name and price if the menu needs its first priced service. A Starter branch goes directly to the reception question.
 
-The eight screens are welcome, business names/location, always-available check-in and pickup instructions, optional waiting list and entrance QR, arrival grace/missed-turn rules, service timing/follow-up flags, team role presets, and review. Check-in is never presented as an alternative to the waiting list. Entrance QR joins the waiting list and requires it to be enabled. If the queue is off, the arrival screen explains that its rules do not apply and lets the owner continue without entering irrelevant fields. The business category comes from registration/provisioning. Team access, employees/shifts, loyalty, promotions and packages remain in Settings; onboarding never grants paid features.
+The owner can cover check-in themselves or grant the first receptionist access to the active branch. The final screen shows whether that person has signed in. The owner shares the sign-in link and covers reception while the employee’s first sign-in is pending. Reception permission lets an employee check in cars. Service and handover stay with the owner or their existing authorized team.
 
-Continue saves names/location/pickup instructions and an `onboarding` checkpoint in the existing private workspace snapshot, using `business.details` through the normal authenticated API/CAS transaction. `onboarding.waitlist`, `joinEnabled`, `waitPolicy` and `operations` are drafts until the final submit. The final command atomically applies those settings and sets the existing `business.configured` flag. A disabled queue forces entrance intake off. Older checkpoints without the new optional settings remain valid; unfinished owners continue through the added screens, while completed owners stay dismissed. After that the onboarding UI stays dismissed across sessions/devices. No migration, new table, environment variable or browser draft storage is needed.
+If the center needs a policy, the owner enters existing Arabic policy text and reviews it before publishing. A previously published policy can carry forward. English text and assisted acknowledgement are editable in Center policy. The final screen opens reception, previews guest intake and links to the entrance QR for printing.
 
-Back retains local answers. Refresh or signing back in resumes the most recently saved Continue checkpoint. Unsubmitted edits are not saved by Sign out. Checkpoints are owner-only; stale onboarding writes after completion fail. Existing settings commands remain compatible, and legacy full-settings payloads ignore onboarding metadata. Auth, membership, plan enforcement and PostgreSQL commit checks remain in force. The UI gate guides setup; it is not an additional authorization boundary for all staff operations.
+## Defaults and later settings
 
-The flow uses Ranna tokens/fonts, code-native decorative bell/storefront/ticket/queue/clock illustrations, Arabic-first copy, RTL layout, keyboard heading focus, native form validation, save/retry feedback, and reduced-motion support. It scrolls naturally on short/mobile screens; desktop uses a two-column composition.
+| Setting | New vehicle branch | Edit later |
+| --- | --- | --- |
+| Entrance QR check-in | On | Waiting & check-in |
+| Join while keeping the keys | Off | Waiting & check-in |
+| Pickup instructions | Standard reception text | Center profile |
+| Estimate for a typical wash | 20 minutes | Timing & follow-up |
 
-Validation:
+The overview shows compact progress for optional setup and links to the remaining policy, team, service menu and shift settings that apply to the branch. Reception tools keeps the entrance QR available. Public contact details, map link, wash passes and loyalty are available in Settings. Additional branches still start by naming the branch. Generic businesses keep their waiting-list setup.
 
-- `node --experimental-strip-types --test tests/owner-onboarding.test.ts tests/settings-pages.test.ts tests/business.test.ts tests/security.test.ts`
-- `npm run build`
-- `PLAYWRIGHT_MODULE=/path/to/playwright node --experimental-strip-types scripts/owner-onboarding-browser-check.mjs` against a local app at port 3011 (override with `BROWSER_TEST_URL`). The harness intercepts all API calls with synthetic data and checks resume, errors, completion, staff exclusion, focus, RTL/LTR, 320/390/768/1440px and reduced motion. It does not provision or authenticate a real owner.
+## Saving and rollout
 
-Ignored visual evidence/report: `artifacts/owner-onboarding/`.
+The owner-only `business.setup` command checkpoints answers and resumes at the next question. The final review uses the existing service menu, staff access and policy APIs, then marks the workspace configured. A failed write keeps the branch in setup. Retrying reuses any menu item or reception assignment already saved. A previously configured center opens its existing workspace as usual. The first-day wizard needs no new migration.
 
-The role step offers reception, service, combined reception/service and operations manager presets with explicit permission summaries. Continue adds the chosen presets through the owner-only `/api/roles` endpoint before saving the workspace checkpoint. Duplicate names are ignored, preserving existing role permissions and assignments. These two saves are separate: if the checkpoint fails, retry safely keeps roles already added. Selection is retained in `onboarding.rolePresets` for refresh/back; deselection never deletes an existing role. No staff account or assignment is created. Existing database-seeded starter roles remain available even when unselected. Team access, role administration, packages, reports and guest directory remain owner-only.
-
-Targeted browser coverage: `npx playwright test tests/e2e/roles-design.spec.ts` (requires a production build).
+Run `npm test` for domain and embedded PostgreSQL coverage. `tests/e2e/operation-flows.spec.ts` covers the first-day paths with synthetic APIs. `node scripts/owner-onboarding-browser-check.mjs` can exercise the Starter path on a local Ranna server using `BROWSER_TEST_URL`.

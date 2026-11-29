@@ -1,4 +1,5 @@
 "use client";
+import CreatorNavigation from "./creator-navigation";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Check,Clock,RefreshCw,ShieldCheck,X} from "lucide-react";
 import Brand from "./ranna-brand";
@@ -24,8 +25,8 @@ export default function TrialRequests(){
   function close(){if(saving)return;dialog.current?.close();setDecision(undefined);returnFocus.current?.focus();}
   async function review(){if(!decision||saving)return;setSaving(true);setError("");try{const r=await fetch('/api/creator/requests',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:decision.item.id,decision:decision.value})});const d=await r.json();if(!r.ok)throw new Error(d.error);setNotice(decision.value==='approved'?'وافقنا على الطلب. صاحب النشاط يقدر يدخل ويبدأ تجربته.':'رفضنا الطلب. الحساب مش هيقدر يفتح مساحة نشاط.');dialog.current?.close();setDecision(undefined);returnFocus.current?.focus();await load();}catch(e){setError(e instanceof Error?e.message:'مقدرناش نحفظ القرار.');}finally{setSaving(false);}}
   return <main className="creator-page creator-requests"><header><Brand/><a className="btn secondary" href="/creator">متابعة المنصّة</a></header>
-    <nav className="creator-nav" aria-label="إدارة المنتج"><a href="/creator">نظرة عامة</a><a href="/creator/requests" aria-current="page">طلبات التجربة</a><a href="/creator/places">الأماكن والمدفوعات</a><a href="/creator/pricing">الباقات والأسعار</a></nav>
-    <section className="creator-heading"><span className="eyebrow">رنّة · إدارة المنتج</span><h1>طلبات التجربة</h1><p>راجع حسابات أصحاب الأنشطة الجديدة. الموافقة بتسمح بدخول النشاط؛ الـ7 أيام بتبدأ مع أول دخول بعد موافقتك.</p><button type="button" className="btn secondary" disabled={loading||saving} onClick={()=>void load()}><RefreshCw size={18} aria-hidden="true"/>حدّث الطلبات</button></section>
+    <CreatorNavigation current="/creator/requests"/>
+    <section className="creator-heading"><h1>طلبات التجربة</h1><p>راجع حسابات أصحاب الأنشطة الجديدة. الموافقة بتسمح بدخول النشاط؛ الـ7 أيام بتبدأ مع أول دخول بعد موافقتك.</p><button type="button" className="btn secondary" disabled={loading||saving} onClick={()=>void load()}><RefreshCw size={18} aria-hidden="true"/>حدّث الطلبات</button></section>
     <section className="creator-filters"><label>حالة الطلب<select value={status} disabled={saving} onChange={e=>{setStatus(e.target.value);setPage(1);setNotice("");}}><option value="pending">مستني المراجعة</option><option value="approved">موافق عليه</option><option value="rejected">مرفوض</option><option value="all">كل الطلبات</option></select></label><label>ابحث بالإيميل<input type="search" dir="ltr" value={search} maxLength={80} disabled={saving} onChange={e=>{setSearch(e.target.value);setPage(1);}}/></label></section>
     {error&&!decision&&<p className="creator-error" role="alert">{error}</p>}{notice&&<p role="status" className="creator-note" ref={noticeRef} tabIndex={-1}>{notice}</p>}
     <section aria-busy={loading} aria-label="قائمة طلبات التجربة" className="trial-request-list">

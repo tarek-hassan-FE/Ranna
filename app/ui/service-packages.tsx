@@ -1,10 +1,9 @@
 "use client";
-import { useState, type ComponentType } from "react";
-import { CarFront, Droplets, Armchair, Wind, Sparkles, ShieldCheck, CircleDot, Cog, PanelsTopLeft, Waves, Check, Plus, Trash2 } from "lucide-react";
-import { serviceIcons, servicePrice, type ServiceCatalog, type ServicePackage, type ServiceRequest, type ServiceSelection } from "../../lib/service-packages";
+import { currentBranch, withBranch } from "./branch-navigation";
+import { Fragment, useState, type ComponentType, type FormEvent } from "react";
+import { CarFront, Droplets, Armchair, Wind, Sparkles, ShieldCheck, CircleDot, Cog, PanelsTopLeft, Waves, Check, ChevronDown, Pencil, Plus, Trash2 } from "lucide-react";
+import { groupServices, parseServicePrice, publicCatalog, serviceIcons, servicePrice, type ServiceCategory, type ServiceCatalog, type ServicePackage, type ServiceRequest, type ServiceSelection } from "../../lib/service-packages";
 import type { Command, Workspace } from "../../lib/model";
-import { digits } from "../../lib/vehicle";
-import SettingsHelp from "./settings-help";
 import "./service-packages.css";
 type T=(en:string,ar:string)=>string;
 const icons:Record<ServicePackage["icon"],{Icon:ComponentType<{size?:number;"aria-hidden"?:boolean}>;en:string;ar:string}>={
@@ -15,31 +14,231 @@ const icons:Record<ServicePackage["icon"],{Icon:ComponentType<{size?:number;"ari
  steam:{Icon:Waves,en:"Steam cleaning",ar:"تنظيف بالبخار"},full:{Icon:CarFront,en:"Full detailing",ar:"عناية شاملة"},
 };
 export function ServiceIcon({icon}:{icon:ServicePackage["icon"]}){const Icon=(icons[icon]??icons.wash).Icon;return <Icon size={26} aria-hidden/>;}
-export function ServiceChoices({catalog,selection,onChange,t,disabled}:{catalog?:ServiceCatalog;selection:ServiceRequest;onChange:(next:ServiceRequest)=>void;t:T;disabled:boolean}){
- const items=catalog?.items.filter(i=>i.active)??[];
- const total=items.filter(i=>selection.ids.includes(i.id)).reduce((sum,i)=>sum+i.price,0);
- return <section className="service-choice" aria-label={t("Choose service packages","اختار باقات الخدمات")}>
-  <div className="service-choice-heading"><span>{t("MADE FOR YOUR CAR","عناية على مزاج عربيتك")}</span><h1 tabIndex={-1}>{t("What can we do for your car?","نعمل إيه لعربيتك؟")}</h1><p>{t("Choose as many services as you like, or continue without choosing.","اختار أكتر من خدمة، أو كمّل من غير اختيار.")}</p></div>
-  <div className="service-card-grid">{items.map(item=>{const selected=selection.ids.includes(item.id);return <label className="service-choice-card" data-selected={selected} key={item.id}>
+export function ServiceChoices({catalog,selection,onChange,t,disabled,receptionBranch}:{catalog?:ServiceCatalog;selection:ServiceRequest;onChange:(next:ServiceRequest)=>void;t:T;disabled:boolean;receptionBranch?:string}){
+ const items=publicCatalog(catalog).items;
+ const groups=groupServices(catalog);
+ const chosen = items.filter(item => selection.ids.includes(item.id));
+ const total = chosen.reduce((sum, item) => sum + item.price, 0);
+ const reception = receptionBranch !== undefined;
+ const GroupHeading = reception ? "h4" : "h2";
+ return <section className={reception ? "service-choice reception-service-choice" : "service-choice"} aria-label={t("Choose service packages","اختار باقات الخدمات")}>
+  {reception ? <div className="service-choice-heading">
+    <h3>{t("Services and quote","الخدمات والسعر")}</h3>
+    <p>{receptionBranch} · {t("Choose the wash and any extras the guest agreed to.","اختار الغسلة والإضافات اللي اتفقت عليها مع العميل.")}</p>
+  </div> : <div className="service-choice-heading"><span>{t("MADE FOR YOUR CAR","عناية على مزاج عربيتك")}</span><h1 tabIndex={-1}>{t("What can we do for your car?","نعمل إيه لعربيتك؟")}</h1><p>{t("Choose as many services as you like, or continue without choosing.","اختار أكتر من خدمة، أو كمّل من غير اختيار.")}</p></div>}
+  {groups.map(({category,items})=><Fragment key={category?.id??"default"}>
+    {catalog?.categories?.length ? <GroupHeading className="service-group-title">{category?t(category.en||category.ar,category.ar):t("Other services","خدمات أخرى")}</GroupHeading> : null}
+    <div className="service-card-grid">{items.map(item=>{const selected=selection.ids.includes(item.id);return <label className="service-choice-card" data-selected={selected} key={item.id}>
    <input type="checkbox" checked={selected} disabled={disabled} onChange={()=>onChange({...selection,ids:selected?selection.ids.filter(id=>id!==item.id):[...selection.ids,item.id]})}/>
    <span className="service-art"><ServiceIcon icon={item.icon}/></span><span className="service-check" aria-hidden>{selected?<Check size={15}/>:<Plus size={15}/>}</span><strong>{item.title}</strong><span className="service-card-price"><bdi>{servicePrice(item.price)}</bdi> <small>{t("EGP","ج.م")}</small></span>
-  </label>})}</div>
+  </label>})}</div></Fragment>)}
   {!items.length&&<p>{t("The service menu is being prepared. You can still leave a note.","قائمة الخدمات لسه بتتجهّز. تقدر تسيب ملاحظة.")}</p>}
-  <label className="service-guest-note">{t("Anything we should know? (optional)","حاجة تحب نراعيها؟ (اختياري)")}<textarea rows={3} maxLength={500} disabled={disabled} value={selection.note} onChange={e=>onChange({...selection,note:e.target.value})} placeholder={t("For example: please pay extra attention to the back seats.","مثلاً: ياريت نهتم بتنظيف الكنبة الخلفية.")}/></label>
-  <div className="service-total" role="status" aria-live="polite"><span>{t("Selected services total","إجمالي الخدمات المختارة")}<small>{t(`${selection.ids.length} selected`,`${selection.ids.length} خدمات مختارة`)}</small></span><strong><bdi>{servicePrice(total)}</bdi> {t("EGP","ج.م")}</strong></div>
+  {!reception && <label className="service-guest-note">{t("Anything we should know? (optional)","حاجة تحب نراعيها؟ (اختياري)")}<textarea rows={3} maxLength={500} disabled={disabled} value={selection.note} onChange={e=>onChange({...selection,note:e.target.value})} placeholder={t("For example: please pay extra attention to the back seats.","مثلاً: ياريت نهتم بتنظيف الكنبة الخلفية.")}/></label>}
+  <div className="service-total" role="status" aria-live="polite">
+    {reception && !chosen.length ? <span>{t("No service quote yet","لسه مفيش سعر متسجّل للخدمات")}</span> : <>
+      <span>{reception ? t("Quoted total","السعر المتفق عليه") : t("Selected services total","إجمالي الخدمات المختارة")}
+        <small>{t(`${chosen.length} selected`,`${chosen.length} خدمات مختارة`)}</small></span>
+      <strong><bdi>{servicePrice(total)}</bdi> {t("EGP","ج.م")}</strong>
+    </>}
+  </div>
  </section>;
 }
-export function ServiceSummary({services,t}:{services?:ServiceSelection;t:T}){
- if(!services||(!services.items.length&&!services.note))return null;
- return <section className="service-summary" aria-label={t("Requested services","الخدمات المطلوبة")}><h3>{t("Service packages","باقات الخدمات")}</h3>{services.items.map(item=><div className="service-summary-row" key={item.id}><ServiceIcon icon={item.icon}/><span>{item.title}</span><bdi>{servicePrice(item.price)} {t("EGP","ج.م")}</bdi></div>)}{services.items.length>0&&<div className="service-summary-total"><b>{t("Total","الإجمالي")}</b><strong><bdi>{servicePrice(services.total)} {t("EGP","ج.م")}</bdi></strong></div>}{services.note&&<div className="service-summary-note"><small>{t("Guest instructions","تعليمات العميل")}</small><p>{services.note}</p></div>}</section>;
+export function ServiceSummary({ services, t, coveredPrice, coveragePending = false, collect = false, showUnquoted = false }: {
+  services?: ServiceSelection; t: T; coveredPrice?: number; coveragePending?: boolean; collect?: boolean; showUnquoted?: boolean;
+}) {
+  const quoted = Boolean(services?.items.length);
+  if (!quoted && !services?.note && !coveragePending && !showUnquoted && coveredPrice === undefined) return null;
+  const total = services?.total ?? 0;
+  const money = (amount: number) => <bdi>{servicePrice(amount)} {t("EGP", "ج.م")}</bdi>;
+  return <section className="service-summary" aria-label={t("Requested services", "الخدمات المطلوبة")}>
+    <h3>{t("Service packages", "باقات الخدمات")}</h3>
+    {services?.items.map(item => <div className="service-summary-row" key={item.id}>
+      <ServiceIcon icon={item.icon}/><span>{item.title}</span>{money(item.price)}
+    </div>)}
+    {!quoted && !coveragePending && (showUnquoted || coveredPrice !== undefined) &&
+      <p>{t("No service quote recorded. Confirm the price at reception.", "سعر الخدمات لسه مش متسجّل. أكّد السعر مع الاستقبال.")}</p>}
+    {quoted && <div className="service-summary-total">
+      <b>{coveredPrice !== undefined || coveragePending || collect ? t("Service total", "إجمالي الخدمات") : t("Total", "الإجمالي")}</b>
+      <strong>{money(total)}</strong>
+    </div>}
+    {coveragePending ? <p role="status">{t("Pass coverage unavailable. Refresh before collecting.", "قيمة تغطية الاشتراك مش متاحة. حدّث الصفحة قبل التحصيل.")}</p>
+      : quoted && (coveredPrice !== undefined || collect) && <>
+        {coveredPrice !== undefined && <div className="service-summary-total">
+          <span>{t("Covered by wash pass", "الاشتراك بيغطّي")}</span>{money(coveredPrice)}
+        </div>}
+        <div className="service-summary-total"><b>{collect ? t("Collect at handover", "المطلوب عند التسليم") : t("Payable after prepaid wash", "المطلوب بعد غسلة الاشتراك")}</b>
+          <strong>{money(Math.max(0, total - (coveredPrice ?? 0)))}</strong>
+        </div>
+      </>}
+    {services?.note && <div className="service-summary-note"><small>{t("Guest instructions", "تعليمات العميل")}</small><p>{services.note}</p></div>}
+  </section>;
 }
-export function ServicePackageSettings({state,busy,run,t}:{state:Workspace;busy:boolean;run:(cmd:Command,message?:string)=>Promise<Workspace|null>;t:T}){
- const [items,setItems]=useState<ServicePackage[]>(()=>state.business.services?.items??[]);
- const [error,setError]=useState("");
- const change=(id:string,patch:Partial<ServicePackage>)=>setItems(current=>current.map(i=>i.id===id?{...i,...patch}:i));
- return <section className="panel form-panel service-settings"><header className="service-settings-heading"><div><span className="service-settings-eyebrow">{t("YOUR MENU","قائمة خدماتك")}</span><div className="settings-section-title"><h2>{t("Service packages","باقات الخدمات")}</h2><SettingsHelp title={t("Service packages","باقات الخدمات")} topic="services" t={t}/></div></div><span className="service-feature-status" data-enabled={Boolean(state.business.servicesEnabled)}>{state.business.servicesEnabled?t("Enabled","مفعّلة"):t("Disabled","متوقفة")}</span></header><p>{t("Set your service names and prices in EGP. Saved visits keep their original prices.","حدّد أسماء خدماتك وأسعارها بالجنيه المصري. الزيارات المسجلة بتحتفظ بأسعارها الأصلية.")} <a href="/?view=settings">{t("Manage availability in Business details","إدارة التشغيل من بيانات النشاط")}</a></p>
- <form onSubmit={async e=>{e.preventDefault();setError("");const data=new FormData(e.currentTarget);const next=items.map(i=>{const raw=digits(String(data.get(`price-${i.id}`)??"")).trim();return {...i,price:/^\d+(\.\d{1,2})?$/.test(raw)?Math.round(Number(raw)*100):NaN};});if(next.some(i=>!Number.isSafeInteger(i.price)||i.price<0||i.price>10000000)){setError(t("Use prices from 0 to 100,000 EGP, with up to two decimals.","السعر من 0 إلى 100,000 جنيه وبحد أقصى رقمين بعد العلامة."));return;}if(await run({action:"services.configure",items:next},t("Service packages saved","اتحفظت باقات الخدمات")))setItems(next);}}>
- <div className="service-editor-list">{items.map(item=><fieldset className="service-editor" key={item.id} disabled={busy}><legend><ServiceIcon icon={item.icon}/><span>{item.title||t("New service","خدمة جديدة")}</span></legend><label>{t("Service title","اسم الخدمة")}<input required maxLength={80} value={item.title} onChange={e=>change(item.id,{title:e.target.value})}/></label><div className="form-row"><label>{t("Price (EGP)","السعر (جنيه)")}<input name={`price-${item.id}`} required inputMode="decimal" dir="ltr" defaultValue={item.price/100}/></label><label>{t("Icon","الأيقونة")}<select value={item.icon} onChange={e=>change(item.id,{icon:e.target.value as ServicePackage["icon"]})}>{serviceIcons.map(id=><option value={id} key={id}>{t(icons[id].en,icons[id].ar)}</option>)}</select></label></div><div className="service-icon-picker" role="group" aria-label={t("Choose an icon","اختار أيقونة")}>{serviceIcons.map(id=><button type="button" key={id} aria-label={t(icons[id].en,icons[id].ar)} title={t(icons[id].en,icons[id].ar)} aria-pressed={item.icon===id} onClick={()=>change(item.id,{icon:id})}><ServiceIcon icon={id}/></button>)}</div><div className="service-active"><span>{t("Available to guests","متاحة للعملاء")}</span><button type="button" role="switch" aria-checked={item.active} aria-label={`${t("Available to guests","متاحة للعملاء")}: ${item.title||t("New service","خدمة جديدة")}`} className={`toggle${item.active?" on":""}`} onClick={()=>change(item.id,{active:!item.active})}><span/></button></div><button type="button" className="text-link" onClick={()=>setItems(current=>current.filter(i=>i.id!==item.id))}><Trash2 size={14}/>{t("Remove service","احذف الخدمة")}</button></fieldset>)}</div>
- <button type="button" className="btn secondary" disabled={busy||items.length>=30} onClick={()=>setItems(current=>[...current,{id:crypto.randomUUID(),title:"",price:0,icon:"wash",active:true}])}><Plus size={17}/>{t("Add service","أضف خدمة")}</button>{error&&<p role="alert">{error}</p>}<button className="btn primary" disabled={busy}>{t("Save service packages","احفظ باقات الخدمات")}</button>
- </form></section>;
+type MenuEditor =
+  | { kind: "category"; id?: string }
+  | { kind: "service"; id?: string; categoryId?: string };
+
+export function ServicePackageSettings({state, busy, run, t}: {
+  state: Workspace; busy: boolean; run: (command: Command, message?: string) => Promise<Workspace | null>; t: T;
+}) {
+  const returnBranch = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("returnBranch");
+  const {items = [], categories = []} = state.business.services ?? {};
+  const [editor, setEditor] = useState<MenuEditor>();
+  const [error, setError] = useState("");
+  const ungrouped = items.filter(item => !categories.some(category => category.id === item.categoryId));
+  const categoryName = (category: ServiceCategory) => t(category.en || category.ar, category.ar);
+  const showEditor = (next?: MenuEditor) => { setError(""); setEditor(next); };
+
+  async function save(nextItems: ServicePackage[], nextCategories: ServiceCategory[]) {
+    if (await run({action: "services.configure", items: nextItems, categories: nextCategories, expectedRevision: state.business.services?.revision ?? 0}, t("Service menu saved", "اتحفظت قائمة الخدمات"))) showEditor();
+  }
+
+  function saveCategory(event: FormEvent<HTMLFormElement>, category?: ServiceCategory) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const ar = String(data.get("ar")).trim();
+    const en = String(data.get("en")).trim();
+    if (!ar) { setError(t("Enter a category name in Arabic.", "اكتب اسم التصنيف بالعربي.")); return; }
+    const next = {id: category?.id ?? crypto.randomUUID(), ar, en};
+    void save(items, category ? categories.map(item => item.id === category.id ? next : item) : [...categories, next]);
+  }
+
+  function saveService(event: FormEvent<HTMLFormElement>, service?: ServicePackage) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const title = String(data.get("title")).trim();
+    const price = parseServicePrice(String(data.get("price")));
+    if (!title || !Number.isSafeInteger(price) || price < 0 || price > 10000000) {
+      setError(t("Enter a service name and a price from 0 to 100,000 EGP, with up to two decimals.",
+        "اكتب اسم الخدمة وسعر من 0 لـ 100,000 جنيه بحد أقصى رقمين بعد العلامة."));
+      return;
+    }
+    const next: ServicePackage = {
+      id: service?.id ?? crypto.randomUUID(), title, price,
+      categoryId: String(data.get("category") ?? "") || undefined,
+      icon: data.get("icon") as ServicePackage["icon"], active: data.has("active"), passEligible: data.has("passEligible"),
+    };
+    void save(service ? items.map(item => item.id === service.id ? next : item) : [...items, next], categories);
+  }
+
+  function moveCategory(index: number, direction: -1 | 1) {
+    const next = [...categories];
+    [next[index], next[index + direction]] = [next[index + direction], next[index]];
+    void save(items, next);
+  }
+
+  const categoryForm = (category?: ServiceCategory) => <form className="service-editor" onSubmit={event => saveCategory(event, category)}>
+    <fieldset disabled={busy}>
+      <div className="form-row">
+        <label>{t("Arabic category name", "اسم التصنيف بالعربي")}<input name="ar" required dir="rtl" maxLength={60} defaultValue={category?.ar}/></label>
+        <label>{t("English name (optional)", "الاسم بالإنجليزي (اختياري)")}<input name="en" dir="ltr" maxLength={60} defaultValue={category?.en}/></label>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <div className="service-menu-actions">
+        <button className="btn primary">{category ? t("Save category", "احفظ التصنيف") : t("Create category", "أنشئ التصنيف")}</button>
+        <button className="btn secondary" type="button" onClick={() => showEditor()}>{t("Cancel", "إلغاء")}</button>
+      </div>
+    </fieldset>
+  </form>;
+
+  const serviceForm = (categoryId?: string, service?: ServicePackage) => <form className="service-editor" onSubmit={event => saveService(event, service)}>
+    <fieldset disabled={busy}>
+      <div className="form-row">
+        <label>{t("Service name", "اسم الخدمة")}<input name="title" required dir="auto" maxLength={80} defaultValue={service?.title}/></label>
+        <label>{t("Price (EGP)", "السعر (جنيه)")}<input name="price" required inputMode="decimal" dir="ltr" defaultValue={service ? service.price / 100 : undefined}/></label>
+      </div>
+      <details className="service-editor-options">
+        <summary>{t("Service options", "خيارات الخدمة")}<ChevronDown size={16} aria-hidden/></summary>
+        <div className="form-row">
+          {categories.length > 0 && <label>{t("Category", "التصنيف")}<select name="category" defaultValue={service?.categoryId ?? categoryId ?? ""}>
+            <option value="">{t("Uncategorized", "من غير تصنيف")}</option>
+            {categories.map(category => <option key={category.id} value={category.id}>{categoryName(category)}</option>)}
+          </select></label>}
+          <label>{t("Icon", "الأيقونة")}<select name="icon" defaultValue={service?.icon ?? "wash"}>
+            {serviceIcons.map(id => <option key={id} value={id}>{t(icons[id].en, icons[id].ar)}</option>)}
+          </select></label>
+        </div>
+        <label className="policy-assisted"><input type="checkbox" name="active" defaultChecked={service?.active ?? true}/>{t("Available to guests", "متاحة للعملاء")}</label>
+        <label className="policy-assisted"><input type="checkbox" name="passEligible" defaultChecked={service?.passEligible === true}/>{t("Can be sold on a wash pass", "تتباع في اشتراك غسيل")}</label>
+      </details>
+      {error && <p role="alert">{error}</p>}
+      <div className="service-menu-actions">
+        <button className="btn primary">{service ? t("Save service", "احفظ الخدمة") : t("Create service", "أنشئ الخدمة")}</button>
+        <button type="button" className="btn secondary" onClick={() => showEditor()}>{t("Cancel", "إلغاء")}</button>
+        {service && <button type="button" className="text-link" onClick={() => {
+          if (confirm(t("Remove this service from the menu?", "تحذف الخدمة دي من القائمة؟"))) void save(items.filter(item => item.id !== service.id), categories);
+        }}><Trash2 size={15} aria-hidden/>{t("Remove service", "احذف الخدمة")}</button>}
+      </div>
+    </fieldset>
+  </form>;
+
+  return <section className="service-menu-catalog" aria-labelledby="service-categories">
+    <div className="service-menu-header">
+      <div><h2 id="service-categories">{t("Services across branches", "خدمات كل الفروع")}</h2>
+        {returnBranch && <a className="text-link" href={withBranch("/?view=services", returnBranch)}>{t("Return to branch availability", "ارجع لخدمات الفرع")}</a>}
+      </div>
+      <button type="button" className="btn primary" disabled={busy || categories.length >= 20}
+        onClick={() => showEditor({kind: "category"})}><Plus size={17} aria-hidden/>{t("Add category", "ضيف تصنيف")}</button>
+    </div>
+    {editor?.kind === "category" && !editor.id && categoryForm()}
+    {[...categories, ...(!categories.length || ungrouped.length ? [undefined] : [])].map((category, index) => {
+      const id = category?.id;
+      const name = category ? categoryName(category) : t("Uncategorized", "من غير تصنيف");
+      const group = category ? items.filter(item => item.categoryId === id) : ungrouped;
+      const editingCategory = category && editor?.kind === "category" && editor.id === id;
+      const addingService = editor?.kind === "service" && !editor.id && editor.categoryId === id;
+      return <section key={id ?? "uncategorized"} className="panel service-menu-group" aria-labelledby={"menu-group-" + (id ?? "other")}>
+        <div className="service-menu-header">
+          <h3 id={"menu-group-" + (id ?? "other")} dir="auto">{name}</h3>
+          {category && <button type="button" className="icon-button" disabled={busy} aria-label={t(`Edit category: ${name}`, `عدّل تصنيف: ${name}`)}
+            onClick={() => showEditor(editingCategory ? undefined : {kind: "category", id})}><Pencil size={16} aria-hidden/></button>}
+        </div>
+        {editingCategory && <>
+          {categoryForm(category)}
+          <div className="service-menu-actions">
+            <button type="button" className="btn secondary" disabled={busy || index === 0} onClick={() => moveCategory(index, -1)}>{t("Move up", "طلّع فوق")}</button>
+            <button type="button" className="btn secondary" disabled={busy || index === categories.length - 1} onClick={() => moveCategory(index, 1)}>{t("Move down", "نزّل تحت")}</button>
+            <button type="button" className="text-link" disabled={busy} onClick={() => {
+              if (confirm(t("Remove this category? Its services will move to Uncategorized.", "تحذف التصنيف؟ خدماته هتتنقل لقسم من غير تصنيف."))) {
+                void save(items.map(item => item.categoryId === id ? {...item, categoryId: undefined} : item), categories.filter(item => item.id !== id));
+              }
+            }}><Trash2 size={15} aria-hidden/>{t("Remove category", "احذف التصنيف")}</button>
+          </div>
+        </>}
+        {group.length > 0 && <ul className="service-menu-list">{group.map(service => <li key={service.id}>
+          <div className="service-menu-row">
+            <ServiceIcon icon={service.icon}/><b dir="auto">{service.title}</b>
+            {!service.active && <span className="service-availability">{t("Hidden", "مخفية")}</span>}
+            <bdi>{servicePrice(service.price)} {t("EGP", "ج.م")}</bdi>
+            <button type="button" className="icon-button" disabled={busy} aria-label={t(`Edit service: ${service.title}`, `عدّل خدمة: ${service.title}`)}
+              onClick={() => showEditor(editor?.id === service.id ? undefined : {kind: "service", id: service.id})}><Pencil size={16} aria-hidden/></button>
+          </div>
+          {editor?.kind === "service" && editor.id === service.id && serviceForm(id, service)}
+        </li>)}</ul>}
+        {addingService ? serviceForm(id) : <button type="button" className="btn secondary service-menu-add" disabled={busy || items.length >= 30}
+          onClick={() => showEditor({kind: "service", categoryId: id})}><Plus size={17} aria-hidden/>{t("Add service", "ضيف خدمة")}</button>}
+      </section>;
+    })}
+  </section>;
+}
+
+export function BranchServiceAvailability({ catalog, primaryBranch, t, run, busy }: {
+  catalog?: ServiceCatalog; primaryBranch?: string; t:T; run:(command:Command,message?:string)=>Promise<Workspace|null>; busy:boolean;
+}) {
+  const [hidden,setHidden]=useState(()=>catalog?.hiddenIds??[]);
+  const items=catalog?.items.filter(item=>item.active)??[];
+  return <section className="panel form-panel">
+    <h2>{t("Branch service menu","خدمات الفرع")}</h2>
+    <p>{items.length
+      ? t("Choose the services available at this branch.", "اختار الخدمات المتاحة في الفرع ده.")
+      : t("No active services in the shared menu yet.", "لسه مفيش خدمات مفعّلة في قائمة كل الفروع.")}</p>
+    {primaryBranch&&<a className="text-link" href={withBranch("/?view=services&returnBranch="+encodeURIComponent(typeof location === "undefined" ? "" : currentBranch() ?? ""),primaryBranch)}>{t("Edit the shared menu","عدّل قائمة كل الفروع")}</a>}
+    {items.length>0&&<form onSubmit={event=>{event.preventDefault();void run({action:"services.availability",hiddenIds:hidden},t("Branch menu saved","اتحفظت خدمات الفرع"));}}>
+      {items.map(item=><label className="policy-assisted" key={item.id}>
+        <input type="checkbox" checked={!hidden.includes(item.id)} disabled={busy}
+          onChange={event=>setHidden(current=>event.target.checked?current.filter(id=>id!==item.id):[...current,item.id])}/>
+        {item.title}
+      </label>)}
+      <button className="btn primary" disabled={busy}>{t("Save branch availability","احفظ الخدمات المتاحة")}</button>
+    </form>}
+  </section>;
 }

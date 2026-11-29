@@ -5,6 +5,7 @@ import { z } from "./validation.ts";
 import { admin, authClient } from "./supabase";
 import { emptyWorkspace, signTicket, verifyTicket, type Role } from "./access";
 import type { Workspace } from "./model";
+import { branchHeader, branchId, memberBranches, type Branch } from "./branches";
 import { validPlan } from "./plans";
 import { HttpError, validateMutationHeaders, query, accessQuery, securityEvent, emptyQuery } from "./http-security";
 export { HttpError } from "./http-security";
@@ -24,6 +25,10 @@ export async function failure(error: unknown, monitoring?:{workspaceId?:string;r
 export async function body(request: Request, maxBytes = 8192) {
   validateMutationHeaders(request);
   if(!["/api/ticket","/api/alerts","/api/join","/api/customer/loyalty"].includes(new URL(request.url).pathname))query(request,emptyQuery);
+  return JSON.parse((await readBodyBytes(request,maxBytes)).toString("utf8"));
+}
+export async function readBodyBytes(request:Request,maxBytes:number) {
+  if (Number(request.headers.get("content-length")) > maxBytes) throw new HttpError(413, "Request too large.");
   const reader = request.body?.getReader();
   if (!reader) throw new HttpError(400, "Missing request body.");
   const chunks: Uint8Array[] = []; let length = 0;
@@ -33,12 +38,12 @@ export async function body(request: Request, maxBytes = 8192) {
     if (length > maxBytes) { await reader.cancel(); throw new HttpError(413, "Request too large."); }
     chunks.push(value);
   }
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  return Buffer.concat(chunks,length);
 }
 export function ownerAllowed(email: string) {
   return (process.env.OWNER_EMAILS || "").split(",").map(s => s.trim().toLowerCase()).includes(email.toLowerCase());
 }
-export async function context() {
+export async function context(request?: Request, branchOverride?: string) {
   const auth = await authClient();
   const { data: { user }, error } = await auth.auth.getUser();
   if (error || !user || !user.email_confirmed_at || !user.email) throw new HttpError(401, "Please sign in with a verified account. سجّل الدخول بحساب مؤكد.");
@@ -60,10 +65,24 @@ export async function context() {
     } else if (trial) throw new HttpError(403,"راجع حالة طلب التجربة من صفحة /access. Your trial request is awaiting review or was declined.");
   }
   if (membershipError || !membership || membership.role === "display" || (membership.user_id && membership.user_id !== user.id)) throw new HttpError(403, "Ask the business owner for access. اطلب صلاحية من صاحب النشاط.");
-  await requireWorkspaceEnabled(membership.workspace_id);
+  const businessId = membership.workspace_id as string;
+  const scope = memberBranches(businessId, membership.role, membership.branch_ids);
+  const branch = branchOverride ?? request?.headers.get(branchHeader);
+  const workspaceId = branch == null ? (scope?.[0] ?? businessId) : branchId.parse(branch);
+  if (scope && !scope.includes(workspaceId)) throw new HttpError(403, "You do not have access to this branch. الفرع ده مش ضمن صلاحياتك.");
+  if (workspaceId !== businessId) {
+    const { data: found, error: branchError } = await db.from("ranna_workspaces").select("id")
+      .eq("id", workspaceId).eq("business_workspace_id", businessId).maybeSingle();
+    if (branchError) throw branchError;
+    if (!found) throw new HttpError(403, "You do not have access to this branch. الفرع ده مش ضمن صلاحياتك.");
+  }
+  await requireWorkspaceEnabled(workspaceId, businessId);
   if (!membership.user_id) {
-    const { error } = await db.from("ranna_members").update({ user_id: user.id }).eq("id", membership.id).is("user_id", null);
+    const { data: bound, error } = await db.rpc("ranna_update_branch_membership", {
+      bid:businessId, mid:membership.id, actor:user.id, member_email:email,
+    });
     if (error) throw error;
+    if (!bound) throw new HttpError(403,"Your team access changed. Sign in again. صلاحيتك اتغيّرت؛ سجّل الدخول تاني.");
   }
   let permissions:string[]|undefined;
   if(membership.role_ids?.length){
@@ -71,7 +90,15 @@ export async function context() {
     if(rolesError)throw rolesError;
     permissions=[...new Set((roles??[]).flatMap(r=>r.permissions as string[]))];
   }
-  return { db, user, role: membership.role as Role, permissions, workspaceId: membership.workspace_id as string, memberId: membership.id as string };
+  return { db, user, role: membership.role as Role, permissions, workspaceId, businessId, branchScope: scope, memberId: membership.id as string };
+}
+export async function listBranches(ctx: Awaited<ReturnType<typeof context>>): Promise<Branch[]> {
+  let branches = ctx.db.from("ranna_workspaces").select("id,name:data->business->>branch")
+    .or(`id.eq.${ctx.businessId},business_workspace_id.eq.${ctx.businessId}`).order("created_at").order("id");
+  if (ctx.branchScope) branches = branches.in("id", ctx.branchScope);
+  const { data, error } = await branches;
+  if (error) throw error;
+  return (data ?? []).map(({ id, name }) => ({ id, name: name ?? "" }));
 }
 export function ticketSecret() { const key = process.env.TICKET_SIGNING_SECRET; if (!key || key.length < 32) throw new Error("CONFIGURATION"); return key; }
 export async function publicContext(request: Request) {

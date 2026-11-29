@@ -1,3 +1,4 @@
+import { policyAcceptance } from "../../../lib/place-policy";
 import { serviceRequestSchema } from "../../../lib/service-packages";
 import {publicPlanWorkspace} from "../../../lib/business-plan";
 import {query,accessQuery} from "../../../lib/http-security";
@@ -7,7 +8,8 @@ import { z } from "../../../lib/validation.ts";
 import { body, failure, HttpError, json, ticketSecret, readWorkspace } from "../../../lib/server";
 import { cookies } from "next/headers";
 import { publicBusiness, signTicket, verifyJoin, signJoinDevice, verifyJoinDevice } from "../../../lib/access";
-import { joinSchema, isVehicleBusiness, activeGuest } from "../../../lib/vehicle";
+import { guestVehicleDetailsSchema } from "../../../lib/guest-vehicle";
+import { joinSchema, isVehicleBusiness, activeGuest, keyHandoverRequired } from "../../../lib/vehicle";
 import type { Workspace } from "../../../lib/model";
 import { mutate } from "../../../lib/mutations";
 import { settleQueue } from "../../../lib/queue-server";
@@ -39,16 +41,20 @@ export async function GET(request:Request) {let monitoringWorkspace:string|undef
 }
 export async function POST(request:Request) {let monitoringWorkspace:string|undefined;
   try {
-    const {requestId,details,keysHandedOver,services}=z.strictObject({requestId:z.string().uuid(),details:joinSchema,keysHandedOver:z.boolean(),services:serviceRequestSchema.optional()}).parse(await body(request));
+    const {requestId,details,keysHandedOver,services,acceptance}=z.strictObject({requestId:z.string().uuid(),details:joinSchema,keysHandedOver:z.boolean(),acceptance:policyAcceptance.optional(),services:serviceRequestSchema.optional()}).parse(await body(request));
     const {claims,workspace}=await joinContext(request);monitoringWorkspace=claims.workspace;
     // One active visit per browser: send it back to its current visit instead of adding another.
     const existing=await deviceVisit(claims.workspace,workspace);
     if(existing)return json({url:existing,existing:true});
-    const s=await mutate(claims.workspace,{action:"guest.join",id:requestId,...details,keysHandedOver,services},requestId,"join:"+claims.workspace+":"+claims.version,(await customerAccount())?.user.id);
+    const s=await mutate(claims.workspace,{action:"guest.join",id:requestId,...guestVehicleDetailsSchema.parse(details),keysHandedOver,services,acceptance},requestId,"join:"+claims.workspace+":"+claims.version,(await customerAccount())?.user.id);
     const guest=s.workspace.guests.find(g=>g.id===requestId);
     if(!guest)throw new HttpError(409,"Check-in unavailable. Please ask reception.");
     const site=process.env.NEXT_PUBLIC_SITE_URL;
     (await cookies()).set(deviceCookie,signJoinDevice({workspace:claims.workspace,id:guest.id,exp:Date.now()+86400000},ticketSecret()),{httpOnly:true,secure:!site||new URL(site).protocol==="https:",sameSite:"lax",path:"/api/join",maxAge:86400});
     return json({url:visitUrl(claims.workspace,guest)});
-  }catch(e){return failure(e,{workspaceId:monitoringWorkspace,route:"/api/join"});}
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 409 && error.message === keyHandoverRequired)
+      return json({ error: error.message, code: "keys_required" }, 409);
+    return failure(error, { workspaceId: monitoringWorkspace, route: "/api/join" });
+  }
 }

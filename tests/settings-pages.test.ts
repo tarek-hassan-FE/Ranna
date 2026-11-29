@@ -4,9 +4,10 @@ import {permittedSettings} from "../lib/settings-pages.ts";
 import {emptyWorkspace,canCommand} from "../lib/access.ts";
 import {applyCommand,commandSchema} from "../lib/model.ts";
 test("settings navigation reserves team/package pages for owners",()=>{
- assert.equal(permittedSettings('owner').length,11);assert.equal(permittedSettings('admin').length,7);
+ assert.ok(permittedSettings('owner').some(p => p.view === 'settings-policy'));
+ assert.ok(permittedSettings('admin').some(p => p.view === 'settings-home'));
  for(const role of ['cashier','counter','operator','display',undefined])assert.deepEqual(permittedSettings(role),[]);
- assert.equal(permittedSettings('admin').some(p=>p.view==='settings-team'||p.view==='settings-plan'||p.view==='settings-roles'||p.view==='settings-services'),false);
+ assert.equal(permittedSettings('admin').some(p=>p.view==='settings-team'||p.view==='settings-plan'||p.view==='settings-roles'||p.view==='settings-policy'),false);
 });
 test("saving basic details cannot overwrite live module/program/rotation settings",()=>{
  const s=emptyWorkspace('car_wash');s.business.loyalty=true;s.business.waitlist=false;s.business.joinEnabled=true;

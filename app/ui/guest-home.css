@@ -153,3 +153,16 @@
 .hero-art-car .rn-doodle{width:auto;height:110px;filter:none}
 .hero-art-car .rn-fill.citron{fill:#fff}
 .discovery-empty .rn-doodle{margin-inline:auto}
+
+.center-card-art img, .center-detail-photo img {
+  object-fit: cover;
+}
+
+.center-detail-photo {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 16 / 8;
+  max-block-size: 380px;
+  background: #eef0ec;
+}

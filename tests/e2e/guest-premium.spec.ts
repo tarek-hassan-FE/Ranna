@@ -1,21 +1,27 @@
-import {test,expect,noOverflow} from './fixtures';
+import {test,expect,noOverflow,confirmEntranceKeys} from './fixtures';
 const ticket='/?view=ticket&id=ticket-one&access=synthetic-capability';
 
 test('saved guest details confirm compactly and editing filled steps keeps the keyboard closed',async({page,context,t},info)=>{
  await context.addInitScript(()=>localStorage.setItem('ranna-guest-memory-v1',JSON.stringify({last:'+201012345678',profiles:{'+201012345678':{name:'Sam',phone:'+201012345678',carModel:'Corolla',plate:'ABC123',savedAt:Date.now()}}})));
  await page.goto('/join?access=synthetic');
+ await confirmEntranceKeys(page,t);
  await expect(page.locator('.guest-confirm-card')).toContainText('Corolla');await expect(page.locator('[name=phone]')).toBeHidden();
  await page.screenshot({path:`artifacts/guest-premium/${info.project.name}-saved.png`,fullPage:true});
  await page.getByRole('button',{name:t('Change details','غيّر البيانات')}).click();
  await expect(page.locator('[name=phone]')).toHaveValue('+201012345678');await expect(page.locator('.guest-step-heading h1')).toBeFocused();
- await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();await expect(page.locator('[name=carModel]')).toHaveValue('Corolla');await expect(page.locator('.guest-step-heading h1')).toBeFocused();
+ await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();await expect(page.locator('[name=carModel]')).toHaveValue('Toyota Corolla');await expect(page.locator('.guest-step-heading h1')).toBeFocused();
  await noOverflow(page);
 });
 
 test('confirm saved details skips contact and vehicle but still asks about physical key handover',async({page,context,t,state})=>{
  await context.addInitScript(()=>localStorage.setItem('ranna-guest-memory-v1',JSON.stringify({last:'+201012345678',profiles:{'+201012345678':{phone:'+201012345678',carModel:'Corolla',plate:'',savedAt:Date.now()}}})));
- await page.goto('/join?access=synthetic');await page.getByRole('button',{name:t('Confirm details','أكّد البيانات')}).click();
- await expect(page.locator('[name=keys]').first()).toBeVisible();await expect(page.locator('[name=phone]')).toBeHidden();expect(state.posts).toHaveLength(0);await expect(page.locator('[name=keys]:checked')).toHaveCount(0);
+ await page.goto('/join?access=synthetic');
+ await expect(page.locator('[name=keys]').first()).toBeVisible();
+ await expect(page.locator('[name=keys]:checked')).toHaveCount(0);
+ await confirmEntranceKeys(page,t);
+ await expect(page.locator('.guest-confirm-card')).toBeVisible();
+ await expect(page.locator('[name=phone]')).toBeHidden();
+ expect(state.posts).toHaveLength(0);
 });
 
 test('ready is green and completed ticket keeps payment above the fold without progress steps',async({page,state,t},info)=>{

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
 import {emptyWorkspace,signJoin,signJoinDevice,verifyTicket} from '../lib/access.ts';
 import {applyCommand} from '../lib/model.ts';
+import {z} from '../lib/validation.ts';
 // Import the real route with synthetic provider/cookie boundaries. Signing,
 // marker verification, active-status filtering and request validation stay real.
 const secret='synthetic-ticket-signing-secret-at-least-32',wid=crypto.randomUUID();
@@ -14,7 +15,7 @@ const fixture={
  plan:{publicPlanWorkspace:async(_wid:string,s:unknown)=>s},
  security:{query:(request:Request)=>({access:new URL(request.url).searchParams.get('access')}),accessQuery:{}},
  rate:{rateLimit:async()=>{}},customer:{customerAccount:async()=>null},
- server:{HttpError,json:(data:unknown)=>Response.json(data),failure:(e:HttpError)=>Response.json({error:e.message},{status:e.status||500}),ticketSecret:()=>secret,readWorkspace:async()=>({workspace,version:1}),body:async(request:Request)=>request.json()},
+ server:{HttpError,json:(data:unknown)=>Response.json(data),failure:(e:HttpError)=>Response.json({error:e.message},{status:e instanceof z.ZodError?400:e.status||500}),ticketSecret:()=>secret,readWorkspace:async()=>({workspace,version:1}),body:async(request:Request)=>request.json()},
  cookies:{cookies:async()=>({get:()=>marker?{value:marker}:undefined})},
  mutations:{mutate:async()=>{throw new Error('New intake must use the normal admission path');}},
  queue:{settleQueue:async()=>({workspace,version:1})},
@@ -58,4 +59,14 @@ test('missing, foreign, forged and expired markers show check-in without recover
 test('a completed visit does not get recovered as an active visit',async()=>{
  marker=signJoinDevice({workspace:wid,id,exp:Date.now()+60000},secret);workspace.guests[0].status='completed';
  const response=await route.GET(request());assert.equal(response.status,200);assert.equal((await response.json()).activeVisit,undefined);
+});
+
+
+test('a new guest check-in rejects an unknown model even when a plate is provided',async()=>{
+ marker=undefined;
+ const response=await route.POST(new Request(request(),{
+  method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({requestId:crypto.randomUUID(),details:{name:'Guest',phone:'01012345678',carModel:'Invented model',plate:'ABC123'},keysHandedOver:false}),
+ }));
+ assert.equal(response.status,400);
 });

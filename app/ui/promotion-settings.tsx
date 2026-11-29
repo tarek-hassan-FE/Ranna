@@ -37,7 +37,7 @@ export default function PromotionSettings({state,run,busy,t}:{state:Workspace;ru
     }))},t("Customer offers saved","اتحفظت عروض العملاء"));
   }
   return <section className="panel form-panel">
-    <SettingsTitle title={t("Promotions","العروض على صفحة العميل")} topic="promotions" t={t}/>
+    <SettingsTitle title={t("Offers on guest tickets","العروض على تذاكر العملاء")} topic="promotions" t={t}/>
     <p>{t(`Add up to ${MAX_OFFERS} offers. Only offers inside their dates appear on customer tickets when the customer promotions switch is on.`,`تقدر تضيف لحد ${MAX_OFFERS} عروض. بيظهر للعميل بس العروض اللي في ميعادها لما مفتاح عروض العملاء يكون مفعّل.`)}</p>
     {rows.map((row,index)=><fieldset className="promotion-row" key={index}>
       <legend>{t(`Offer ${index+1}`,`العرض ${index+1}`)}</legend>

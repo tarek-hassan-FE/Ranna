@@ -52,7 +52,7 @@ npm test
 npm run build
 ```
 
-Tests run against an embedded PostgreSQL engine (PGlite); Docker and live credentials are not required. Browser checks are separate and require Playwright/Chrome; see the launch checklist.
+Tests run against an embedded PostgreSQL engine (PGlite), without Docker or live credentials. Before your first push, install the Playwright browsers with `npx playwright install chromium webkit`. See the [browser testing guide](docs/e2e-testing.md) for local setup and reports.
 
 ## First business
 

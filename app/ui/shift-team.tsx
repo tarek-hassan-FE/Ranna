@@ -1,4 +1,5 @@
 "use client";
+import { WashPassChoice } from "./wash-passes";
 import {useState} from "react";
 import {ArrowLeftRight,Coffee,Loader2,UserCheck,Users} from "lucide-react";
 import type {Command,Guest,Workspace} from "../../lib/model";
@@ -13,8 +14,9 @@ const write=(key:string,value:string)=>{try{sessionStorage.setItem(key,value);}c
 
 // Start a car and assign its worker in one step. Without assignment rights the
 // rotation suggestion is used; managers may pick someone else with a reason.
-export function StartService({state:s,t,guest:g,can,busy,working,act,secondary}:{state:Workspace;t:T;guest:Guest;can:Abilities;busy:boolean;working:boolean;act:Act;secondary?:boolean}){
+export function StartService({state:s,t,guest:g,can,busy,working,act}:{state:Workspace;t:T;guest:Guest;can:Abilities;busy:boolean;working:boolean;act:Act}){
  const [chosen,setChosen]=useState("");
+ const [pass,setPass]=useState("");
  const roster=s.business.assignmentEnabled!==false&&activeEmployees(s).length>0;
  const suggested=roster?suggestedEmployee(s,g.id):undefined;
  const reserved=roster&&employeeUsable(s,g.employeeId,g.id)?g.employeeId:undefined;
@@ -22,11 +24,14 @@ export function StartService({state:s,t,guest:g,can,busy,working,act,secondary}:
  const employeeId=chosen||fallback;
  const employee=s.employees?.find(e=>e.id===employeeId);
  const outOfTurn=Boolean(chosen&&chosen!==fallback&&((s.business.rotation?.mode!=="manual"&&chosen!==suggested?.id)||(g.employeeId&&chosen!==g.employeeId)));
- const label=roster&&employee?t(`Start service → ${employee.name}`,`ابدأ الخدمة ← ${employee.name}`):t(secondary?"Start service now":"Start service",secondary?"ابدأ الخدمة دلوقتي":"ابدأ الخدمة");
+ const canUsePass = Boolean(s.business.servicesEnabled && g.phone && g.plate && g.services?.items.some(item => item.price > 0));
+ const washPassId = canUsePass ? pass || undefined : undefined;
+ const label=washPassId?t("Start with prepaid wash","ابدأ بغسلة من الاشتراك"):roster&&employee?t(`Start service → ${employee.name}`,`ابدأ الخدمة ← ${employee.name}`):t("Start service","ابدأ الخدمة");
  return <form className="start-service" onSubmit={async e=>{e.preventDefault();const form=e.currentTarget;const reason=String(new FormData(form).get("reason")??"").trim();
-   const command:Command=chosen&&chosen!==fallback?{action:"guest.start",id:g.id,employeeId:chosen,reason}:{action:"guest.start",id:g.id,reason:""};
+   const command:Command={action:"guest.start",id:g.id,washPassId,...chosen&&chosen!==fallback?{employeeId:chosen,reason}:{reason:""}};
    if(await act(command,employee?t(`Service started with ${employee.name}`,`بدأت الخدمة مع ${employee.name}`):t("Service started","بدأت الخدمة")))setChosen("");}}>
-  <button type="submit" className={`btn ${secondary?"secondary":"primary shift-primary"}`} disabled={busy||(roster&&!employee)}>{working?<><Loader2 className="spin" size={17} aria-hidden/>{t("Saving…","بنحفظ…")}</>:label}</button>
+  {canUsePass && <WashPassChoice visit={g.id} selected={pass} choose={setPass} disabled={busy} t={t}/>}
+  <button type="submit" className="btn primary shift-primary" disabled={busy||(roster&&!employee)||(g.policyRequired&&!g.policyReceipt)}>{working?<><Loader2 className="spin" size={17} aria-hidden/>{t("Saving…","بنحفظ…")}</>:label}</button>
   {roster&&can.assign&&<details className="start-change"><summary><ArrowLeftRight size={15} aria-hidden/>{t("Change employee","غيّر الموظف")}</summary>
    <label>{t("Employee in rotation order","الموظف حسب ترتيب الدور")}<select value={employeeId??""} onChange={e=>setChosen(e.target.value)}>{employeeQueue(s).map((e,i)=>{const usable=employeeUsable(s,e.id,g.id);return <option key={e.id} value={e.id} disabled={!usable}>{i+1}. {e.name}{e.id===suggested?.id?t(" · next"," · عليه الدور"):usable?"":t(" · not free"," · مش فاضي")}</option>;})}</select></label>
    {outOfTurn&&<label>{t("Reason for out-of-turn choice","سبب الاختيار خارج الدور")}<input name="reason" required maxLength={160}/></label>}
@@ -38,7 +43,7 @@ export function StartService({state:s,t,guest:g,can,busy,working,act,secondary}:
 export function TeamStrip({state:s,t,run,busy,canStatus,selfEmployeeId}:{state:Workspace;t:T;run:(command:Command,message?:string)=>Promise<Workspace|null>;busy:boolean;canStatus:boolean;selfEmployeeId?:string}){
  const team=teamToday(s);
  if(s.business.assignmentEnabled===false||!activeEmployees(s).length)return null;
- const text={free:t("Free","فاضي"),busy:t("On ","ماسك "),break:t("Break","استراحة"),off:t("Off","خارج الشغل")};
+ const text={free:t("Free","فاضي"),busy:t("On ","ماسك "),break:t("Break","استراحة"),off:t("Off","خارج الشغل"),other_shift:t("Outside active shift","خارج الوردية النشطة")};
  async function toggle(id:string,name:string,availability:"available"|"break"|"off_duty",holding?:string){
   const next=availability==="available"?"break":"available";
   if(next==="break"&&holding&&!confirm(t(`${name} is on ${holding}. The car continues; ${name} just won't get new cars. Continue?`,`${name} ماسك ${holding}. العربية هتكمل؛ بس مش هياخد عربيات جديدة. نكمّل؟`)))return;

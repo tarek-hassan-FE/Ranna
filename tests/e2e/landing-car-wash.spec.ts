@@ -12,11 +12,11 @@ test('customer homepage opens the dedicated partner page', async ({ page, t, sta
   await page.screenshot({ path: info.outputPath('customer-home.png'), animations: 'disabled' });
   await page.getByRole('link', { name: t('I run a car wash', 'أنا صاحب مركز غسيل'), exact: true }).click();
   await expect(page).toHaveURL(/\/partners$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(t('Be their next choice.Become their regular.', 'خليك اختيارهم الجاي.وخلّيهم يرجعوا لك.'));
-  await expect(page.locator('.partner-hero a[href="/auth?signup=1&plan=growth"]')).toHaveText(t('Join our network', 'انضم لشبكتنا'));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(t('Manage your car wash from check-in to handover.', 'دير مغسلتك من أول تسجيل العربية لحد تسليمها.'));
+  await expect(page.locator('.partner-hero a[href="/auth?signup=1&plan=growth"]')).toHaveText(t('Create an owner account', 'اعمل حساب لمغسلتك'));
   await expect(page.locator('.rnp-site-footer a[href="/partners#features"]')).toBeVisible();
   await noOverflow(page);
-  await page.locator('.partner-network').screenshot({ path: info.outputPath('partner-network.png'), animations: 'disabled' });
+  await page.locator('.partner-shift-preview').screenshot({ path: info.outputPath('partner-shift.png'), animations: 'disabled' });
   expect(state.posts).toEqual([]);
 });
 
@@ -27,11 +27,11 @@ test('partner page is public, secured and explores illustrative tools without wo
   expect(response?.status()).toBe(200);
   expect(response?.headers()['content-security-policy']).toContain("script-src 'self' 'nonce-");
   expect(response?.headers()['referrer-policy']).toBe('no-referrer');
-  await expect(page).toHaveTitle('رنّة للشركاء — وصّل مركز غسيلك بعملاءك');
-  await expect(page.locator('.partner-hero')).toContainText(t('Owner access requires an invitation', 'حساب المالك محتاج دعوة'));
-  await expect(page.locator('.partner-network')).toContainText(t('ILLUSTRATION', 'مثال توضيحي'));
+  await expect(page).toHaveTitle('رنّة للشركاء — دير مغسلتك من الاستقبال للتسليم');
+  await expect(page.locator('.partner-hero')).toContainText(t('Business access needs approval from Ranna', 'فريق رنّة بيراجع طلبك'));
+  await expect(page.locator('.partner-shift-preview')).toContainText(t('Example shift', 'مثال لوردية'));
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(page.locator('.partner-network-connector span').first()).toHaveCSS('animation-name', 'none');
+  await expect(page.locator('.partner-shift-preview li')).toHaveCount(3);
   await noOverflow(page);
   await page.screenshot({ path: info.outputPath('partner-hero.png'), animations: 'disabled' });
   await page.locator('.partner-hero a[href="#dashboard"]').click();
@@ -92,7 +92,7 @@ test('partner demo, prices, language switch and keyboard access work', async ({ 
   await page.locator('.language-button').click();
   await expect(page.locator('html')).toHaveAttribute('dir', ar ? 'ltr' : 'rtl');
   await expect.poll(() => page.evaluate(() => localStorage.getItem('ranna-language-v2'))).toBe(ar ? 'en' : 'ar');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(ar ? 'Be their next choice.Become their regular.' : 'خليك اختيارهم الجاي.وخلّيهم يرجعوا لك.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(ar ? 'Manage your car wash from check-in to handover.' : 'دير مغسلتك من أول تسجيل العربية لحد تسليمها.');
   await noOverflow(page);
   await page.locator('.partner-final a[href="/auth?signup=1&plan=growth"]').click();
   await expect(page).toHaveURL(/\/auth\?signup=1&plan=growth$/);
