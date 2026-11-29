@@ -34,11 +34,12 @@ async function uploadFile(file:File, t:T) {
   throw new Error(t("Choose a smaller photo.","اختار صورة حجمها أصغر."));
 }
 
-export function LocationPhotos({branchId, branchName, t}: {branchId:string;branchName:string;t:T}) {
+function useLocationPhotos(branchId: string | undefined) {
   const [photos,setPhotos]=useState<CenterPhotos>();
   const [error,setError]=useState("");
   const [refreshing,setRefreshing]=useState(false);
   const load=useCallback(async (signal?:AbortSignal)=>{
+    if (!branchId) return;
     setError("");
     setRefreshing(true);
     try {
@@ -51,6 +52,33 @@ export function LocationPhotos({branchId, branchName, t}: {branchId:string;branc
     } finally { if(!signal?.aborted) setRefreshing(false); }
   },[branchId]);
   useEffect(()=>{const request=new AbortController();void load(request.signal);return()=>request.abort();},[load]);
+
+  return { photos, setPhotos, error, refreshing, load };
+}
+
+export function OnboardingPhoto({scope, branchId, t, onSaving}: {
+  scope:PhotoScope; branchId?:string; t:T; onSaving:(saving:boolean)=>void;
+}) {
+  const {photos,setPhotos,error,refreshing,load}=useLocationPhotos(branchId);
+  const title=scope==="center"
+    ? t("Place photo (optional)", "صورة المكان (اختياري)")
+    : t("Branch photo (optional)", "صورة الفرع (اختياري)");
+  const description=scope==="center"
+    ? t("Shared across all branches.", "مشتركة بين كل الفروع.")
+    : t("Shown to customers for this branch.", "بتظهر لعملاء الفرع ده.");
+  if (branchId && !photos) return <div className="onboarding-photo-loading">
+    <strong>{title}</strong>
+    {error ? <p role="alert">{error} <button type="button" className="text-link" onClick={()=>void load()}>{t("Retry","حاول تاني")}</button></p>
+      : <p role="status">{t("Loading photo…","بنحمّل الصورة…")}</p>}
+  </div>;
+  return <PhotoEditor scope={scope} title={title} description={description} id={photos?.[scope]??null}
+    inherited={scope==="branch"?photos?.center:undefined} branchId={branchId} t={t}
+    refreshing={refreshing} refresh={load} saved={id=>setPhotos(current=>current && {...current,[scope]:id})}
+    onSaving={onSaving}/>;
+}
+
+export function LocationPhotos({branchId, branchName, t}: {branchId:string;branchName:string;t:T}) {
+  const {photos,setPhotos,error,refreshing,load}=useLocationPhotos(branchId);
 
   return <section className="center-profile-card location-photos" aria-labelledby="profile-photos">
     <h2 id="profile-photos"><Images size={20} aria-hidden />{t("Customer-facing photos","الصور اللي بتظهر للعملاء")}</h2>
@@ -66,9 +94,9 @@ export function LocationPhotos({branchId, branchName, t}: {branchId:string;branc
   </section>;
 }
 
-function PhotoEditor({scope,title,description,id,inherited,branchId,t,refreshing,refresh,saved}: {
-  scope:PhotoScope; title:string; description:string; id:string|null; inherited?:string|null; branchId:string; t:T;
-  refreshing:boolean; refresh:()=>Promise<void>; saved:(id:string|null)=>void;
+function PhotoEditor({scope,title,description,id,inherited,branchId,t,refreshing,refresh,saved,onSaving}: {
+  scope:PhotoScope; title:string; description:string; id:string|null; inherited?:string|null; branchId?:string; t:T;
+  refreshing:boolean; refresh:()=>Promise<void>; saved:(id:string|null)=>void; onSaving?:(saving:boolean)=>void;
 }) {
   const field=useRef<HTMLInputElement>(null);
   const [file,setFile]=useState<File>();
@@ -77,7 +105,8 @@ function PhotoEditor({scope,title,description,id,inherited,branchId,t,refreshing
   const [error,setError]=useState("");
   const [status,setStatus]=useState("");
   const inFlight=useRef(false);
-  const active=id?"/api/location-photos?"+new URLSearchParams({scope,id,branch:branchId}):undefined;
+  const Editor=onSaving?"div":"form";
+  const active=id && branchId?"/api/location-photos?"+new URLSearchParams({scope,id,branch:branchId}):undefined;
   useEffect(()=>{
     if(!file){setPreview("");return;}
     const url=URL.createObjectURL(file);
@@ -86,9 +115,10 @@ function PhotoEditor({scope,title,description,id,inherited,branchId,t,refreshing
   },[file]);
 
   async function save(remove:boolean) {
-    if (inFlight.current || refreshing || (remove ? !id : !file)) return;
+    if (!branchId || inFlight.current || refreshing || (remove ? !id : !file)) return;
     inFlight.current=true;
     setBusy(true);
+    onSaving?.(true);
     setError("");
     setStatus("");
     try {
@@ -108,14 +138,14 @@ function PhotoEditor({scope,title,description,id,inherited,branchId,t,refreshing
       setStatus(remove?t("Photo removed.","اتحذفت الصورة."):t("Photo saved.","اتحفظت الصورة."));
     } catch(failure) {
       setError(failure instanceof Error ? failure.message : t("Could not save photo.","تعذّر حفظ الصورة."));
-    } finally {inFlight.current=false;setBusy(false);}
+    } finally {inFlight.current=false;setBusy(false);onSaving?.(false);}
   }
-  function submit(event:FormEvent<HTMLFormElement>) {
+  function submit(event:FormEvent<HTMLElement>) {
     event.preventDefault();
     void save(false);
   }
 
-  const fallback = !id && inherited ? "/api/location-photos?" + new URLSearchParams({ scope:"center", id:inherited, branch:branchId }) : undefined;
+  const fallback = !id && inherited && branchId ? "/api/location-photos?" + new URLSearchParams({ scope:"center", id:inherited, branch:branchId }) : undefined;
   const source = preview || active || fallback;
   function clearSelection() {
     if (field.current) field.current.value = "";
@@ -123,17 +153,17 @@ function PhotoEditor({scope,title,description,id,inherited,branchId,t,refreshing
     setError("");
     setStatus("");
   }
-  return <form className="location-photo-editor" onSubmit={submit} aria-busy={busy}>
+  return <Editor className="location-photo-editor" onSubmit={onSaving?undefined:submit} aria-busy={busy}>
     <div>
       <h3>{title}</h3>
       <p className="workspace-scope" dir="auto">{description}</p>
     </div>
-    <div className="location-photo-preview">
+    {(!onSaving || source) && <div className="location-photo-preview">
       {source ? <Image src={source} alt="" fill unoptimized sizes="(min-width: 680px) 460px, 100vw" /> :
         <span><ImagePlus size={24} aria-hidden />{t("No photo added", "لسه مفيش صورة")}</span>}
-    </div>
+    </div>}
     <div className="location-photo-meta">
-      {file ? <p><bdi>{file.name}</bdi> · {t("Ready to save", "جاهزة للحفظ")}</p> :
+      {file ? <p><bdi>{file.name}</bdi> · {onSaving && branchId ? t("Save to keep this photo", "احفظ الصورة علشان تفضل موجودة") : t("Ready to save", "جاهزة للحفظ")}</p> :
         fallback ? <p>{t("Using the center photo", "الفرع بيستخدم صورة المركز")}</p> : null}
       <p>{t("JPEG, PNG, or WebP · up to 24 MB", "JPEG أو PNG أو WebP · لحد ٢٤ ميجابايت")}</p>
     </div>
@@ -154,12 +184,13 @@ function PhotoEditor({scope,title,description,id,inherited,branchId,t,refreshing
         {file ? t("Choose another photo","اختار صورة تانية") : id ? t("Choose replacement","اختار صورة بديلة") : t("Choose photo","اختار صورة")}
       </button>
       {file ? <>
-        <button type="submit" className="btn primary" disabled={busy||refreshing}>{busy?t("Saving…","بنحفظ…"):t("Save photo","احفظ الصورة")}</button>
+        {branchId && <button type={onSaving?"button":"submit"} className="btn primary" disabled={busy||refreshing}
+          onClick={onSaving?()=>void save(false):undefined}>{busy?t("Saving…","بنحفظ…"):t("Save photo","احفظ الصورة")}</button>}
         <button type="button" className="btn secondary" disabled={busy} onClick={clearSelection}>{t("Discard photo","الغي اختيار الصورة")}</button>
       </> : id && <button type="button" className="btn secondary location-photo-remove" disabled={busy||refreshing} onClick={()=>void save(true)}>
         {busy?t("Removing…","بنحذف…"):t("Remove photo","احذف الصورة")}
       </button>}
     </div>
     <div className="location-photo-feedback">{error?<p role="alert" className="center-profile-error">{error}</p>:status?<p role="status">{status}</p>:null}</div>
-  </form>;
+  </Editor>;
 }
