@@ -12,6 +12,7 @@ import { parseServicePrice, publicCatalog } from "../../lib/service-packages";
 import { isVehicleBusiness } from "../../lib/vehicle";
 import { prepareFirstService, publishSetupPolicy } from "./owner-setup-actions";
 import Brand from "./ranna-brand";
+import { OnboardingPhoto } from "./location-photos";
 import "./owner-onboarding.css";
 
 type Translate = (en: string, ar: string) => string;
@@ -19,6 +20,7 @@ type Question = "welcome" | "name" | "branch" | Exclude<SetupQuestion, "team" | 
 
 type Props = {
   state: Workspace;
+  branchId?: string;
   t: Translate;
   run: (command: Command) => Promise<Workspace | null>;
   busy: boolean;
@@ -45,7 +47,7 @@ function Choices({ label, name, value, options, onChange }: {
   </fieldset>;
 }
 
-export default function OwnerOnboarding({ state, t, run, busy, languageButton, signOut, finish, review = false, allowPricing }: Props) {
+export default function OwnerOnboarding({ state, branchId, t, run, busy, languageButton, signOut, finish, review = false, allowPricing }: Props) {
   const business = state.business;
   const vehicle = isVehicleBusiness(state);
   const progress = business.setupDraft;
@@ -73,10 +75,11 @@ export default function OwnerOnboarding({ state, t, run, busy, languageButton, s
     return savedName ? "branch" : "welcome";
   });
   const [working, setWorking] = useState(false);
+  const [savingPhoto, setSavingPhoto] = useState(false);
   const [error, setError] = useState("");
   const pending = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const locked = busy || working;
+  const locked = busy || working || savingPhoto;
 
   const hasPricedService = publicCatalog(business.services).items.some(item => item.price > 0);
   const hasEnabledMenu = Boolean(business.servicesEnabled && hasPricedService);
@@ -232,6 +235,9 @@ export default function OwnerOnboarding({ state, t, run, busy, languageButton, s
             <input name="branch" dir="auto" required pattern=".*\S.*" maxLength={70}
               placeholder={t("e.g. Maadi", "مثلاً: المعادي")} value={branch} onChange={event => setBranch(event.target.value)} />
           </label>}
+          {vehicle && (branchId || review) && (question === "name" || question === "branch") &&
+            <OnboardingPhoto key={question} scope={question === "name" ? "center" : "branch"}
+              branchId={review ? undefined : branchId} t={t} onSaving={setSavingPhoto} />}
           {question === "pickup" && <>
             <Choices label={titles.pickup} name="pickup" value={pickup} onChange={value => setPickup(value as PickupChoice)} options={[
               { id: "reception", title: t("Reception", "الاستقبال") },

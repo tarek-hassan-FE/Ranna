@@ -31,11 +31,10 @@ test("photos are independently managed per branch and only published for visible
 
     const [owner,other,branch]=Array.from({length:3},()=>crypto.randomUUID());
     const workspace=emptyWorkspace("car_wash");
-    Object.assign(workspace.business,{name:"Wash",branch:"Home",configured:true});
+    Object.assign(workspace.business,{name:"Wash",branch:"Home",configured:false});
     await db.query("insert into auth.users values($1),($2)",[owner,other]);
     await db.query("select public.ranna_provision_owner($1,'owner@example.test',$3), public.ranna_provision_owner($2,'other@example.test',$3)",[owner,other,JSON.stringify(workspace)]);
     await db.exec("set role service_role");
-    await db.query("select public.ranna_create_branch($1,$2,$1,'Second','')",[owner,branch]);
 
     const photo=await sharp({create:{width:20,height:20,channels:3,background:"#aab295"}}).webp().toBuffer();
     const save=async(wid:string, scope:string, expected:string|null, bytes:Buffer|null, actor=owner)=>{
@@ -50,11 +49,16 @@ test("photos are independently managed per branch and only published for visible
       const result=await db.query<{image:string|null}>("select public.ranna_public_center_photo($1) image",[id]);
       return result.rows[0].image;
     };
-    assert.deepEqual(await refs([owner,branch]),{});
-    await assert.rejects(save(branch,"branch",null,photo,other),/Owner access required/);
-    const center=await save(branch,"center",null,photo);
-    assert.deepEqual(await refs([owner,branch,other]),{[owner]:center,[branch]:center});
+    await assert.rejects(save(owner,"branch",null,photo,other),/Owner access required/);
+    const center=await save(owner,"center",null,photo);
     const primary=await save(owner,"branch",null,photo);
+    assert.deepEqual(await refs([owner]),{});
+    assert.equal(await published(center!),null);
+    assert.equal(await published(primary!),null);
+
+    await db.query("update public.ranna_workspaces set data=jsonb_set(data,'{business,configured}','true') where id=$1",[owner]);
+    await db.query("select public.ranna_create_branch($1,$2,$1,'Second','')",[owner,branch]);
+    assert.deepEqual(await refs([owner,branch,other]),{[owner]:primary,[branch]:center});
     assert.deepEqual(await refs([owner,branch]),{[owner]:primary,[branch]:center});
     const first=await save(branch,"branch",null,photo);
     const next=await save(branch,"branch",first,photo);
