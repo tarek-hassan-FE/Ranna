@@ -53,6 +53,13 @@ test("optional branch setup shows progress and scoped settings links after intak
   await expect(progress).toHaveAccessibleDescription(t("1 of 4 complete","1 من 4 خلصوا"));
   await expect(progress).toHaveAttribute("value","1");
   await expect(progress).toHaveAttribute("max","4");
+
+  state.workspace.business.branch="New Cairo East";
+  await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+  await expect(page.locator(".page-heading")).toContainText("New Cairo East");
+  await expect(summary).toHaveCount(1);
+  await expect(page.getByRole("region",{name:t("Daily totals","إجماليات اليوم")})).toHaveCount(1);
+
   await expect(summary.getByRole("link",{name:t("Set up service menu","اضبط قائمة الخدمات")})).toHaveCount(0);
   await expect(summary.getByRole("link",{name:t("Set up team access","اضبط صلاحيات الفريق")})).toHaveAttribute("href",`/?view=settings-team&branch=${branch}`);
   await expect(summary.getByRole("link",{name:t("Publish center policy","انشر سياسة المركز")})).toHaveAttribute("href",`/?view=settings-policy&returnBranch=${branch}&branch=${main}`);
