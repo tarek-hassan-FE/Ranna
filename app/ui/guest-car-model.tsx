@@ -16,6 +16,7 @@ type Props = {
 
 export function GuestCarModel({ id, value, selected, error, helpId, t, onEdit, onSelect }: Props) {
   const input = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -34,6 +35,20 @@ export function GuestCarModel({ id, value, selected, error, helpId, t, onEdit, o
     const timeout = window.setTimeout(() => setResults({ value, options: searchVehicleCatalog(query) }), 200);
     return () => window.clearTimeout(timeout);
   }, [canSearch, query, value]);
+
+  // Close on a tap or focus outside the field, not on input blur, so a tapped
+  // suggestion stays mounted until its click selects it.
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: Event) => {
+      if (event.target instanceof Node && box.current?.contains(event.target)) return;
+      setOpen(false);
+      setActive(-1);
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("focusin", outside); };
+  }, [open]);
 
   useEffect(() => {
     if (expanded && active >= 0) list.current?.children[active]?.scrollIntoView({ block: "nearest" });
@@ -58,6 +73,9 @@ export function GuestCarModel({ id, value, selected, error, helpId, t, onEdit, o
       if (!expanded) return;
       const last = options.length - 1;
       setActive(index => event.key === "ArrowDown" ? (index === last ? 0 : index + 1) : (index <= 0 ? last : index - 1));
+    } else if (event.key === "Tab") {
+      setOpen(false);
+      setActive(-1);
     } else if (event.key === "Enter" && expanded && options[active]) {
       event.preventDefault();
       choose(options[active].label);
@@ -66,7 +84,7 @@ export function GuestCarModel({ id, value, selected, error, helpId, t, onEdit, o
 
   return <div className="guest-field">
     <label htmlFor={id}>{t("Car make and model", "ماركة وموديل العربية")}</label>
-    <div className="guest-car-model">
+    <div className="guest-car-model" ref={box}>
       <input ref={input} id={id} name="carModel" role="combobox" aria-autocomplete="list"
         aria-expanded={expanded} aria-controls={expanded ? listId : undefined}
         aria-activedescendant={expanded && options[active] ? `${listId}-${active}` : undefined}
@@ -75,20 +93,20 @@ export function GuestCarModel({ id, value, selected, error, helpId, t, onEdit, o
         autoComplete="off" dir="auto" maxLength={60} value={value}
         placeholder={t("e.g. Toyota Corolla", "مثلاً تويوتا كورولا")}
         onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
-        onBlur={() => { setOpen(false); setActive(-1); }}
         onChange={event => { onEdit(event.target.value); setOpen(true); setActive(-1); }}
         onKeyDown={handleKey}/>
       {expanded && <ul className="guest-car-options" id={listId} ref={list} role="listbox"
         aria-label={t("Matching car models", "موديلات العربيات المطابقة")}>
         {options.map(({ label, arabic: localLabel }, index) => <li key={label} id={`${listId}-${index}`}
           role="option" aria-selected={index === active}
-          onPointerDown={event => event.preventDefault()} onClick={() => choose(label)}>
+          // No pointerdown preventDefault: WebKit then drops the tap's click event.
+          onClick={() => choose(label)}>
           <span dir="auto">{t(label, localLabel)}</span>{arabic && <small dir="ltr">{label}</small>}
         </li>)}
       </ul>}
     </div>
     <span className="guest-car-search-status" role="status">
-      {current && !expanded ? t("No matching model. Try another search or clear this field and enter your plate.", "مفيش موديل مطابق. جرّب بحث تاني أو امسح البحث واكتب رقم اللوحة.") : ""}
+      {current && !expanded ? t("No suggestions. You can keep the model you typed.", "مفيش اقتراحات. تقدر تسيب الموديل زي ما كتبته.") : ""}
     </span>
     {error && <small className="guest-field-error" id={`${id}-error`}>{error}</small>}
   </div>;

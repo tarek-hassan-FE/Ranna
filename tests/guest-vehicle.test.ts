@@ -18,11 +18,14 @@ test("only unambiguous saved values can be reused as a canonical selection", () 
   assert.equal(savedCatalogVehicle("Unknown vehicle"), "");
 });
 
-test("guest vehicle payloads accept a catalog label or plate and reject model free text", () => {
+test("guest vehicle payloads accept any typed model or a plate, and canonicalize exact catalog matches", () => {
   const details = { name: "", phone: "01012345678", carModel: "", plate: "" };
   assert.equal(guestVehicleDetailsSchema.safeParse(details).success, false);
   assert.equal(guestVehicleDetailsSchema.parse({ ...details, plate: "أ ب ١٢٣" }).plate, "أ ب 123");
   assert.equal(guestVehicleDetailsSchema.parse({ ...details, carModel: "Toyota Corolla" }).carModel, "Toyota Corolla");
-  assert.equal(guestVehicleDetailsSchema.safeParse({ ...details, carModel: "Toyota" }).success, false);
-  assert.equal(guestVehicleDetailsSchema.safeParse({ ...details, carModel: "Anything", plate: "ABC" }).success, false);
+  assert.equal(guestVehicleDetailsSchema.parse({ ...details, carModel: "corolla" }).carModel, "Toyota Corolla");
+  assert.equal(guestVehicleDetailsSchema.parse({ ...details, carModel: "Toyota" }).carModel, "Toyota");
+  assert.equal(guestVehicleDetailsSchema.parse({ ...details, carModel: "  Lada 2107 Classic " }).carModel, "Lada 2107 Classic");
+  assert.equal(guestVehicleDetailsSchema.parse({ ...details, carModel: "", plate: "ABC" }).carModel, "");
+  assert.equal(guestVehicleDetailsSchema.safeParse({ ...details, carModel: "x".repeat(61) }).success, false);
 });

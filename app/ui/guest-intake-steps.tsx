@@ -42,7 +42,7 @@ export default function GuestIntakeSteps({ t, withKeys = false, visible = true, 
       if (parsed.success) {
         const carModel = savedCatalogVehicle(parsed.data.carModel);
         setSaved({ ...parsed.data, carModel: carModel || parsed.data.carModel });
-        setReview(!parsed.data.carModel || Boolean(carModel));
+        setReview(true);
       }
       setLoaded(true);
     }
