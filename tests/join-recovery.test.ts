@@ -62,11 +62,11 @@ test('a completed visit does not get recovered as an active visit',async()=>{
 });
 
 
-test('a new guest check-in rejects an unknown model even when a plate is provided',async()=>{
+test('a new guest check-in rejects a car model longer than 60 characters',async()=>{
  marker=undefined;
  const response=await route.POST(new Request(request(),{
   method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({requestId:crypto.randomUUID(),details:{name:'Guest',phone:'01012345678',carModel:'Invented model',plate:'ABC123'},keysHandedOver:false}),
+  body:JSON.stringify({requestId:crypto.randomUUID(),details:{name:'Guest',phone:'01012345678',carModel:'x'.repeat(61),plate:'ABC123'},keysHandedOver:false}),
  }));
  assert.equal(response.status,400);
 });

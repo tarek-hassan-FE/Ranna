@@ -21,10 +21,6 @@ function validate(form: HTMLFormElement): Errors {
     const field = issue.path[0] as GuestField;
     errors[field] = issue.code === "too_big" ? "long" : field === "phone" ? "phone" : "vehicle";
   }
-  const modelInput = form.elements.namedItem("carModel");
-  if (modelInput instanceof HTMLInputElement && modelInput.value.trim() && modelInput.value !== modelInput.dataset.selectedModel) {
-    errors.carModel = "catalog";
-  }
   return errors;
 }
 
@@ -82,9 +78,8 @@ export function useGuestValidation(scope?: readonly GuestField[]) {
 function message(field: GuestField, reason: string | undefined, t: T) {
   if (!reason) return "";
   if (reason === "long") return t(`Use ${field === "name" ? 50 : field === "plate" ? 24 : 60} characters or fewer.`, `استخدم ${field === "name" ? 50 : field === "plate" ? 24 : 60} حرف أو أقل.`);
-  if (reason === "catalog") return t("Choose a model from the list, or clear the search and enter your plate.", "اختار موديل من القائمة، أو امسح البحث واكتب رقم اللوحة.");
   if (field === "phone") return t("Enter an 11-digit mobile starting with 010, 011, 012 or 015. For another country, include +country code.", "اكتب موبايل من 11 رقم يبدأ بـ 010 أو 011 أو 012 أو 015. لرقم من بلد تانية، اكتب + وكود البلد.");
-  return t("Choose a car model or enter a license plate.", "اختار موديل العربية أو اكتب رقم اللوحة.");
+  return t("Enter a car model or a license plate.", "اكتب موديل العربية أو رقم اللوحة.");
 }
 
 function restoreModel(value = "") {
@@ -121,7 +116,7 @@ export function VehicleFields({ t, includeName = false, remember = true, errors 
     </div>
     <div className={`guest-field-group ${activeGroup ? "guest-step-panel" : ""}`} data-step-panel="1" data-direction={direction} hidden={activeGroup !== undefined && activeGroup !== "vehicle"}>
     <div className="guest-vehicle-fields">
-      <p id={`${id}-vehicle-help`}>{t("Type at least 2 characters and choose your model, or enter your plate.", "اكتب حرفين أو رقمين على الأقل واختار الموديل، أو اكتب رقم اللوحة.")}</p>
+      <p id={`${id}-vehicle-help`}>{t("Type your car model and pick a suggestion or keep what you typed, or enter your plate.", "اكتب موديل عربيتك واختار من الاقتراحات أو سيبه زي ما كتبته، أو اكتب رقم اللوحة.")}</p>
       <div className="form-row">
         <GuestCarModel id={`${id}-carModel`} helpId={`${id}-vehicle-help`} t={t}
           value={model.value} selected={model.selected} error={message("carModel", errors.carModel, t)}

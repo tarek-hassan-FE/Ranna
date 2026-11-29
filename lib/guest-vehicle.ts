@@ -1,7 +1,11 @@
-import { isCatalogVehicle } from "./vehicle-catalog.ts";
+import { savedCatalogVehicle } from "./vehicle-catalog.ts";
 import { joinSchema } from "./vehicle.ts";
 
-export const guestVehicleDetailsSchema = joinSchema.refine(
-  ({ carModel }) => !carModel || isCatalogVehicle(carModel),
-  { path: ["carModel"], message: "Choose a car model from the list." },
-);
+/**
+ * Guests may type any car model. A value that names exactly one catalog model
+ * (for example "corolla") is stored under its catalog label for consistency.
+ */
+export const guestVehicleDetailsSchema = joinSchema.transform(details => ({
+  ...details,
+  carModel: details.carModel && (savedCatalogVehicle(details.carModel) || details.carModel),
+}));
