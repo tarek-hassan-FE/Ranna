@@ -5,6 +5,7 @@ import type { Workspace } from '../../lib/model';
 import { guestLinkPath, ticketPath } from '../../lib/guest-tickets';
 import { guestVisits, closedVisit, saveGuestVisit, latestGuestVisit, type GuestVisit } from '../../lib/guest-visits';
 import { isStandalone, pairRequest } from '../../lib/alert-pairing';
+import { accountRoute } from './account-route';
 import './guest-tickets.css';
 type T = (en: string, ar: string) => string;
 export function useStandalone() {
@@ -28,6 +29,10 @@ export function ResumeTicket({ t }: { t: T }) {
     async function launch(){
       // Resolve once at the app's root entry, never on a ticket status update,
       // timer, visibility change or explicit link from the home screen.
+      // A signed-in center team member opens their workspace; guests continue to their visits.
+      const account=await accountRoute(controller.signal);
+      if(disposed)return;
+      if(account.signedIn&&account.destination!=='/guest'){location.replace(account.destination);return;}
       const visits=guestVisits();
       const latest=latestGuestVisit(visits);
       let url=latest?.link?ticketPath({...latest,access:latest.link.access}):undefined;

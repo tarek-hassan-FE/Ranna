@@ -1,5 +1,6 @@
 import {requestTrial} from "../../../lib/trial-requests";
-import {securityEvent} from "../../../lib/http-security";
+import {securityEvent,query,emptyQuery} from "../../../lib/http-security";
+import {accessRoute,guestPath,workspacePath} from "../../../lib/access-route";
 import {authRateLimit} from "../../../lib/rate-limit";
 import {requireRecovery,clearRecovery} from "../../../lib/recovery";
 import { z } from "../../../lib/validation.ts";
@@ -7,6 +8,16 @@ import { admin,authClient } from "../../../lib/supabase";
 import { body,json,failure,ownerAllowed,HttpError } from "../../../lib/server";
 import { ownerBusinessTypeSchema } from "../../../lib/business";
 export const dynamic="force-dynamic";
+/** Tells the guest home and the installed app where the signed-in account belongs; never exposes membership details. */
+export async function GET(request:Request) {
+  try {
+    query(request,emptyQuery);
+    const {data:{user},error}=await(await authClient()).auth.getUser();
+    if(error||!user?.email)return json({signedIn:false});
+    const route=await accessRoute(user);
+    return json({signedIn:true,destination:route.to==="workspace"?workspacePath:route.to==="guest"?guestPath:"/access"});
+  }catch(e){return failure(e,{route:"/api/auth"});}
+}
 export async function POST(request:Request) {
   try {
     const input=z.strictObject({action:z.enum(["signin","signup","signout","recover","password"]),email:z.string().email().max(254).optional(),password:z.string().min(12).max(128).optional(),businessType:ownerBusinessTypeSchema.optional(),plan:z.enum(["starter","growth","business"]).optional(),billingCycle:z.enum(["monthly","annual"]).optional(),registration:z.enum(["owner","team"]).optional()}).parse(await body(request));

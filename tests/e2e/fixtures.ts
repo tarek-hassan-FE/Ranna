@@ -6,7 +6,7 @@ import {test as base,expect,type Page} from '@playwright/test';
 import {emptyWorkspace,customerWorkspace} from '../../lib/access.ts';
 import {applyCommand,type Workspace} from '../../lib/model.ts';
 import {reportMonth,summarize,performanceCsv} from '../../lib/reports.ts';
-type State={branches?:{id:string;name:string}[];coverage?:Record<string,import("../../lib/wash-passes").VisitCoverage>;workspace:Workspace;role:string;permissions?:string[];selectedPlan:PlanId;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null;branchIds?:string[];signedIn?:boolean}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string;self?:{memberId:string;employeeId?:string}};
+type State={branches?:{id:string;name:string}[];coverage?:Record<string,import("../../lib/wash-passes").VisitCoverage>;workspace:Workspace;role:string;permissions?:string[];selectedPlan:PlanId;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null;branchIds?:string[];signedIn?:boolean}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string;session?:{signedIn:boolean;destination?:string};self?:{memberId:string;employeeId?:string}};
 export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>string;healthy:void}>({
  ar:async({},use,info)=>use(info.project.metadata.language==='ar'),
  t:async({ar},use)=>use((en,arabic)=>ar?arabic:en),
@@ -57,7 +57,7 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
     if(input?.action==='add'){const permissions=new Set(state.roles.filter(r=>input.roles.includes(r.id)).flatMap(r=>r.permissions));memberId=crypto.randomUUID();state.members.push({id:memberId,email:input.email,role:permissions.has('admin')?'admin':permissions.has('cashier')&&permissions.has('counter')?'operator':permissions.has('cashier')?'cashier':'counter',role_ids:input.roles,revoked_at:null,branchIds:input.branches??state.branches?.slice(0,1).map(item=>item.id),signedIn:false});}
     return json(input?{ok:true,memberId}:{members:state.members});
    }
-   if(url.pathname==='/api/auth')return json({message:'Synthetic confirmation instructions'});
+   if(url.pathname==='/api/auth')return json(req.method()==='GET'?state.session??{signedIn:false}:{message:'Synthetic confirmation instructions'});
    if(url.pathname==='/api/alerts/pair')return json({paired:false,enabled:false});
    if(url.pathname==='/api/alerts')return json({enabled:false,publicKey:null,event:null});
    if(url.pathname==='/api/manifest')return json({name:'Ranna E2E',start_url:'/',display:'standalone'});

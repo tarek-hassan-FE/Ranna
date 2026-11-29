@@ -166,3 +166,6 @@
   max-block-size: 380px;
   background: #eef0ec;
 }
+
+.guest-session-action{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;font-size:13px;white-space:nowrap}
+@media(max-width:380px){.guest-session-action svg{display:none}}
