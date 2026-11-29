@@ -163,3 +163,11 @@ test('car search starts at two characters, requires selection, and submits the c
  await expect(page.locator('.join-error')).toHaveText('Captured registration');
  expect(model).toBe('Nissan Sunny');
 });
+
+test('the center policy shown before check-in uses a large, readable font',async({page,state,t},info)=>{
+ state.workspace.business.placePolicy={ar:'يرجى تسليم المفتاح للاستقبال.\nالمركز غير مسؤول عن المتعلقات داخل العربية.',en:'Please hand your key to reception.\nThe center is not responsible for items left in the car.',assisted:false,version:'00000000-0000-4000-8000-0000000000aa'};
+ await page.goto('/join?access=synthetic');
+ const copy=page.locator('.place-policy-prompt .place-policy-copy');await expect(copy).toContainText(t('Please hand your key','يرجى تسليم المفتاح'));
+ expect(await copy.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(18);
+ await noOverflow(page);await page.screenshot({path:`artifacts/place-policy/${info.project.name}-prompt.png`});
+});
