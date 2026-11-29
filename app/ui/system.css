@@ -111,6 +111,11 @@
 .app-shell .role-select-menu input[type=checkbox],.app-shell .shift-choices input[type=checkbox] { margin: 0; }
 .app-shell .staff-list { margin: var(--rn-space-5) 0 0; }
 .app-shell .staff-list li { padding-block: var(--rn-space-4); gap: var(--rn-space-3); }
+.staff-access-panel form { scroll-margin-top: 88px; }
+.staff-editing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rn-space-2); padding: var(--rn-space-3); border-radius: var(--rn-radius-control); background: var(--color-yellow-50); border: 1px solid var(--rn-ink); margin-block-end: var(--rn-space-3); }
+.staff-editing b { overflow-wrap: anywhere; }
+.staff-editing .btn { min-height: 40px; }
+.staff-editing-form input[readonly] { background: var(--rn-soft); color: var(--rn-secondary); }
 .app-shell .staff-list small { font-size: var(--rn-type-caption); }
 .app-shell .employee-add { display: block; border: 1px solid var(--rn-line); border-radius: var(--rn-radius-control); padding: var(--rn-space-3); margin-block: var(--rn-space-4); }
 .app-shell .employee-add>summary { display: flex; align-items: center; justify-content: space-between; gap: var(--rn-space-3); min-height: 44px; cursor: pointer; list-style: none; }

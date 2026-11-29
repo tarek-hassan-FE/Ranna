@@ -33,3 +33,27 @@ test('team save validates roles, recovers after API failure and keeps selections
  await page.locator('.role-select summary').click();await expect(page.getByRole('checkbox',{name:t('Check-in','الاستقبال'),exact:true})).toBeChecked();await save.click();
  await expect(page.locator('.staff-access-panel').getByRole('status')).toContainText(t('Access saved.','الصلاحية اتحفظت.'));await expect(save).toBeEnabled();
 });
+
+test('editing a member’s roles brings the form into view, saves the new roles and can be cancelled',async({page,t,state},info)=>{
+ state.members=Array.from({length:6},(_,i)=>({id:'00000000-0000-4000-8000-00000000010'+i,email:'staff'+i+'@example.test',role:'cashier',role_ids:[state.roles[0].id],revoked_at:null,signedIn:true}));
+ await page.goto('/?view=settings-team');
+ const edit=(email:string)=>page.getByRole('button',{name:t(`Edit roles for ${email}`,`تعديل أدوار ${email}`)});
+ await edit('staff5@example.test').click();
+ const emailField=page.getByLabel(t('Team email','إيميل الموظف'),{exact:true});
+ await expect(page.locator('.staff-editing')).toContainText('staff5@example.test');
+ await expect(emailField).toHaveValue('staff5@example.test');await expect(emailField).toHaveAttribute('readonly','');
+ await expect.poll(()=>emailField.evaluate(el=>{const b=el.getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight;})).toBe(true);
+ const picker=page.locator('.role-select');await expect(picker).toHaveAttribute('open','');
+ await expect(picker.locator(`input[value="${state.roles[0].id}"]`)).toBeChecked();
+ await noOverflow(page);await page.screenshot({path:`artifacts/team/${info.project.name}-edit-roles.png`});
+ await picker.locator('label').filter({has:page.locator(`input[value="${state.roles[1].id}"]`)}).click();
+ await picker.locator('label').filter({has:page.locator(`input[value="${state.roles[0].id}"]`)}).click();
+ await page.getByRole('button',{name:t('Save roles','احفظ الأدوار')}).click();
+ await expect(page.getByRole('status').filter({hasText:t('Team access updated.','صلاحيات الفريق اتحدّثت.')})).toBeVisible();
+ expect(state.posts.filter(p=>p.path==='/api/staff').at(-1)?.body).toEqual({action:'add',email:'staff5@example.test',roles:[state.roles[1].id]});
+ await expect(page.locator('.staff-editing')).toHaveCount(0);await expect(emailField).toHaveValue('');await expect(emailField).not.toHaveAttribute('readonly','');
+ await edit('staff2@example.test').click();await expect(page.locator('.staff-editing')).toContainText('staff2@example.test');
+ await page.locator('.staff-editing').getByRole('button',{name:t('Cancel','إلغاء')}).click();
+ await expect(page.locator('.staff-editing')).toHaveCount(0);await expect(emailField).toHaveValue('');
+ await expect(page.getByRole('button',{name:t('Save access','احفظ الصلاحية')})).toBeVisible();
+});
