@@ -131,3 +131,7 @@
 .onboarding-content > .onboarding-fields + .onboarding-description { margin-block-start: var(--rn-space-4); }
 .onboarding-fields textarea[name="paymentInstructions"] { min-height: 96px; }
 .onboarding-complete { display: grid; justify-items: start; gap: var(--rn-space-3); }
+
+.onboarding-fields .location-photo-editor { gap: var(--rn-space-2); }
+.onboarding-fields .location-photo-preview { max-block-size: 144px; }
+.onboarding-photo-loading p { margin-block: var(--rn-space-2) 0; color: var(--rn-secondary); }
