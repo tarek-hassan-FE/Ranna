@@ -13,7 +13,7 @@ import SettingsNavigation, { SettingsIndex } from "./settings-navigation";
 import {SettingsTitle} from "./settings-help";
 import Landing from "./landing";
 import Doodle from "./doodles";
-import OwnerOnboarding, { OwnerSetupComplete, type SetupCompletion } from "./owner-onboarding";
+import OwnerOnboarding, { OwnerSetupComplete } from "./owner-onboarding";
 import {PlanContext,PlanOwnerContext,FeatureGate} from "./plan-access";
 import {LoyaltyActivity,LoyaltyMembers,RewardRedeem} from "./loyalty-visit";
 import {planAllows} from "../../lib/entitlements";
@@ -44,7 +44,7 @@ import RoleSettings from "./role-settings";
 import StaffSettings from "./staff-settings";
 import MyShift from "./my-shift";
 import { abilities } from "../../lib/shift-board";
-import { TeamTabs } from "./settings-navigation";
+import { TeamSetupContinue, TeamSetupGuide, teamSetupKey } from "./settings-navigation";
 import { JoinQR, QrCheckinReview, VehicleSettings, AssignmentControl, LoyaltyInstruction, canManageQueue } from "./vehicle-workspace";
 import GuestIntakeSteps from "./guest-intake-steps";
 import GuestNotificationStep, {useGuestInstall} from "./guest-notification-step";
@@ -79,6 +79,14 @@ function Empty({ title, text, icon = <Doodle name="ticket" size={72} /> }: { tit
 function Status({ status, t }: { status: string; t: T }) { const labels: Record<string, string> = { preparing: t("Preparing", "بتتجهّز"), ready: t("Ready", "جاهز"), collected: t("Collected", "اتسلّم"), cancelled: t("Cancelled", "ملغي"), waiting: t("Waiting", "مستني دوره"), called: t("Called", "الدور جاهز"), seated: t("Served", "الخدمة خلصت"), no_show: t("Skipped", "الدور اتخطى"), in_service:t("In service","في الخدمة"), completed:t("Completed","خلصت") }; return <span className={`status ${status}`}><i />{labels[status] || status}</span>; }
 function Toggle({ checked, onChange, label, disabled = false }: { checked: boolean; onChange: () => void; label: string; disabled?: boolean }) { return <button type="button" className={`toggle ${checked ? "on" : ""}`} role="switch" aria-checked={checked} aria-label={label} onClick={onChange} disabled={disabled}><span /></button>; }
 
+const onboardingPreview: Workspace = {
+  business: {
+    type: "car_wash", name: "Your business", nameAr: "", branch: "Egypt", pickup: "",
+    waitlist: true, configured: false, loyalty: false, target: 8,
+  },
+  tickets: [], guests: [], members: [], activities: [], nextTicket: 1, nextGuest: 1, requests: [],
+};
+
 export default function Ranna() {
   const [coverage,setCoverage]=useState<Record<string, VisitCoverage>>({});
   const [washPass,setWashPass]=useState<WashPassSummary>();
@@ -94,6 +102,7 @@ export default function Ranna() {
 
   const [view, setView] = useState<View>("home"); const [selected, setSelected] = useState("");
   const settingPage=settingsPages.find(p=>p.view===view);
+  const teamSetup = role === "owner" && selected === teamSetupKey && ["settings-team","settings-shifts","settings-roles"].includes(view);
   const [language, setLanguage] = useState("ar"); const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [permissions,setPermissions]=useState<string[]>();
   const [selfEmployeeId,setSelfEmployeeId]=useState<string>();
@@ -107,7 +116,13 @@ export default function Ranna() {
   const standalone=useStandalone();
   const [,setClock]=useState(0);
   const clock=useCallback(()=>setClock(n=>n+1),[]);
-  const [setupCompletion, setSetupCompletion] = useState<SetupCompletion>();
+  const [setupCompletion, setSetupCompletion] = useState(false);
+  const [reviewOnboarding, setReviewOnboarding] = useState(false);
+  useEffect(() => {
+    if (!setupCompletion || reviewOnboarding) return;
+    const timeout = window.setTimeout(() => setSetupCompletion(false), 1800);
+    return () => window.clearTimeout(timeout);
+  }, [setupCompletion, reviewOnboarding]);
   const version = useRef(-1); const pending = useRef(false); const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const t: T = (en, ar) => language === "ar" ? ar : en;
   const showToast = (message: string, kind: typeof toastKind = "success") => { setToastKind(kind); setToast(message); if (toastTimer.current) clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(""), 3800); };
@@ -147,7 +162,10 @@ export default function Ranna() {
       }
       setView(views.includes(next) ? next : "home");
       setSelected(url.searchParams.get("id") || "");
-      if (views.includes(next) && next !== "home") void load();
+      const review = next === "overview" && url.searchParams.get("review") === "onboarding";
+      setReviewOnboarding(review);
+      setSetupCompletion(false);
+      if (!review && views.includes(next) && next !== "home") void load();
     };
     sync(); try { setLanguage(localStorage.getItem("ranna-language-v2") || "ar"); } catch {} setInitialized(true); window.addEventListener("popstate", sync);
     const suspend=()=>{refreshQueue.current?.stop();refreshQueue.current=null;};
@@ -157,18 +175,18 @@ export default function Ranna() {
   const hasWorkspace=Boolean(workspace);
   const configured=workspace?.business.configured;
   useEffect(()=>{
-    if(!initialized||!hasWorkspace||view==="home")return;
+    if(!initialized||!hasWorkspace||view==="home"||reviewOnboarding)return;
     const customer=view==="ticket"||view==="guest";
     const url=customer?`/api/events?access=${encodeURIComponent(new URLSearchParams(location.search).get("access")||"")}`:withBranch("/api/events");
     return startWorkspaceSync({live:liveViews.has(view)&&(customer||configured===true),url,refresh:load,clock});
-  },[initialized,hasWorkspace,view,configured,load,clock]);
+  },[initialized,hasWorkspace,view,configured,load,clock,reviewOnboarding]);
   useEffect(()=>{
-    if(!workspace||!liveViews.has(view))return;
+    if(!workspace||!liveViews.has(view)||reviewOnboarding)return;
     const next=Math.min(...workspace.guests.filter(g=>g.status==="called"&&g.deadlineAt&&g.deadlineAt>Date.now()).map(g=>g.deadlineAt!));
     if(!Number.isFinite(next))return;
     const timer=setTimeout(()=>{if(document.visibilityState==="visible")void load();},Math.min(2147483647,Math.max(0,next-Date.now()+100)));
     return()=>clearTimeout(timer);
-  },[workspace,view,load]);
+  },[workspace,view,load,reviewOnboarding]);
   useEffect(() => { if(!initialized)return; document.documentElement.lang = language; document.documentElement.dir = language === "ar" ? "rtl" : "ltr"; try { localStorage.setItem("ranna-language-v2", language); } catch {} }, [language,initialized]);
   const go = (target: View, id = "") => { const next: View = vehicle && (target === "cashier" || target === "counter") ? "shift" : target; setView(next); setSelected(id); setMenu(false); history.pushState({}, "", next === "home" ? "/" : withBranch(`/?view=${next}${id ? `&id=${encodeURIComponent(id)}` : ""}`)); window.scrollTo({ top: 0, behavior: "instant" }); if(next!=="home") void load(); };
   const run: Run = async (command, success) => {
@@ -199,6 +217,11 @@ export default function Ranna() {
   const signOut = async () => { try { const response=await fetch("/api/auth", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"signout"})});if(!response.ok)throw new Error((await response.json()).error);location.assign("/auth"); }catch(error){setError(error instanceof Error?error.message:t("Please retry","حاول تاني"));} };
   const notices = <>{toast && <div role={toastKind === "error" ? "alert" : "status"} className={`toast is-${toastKind}`}>{toastKind === "success" ? <CheckCircle2 size={18}/> : <TriangleAlert size={18}/>} {toast}</div>}{info && <div className="modal-backdrop" onClick={()=>setInfo(false)}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="about-title" onClick={e=>e.stopPropagation()}><h2 id="about-title">{t("Your queue, connected.","طابورك، واضح للجميع.")}</h2><p>{t("Ranna connects check-in, your service team, and individual customer tickets. Customers follow their own link without an account. Team permissions are checked on the server.","رنّة بتربط الاستقبال وفريق الخدمة وتذاكر العملاء. كل عميل بيتابع رابط تذكرته من غير حساب، وصلاحيات الفريق بتتراجع على السيرفر.")}</p><p>{t("Alerts require permission and a supported device. Keep the ticket open as a fallback. Payments, SMS, WhatsApp, and automatic POS imports are not connected.","التنبيهات بتحتاج موافقة وجهاز مدعوم. خليك فاتح التذكرة للمتابعة. المدفوعات والرسائل والربط التلقائي بأنظمة البيع مش متاحين.")}</p><Button className="primary" onClick={()=>setInfo(false)}>{t("Close","إغلاق")}</Button></section></div>}</>;
 
+  if (reviewOnboarding) return setupCompletion
+    ? <OwnerSetupComplete t={t} languageButton={languageButton} openOverview={()=>location.assign("/?view=overview")}/>
+    : <OwnerOnboarding state={onboardingPreview} t={t} review allowPricing run={async()=>null}
+      busy={false} languageButton={languageButton} signOut={()=>{}} finish={()=>setSetupCompletion(true)}/>;
+
   if (view === "home") return <><Landing t={t} language={language} languageButton={languageButton} enter={enter} showInfo={() => setInfo(true)}/><ResumeTicket t={t}/>{notices}</>;
 
   if (accessError && (view === "ticket" || view === "guest")) return <div className="loading-screen"><Brand/><h1>{t("This ticket isn’t available","التذكرة مش متاحة")}</h1><p role="alert">{error}</p><a className="btn secondary" href="/guest?tab=visits">{t("My visits","زياراتي")}</a><OtherTicket t={t} currentId={selected} closed/>{standalone ? <AppPairing t={t}/> : <Button onClick={load}>{t("Retry","حاول تاني")}</Button>}</div>;
@@ -206,14 +229,13 @@ export default function Ranna() {
   if (!workspace) return <div className="loading-screen"><Brand onClick={() => go("home")}/>{auth ? <><ShieldCheck size={44}/><h1>{t("Business workspace", "مساحة النشاط")}</h1><p>{t("Sign in to open your business workspace.", "سجّل الدخول علشان تفتح مساحة نشاطك.")}</p><a className="btn primary" href={"/auth"} target="_top">{t("Sign in", "تسجيل الدخول")}</a></> : <><Loader2 className="spin" size={30}/><h2>{error || t("Loading…", "بنحمّل…")}</h2>{error && <Button onClick={load}>{t("Retry", "حاول تاني")}</Button>}</>}</div>;
   if (view === "ticket" || view === "guest") return <div className="customer-page"><header><Brand href="/guest"/><div className="customer-header-actions"><a className="text-link" href="/guest?tab=visits">{t("My visits","زياراتي")}</a>{languageButton}</div></header><GuestVisitMemory state={workspace} kind={view} id={selected}/><CustomerView state={workspace} washPass={washPass} id={selected} kind={view} t={t} online={online} run={run} busy={busy}/><CurrentVisit state={workspace} id={selected} kind={view} t={t}/><GuestPrivacyFooter t={t}/><p className="customer-demo-note">{t("Private ticket link · do not share it with others", "رابط خاص بتذكرتك · متشاركوش مع حد")}</p>{notices}</div>;
   if (role === "owner" && !workspace.business.configured) return <OwnerOnboarding key={branchId} state={workspace} t={t}
-    branchId={branchId} allowPricing={planAllows(planAccess, "services")} run={command=>{setToast("");return run(command);}}
-    busy={busy} languageButton={languageButton} signOut={signOut} finish={completion=>{
-      setSetupCompletion(completion);
-      go(vehicle ? "overview" : "cashier");
+    allowPricing={planAllows(planAccess, "services")} run={command=>{setToast("");return run(command);}}
+    busy={busy} languageButton={languageButton} signOut={signOut} finish={()=>{
+      setSetupCompletion(true);
+      go("overview");
     }}/>;
-  if (role === "owner" && vehicle && setupCompletion && view === "overview") return <OwnerSetupComplete
-    branch={workspace.business.branch} branchId={branchId} entrance={workspace.business.joinEnabled ? joinAccess : undefined}
-    completion={setupCompletion} t={t} languageButton={languageButton} openOverview={()=>setSetupCompletion(undefined)}/>;
+  if (role === "owner" && setupCompletion && view === "overview") return <OwnerSetupComplete
+    t={t} languageButton={languageButton} openOverview={()=>setSetupCompletion(false)}/>;
   if (role && !["ticket","guest"].includes(view) && !allowedViews.includes(view)) return <div className="loading-screen"><Brand/><h1>{t("Your work screen","شاشة عملك")}</h1><p>{t("Your role does not include this screen.","دورك لا يشمل الشاشة دي.")}</p>{allowedViews[0] && <Button onClick={()=>go(allowedViews[0] as View)}>{t("Open my screen","افتح شاشتي")}</Button>}<button onClick={signOut}>{t("Sign out","تسجيل الخروج")}</button></div>;
 
 
@@ -233,8 +255,8 @@ export default function Ranna() {
       {view==="guests"&&role==="owner"&&<><GuestDirectory t={t}/><GuestInsights t={t}/></>}{view==="reports"&&role==="owner"&&<MonthlyReports t={t} branch={workspace.business.branch}/>}
       {["cashier","counter"].includes(view) && allowedViews.includes("cashier") && allowedViews.includes("counter") && <nav className="work-tabs" aria-label={t("Work screens","شاشات العمل")}><button aria-current={view==="cashier"?"page":undefined} onClick={()=>go("cashier")}>{t("Pickup / check-in","الاستقبال والاستلام")}</button><button aria-current={view==="counter"?"page":undefined} onClick={()=>go("counter")}>{t("Service team","فريق الخدمة")} <span>{workspace.tickets.filter(o=>o.status==="preparing" && o.phone).length}</span></button></nav>}
       {role === "owner" && view==="overview" && <BusinessPlan t={t} compact/>}
-      {view === "overview" && <OwnerDashboard state={workspace} t={t} go={go} owner={role==="owner"}
-        branchSetup={role==="owner" && vehicle && branchId ? <BranchReadiness key={`branch-setup:${branchId}`} state={workspace} branch={branchId} primary={primaryBranchId} t={t}/> : undefined}
+      {view === "overview" && <OwnerDashboard state={workspace} t={t} go={go}
+        branchSetup={role==="owner" && branchId ? <BranchReadiness key={`branch-setup:${branchId}`} state={workspace} branch={branchId} primary={primaryBranchId} t={t}/> : undefined}
         dailyStats={vehicle && branchId && manager ? <DailyStats key={`daily-stats:${branchId}`} branch={branchId} t={t}/> : undefined}/>}
       {view === "shift" && vehicle && <MyShift key={selected} filter={selected} coverage={coverage} state={workspace} t={t} run={run} busy={busy} role={role} permissions={permissions} selfEmployeeId={selfEmployeeId} link={ticketUrl}/>}
       {view === "shift" && vehicle && <VisitActivity key={branchId} branch={manager ? branchId : undefined} state={workspace} role={role} t={t} run={run} busy={busy}/>}
@@ -296,11 +318,12 @@ export default function Ranna() {
           })()}
           <PolicySettings policy={workspace.business.placePolicy} t={t} refresh={load}/>
         </>}
-        {["settings-team","settings-shifts","settings-roles"].includes(view)&&<TeamTabs view={view} role={role} t={t} go={go}/>}
+        {teamSetup && <TeamSetupGuide view={view} t={t}/>}
         {view==="settings-roles"&&role==="owner"&&<RoleSettings t={t} vehicle={vehicle}/>}
         {view==="settings-team"&&role==="owner"&&<StaffSettings t={t} state={workspace} run={run} roster={vehicle&&planAllows(planAccess,"assignment")} staffLimit={planAccess?.staffLimit} branches={branches} activeBranch={branchId}/>}
         {view==="settings-plan"&&role==="owner"&&<BusinessPlan t={t}/>}
         {["settings-waiting","settings-loyalty","settings-promotions","settings-payments","settings-timing","settings-shifts"].includes(view)&&<VehicleSettings key={view} section={view.replace("settings-","") as "waiting"|"loyalty"|"promotions"|"payments"|"timing"|"shifts"} state={workspace} t={t} run={run} busy={busy}/>}
+        {teamSetup && <TeamSetupContinue view={view} t={t} go={go} busy={busy}/>}
       </div>}
 
     </main></div>
@@ -364,7 +387,9 @@ function Waitlist({ state: s, t, run, busy, copy, role }: { role: ApiData["role"
   const active = s.guests.filter(g => ["waiting", "called"].includes(g.status)); const waiting = s.guests.filter(g => g.status === "waiting");
   const submit = async (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const form = e.currentTarget; const result = await run({ action: "guest.create", name: field(e, "name"), size: Number(field(e, "size")) }, t("Party added to the list", "اتضاف المجموعة")); if (result) {form.reset();setLatest(result.guests.at(-1)?.id || "");} };
   return <><Heading title={t("Waiting list", "قائمة الانتظار")}><Button className="primary" disabled={busy || !manage || !waiting.length} onClick={() => run({ action: "guest.status", id: waiting[0].id, status: "called" }, t("Next party called", "تم طلب المجموعة اللي جاية"))}><Bell size={17}/>{t("Call next party", "اطلب المجموعة اللي جاية")}</Button></Heading>
-    {!s.business.waitlist && <div className="module-disabled"><Users size={25}/><div><h3>{t("Your waiting list is switched off", "قائمة الانتظار مغلقة")}</h3><p>{t("Existing entries can finish. Turn it on to add new guests.", "تقدر تكمّل العملاء الحاليين. فعّلها لإضافة عملاء جدد.")}</p></div><a className="btn secondary" href={withBranch("/?view=settings-waiting")}>{t("Waiting & check-in settings","إعدادات الانتظار وتسجيل العملاء")}</a></div>}
+    {!s.business.waitlist && <div className="module-disabled"><Users size={25}/><div><h3>{t("Your waiting list is switched off", "قائمة الانتظار مغلقة")}</h3><p>{role === "owner"
+      ? t("Existing entries can finish. Enable the list in Waiting & check-in settings to add new guests.", "تقدر تكمّل مع العملاء الحاليين. فعّل القائمة من إعدادات الانتظار وتسجيل العملاء عشان تضيف عملاء جدد.")
+      : t("Existing entries can finish. Ask the business owner to enable the list before adding new guests.", "تقدر تكمّل مع العملاء الحاليين. اطلب من صاحب النشاط يفعّل القائمة عشان تضيف عملاء جدد.")}</p></div></div>}
     <div className="waitlist-summary"><span><strong>{active.length}</strong>{t("parties waiting or called", "مجموعات منتظرة أو مطلوبة")}</span><span><strong>{active.reduce((a,g) => a + g.size, 0)}</strong>{t("guests in total", "عملاء في الإجمالي")}</span><span><strong>{waiting.length ? age(waiting[0].createdAt) : 0}<small> {t("min", "د")}</small></strong>{t("longest current wait", "أطول انتظار حالي")}</span></div>
     <div className="waitlist-grid"><section className="panel"><div className="panel-heading"><div className="tab-switch"><button className={tab === "active" ? "active" : ""} onClick={() => setTab("active")}>{t("Active list", "القائمة الحالية")}</button><button className={tab === "history" ? "active" : ""} onClick={() => setTab("history")}>{t("History", "السجل")}</button></div></div><div className="party-list">{guestPages.items.map(g => <article className="party-row" key={g.id}><span className="party-avatar">{g.name.charAt(0)}</span><div className="party-person"><h3>{g.name}<small dir="ltr">{waitCode(g.number)}</small></h3><p><Users size={13}/>{g.size} {t("guests", "أشخاص")}<span>·</span><Clock3 size={13}/>{age(g.createdAt)} {t("min", "د")}</p></div><Status status={g.status} t={t}/>{g.status === "called" && g.acknowledgedAt && <span className="customer-noted yes"><CheckCircle2 size={14}/>{t("Customer noted", "العميل شاف التنبيه")}</span>}<div className="party-actions">{manage && g.status === "waiting" && <Button className="secondary small" disabled={busy} onClick={() => run({ action: "guest.status", id: g.id, status: "called" })}>{t("Call", "اطلب")}</Button>}{manage && g.status === "called" && <><Button className="primary small" disabled={busy} onClick={() => run({ action: "guest.status", id: g.id, status: "seated" })}>{t("Start service", "ابدأ الخدمة")}</Button><button className="text-link small" disabled={busy} onClick={() => run({ action: "guest.status", id: g.id, status: "no_show" })}>{t("No-show", "مجاش")}</button></>}{manage && g.status === "no_show" && <Button className="secondary small" disabled={busy} onClick={() => run({ action: "guest.status", id: g.id, status: "waiting" })}>{t("Requeue", "إعادة للقائمة")}</Button>}<a className="icon-button" href={ticketUrl(g.id,"guest")} target="_blank" rel="noreferrer" aria-label={t(`Open ${g.name}'s ticket`, `افتح تذكرة ${g.name}`)}><ArrowUpRight size={16}/></a></div></article>)}{(tab === "active" && !active.length || tab === "history" && s.guests.every(g => ["waiting", "called"].includes(g.status))) && <p className="queue-empty">{t("No groups in this list.", "مفيش مجموعات في القائمة دي.")}</p>}</div><Pagination page={guestPages.page} total={guestPages.total} onChange={guestPages.setPage} t={t}/></section>{create && <section className="panel form-panel add-party"><div className="panel-heading"><h2>{t("Add a group", "ضيف مجموعة")}</h2></div><form onSubmit={submit}><label>{t("Guest name", "اسم العميل")}<input name="name" required maxLength={50} placeholder={t("Who are we welcoming?", "مين منوّرنا؟")}/></label><label>{t("Party size", "عدد الأشخاص")}<select name="size">{Array.from({ length: 12 },(_,i) => <option value={i+1} key={i}>{i+1} {t(i === 0 ? "guest" : "guests", i === 0 ? "شخص" : "أشخاص")}</option>)}</select></label><Button className="primary full" disabled={busy || !s.business.waitlist}><Plus size={16}/>{t("Add to waiting list", "أضف لقائمة الانتظار")}</Button><p className="subtle-note">{t("Each customer or group gets its own live ticket.", "كل عميل أو مجموعة ليهم تذكرة متابعة خاصة.")}</p></form>{issued && <div className="issued-waiting-ticket"><h3>{t("Latest waiting ticket","آخر تذكرة انتظار")} <b dir="ltr">{waitCode(issued.number)}</b></h3><BrandedQR value={ticketUrl(issued.id,"guest")} caption="YOUR TURN" label={t("Scan to follow your turn","امسح الكود لمتابعة دورك")} loading={t("Preparing QR…","بنجهّز الكود…")} error={t("QR unavailable. Use the ticket link below.","الكود مش متاح. استخدم رابط التذكرة بالأسفل.")}/><Button className="secondary full" onClick={()=>copy(ticketUrl(issued.id,"guest"))}>{t("Copy customer link","انسخ رابط العميل")}</Button><small>{t("No account needed. The link is private and expires after seven days.","من غير حساب. الرابط خاص وصالح لمدة 7 أيام.")}</small></div>}</section>}</div></>;
 }

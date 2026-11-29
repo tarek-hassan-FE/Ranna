@@ -1,16 +1,12 @@
 "use client";
-import Link from "next/link";
 import {withBranch} from "./branch-navigation";
-import {useContext, type ReactNode} from "react";
-import {planAllows} from "../../lib/entitlements";
-import {PlanContext} from "./plan-access";
+import {type ReactNode} from "react";
 import OperationalAlerts from "./operational-alerts";
 import type { Workspace } from "../../lib/model";
 import { isVehicleBusiness } from "../../lib/vehicle";
 import { dashboard } from "../../lib/dashboard";
 type T=(en:string,ar:string)=>string;
-export default function OwnerDashboard({state:s,t,go,owner=false,branchSetup,dailyStats}:{state:Workspace;t:T;owner?:boolean;branchSetup?:ReactNode;dailyStats?:ReactNode;go:(view:"shift"|"cashier"|"counter"|"waitlist"|"settings-team"|"settings-shifts"|"guests", filter?: string)=>void}) {
-  const assignmentAllowed=planAllows(useContext(PlanContext),"assignment");
+export default function OwnerDashboard({state:s,t,go,branchSetup,dailyStats}:{state:Workspace;t:T;branchSetup?:ReactNode;dailyStats?:ReactNode;go:(view:"shift"|"cashier"|"counter"|"waitlist", filter?: string)=>void}) {
   const vehicle = isVehicleBusiness(s);
   const availability = {
     free:t("Available","متاح"), busy:t("In service","في الخدمة"), break:t("On break","استراحة"),
@@ -31,7 +27,6 @@ export default function OwnerDashboard({state:s,t,go,owner=false,branchSetup,dai
     [t("Median service time", "وسيط وقت الخدمة"), d.median === null ? "—" : t(`${format(d.median)} min`, `${format(d.median)} د`)],
   ];
   return <><div className="page-heading"><div><h1>{t("Branch overview","متابعة الفرع")}</h1><p>{s.business.branch} · {t("Today, Cairo time","النهارده، بتوقيت القاهرة")}</p></div></div>
-    {owner&&!vehicle&&!s.tickets.some(x=>x.phone)&&!s.guests.length&&<section className="panel owner-actions"><h2>{t("Finish branch setup","كمّل إعداد الفرع")}</h2><p>{t("Check in your first guest, or finish setting up the branch and its team.","سجّل أول عميل، أو كمّل إعداد الفرع والفريق.")}</p><div>{assignmentAllowed&&<button className="btn secondary" onClick={()=>go("settings-shifts")}>{t("Employees & shifts","الموظفين والورديات")}</button>}<button className="btn secondary" onClick={()=>go("settings-team")}>{t("Team access","صلاحيات الفريق")}</button><button className="btn primary" onClick={()=>go("cashier")}>{t("First ticket","أول تذكرة")}</button><Link className="text-link" href={withBranch("/?view=settings-home")}>{t("Open settings","افتح الإعدادات")}</Link></div></section>}
     {(d.pending > 0 || d.overdue > 0 || d.ready > 0) && <section className="panel owner-actions"><h2>{t("Needs attention","محتاج متابعة")}</h2><div>{d.pending > 0 && <button className="btn secondary" onClick={()=>vehicle ? go("shift","missing_details") : go("cashier")}>{t("Awaiting customer details","مستنيين بيانات العميل")}: {format(d.pending)}</button>}{d.overdue > 0 && <button className="btn secondary" onClick={()=>vehicle ? go("shift","arrival_expired") : go("waitlist")}>{t("Overdue arrivals","تأخروا عن مهلة الوصول")}: {format(d.overdue)}</button>}{d.ready > 0 && <button className="btn primary" onClick={()=>vehicle ? go("shift","ready") : go("counter")}>{t("Ready to hand over","جاهز للتسليم")}: {format(d.ready)}</button>}</div></section>}
     {branchSetup}
     <OperationalAlerts state={s} t={t}/>
