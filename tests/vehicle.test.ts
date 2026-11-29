@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { emptyWorkspace, customerWorkspace, staffWorkspace, signJoin, verifyJoin, signTicket, verifyTicket, canCommand } from "../lib/access.ts";
 import { applyCommand, type Command, type Workspace } from "../lib/model.ts";
-import { joinSchema, employeeAssignment, employeeQueue, cardExpired, activePromotions } from "../lib/vehicle.ts";
+import { entranceJoinSchema, joinSchema, employeeAssignment, employeeQueue, cardExpired, activePromotions } from "../lib/vehicle.ts";
 import { cairoBoundary, cairoDate } from "../lib/cairo-time.ts";
 import { readyEvent } from "../lib/push.ts";
 const now=1_800_000_000_000;
@@ -21,6 +21,13 @@ test("vehicle intake normalizes local and Arabic phones and requires a vehicle i
  for(const phone of ["abc","+00123","12345",""])assert.equal(joinSchema.safeParse({...details,phone}).success,false);
  assert.equal(joinSchema.safeParse({...details,carModel:"",plate:""}).success,false);
  assert.doesNotThrow(()=>run(workspace(),{action:"ticket.create"}));
+});
+test("entrance accepts an omitted or blank mobile and validates a supplied number",()=>{
+ const vehicle={name:"",carModel:"",plate:"ABC123"};
+ for(const phone of [undefined,"","   "]) assert.equal(entranceJoinSchema.parse({...vehicle,phone}).phone,"");
+ assert.equal(entranceJoinSchema.parse({...vehicle,phone:"٠١٠١٢٣٤٥٦٧٨"}).phone,"+201012345678");
+ assert.equal(entranceJoinSchema.safeParse({...vehicle,phone:"123"}).success,false);
+ assert.equal(entranceJoinSchema.safeParse({...vehicle,plate:""}).success,false);
 });
 test("QR joins enforce closed lists, duplicate active phones, caps and retry idempotency",()=>{
  let s=workspace();const request=crypto.randomUUID();const cmd={action:"guest.join" as const,keysHandedOver:true,id:request,...details};

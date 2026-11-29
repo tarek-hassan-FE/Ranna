@@ -1,11 +1,11 @@
 import type {Workspace,Ticket} from "./model.ts";
-import {serviceQueue,employeeOnShift} from "./vehicle.ts";
+import {hasVehicleIntake, serviceQueue,employeeOnShift} from "./vehicle.ts";
 export const operationDefaults={serviceMinutes:20,stalledMinutes:45,pickupMinutes:15};
 // A reserved pickup ticket is not being serviced until the guest submits its details.
 export const serviceSince=(t:Ticket)=>t.detailsConfirmedAt??t.createdAt;
 export function ticketAttention(s:Workspace,t:Ticket,now=Date.now()){
  const p=s.business.operations??operationDefaults;
- if(t.status==="preparing"&&t.phone&&now-serviceSince(t)>=p.stalledMinutes*60000)return "service";
+ if(t.status==="preparing"&&hasVehicleIntake(t)&&now-serviceSince(t)>=p.stalledMinutes*60000)return "service";
  if(t.status==="ready"&&t.readyAt&&now-t.readyAt>=p.pickupMinutes*60000)return "pickup";
  return null;
 }
@@ -28,7 +28,7 @@ export function estimatedWait(s:Workspace,id:string,now=Date.now()):{min:number;
   lane.free=start+n;if(lane.reserved===guestId)lane.reserved=undefined;
   return start;
  };
- for(const t of s.tickets.filter(t=>t.status==="preparing"&&t.phone)){
+ for(const t of s.tickets.filter(t=>t.status==="preparing"&&hasVehicleIntake(t))){
   // A departing/break worker finishes their own car; it does not occupy a
   // different, available worker's lane after a shift change.
   if(t.employeeId&&!workers.some(e=>e.id===t.employeeId))continue;

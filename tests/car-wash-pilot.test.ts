@@ -163,6 +163,21 @@ test("branch readiness defaults, pass sale receipts, handover and daily close wo
     await assert.rejects(report(third,manager),/close access/);
     await assert.rejects(report(owner,reception),/close access/);
     assert.equal((await report(fourth,owner)).branch,"Heliopolis");
+    // A phone-free QR visit must support collection by the restricted handover role.
+    await commit(owner,{action:"guest.status",id:waiting.id,status:"cancelled"});
+    const checkIns=async()=>Number((await db.query<{total:string}>(
+      "select public.ranna_creator_overview()#>>'{summary,checkIns}' total")).rows[0].total);
+    const visitsBefore=await checkIns();
+    const entranceId=crypto.randomUUID();
+    const joinVersion=(await get(owner)).data.business.joinVersion ?? 0;
+    await commit(owner,{action:"guest.join",id:entranceId,name:"",plate:"QR123",keysHandedOver:true},
+      `join:${owner}:${joinVersion}`,entranceId);
+    const started=await commit(owner,{action:"guest.start",id:entranceId,reason:""},manager);
+    const phoneFreeTicket=started.tickets.find(item=>item.guestId===entranceId)!;
+    assert.equal(phoneFreeTicket.phone,undefined);
+    await commit(owner,{action:"ticket.status",id:phoneFreeTicket.id,status:"ready"},manager);
+    await commit(owner,{action:"ticket.status",id:phoneFreeTicket.id,status:"collected"},handOnly);
+    assert.equal(await checkIns(),visitsBefore+1);
     await db.exec("set role authenticated");
     await assert.rejects(report(owner,manager),/permission denied/);
   } finally { await db.close(); }

@@ -7,7 +7,6 @@ const enable=(state:any)=>Object.assign(state.workspace.business,{servicesEnable
 test('guest confirms details, selects multiple icon cards, sees total and submits instructions',async({page,state,t},info)=>{
  enable(state);state.workspace.tickets=[];
  await page.goto('/join?access=synthetic');await confirmEntranceKeys(page,t);
- await page.locator('[name=phone]').fill('01012345678');await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();
  await page.locator('[name=carModel]').fill('Toyota Corolla');await page.getByRole('option',{name:/Toyota Corolla/}).first().click();await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();
  await expect(page.locator('.service-choice h1')).toBeFocused();await expect(page.locator('[name=keys]').first()).toBeHidden();
  await page.getByRole('checkbox',{name:/Exterior wash/}).check();await page.getByRole('checkbox',{name:/Interior detail/}).check();
@@ -15,6 +14,8 @@ test('guest confirms details, selects multiple icon cards, sees total and submit
  await noOverflow(page);await page.screenshot({path:`artifacts/service-packages/${info.project.name}-cards.png`,fullPage:true});
  // Capture the real outgoing request without following into a second fixture flow.
  let received:any;await page.route('**/api/join?*',async route=>{if(route.request().method()!=='POST')return route.fallback();received=route.request().postDataJSON();return route.fulfill({status:409,json:{error:'Captured synthetic registration'}});});
+ await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();
+ await page.locator('[name=phone]').fill('01012345678');
  await page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();await expect.poll(()=>received?.services?.ids.length).toBe(2);expect(received.services.note).toContain('rear seats');expect(received.services).not.toHaveProperty('total');expect(received.services.revision).toBe(1);
 });
 test('owner creates a category and adds services in it; the menu is locked on Starter',async({page,state,t})=>{
@@ -49,7 +50,7 @@ test('guest and worker tickets preserve selections and guest instructions when f
 });
 test('disabled service packages leave guest steps unchanged',async({page,state,t})=>{
  state.workspace.business.servicesEnabled=false;
- await page.goto('/join?access=synthetic');await confirmEntranceKeys(page,t);await page.locator('[name=phone]').fill('01012345678');await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();await page.locator('[name=carModel]').fill('Corolla');await page.getByRole('option',{name:/Toyota Corolla/}).first().click();await expect(page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true})).toBeVisible();await expect(page.locator('.service-choice')).toHaveCount(0);
+ await page.goto('/join?access=synthetic');await confirmEntranceKeys(page,t);await page.locator('[name=carModel]').fill('Corolla');await page.getByRole('option',{name:/Toyota Corolla/}).first().click();await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();await expect(page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true})).toBeVisible();await expect(page.locator('.service-choice')).toHaveCount(0);
 });
 
 test('remembered pickup details continue into services before completing legacy intake',async({page,context,state,t})=>{
@@ -120,7 +121,6 @@ test('guest picks services category by category and can switch categories before
   {...items[1],categoryId:care},{id:'00000000-0000-4000-8000-000000000014',title:'Ceramic coat',icon:'ceramic',price:90000,active:true,categoryId:care}]}});
  state.workspace.tickets=[];
  await page.goto('/join?access=synthetic');await confirmEntranceKeys(page,t);
- await page.locator('[name=phone]').fill('01012345678');await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();
  await page.locator('[name=plate]').fill('ABC123');await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();
  const tiles=page.locator('.service-category-card');
  await expect(tiles).toHaveCount(2);await expect(page.getByRole('checkbox')).toHaveCount(0);
@@ -135,6 +135,8 @@ test('guest picks services category by category and can switch categories before
  await expect(page.locator('.service-total')).toContainText('1,300.25');
  await noOverflow(page);await page.screenshot({path:`artifacts/service-packages/${info.project.name}-categories.png`,fullPage:true});
  let received:any;await page.route('**/api/join?*',async route=>{if(route.request().method()!=='POST')return route.fallback();received=route.request().postDataJSON();return route.fulfill({status:409,json:{error:'Captured synthetic registration'}});});
+ await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();
+ await page.locator('[name=phone]').fill('01012345678');
  await page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();
  await expect.poll(()=>received?.services?.ids.length).toBe(3);
  expect(received.services.ids).toEqual(expect.arrayContaining([items[0].id,items[1].id,'00000000-0000-4000-8000-000000000014']));

@@ -72,5 +72,5 @@ test('a browser with an active QR visit is sent back to its ticket instead of a 
  await expect(page.locator('input[name="phone"]')).toHaveCount(0);
  await expect(page.getByRole('link',{name:t('Open my ticket','افتح تذكرتي')})).toHaveAttribute('href',state.joinActiveVisit);
  await noOverflow(page);
- state.joinActiveVisit=undefined;await page.reload();await confirmEntranceKeys(page,t);await expect(page.locator('input[name="phone"]')).toBeVisible();
+ state.joinActiveVisit=undefined;await page.reload();await confirmEntranceKeys(page,t);await expect(page.locator('input[name="carModel"]')).toBeVisible();
 });

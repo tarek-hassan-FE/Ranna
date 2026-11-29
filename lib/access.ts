@@ -5,7 +5,7 @@ import { cairoDate } from "./cairo-time.ts";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "./validation.ts";
 import type { Command, Workspace } from "./model.ts";
-import { queueInfo, activePromotions, promotionsEnabled, cardExpired, currentProgram, programOpen } from "./vehicle.ts";
+import { hasVehicleIntake, queueInfo, activePromotions, promotionsEnabled, cardExpired, currentProgram, programOpen } from "./vehicle.ts";
 import { genericPickupInstruction, vehiclePickupInstruction, initialBusinessType } from "./business.ts";
 import { publicCatalog } from "./service-packages.ts";
 import { activePayment } from "./payment.ts";
@@ -83,7 +83,7 @@ export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { q
   return {
     ...emptyWorkspace(), business: {...publicBusiness(s), payment: activePayment(s.business.payment, (ticket ?? guest)!.status)},
     customerCard: member && program ? {stamps:member.stamps,target:program.target,expiresAt:member.expiresAt !== undefined || program.endAt !== null ? Math.min(member.expiresAt ?? Infinity,program.endAt ?? Infinity) : undefined,expired:cardExpired(member,Date.now()) || !programOpen(program,Date.now()),rewardReady:member.stamps>=program.target && !cardExpired(member,Date.now()) && programOpen(program,Date.now()),countedToday:member.lastEarnedDay===cairoDate(Date.now()),redeemed:Boolean(serviceTicket?.loyaltyRedeem),benefitNote:program.milestones.find(m => m.visit === benefitVisit)?.note,benefitOnThisVisit:activeVisit || Boolean(earned),earnedAt:earned?.at,cycle:`${program.version}:${member.cycleStartedAt ?? 0}`} : undefined,
-    tickets: ticket ? [{ id: ticket.id, number: ticket.number, status: ticket.status, createdAt: ticket.createdAt, readyAt: ticket.readyAt, acknowledgedAt: ticket.acknowledgedAt, collectedAt: ticket.collectedAt, intakePending: isVehicleBusinessForProjection(s) && !ticket.phone && ticket.status === "preparing", services:ticket.services, policyRequired:ticket.policyRequired&&!ticket.policyReceipt, carModel:ticket.carModel,plate:ticket.plate, name: "", note: "", reference: "" }] : [],
+    tickets: ticket ? [{ id: ticket.id, number: ticket.number, status: ticket.status, createdAt: ticket.createdAt, readyAt: ticket.readyAt, acknowledgedAt: ticket.acknowledgedAt, collectedAt: ticket.collectedAt, intakePending: isVehicleBusinessForProjection(s) && !hasVehicleIntake(ticket) && ticket.status === "preparing", services:ticket.services, policyRequired:ticket.policyRequired&&!ticket.policyReceipt, carModel:ticket.carModel,plate:ticket.plate, name: "", note: "", reference: "" }] : [],
     guests: guest ? [{ id: guest.id, number: guest.number, size: guest.size, name: "", status: guest.status, keysHandedOver:guest.keysHandedOver, createdAt: guest.createdAt, calledAt: guest.calledAt, acknowledgedAt: guest.acknowledgedAt, deadlineAt:guest.deadlineAt, readyAt:guest.readyAt, completedAt:guest.completedAt, services:guest.services, policyRequired:guest.policyRequired&&!guest.policyReceipt, carModel:guest.carModel, plate:guest.plate }] : [],
     estimatedWait:guest?estimatedWait(s,guest.id):undefined,
     queueEstimate:guest&&isVehicleBusinessForProjection(s)&&["waiting","called"].includes(guest.status)?centerWait(s,Date.now(),guest.id):undefined,

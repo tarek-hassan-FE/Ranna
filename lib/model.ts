@@ -2,7 +2,7 @@ import { acceptPolicy, policyAcceptance, type PlacePolicy, type PolicyVisit } fr
 import { serviceCatalogSchema, serviceCategoriesSchema, hiddenServicesSchema, publicCatalog, serviceRequestSchema, selectServices, type ServiceCatalog, type ServiceSelection } from "./service-packages.ts";
 import { z } from "./validation.ts";
 import { businessTypeSchema, genericPickupInstruction, vehiclePickupInstruction, type BusinessType } from "./business.ts";
-import { serviceQueue, canStartVisit, joinSchema, vehicleFields, waitPolicySchema, waitingDefaults, keyHandoverRequired, programSchema, promotionsSchema, optionalBusinessPhone, mapUrlSchema, currentPromotions, promotionsEnabled, isVehicleBusiness, activeGuest, guestPosition, employeeAssignment, employeeBusy, employeeOnShift, employeeUsable, currentProgram, programOpen, cardExpired, type WaitPolicy, type Program, type Promotion, type LegacyPromotion, type Employee, type Shift, activeEmployees, activeShifts, suggestedEmployee, employeeQueue } from "./vehicle.ts";
+import { hasVehicleIntake, serviceQueue, canStartVisit, joinSchema, vehicleFields, waitPolicySchema, waitingDefaults, keyHandoverRequired, programSchema, promotionsSchema, optionalBusinessPhone, mapUrlSchema, currentPromotions, promotionsEnabled, isVehicleBusiness, activeGuest, guestPosition, employeeAssignment, employeeBusy, employeeOnShift, employeeUsable, currentProgram, programOpen, cardExpired, type WaitPolicy, type Program, type Promotion, type LegacyPromotion, type Employee, type Shift, activeEmployees, activeShifts, suggestedEmployee, employeeQueue } from "./vehicle.ts";
 import { paymentSchema, type PaymentInstructions } from "./payment.ts";
 import { cairoDate } from "./cairo-time.ts";
 import { setupAnswers, setupPickupInstruction, setupPreferences, setupQuestion, type SetupAnswers, type SetupPreferences, type SetupQuestion } from "./owner-setup.ts";
@@ -167,7 +167,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
   }
   if (cmd.action === "ticket.details") {
     const ticket=s.tickets.find(t=>t.id===cmd.id);
-    if(!isVehicleBusiness(s) || !ticket || ticket.status!=="preparing" || ticket.phone) throw new Error("Vehicle details are already submitted or this ticket is closed. بيانات العربية اتسجلت أو التذكرة اتقفلت.");
+    if(!isVehicleBusiness(s) || !ticket || ticket.status!=="preparing" || hasVehicleIntake(ticket)) throw new Error("Vehicle details are already submitted or this ticket is closed. بيانات العربية اتسجلت أو التذكرة اتقفلت.");
     const details=joinSchema.parse(cmd.details);
     if(s.guests.some(g=>g.phone===details.phone && activeGuest(g.status)) || s.tickets.some(t=>t.id!==ticket.id && t.phone===details.phone && ["preparing","ready"].includes(t.status))) throw new Error("An active visit already uses this phone. الرقم مرتبط بزيارة حالية.");
     ticket.services=selectServices(s.business,cmd.services);
@@ -191,7 +191,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     const allowed: Record<TicketStatus, TicketStatus[]> = { preparing: ["ready", "cancelled"], ready: ["preparing", "collected", "cancelled"], collected: [], cancelled: [] };
     if (!allowed[ticket.status].includes(cmd.status)) throw new Error("This ticket has already changed. Refresh and try again.");
     if(ticket.policyRequired && !ticket.policyReceipt && cmd.status === "ready") throw new Error("Acknowledge the center policy before marking this visit ready. أكّد الاطلاع على سياسة المركز الأول.");
-    if(isVehicleBusiness(s) && !ticket.phone && ["ready","collected"].includes(cmd.status)) throw new Error("The customer must scan the QR and enter vehicle details first. العميل لازم يسجّل بيانات العربية من الكود الأول.");
+    if(isVehicleBusiness(s) && !hasVehicleIntake(ticket) && ["ready","collected"].includes(cmd.status)) throw new Error("The customer must scan the QR and enter vehicle details first. العميل لازم يسجّل بيانات العربية من الكود الأول.");
     if (cmd.status === "cancelled" && ticket.status === "preparing") restoreTurn(ticket);
     ticket.status = cmd.status;
     if (cmd.status === "ready") { ticket.readyAt = now; ticket.acknowledgedAt = undefined; }
@@ -218,7 +218,10 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
   if (cmd.action === "guest.create" || cmd.action === "guest.join") {
     if (!isVehicleBusiness(s) && !s.business.waitlist) throw new Error("The waiting list is disabled.");
     if (s.guests.filter(g => activeGuest(g.status)).length >= 100) throw new Error("The waiting list is full.");
-    if (isVehicleBusiness(s) && (!cmd.phone || (!cmd.carModel && !cmd.plate))) throw new Error("Enter a phone number and car model or plate.");
+    if (isVehicleBusiness(s)) {
+      if (!cmd.carModel && !cmd.plate) throw new Error("Enter a car model or license plate.");
+      if (cmd.action === "guest.create" && !cmd.phone) throw new Error("Enter a phone number and car model or plate.");
+    }
     if (cmd.action === "guest.join" && !cmd.keysHandedOver && s.business.returnEnabled===false) throw new Error(keyHandoverRequired);
     if (cmd.action === "guest.join" && (!s.business.joinEnabled || !s.business.configured || !isVehicleBusiness(s))) throw new Error("Online check-in is unavailable. Please ask reception.");
     if (cmd.phone && (s.guests.some(g => g.phone === cmd.phone && activeGuest(g.status)) || s.tickets.some(t => t.phone === cmd.phone && !t.guestId && ["preparing","ready"].includes(t.status)))) throw new Error("Unable to add this check-in. Please ask reception.");

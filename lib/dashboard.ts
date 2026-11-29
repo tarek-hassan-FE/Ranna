@@ -1,5 +1,5 @@
 import { code,waitCode,type Workspace } from "./model.ts";
-import { employeeAssignment, employeeOnShift } from "./vehicle.ts";
+import { hasVehicleIntake, employeeAssignment, employeeOnShift } from "./vehicle.ts";
 import { teamMemberStatus } from "./shift-board.ts";
 import { serviceSince } from "./operations.ts";
 import { cairoDate } from "./cairo-time.ts";
@@ -8,7 +8,7 @@ export function dashboard(s:Workspace,now=Date.now()) {
   const today=cairoDate(now);
   const isToday=(n?:number)=>n!==undefined && cairoDate(n)===today;
   const vehicle=s.business.type==="car_wash"||s.business.type==="car_detailing";
-  const confirmed=s.tickets.filter(t=>!vehicle||t.phone);
+  const confirmed=s.tickets.filter(t=>!vehicle||hasVehicleIntake(t));
   const completed=confirmed.filter(t=>t.status==="collected"&&isToday(t.collectedAt));
   const durations=confirmed.filter(t=>isToday(t.readyAt)).map(t=>(t.readyAt!-serviceSince(t))/60000).sort((a,b)=>a-b);
   const median=durations.length ? Math.round((durations[Math.floor((durations.length-1)/2)]+durations[Math.floor(durations.length/2)])/2) : null;
@@ -20,7 +20,7 @@ export function dashboard(s:Workspace,now=Date.now()) {
     called:s.guests.filter(g=>g.status==="called").length,
     inService:confirmed.filter(t=>t.status==="preparing").length,
     ready:confirmed.filter(t=>t.status==="ready").length,
-    pending:vehicle?s.tickets.filter(t=>t.status==="preparing"&&!t.phone).length:0,
+    pending:vehicle?s.tickets.filter(t=>t.status==="preparing"&&!hasVehicleIntake(t)).length:0,
     overdue:s.guests.filter(g=>g.status==="called"&&g.deadlineAt!==undefined&&g.deadlineAt<=now).length,
     completed:completed.length,arrivals:arrivals.length,median,
     longestWait:Math.max(0,...s.guests.filter(g=>g.status==="waiting").map(g=>Math.floor((now-g.createdAt)/60000))),

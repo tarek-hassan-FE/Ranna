@@ -59,7 +59,7 @@ export default function GuestNotificationStep({ t, id, kind, onDone, install, wi
   return <section className="customer-ticket guest-notification-step">
     {mode === "checking" && <p role="status">{t("Checking your notifications…", "بنتأكد من تنبيهاتك…")}</p>}
     <div hidden={mode === "checking" || mode === "enabled"}>
-    <GuestStepProgress step={(kind === "guest" ? 3 : 2)+(withServices?1:0)} withServices={withServices} withKeys={kind === "guest"} t={t}/>
+    {kind === "ticket" && <GuestStepProgress step={2 + Number(withServices)} withServices={withServices} withKeys={false} t={t}/>}
     <div className="guest-notification-intro">
       <span className="guest-notification-icon"><Bell size={28} strokeWidth={1.5} aria-hidden="true"/></span>
       <p className="guest-optional-label">{t("Checked in · Optional", "تم التسجيل · اختياري")}</p>

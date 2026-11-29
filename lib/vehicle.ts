@@ -1,5 +1,5 @@
 import { z } from "./validation.ts";
-import type { Workspace, Member } from "./model.ts";
+import type { Workspace, Member, Ticket } from "./model.ts";
 
 export const digits = (value: string) => value.replace(/[٠-٩۰-۹]/g, c => String(c.charCodeAt(0) - (c <= "٩" ? 1632 : 1776)));
 export function normalizePhone(value: string) {
@@ -23,7 +23,18 @@ export const vehicleFields = {
   carModel: z.string().trim().max(60).default(""),
   plate: z.string().trim().max(24).transform(digits).default(""),
 };
-export const joinSchema = z.strictObject({ name: z.string().trim().max(50), phone: phoneSchema, carModel: z.string().trim().max(60), plate: z.string().trim().max(24).transform(digits) }).refine(v => Boolean(v.carModel || v.plate), {message:"Enter a car model or license plate.",path:["carModel"]});
+const joinFields = z.strictObject({
+  name: z.string().trim().max(50),
+  phone: phoneSchema,
+  carModel: z.string().trim().max(60),
+  plate: z.string().trim().max(24).transform(digits),
+});
+const hasVehicleIdentifier = (details: { carModel: string; plate: string }) => Boolean(details.carModel || details.plate);
+const vehicleIssue = { message: "Enter a car model or license plate.", path: ["carModel"] };
+export const joinSchema = joinFields.refine(hasVehicleIdentifier, vehicleIssue);
+export const entranceJoinSchema = joinFields.extend({
+  phone: z.string().trim().max(40).pipe(z.union([z.literal(""), phoneSchema])).default(""),
+}).refine(hasVehicleIdentifier, vehicleIssue);
 export const waitPolicySchema = z.strictObject({ graceMinutes: z.number().int().min(1).max(60), mode: z.enum(["manual", "auto"]) });
 export type WaitPolicy = z.infer<typeof waitPolicySchema>;
 export const keyHandoverRequired = "Hand over your keys before joining. سلّم المفتاح للفريق قبل التسجيل.";
@@ -52,6 +63,8 @@ export type LegacyPromotion = Omit<Promotion, "id"> & { id?: string; enabled?: b
 export type Employee = { id: string; name: string; availability: "available" | "break" | "off_duty"; order: number; shiftIds?: string[]; memberId?: string; archivedAt?: number };
 export type Shift = {id:string;name:string;start:string;end:string;archivedAt?:number};
 export const isVehicleBusiness = (s: Workspace) => s.business.type === "car_wash" || s.business.type === "car_detailing";
+// Legacy direct tickets have a phone once intake is complete. Queue tickets carry the checked-in vehicle.
+export const hasVehicleIntake = (ticket: Ticket) => Boolean(ticket.phone || (ticket.guestId && (ticket.carModel || ticket.plate)));
 export const activeGuest = (status: string) => ["waiting", "called", "in_service", "ready"].includes(status);
 export const guestPosition = (g: { number: number; queueOrder?: number }) => g.queueOrder ?? g.number;
 export function employeeAssignment(s: Workspace, employeeId: string) {

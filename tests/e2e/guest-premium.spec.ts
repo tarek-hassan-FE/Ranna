@@ -8,12 +8,12 @@ test('saved guest details confirm compactly and editing filled steps keeps the k
  await expect(page.locator('.guest-confirm-card')).toContainText('Corolla');await expect(page.locator('[name=phone]')).toBeHidden();
  await page.screenshot({path:`artifacts/guest-premium/${info.project.name}-saved.png`,fullPage:true});
  await page.getByRole('button',{name:t('Change details','غيّر البيانات')}).click();
- await expect(page.locator('[name=phone]')).toHaveValue('+201012345678');await expect(page.locator('.guest-step-heading h1')).toBeFocused();
- await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();await expect(page.locator('[name=carModel]')).toHaveValue('Toyota Corolla');await expect(page.locator('.guest-step-heading h1')).toBeFocused();
+ await expect(page.locator('[name=carModel]')).toHaveValue('Toyota Corolla');await expect(page.locator('.guest-step-heading h1')).toBeFocused();
+ await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();await expect(page.locator('[name=phone]')).toHaveValue('+201012345678');await expect(page.locator('.guest-step-heading h1')).toBeFocused();
  await noOverflow(page);
 });
 
-test('confirm saved details skips contact and vehicle but still asks about physical key handover',async({page,context,t,state})=>{
+test('confirming a saved vehicle still asks for keys and allows clearing the saved number',async({page,context,t,state})=>{
  await context.addInitScript(()=>localStorage.setItem('ranna-guest-memory-v1',JSON.stringify({last:'+201012345678',profiles:{'+201012345678':{phone:'+201012345678',carModel:'Corolla',plate:'',savedAt:Date.now()}}})));
  await page.goto('/join?access=synthetic');
  await expect(page.locator('[name=keys]').first()).toBeVisible();
@@ -21,6 +21,9 @@ test('confirm saved details skips contact and vehicle but still asks about physi
  await confirmEntranceKeys(page,t);
  await expect(page.locator('.guest-confirm-card')).toBeVisible();
  await expect(page.locator('[name=phone]')).toBeHidden();
+ await page.getByRole('button',{name:t('Confirm details','أكّد البيانات'),exact:true}).click();
+ const phone=page.locator('[name=phone]');await expect(phone).toBeVisible();await expect(phone).toHaveValue('+201012345678');
+ await phone.fill('');await expect(phone).not.toHaveAttribute('aria-invalid','true');
  expect(state.posts).toHaveLength(0);
 });
 

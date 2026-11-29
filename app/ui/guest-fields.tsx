@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type FocusEvent, ty
 import { flushSync } from "react-dom";
 import { Check, KeyRound, UserRound, type LucideIcon } from "lucide-react";
 import { recalledGuest, forgetGuests, type GuestDetails } from "../../lib/guest-memory";
-import { guestVehicleDetailsSchema } from "../../lib/guest-vehicle";
+import { entranceVehicleDetailsSchema, guestVehicleDetailsSchema } from "../../lib/guest-vehicle";
 import { savedCatalogVehicle } from "../../lib/vehicle-catalog";
 import { GuestCarModel } from "./guest-car-model";
 import "./guest-fields.css";
@@ -13,9 +13,10 @@ type T = (en: string, ar: string) => string;
 export type GuestField = "name" | "phone" | "carModel" | "plate";
 type Errors = Partial<Record<GuestField, string>>;
 
-function validate(form: HTMLFormElement): Errors {
+function validate(form: HTMLFormElement, optionalPhone: boolean): Errors {
   const data = new FormData(form);
-  const parsed = guestVehicleDetailsSchema.safeParse(Object.fromEntries(["name", "phone", "carModel", "plate"].map(key => [key, data.get(key) || ""])));
+  const schema = optionalPhone ? entranceVehicleDetailsSchema : guestVehicleDetailsSchema;
+  const parsed = schema.safeParse(Object.fromEntries(["name", "phone", "carModel", "plate"].map(key => [key, data.get(key) || ""])));
   const errors: Errors = {};
   if (!parsed.success) for (const issue of parsed.error.issues) {
     const field = issue.path[0] as GuestField;
@@ -24,12 +25,12 @@ function validate(form: HTMLFormElement): Errors {
   return errors;
 }
 
-export function useGuestValidation(scope?: readonly GuestField[]) {
+export function useGuestValidation(scope?: readonly GuestField[], optionalPhone = false) {
   const [errors, setErrors] = useState<Errors>({});
   const [submitted, setSubmitted] = useState(false);
   const actionPointer = useRef(false);
   function scoped(form: HTMLFormElement, fields = scope) {
-    const all = validate(form);
+    const all = validate(form, optionalPhone);
     return fields ? Object.fromEntries(Object.entries(all).filter(([key]) => fields.includes(key as GuestField))) as Errors : all;
   }
   function check(form: HTMLFormElement, fields = scope, reveal?: (field: GuestField) => void) {
@@ -87,7 +88,7 @@ function restoreModel(value = "") {
   return { value: selected || value, selected };
 }
 
-export function VehicleFields({ t, includeName = false, remember = true, errors = {}, activeGroup, direction = "forward", initialDetails, onModelSelection }: { t: T; includeName?: boolean; remember?: boolean; errors?: Errors; activeGroup?: "contact" | "vehicle"; direction?: string; initialDetails?: GuestDetails; onModelSelection?: (form: HTMLFormElement) => void }) {
+export function VehicleFields({ t, includeName = false, optionalPhone = false, remember = true, errors = {}, activeGroup, direction = "forward", initialDetails, onModelSelection }: { t: T; includeName?: boolean; optionalPhone?: boolean; remember?: boolean; errors?: Errors; activeGroup?: "contact" | "vehicle"; direction?: string; initialDetails?: GuestDetails; onModelSelection?: (form: HTMLFormElement) => void }) {
   const id = useId();
   const [values, setValues] = useState({ name: initialDetails?.name || "", phone: initialDetails?.phone || "", plate: initialDetails?.plate || "" });
   const [model, setModel] = useState(() => restoreModel(initialDetails?.carModel));
@@ -104,14 +105,14 @@ export function VehicleFields({ t, includeName = false, remember = true, errors 
   }, [remember]);
   function input(field: Exclude<GuestField, "carModel">, label: string, max: number, placeholder = "") {
     const error = message(field, errors[field], t);
-    return <div className="guest-field"><label htmlFor={`${id}-${field}`}>{label}</label><input id={`${id}-${field}`} name={field} type={field === "phone" ? "tel" : "text"} dir={field === "phone" ? "ltr" : undefined} inputMode={field === "phone" ? "tel" : undefined} required={field === "phone"} maxLength={max} value={values[field]} autoComplete={field === "phone" ? "tel" : field === "name" ? "name" : "off"} placeholder={placeholder} aria-invalid={error ? true : undefined} aria-describedby={[error ? `${id}-${field}-error` : "", field === "phone" ? `${id}-phone-help` : "", field === "plate" ? `${id}-vehicle-help` : ""].filter(Boolean).join(" ") || undefined} onChange={e => { edited.current = true; const value = e.target.value; setValues(previous => ({ ...previous, [field]: value })); if (field === "phone" && remember) { const saved = recalledGuest(value); if (saved) fill(saved); } }}/>{error && <small className="guest-field-error" id={`${id}-${field}-error`}>{error}</small>}
+    return <div className="guest-field"><label htmlFor={`${id}-${field}`}>{label}</label><input id={`${id}-${field}`} name={field} type={field === "phone" ? "tel" : "text"} dir={field === "phone" ? "ltr" : undefined} inputMode={field === "phone" ? "tel" : undefined} required={field === "phone" && !optionalPhone} maxLength={max} value={values[field]} autoComplete={field === "phone" ? "tel" : field === "name" ? "name" : "off"} placeholder={placeholder} aria-invalid={error ? true : undefined} aria-describedby={[error ? `${id}-${field}-error` : "", field === "phone" ? `${id}-phone-help` : "", field === "plate" ? `${id}-vehicle-help` : ""].filter(Boolean).join(" ") || undefined} onChange={e => { edited.current = true; const value = e.target.value; setValues(previous => ({ ...previous, [field]: value })); if (field === "phone" && remember) { const saved = recalledGuest(value); if (saved) fill(saved); } }}/>{error && <small className="guest-field-error" id={`${id}-${field}-error`}>{error}</small>}
       {field === "phone" && <small className="guest-field-hint" id={`${id}-phone-help`}>{t("Outside Egypt? Include +country code.", "خارج مصر؟ اكتب + وكود البلد.")}</small>}
     </div>;
   }
   return <>
     <div className={`guest-field-group ${activeGroup ? "guest-step-panel" : ""}`} data-step-panel="0" data-direction={direction} hidden={activeGroup !== undefined && activeGroup !== "contact"}>
     {remembered && <div className="guest-saved"><span>{t("Saved details · review before submitting", "بيانات محفوظة · راجعها قبل التسجيل")}</span><button type="button" onClick={() => { edited.current = true; forgetGuests(); setValues({ name: "", phone: "", plate: "" }); setModel(restoreModel()); setRemembered(false); }}>{t("Forget saved details", "امسح البيانات المحفوظة")}</button></div>}
-    {input("phone", t("Mobile number", "رقم الموبايل"), 40, "010 1234 5678")}
+    {input("phone", optionalPhone ? t("Mobile number (optional)", "رقم الموبايل (اختياري)") : t("Mobile number", "رقم الموبايل"), 40, "010 1234 5678")}
     {includeName && (activeGroup ? <details className="guest-optional-name" open={errors.name ? true : undefined}><summary>{t("Add a name (optional)", "ضيف اسمك (اختياري)")}</summary>{input("name", t("Name", "الاسم"), 50)}</details> : input("name", t("Name (optional)", "الاسم (اختياري)"), 50))}
     </div>
     <div className={`guest-field-group ${activeGroup ? "guest-step-panel" : ""}`} data-step-panel="1" data-direction={direction} hidden={activeGroup !== undefined && activeGroup !== "vehicle"}>

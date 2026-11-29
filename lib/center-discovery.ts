@@ -1,6 +1,6 @@
 import { publicCatalog } from './service-packages.ts';
 import type { Workspace } from './model.ts';
-import { activePromotions, employeeOnShift, serviceQueue } from './vehicle.ts';
+import { hasVehicleIntake, activePromotions, employeeOnShift, serviceQueue } from './vehicle.ts';
 import { operationDefaults, serviceSince } from './operations.ts';
 import { workspaceForPlan } from './entitlements.ts';
 import { guestBookingEnabled } from './guest-booking.ts';
@@ -9,7 +9,7 @@ import type { PlanId } from './plans.ts';
 // Only aggregate timing leaves the server. Returning guests and staff decisions
 // can change the order, so this is an indicative workload estimate, not a slot.
 export function centerWait(s:Workspace, now=Date.now(),targetId?:string) {
-  const samples=s.tickets.filter(t=>t.phone && ['ready','collected'].includes(t.status) && t.readyAt!==undefined && t.readyAt<=now && t.readyAt>=now-30*86400000)
+  const samples=s.tickets.filter(t=>hasVehicleIntake(t) && ['ready','collected'].includes(t.status) && t.readyAt!==undefined && t.readyAt<=now && t.readyAt>=now-30*86400000)
     .sort((a,b)=>b.readyAt!-a.readyAt!).map(t=>(t.readyAt!-serviceSince(t))/60000).filter(n=>n>=1&&n<=240).slice(0,20);
   const averageMinutes=Math.round(samples.length ? samples.reduce((a,b)=>a+b,0)/samples.length : (s.business.operations??operationDefaults).serviceMinutes);
   const queue=serviceQueue(s);
@@ -25,7 +25,7 @@ export function centerWait(s:Workspace, now=Date.now(),targetId?:string) {
     const lane=choices.reduce((a,b)=>a.free<=b.free?a:b);const start=Math.max(lane.free,notBefore);
     lane.free=start+duration;if(lane.reserved===guest)lane.reserved=undefined;return start;
   };
-  for(const ticket of s.tickets.filter(t=>t.status==='preparing'&&t.phone)){
+  for(const ticket of s.tickets.filter(t=>t.status==='preparing'&&hasVehicleIntake(t))){
     // A worker leaving their shift finishes their current car independently.
     if(ticket.employeeId&&s.business.assignmentEnabled!==false&&!workers.some(e=>e.id===ticket.employeeId))continue;
     if(add(Math.max(3,averageMinutes-(now-serviceSince(ticket))/60000),ticket.employeeId)===null)return {...base,minutes:null,min:null,max:null};

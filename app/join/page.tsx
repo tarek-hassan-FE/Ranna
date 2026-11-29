@@ -65,7 +65,7 @@ export default function JoinPage() {
       requestId.current ||= crypto.randomUUID();
       const res = await fetch("/api/join?access=" + encodeURIComponent(access), {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requestId: requestId.current, details, keysHandedOver: keys === "yes", services, acceptance }),
+        body: JSON.stringify({ requestId: requestId.current, details: { ...details, phone: details.phone || undefined }, keysHandedOver: keys === "yes", services, acceptance }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -96,7 +96,7 @@ export default function JoinPage() {
         if (res.status === 404) setBusiness(undefined);
         throw new Error(data.error);
       }
-      rememberGuest(details);
+      if (details.phone) rememberGuest(details);
       const ticket = new URL(data.url, location.origin);
       ticket.searchParams.set("setup", "notifications");
       location.replace(ticket.href);
