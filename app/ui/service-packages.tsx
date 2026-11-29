@@ -1,7 +1,7 @@
 "use client";
 import { currentBranch, withBranch } from "./branch-navigation";
-import { Fragment, useState, type ComponentType, type FormEvent } from "react";
-import { CarFront, Droplets, Armchair, Wind, Sparkles, ShieldCheck, CircleDot, Cog, PanelsTopLeft, Waves, Check, ChevronDown, Pencil, Plus, Trash2 } from "lucide-react";
+import { Fragment, useEffect, useRef, useState, type ComponentType, type FormEvent } from "react";
+import { ArrowLeft, ArrowRight, CarFront, Droplets, Armchair, Wind, Sparkles, ShieldCheck, CircleDot, Cog, PanelsTopLeft, Waves, Check, ChevronDown, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { groupServices, parseServicePrice, publicCatalog, serviceIcons, servicePrice, type ServiceCategory, type ServiceCatalog, type ServicePackage, type ServiceRequest, type ServiceSelection } from "../../lib/service-packages";
 import type { Command, Workspace } from "../../lib/model";
 import "./service-packages.css";
@@ -21,17 +21,49 @@ export function ServiceChoices({catalog,selection,onChange,t,disabled,receptionB
  const total = chosen.reduce((sum, item) => sum + item.price, 0);
  const reception = receptionBranch !== undefined;
  const GroupHeading = reception ? "h4" : "h2";
+ const groupKey = (category?: ServiceCategory) => category?.id ?? "other";
+ const groupName = (category?: ServiceCategory) => category ? t(category.en || category.ar, category.ar) : t("Other services", "خدمات أخرى");
+ // Guests start from category tiles when the menu has more than one category.
+ const browse = !reception && groups.length > 1;
+ const [openKey, setOpenKey] = useState<string>();
+ const openGroup = browse ? groups.find(group => groupKey(group.category) === openKey) : undefined;
+ const returnTo = useRef<string>(undefined);
+ const categoryHeading = useRef<HTMLHeadingElement>(null);
+ const tiles = useRef<HTMLDivElement>(null);
+ const rtl = t("ltr", "rtl") === "rtl";
+ const shownKey = openGroup ? openKey : undefined;
+ // Move focus only when switching between the tiles and a category.
+ useEffect(() => {
+   if (shownKey) categoryHeading.current?.focus();
+   else if (returnTo.current) tiles.current?.querySelector<HTMLButtonElement>(`[data-category="${CSS.escape(returnTo.current)}"]`)?.focus();
+ }, [shownKey]);
+ const toggle = (item: { id: string }, selected: boolean) => onChange({ ...selection, ids: selected ? selection.ids.filter(id => id !== item.id) : [...selection.ids, item.id] });
+ const cards = (list: typeof items) => <div className="service-card-grid">{list.map(item => { const selected = selection.ids.includes(item.id); return <label className="service-choice-card" data-selected={selected} key={item.id}>
+   <input type="checkbox" checked={selected} disabled={disabled} onChange={() => toggle(item, selected)}/>
+   <span className="service-art"><ServiceIcon icon={item.icon}/></span><span className="service-check" aria-hidden>{selected ? <Check size={15}/> : <Plus size={15}/>}</span><strong>{item.title}</strong><span className="service-card-price"><bdi>{servicePrice(item.price)}</bdi> <small>{t("EGP", "ج.م")}</small></span>
+  </label>; })}</div>;
  return <section className={reception ? "service-choice reception-service-choice" : "service-choice"} aria-label={t("Choose service packages","اختار باقات الخدمات")}>
   {reception ? <div className="service-choice-heading">
     <h3>{t("Services and quote","الخدمات والسعر")}</h3>
     <p>{receptionBranch} · {t("Choose the wash and any extras the guest agreed to.","اختار الغسلة والإضافات اللي اتفقت عليها مع العميل.")}</p>
-  </div> : <div className="service-choice-heading"><span>{t("MADE FOR YOUR CAR","عناية على مزاج عربيتك")}</span><h1 tabIndex={-1}>{t("What can we do for your car?","نعمل إيه لعربيتك؟")}</h1><p>{t("Choose as many services as you like, or continue without choosing.","اختار أكتر من خدمة، أو كمّل من غير اختيار.")}</p></div>}
-  {groups.map(({category,items})=><Fragment key={category?.id??"default"}>
-    {catalog?.categories?.length ? <GroupHeading className="service-group-title">{category?t(category.en||category.ar,category.ar):t("Other services","خدمات أخرى")}</GroupHeading> : null}
-    <div className="service-card-grid">{items.map(item=>{const selected=selection.ids.includes(item.id);return <label className="service-choice-card" data-selected={selected} key={item.id}>
-   <input type="checkbox" checked={selected} disabled={disabled} onChange={()=>onChange({...selection,ids:selected?selection.ids.filter(id=>id!==item.id):[...selection.ids,item.id]})}/>
-   <span className="service-art"><ServiceIcon icon={item.icon}/></span><span className="service-check" aria-hidden>{selected?<Check size={15}/>:<Plus size={15}/>}</span><strong>{item.title}</strong><span className="service-card-price"><bdi>{servicePrice(item.price)}</bdi> <small>{t("EGP","ج.م")}</small></span>
-  </label>})}</div></Fragment>)}
+  </div> : <div className="service-choice-heading"><span>{t("MADE FOR YOUR CAR","عناية على مزاج عربيتك")}</span><h1 tabIndex={-1}>{t("What can we do for your car?","نعمل إيه لعربيتك؟")}</h1><p>{browse ? t("Open a category and choose as many services as you like. You can switch categories before you finish, or continue without choosing.","افتح قسم واختار أكتر من خدمة. تقدر تتنقّل بين الأقسام قبل ما تخلّص، أو تكمّل من غير اختيار.") : t("Choose as many services as you like, or continue without choosing.","اختار أكتر من خدمة، أو كمّل من غير اختيار.")}</p></div>}
+  {browse ? openGroup ? <div className="service-category-view">
+    <button type="button" className="service-category-back" onClick={() => setOpenKey(undefined)}>{rtl ? <ArrowRight size={18} aria-hidden/> : <ArrowLeft size={18} aria-hidden/>}{t("All categories", "كل الأقسام")}</button>
+    <h2 className="service-group-title" ref={categoryHeading} tabIndex={-1}>{groupName(openGroup.category)}</h2>
+    {cards(openGroup.items)}
+  </div> : <div className="service-category-grid" ref={tiles} role="list" aria-label={t("Service categories", "أقسام الخدمات")}>
+    {groups.map(({ category, items: list }) => { const key = groupKey(category); const picked = list.filter(item => selection.ids.includes(item.id)).length; return <div role="listitem" key={key}>
+      <button type="button" className="service-category-card" data-category={key} data-selected={picked > 0} onClick={() => { returnTo.current = key; setOpenKey(key); }}>
+        <span className="service-art"><ServiceIcon icon={list[0].icon}/></span>
+        <strong>{groupName(category)}</strong>
+        <small>{picked ? t(`${picked} of ${list.length} selected`, `${picked} من ${list.length} مختارة`) : (list.length === 1 ? t("1 service", "خدمة واحدة") : list.length === 2 ? t("2 services", "خدمتين") : t(`${list.length} services`, `${list.length} خدمات`))}</small>
+        <span className="service-category-go" aria-hidden>{rtl ? <ChevronLeft size={18}/> : <ChevronRight size={18}/>}</span>
+      </button>
+    </div>; })}
+  </div> : groups.map(({ category, items: list }) => <Fragment key={groupKey(category)}>
+    {catalog?.categories?.length ? <GroupHeading className="service-group-title">{groupName(category)}</GroupHeading> : null}
+    {cards(list)}
+  </Fragment>)}
   {!items.length&&<p>{t("The service menu is being prepared. You can still leave a note.","قائمة الخدمات لسه بتتجهّز. تقدر تسيب ملاحظة.")}</p>}
   {!reception && <label className="service-guest-note">{t("Anything we should know? (optional)","حاجة تحب نراعيها؟ (اختياري)")}<textarea rows={3} maxLength={500} disabled={disabled} value={selection.note} onChange={e=>onChange({...selection,note:e.target.value})} placeholder={t("For example: please pay extra attention to the back seats.","مثلاً: ياريت نهتم بتنظيف الكنبة الخلفية.")}/></label>}
   <div className="service-total" role="status" aria-live="polite">
