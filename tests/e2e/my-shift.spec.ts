@@ -81,3 +81,26 @@ test('queue managers bulk-cancel recent unstarted QR check-ins; others never see
  state.role='cashier';state.workspace.guests[0].status='waiting';await page.goto('/?view=reception');
  await expect(page.getByRole('heading',{level:1})).toBeVisible();await expect(page.locator('details.qr-review')).toHaveCount(0);
 });
+
+test('a manual check-in shows the guest a private QR to follow their car, and the QR stays available on the visit',async({page,t,state},info)=>{
+ await page.addInitScript(()=>{Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async(text:string)=>{(window as any).__copied=text;}}});});
+ state.workspace.tickets=[];state.workspace.guests=[];
+ await page.goto('/?view=shift');
+ await page.getByRole('button',{name:t('Check in a guest','سجّل عميل'),exact:true}).click();
+ await page.getByRole('menuitem',{name:t('Check in manually','سجّل يدوي'),exact:true}).click();
+ const intake=page.locator('#shift-intake');
+ await intake.locator('[name=phone]').fill('01012345678');await intake.locator('[name=plate]').fill('QA123');
+ await intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true}).click();
+ const card=page.locator('.shift-tracking');
+ await expect(card.getByRole('heading')).toBeFocused();
+ await expect(card.getByRole('img',{name:t('Scan to follow your car','امسح الكود وتابع عربيتك')})).toBeVisible();
+ await card.getByRole('button',{name:t('Copy link','انسخ الرابط')}).click();
+ const id=state.workspace.guests[0].id;
+ expect(await page.evaluate(()=>(window as any).__copied)).toMatch(new RegExp(`/\\?view=guest&id=${id}&access=synthetic-capability$`));
+ await noOverflow(page);await page.screenshot({path:`artifacts/my-shift/${info.project.name}-manual-qr.png`});
+ await card.getByRole('button',{name:t('Done','تمام')}).click();await expect(card).toBeHidden();
+ const visit=page.locator('#shift-visit-'+id);await expect(visit).toBeFocused();
+ await visit.locator('.shift-details > summary').click();await visit.locator('.shift-track-qr > summary').click();
+ await expect(visit.getByRole('img',{name:t('Scan to follow your car','امسح الكود وتابع عربيتك')})).toBeVisible();
+ await expect(visit.getByRole('link',{name:t('Customer ticket','تذكرة العميل')})).toHaveAttribute('href',new RegExp(`view=guest&id=${id}&access=synthetic-capability`));
+});

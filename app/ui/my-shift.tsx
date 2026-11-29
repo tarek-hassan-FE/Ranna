@@ -6,7 +6,7 @@ import { StaffPolicy } from "./place-policy";
 import { planAllows } from "../../lib/entitlements";
 import { passSaleServices } from "../../lib/service-packages";
 import {useContext,useEffect,useLayoutEffect,useRef,useState} from "react";
-import {CarFront,CheckCircle2,ChevronDown,Clock3,Hourglass,Loader2,Phone,Plus,QrCode,Search,TriangleAlert,UserCheck,WalletCards,X} from "lucide-react";
+import {CarFront,CheckCircle2,ChevronDown,Clock3,Copy,Hourglass,Loader2,Phone,Plus,QrCode,Search,TriangleAlert,UserCheck,WalletCards,X} from "lucide-react";
 import type {Command,Workspace} from "../../lib/model";
 import {code} from "../../lib/model";
 import {activeEmployees,queueInfo,serviceQueue,suggestedEmployee} from "../../lib/vehicle";
@@ -36,6 +36,7 @@ export default function MyShift({state:s,t,run,busy,role,permissions,selfEmploye
  const [tab,setTab]=useState<Stage>(()=>{if(filter==="ready" || role==="handover")return "ready";if(filter==="waiting")return "waiting";const saved=read(tabKey) as Stage|null;return saved&&stages.includes(saved)?saved:"waiting";});
  const [query,setQuery]=useState("");const [intake,setIntake]=useState(filter === "check-in");
  const [mine,setMine]=useState(()=>read(mineKey)==="1");const onlyMine=Boolean(s.business.assignmentEnabled!==false&&selfEmployeeId&&mine&&!filter);
+ const [issued,setIssued]=useState<string>();
  const [working,setWorking]=useState<string>();const [result,setResult]=useState<{id:string;ok:boolean}>();
  const scrolls=useRef<Partial<Record<Stage,number>>>((()=>{try{return JSON.parse(read(scrollKey)||"{}");}catch{return {};}})());
  const focusAfter=useRef<string|null>(null);const restored=useRef(false);
@@ -81,7 +82,8 @@ export default function MyShift({state:s,t,run,busy,role,permissions,selfEmploye
     </DropdownMenu.Content>
    </DropdownMenu.Root>}
   </div>
-  {intake&&<div id="shift-intake" className="my-shift-intake"><StaffVehicleIntake onQueued={id=>{focusAfter.current=id;setQuery("");setSelectedVisit(undefined);setAttentionFilter(undefined);setMine(false);setTab("waiting");write(tabKey,"waiting");setIntake(false);}} link={link} state={s} t={t} run={run} busy={busy}/></div>}
+  {intake&&<div id="shift-intake" className="my-shift-intake"><StaffVehicleIntake onQueued={id=>{setIssued(id);setQuery("");setSelectedVisit(undefined);setAttentionFilter(undefined);setMine(false);setTab("waiting");write(tabKey,"waiting");setIntake(false);}} link={link} state={s} t={t} run={run} busy={busy}/></div>}
+  {issued&&(()=>{const visit=visits.find(v=>v.guest?.id===issued);return visit?<TrackingCard visit={visit} url={link(issued,"guest")} t={t} done={()=>{setIssued(undefined);focusAfter.current=issued;setTab(visit.stage);write(tabKey,visit.stage);}}/>:null;})()}
   {["owner","admin"].includes(role||"")&&<HandoverBanner state={s} t={t} run={run} busy={busy}/>}
   {s.business.assignmentEnabled!==false&&selfEmployeeId&&!filter&&<label className="my-cars-toggle"><input type="checkbox" checked={mine} onChange={e=>{setMine(e.target.checked);try{sessionStorage.setItem(mineKey,e.target.checked?"1":"0");}catch{}}}/>{t("Only my cars","عربياتي بس")}</label>}
 
@@ -108,6 +110,24 @@ export default function MyShift({state:s,t,run,busy,role,permissions,selfEmploye
   </details>}
  </div>;
 }
+/** Shown after a manual check-in so the guest can scan and follow their car like a QR check-in. */
+function TrackingCard({visit:v,url,t,done}:{visit:Visit;url:string;t:T;done:()=>void}){
+ const heading=useRef<HTMLHeadingElement>(null);const [copied,setCopied]=useState(false);
+ useEffect(()=>{heading.current?.focus({preventScroll:true});heading.current?.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});},[v.id]);
+ return <section className="panel shift-tracking" aria-labelledby="shift-tracking-title">
+  <h2 id="shift-tracking-title" ref={heading} tabIndex={-1}>{t("Checked in · ticket ","اتسجّل · تذكرة ")}<bdi dir="ltr">{v.number}</bdi></h2>
+  <p>{t("Ask the guest to scan this with their phone camera to follow their car live and get alerts. The link is private to this visit.","خلّي العميل يمسح الكود بكاميرا موبايله علشان يتابع عربيته لايف وتوصله التنبيهات. الرابط خاص بالزيارة دي بس.")}</p>
+  <TrackingQR url={url} t={t}/>
+  <div className="shift-tracking-actions">
+   <button type="button" className="btn secondary" onClick={async()=>{try{await navigator.clipboard.writeText(url);setCopied(true);}catch{setCopied(false);}}}><Copy size={16} aria-hidden/>{copied?t("Link copied","الرابط اتنسخ"):t("Copy link","انسخ الرابط")}</button>
+   <button type="button" className="btn primary" onClick={done}>{t("Done","تمام")}</button>
+  </div>
+ </section>;
+}
+function TrackingQR({url,t}:{url:string;t:T}){
+ return <BrandedQR value={url} caption="TRACK" label={t("Scan to follow your car","امسح الكود وتابع عربيتك")} loading={t("Preparing QR…","بنجهّز الكود…")} error={t("QR unavailable. Copy the link instead.","الكود مش متاح. انسخ الرابط بدله.")}/>;
+}
+
 function attentionText(t:T,kind:Attention){
  return kind==="arrival_expired"?t("Arrival allowance expired","مهلة الوصول خلصت"):kind==="missing_details"?t("Customer details missing","بيانات العميل ناقصة"):kind==="long_service"?t("Service running long","الخدمة طوّلت"):t("Collection overdue","الاستلام متأخر");
 }
@@ -162,11 +182,12 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
    {can.manage&&g&&v.stage==="called"&&g.keysHandedOver!==true&&!expired&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>void act(v,{action:"guest.extend",id:g.id,minutes:5},t("Allowance extended","المهلة اتمدّت"))}>{t("Extend 5 min","مدّد 5 د")}</button>}
    {priority&&g&&v.stage==="waiting"&&serviceQueue(s).filter(x=>x.status==="waiting").length>1&&<QueuePriority guest={g} state={s} t={t} run={run} busy={busy}/>}
    {can.assign&&ticket&&v.stage==="in_service"&&<FeatureGate t={t} feature="assignment"><AssignmentControl state={s} t={t} run={run} busy={busy} kind="ticket" id={ticket.id}/></FeatureGate>}
+   {g&&<details className="shift-track-qr"><summary><QrCode size={16} aria-hidden/>{t("Tracking QR","كود المتابعة")}</summary><TrackingQR url={link(g.id,"guest")} t={t}/></details>}
    {flags.includes("missing_details")&&ticket&&<BrandedQR value={link(ticket.id)} caption="CHECK IN" label={t("Customer scans to add details","العميل يمسح الكود ويكمّل بياناته")} loading={t("Preparing QR…","بنجهّز الكود…")} error={t("Use the customer link","استخدم رابط العميل")}/>}
    {(g?.assignments??ticket?.assignments)?.length?<div className="shift-history"><b>{t("Assignment history","سجل التعيين")}</b>{(g?.assignments??ticket?.assignments)!.map((a,i)=><p key={i}>{s.employees?.find(e=>e.id===a.employeeId)?.name||a.employeeId} · {new Date(a.at).toLocaleString(t("en-GB","ar-EG-u-nu-latn"),{timeZone:"Africa/Cairo"})}{a.reason?" · "+a.reason:""}</p>)}</div>:null}
-   {(can.manage||v.stage!=="waiting")&&<div className="shift-actions secondary">
+   {<div className="shift-actions secondary">
     {can.manage&&v.stage==="ready"&&ticket&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>void act(v,{action:"ticket.status",id:ticket.id,status:"preparing"},t("Returned to service","رجعت للخدمة"))}>{t("Return to service","رجّع للخدمة")}</button>}
-    {v.stage!=="waiting"&&<a className="btn secondary" href={link(linkId,linkKind)} target="_blank" rel="noreferrer">{t("Customer ticket","تذكرة العميل")}</a>}
+    {<a className="btn secondary" href={link(linkId,linkKind)} target="_blank" rel="noreferrer">{t("Customer ticket","تذكرة العميل")}</a>}
     {can.manage&&<button type="button" className="btn secondary shift-cancel" disabled={busy} onClick={cancel}>{t("Cancel visit","إلغاء الزيارة")}</button>}
    </div>}
   </div></details>

@@ -130,3 +130,14 @@
   font-weight: 650;
 }
 .app-shell .shift-check-in-menu [data-highlighted] { background: var(--rn-soft); }
+
+/* After a manual check-in: the guest's private tracking QR. */
+.shift-tracking { display: grid; gap: var(--rn-space-3); justify-items: center; text-align: center; margin-block-end: var(--rn-space-4); }
+.shift-tracking h2 { margin: 0; font-size: 20px; }
+.shift-tracking h2:focus { outline: none; }
+.shift-tracking > p { margin: 0; max-width: 42ch; color: var(--rn-secondary); line-height: 1.8; font-size: var(--rn-type-small); }
+.shift-tracking .ranna-qr-card, .shift-track-qr .ranna-qr-card { width: min(100%, 300px); }
+.shift-tracking-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--rn-space-2); }
+.shift-tracking-actions .btn { display: inline-flex; align-items: center; gap: var(--rn-space-2); min-height: 44px; }
+.shift-track-qr > summary { display: inline-flex; align-items: center; gap: var(--rn-space-2); min-height: 44px; cursor: pointer; font-weight: 700; }
+.shift-track-qr[open] { display: grid; justify-items: center; gap: var(--rn-space-2); }
