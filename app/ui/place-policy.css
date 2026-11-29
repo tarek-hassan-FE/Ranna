@@ -20,13 +20,39 @@
   min-height: 1.25rem;
 }
 
-/* Guests read the center policy before checking in: keep it large and easy to scan. */
-.place-policy-prompt h2 { font-size: clamp(22px, 6vw, 28px); line-height: 1.4; }
-.place-policy-prompt .place-policy-copy,
-.center-detail .place-policy-copy,
 .form-panel .place-policy-copy {
   font-size: clamp(18px, 4.8vw, 20px);
   line-height: 1.9;
   color: var(--rn-ink);
 }
-.center-detail details:has(> .place-policy-copy) > summary { font-size: 17px; font-weight: 700; }
+
+.auth-page .auth-card.guest-join-card:has(> .place-policy-prompt),
+.customer-page .customer-ticket.pickup-intake:has(> .place-policy-prompt) {
+  max-width: 48rem;
+}
+
+.place-policy-prompt {
+  gap: var(--rn-space-5);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.place-policy-prompt h2,
+.center-detail details:has(> .place-policy-copy) > summary {
+  font-size: clamp(2.25rem, 1.75rem + 2vw, 3rem);
+  font-weight: 700;
+  line-height: 1.35;
+  margin-block: 0;
+}
+
+:is(.guest-join-card, .pickup-intake) .place-policy-prompt .place-policy-copy,
+.center-detail .place-policy-copy {
+  margin-block: 0;
+  font-size: clamp(1.75rem, 1.5rem + 1.25vw, 2.25rem);
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--rn-ink);
+}
+
+.center-detail details[open] > .place-policy-copy {
+  margin-block-start: var(--rn-space-4);
+}
