@@ -110,3 +110,30 @@ test('reception reviews an updated branch quote before checking in a walk-in',as
  expect(state.posts.find(post=>post.body.command?.action==='guest.create')?.body.command.services)
   .toEqual({revision:2,ids:[items[0].id],note:''});
 });
+
+test('guest picks services category by category and can switch categories before checking in',async({page,state,t},info)=>{
+ const wash='00000000-0000-4000-8000-000000000101',care='00000000-0000-4000-8000-000000000102';
+ Object.assign(state.workspace.business,{servicesEnabled:true,services:{revision:2,categories:[{id:wash,ar:'غسيل',en:'Washing'},{id:care,ar:'عناية',en:'Care'}],items:[
+  {...items[0],categoryId:wash},{id:'00000000-0000-4000-8000-000000000013',title:'Quick rinse',icon:'wash',price:8000,active:true,categoryId:wash},
+  {...items[1],categoryId:care},{id:'00000000-0000-4000-8000-000000000014',title:'Ceramic coat',icon:'ceramic',price:90000,active:true,categoryId:care}]}});
+ state.workspace.tickets=[];
+ await page.goto('/join?access=synthetic');await confirmEntranceKeys(page,t);
+ await page.locator('[name=phone]').fill('01012345678');await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();
+ await page.locator('[name=plate]').fill('ABC123');await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();
+ const tiles=page.locator('.service-category-card');
+ await expect(tiles).toHaveCount(2);await expect(page.getByRole('checkbox')).toHaveCount(0);
+ await tiles.filter({hasText:t('Washing','غسيل')}).click();
+ await expect(page.locator('.service-category-view h2')).toBeFocused();await expect(page.getByRole('checkbox')).toHaveCount(2);
+ await page.getByRole('checkbox',{name:/Exterior wash/}).check();
+ await page.getByRole('button',{name:t('All categories','كل الأقسام')}).click();
+ const washTile=tiles.filter({hasText:t('Washing','غسيل')});
+ await expect(washTile).toBeFocused();await expect(washTile).toHaveAttribute('data-selected','true');await expect(washTile).toContainText(t('1 of 2 selected','1 من 2 مختارة'));
+ await tiles.filter({hasText:t('Care','عناية')}).click();
+ await page.getByRole('checkbox',{name:/Interior detail/}).check();await page.getByRole('checkbox',{name:/Ceramic coat/}).check();
+ await expect(page.locator('.service-total')).toContainText('1,300.25');
+ await noOverflow(page);await page.screenshot({path:`artifacts/service-packages/${info.project.name}-categories.png`,fullPage:true});
+ let received:any;await page.route('**/api/join?*',async route=>{if(route.request().method()!=='POST')return route.fallback();received=route.request().postDataJSON();return route.fulfill({status:409,json:{error:'Captured synthetic registration'}});});
+ await page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();
+ await expect.poll(()=>received?.services?.ids.length).toBe(3);
+ expect(received.services.ids).toEqual(expect.arrayContaining([items[0].id,items[1].id,'00000000-0000-4000-8000-000000000014']));
+});
