@@ -33,7 +33,7 @@ export function SettingsIndex({ role, t, vehicle }: Omit<Navigation, "go">) {
         const links = pages.filter(page => group.views.some(view => view === page.view));
         if (!links.length) return null;
         const teamEntry = links.some(page => page.view === "settings-team") ? "settings-team" : "settings-shifts";
-        return <section key={group.en} className="panel form-panel">
+        return <section key={group.en} className="settings-index-group">
           <h2>{t(group.en, group.ar)}</h2>
           {links.filter(page => !["settings-team", "settings-shifts", "settings-roles"].includes(page.view) || page.view === teamEntry)
             .map(page => <a key={page.view} className="settings-index-link" href={withBranch(`/?view=${page.view}`)}>

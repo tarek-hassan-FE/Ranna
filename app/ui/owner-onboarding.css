@@ -144,5 +144,7 @@
 .onboarding-review small { display: block; margin-top: 4px; }
 .onboarding-policy-preview { max-height: 200px; overflow: auto; white-space: pre-wrap; background: var(--rn-soft); padding: 12px; border-radius: var(--rn-radius-control, 12px); }
 .onboarding-launch-links, .onboarding-launch-links > div { display: flex; flex-wrap: wrap; gap: 12px; }
-.onboarding-launch-links { margin-top: 24px; }
+.onboarding-launch-links { display: grid; margin-top: var(--rn-space-5); }
+.onboarding-launch-links > div > a { flex: 1 1 175px; }
+.onboarding-overview { justify-self: start; min-height: var(--rn-target-min); }
 .onboarding-preview p { margin: 4px 0; }

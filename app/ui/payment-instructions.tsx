@@ -32,7 +32,7 @@ export function PaymentSettings({state:s,t,run,busy}:{state:Workspace;t:T;run:(c
     const problem=paymentError(next,t);setError(problem);if(problem)return;
     await run({action:"payment.configure",payment:next},next.enabled?t("Payment instructions saved and shown on finished tickets","اتحفظت تعليمات الدفع وهتظهر على التذاكر اللي خلصت"):t("Payment instructions saved and hidden","اتحفظت تعليمات الدفع ومش هتظهر للعملاء"));
   }
-  return <div className="payment-settings-layout"><section className="panel form-panel"><SettingsTitle title={t("Payment instructions","تعليمات الدفع")} topic="payments" t={t}/><form onSubmit={submit} noValidate>
+  return <div className="payment-settings-layout"><section className="panel form-panel"><SettingsTitle title={t("Message on the ticket","الرسالة على التذكرة")} topic="payments" t={t}/><form onSubmit={submit} noValidate>
     <PaymentFields value={payment} onChange={v=>{setPayment(v);setError("");}} t={t}/>
     {error&&<p className="form-error" role="alert">{error}</p>}
     <p>{t("Shown only after a ticket is marked ready, and kept after handover. No amount is shown, and Ranna doesn’t take or confirm payments.","بتظهر بس بعد ما التذكرة تتعلّم جاهزة، وبتفضل بعد الاستلام. مفيش مبلغ بيظهر، ورنّة مش بتستلم ولا بتأكد الدفع.")}</p>

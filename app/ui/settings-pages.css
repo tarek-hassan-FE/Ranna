@@ -4,6 +4,6 @@
 .business-features{margin-top:1.5rem}
 .business-feature{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 0;border-bottom:1px solid var(--line,#ddd)}
 .business-feature:last-child{border-bottom:0}
-.business-feature h3{margin:0 0 .4rem;font-size:1rem}
+.business-feature b { display: block; margin-block-end: var(--rn-space-1); font-size: var(--rn-type-body); }
 .business-feature p{margin:0;max-width:55ch}
 .business-feature .toggle{flex-shrink:0}

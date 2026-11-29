@@ -102,7 +102,6 @@ export function CenterProfile({ business, branchId, t, run, busy, setup, onSetup
         <h1>{title}</h1>
         <SettingsHelp title={title} topic="business" t={t}/>
       </div>
-      <p>{t("Edit the details customers see on this branch’s page and tickets.", "عدّل البيانات اللي العملاء بيشوفوها على صفحة الفرع وفي تذاكرهم.")}</p>
       {!setup && <p className="center-profile-branch"><MapPin size={16} aria-hidden />{t("Editing branch", "بتعدّل بيانات فرع")} <bdi>{business.branch}</bdi></p>}
     </header>
     <div className="center-profile-layout">

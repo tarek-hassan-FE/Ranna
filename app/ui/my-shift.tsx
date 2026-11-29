@@ -99,10 +99,10 @@ export default function MyShift({state:s,t,run,busy,role,permissions,selfEmploye
      document.getElementById("shift-tab-"+next)?.focus();
    }}>{stages.map(stage=>{const count=visits.filter(v=>v.stage===stage).length;return <button key={stage} type="button" role="tab" id={"shift-tab-"+stage} aria-selected={tab===stage} tabIndex={tab===stage?0:-1} aria-controls="shift-panel" className={`stage-${stage}`} onClick={()=>choose(stage)}><span>{labels[stage]}</span><b>{count}</b></button>;})}</div>}
   <section id="shift-panel" className="shift-list" role={query.trim()||attentionFilter||selectedVisit?undefined:"tabpanel"} aria-labelledby={query.trim()||attentionFilter||selectedVisit?undefined:"shift-tab-"+tab}>
-   {shown.map(v=><ShiftCard key={v.id} visit={v} state={s} coverage={v.ticket ? coverage[v.ticket.id] : undefined} t={t} run={run} act={act} busy={busy} can={can} role={role} permissions={permissions} link={link} label={labels[v.stage]} showStage={Boolean(query.trim() || attentionFilter || selectedVisit)} working={working===v.id} result={result?.id===v.id?result.ok:undefined}/>)}
-   {!shown.length&&<div className="shift-empty"><CheckCircle2 size={28} aria-hidden/><h2>{query.trim()?t("No active visit matches","مفيش زيارة حالية مطابقة"):selectedVisit?t("This visit has left the live queue","الزيارة دي خرجت من الطابور الحالي"):attentionFilter?t("No visits need this follow-up","مفيش زيارات محتاجة المتابعة دي"):t("No vehicles in this stage","مفيش عربيات في المرحلة دي")}</h2><p>{query.trim()?t("Check the number, or search by phone or plate.","راجع الرقم، أو دوّر بالموبايل أو اللوحة."):labels[tab]}</p>{!query.trim()&&!attentionFilter&&!selectedVisit&&stages.filter(stage=>stage!==tab&&visits.some(v=>v.stage===stage)).map(stage=><button type="button" className="btn secondary" key={stage} onClick={()=>choose(stage)}>{labels[stage]} · {visits.filter(v=>v.stage===stage).length}</button>)}</div>}
+   {shown.map(v=><ShiftCard key={v.id} visit={v} state={s} coverage={v.ticket ? coverage[v.ticket.id] : undefined} t={t} run={run} act={act} busy={busy} can={can} role={role} permissions={permissions} link={link} label={labels[v.stage]} working={working===v.id} result={result?.id===v.id?result.ok:undefined}/>)}
+   {!shown.length&&<div className="shift-empty"><h2>{query.trim()?t("No active visit matches","مفيش زيارة حالية مطابقة"):selectedVisit?t("This visit has left the live queue","الزيارة دي خرجت من الطابور الحالي"):attentionFilter?t("No visits need this follow-up","مفيش زيارات محتاجة المتابعة دي"):t("No vehicles in this stage","مفيش عربيات في المرحلة دي")}</h2>{query.trim() && <p>{t("Check the number, or search by phone or plate.","راجع الرقم، أو دوّر بالموبايل أو اللوحة.")}</p>}{!query.trim()&&!attentionFilter&&!selectedVisit&&stages.filter(stage=>stage!==tab&&visits.some(v=>v.stage===stage)).map(stage=><button type="button" className="btn secondary" key={stage} onClick={()=>choose(stage)}>{labels[stage]} · {visits.filter(v=>v.stage===stage).length}</button>)}</div>}
   </section>
-  {role!=="handover" && <details className="panel shift-team-tools" open={selfEmployeeId ? true : undefined}>
+  {role!=="handover" && s.business.assignmentEnabled!==false && activeEmployees(s).length>0 && <details className="panel shift-team-tools" open={selfEmployeeId ? true : undefined}>
     <summary>{t("Team availability","حالة الفريق")}</summary>
     <TeamStrip state={s} t={t} run={run} busy={busy} canStatus={canStatus} selfEmployeeId={selfEmployeeId}/>
   </details>}
@@ -112,7 +112,7 @@ function attentionText(t:T,kind:Attention){
  return kind==="arrival_expired"?t("Arrival allowance expired","مهلة الوصول خلصت"):kind==="missing_details"?t("Customer details missing","بيانات العميل ناقصة"):kind==="long_service"?t("Service running long","الخدمة طوّلت"):t("Collection overdue","الاستلام متأخر");
 }
 
-function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,label,showStage,working,result,coverage}:{visit:Visit;state:Workspace;t:T;run:Run;act:Act;busy:boolean;can:Abilities;role?:string;permissions?:string[];link:(id:string,kind?:string)=>string;label:string;showStage:boolean;working:boolean;result?:boolean;coverage?:VisitCoverage}){
+function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,label,working,result,coverage}:{visit:Visit;state:Workspace;t:T;run:Run;act:Act;busy:boolean;can:Abilities;role?:string;permissions?:string[];link:(id:string,kind?:string)=>string;label:string;working:boolean;result?:boolean;coverage?:VisitCoverage}){
  const g=v.guest,ticket=v.ticket,flags=visitAttention(s,v);
  const action=nextAction(s,v,can),assignment=assignmentLabel(s,v);
  const priority=canManageQueue(role,permissions);
@@ -155,7 +155,6 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
   {result===true&&!working&&<p className="shift-saved" role="status"><CheckCircle2 size={15} aria-hidden/>{t("Saved","اتحفظ")}</p>}
   {result===false&&!working&&<p className="shift-failed" role="alert">{t("Not saved. Check the details and try again.","ماتحفظش. راجع البيانات وحاول تاني.")}</p>}
   <details className="shift-details"><summary>{t("Details","التفاصيل")}<ChevronDown size={16} aria-hidden/></summary><div>
-   {showStage&&<p>{t("Stage: ","المرحلة: ")}{label}</p>}
    {v.name&&v.name!=="Customer"&&<p>{t("Name: ","الاسم: ")}{v.name}</p>}
    {(g?.note||ticket?.note)&&<p>{t("Staff notes: ","ملاحظات الفريق: ")}{g?.note||ticket?.note}</p>}
    {(g?.reference||(!g&&ticket?.reference))&&<p>{t("Reference: ","المرجع: ")}{g?.reference||ticket?.reference}</p>}

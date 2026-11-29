@@ -60,7 +60,7 @@
 .app-shell .shift-details p { margin: 0; overflow-wrap: anywhere; }
 .app-shell .shift-history { display: grid; gap: var(--rn-space-1); }
 .app-shell .shift-cancel { color: var(--color-danger-700); }
-.app-shell .shift-empty { display: grid; justify-items: center; gap: var(--rn-space-2); text-align: center; padding: var(--rn-space-6) var(--rn-space-4); color: var(--rn-secondary); border: 1px dashed var(--rn-line-strong); border-radius: var(--rn-radius-card); }
+.app-shell .shift-empty { display: grid; justify-items: start; gap: var(--rn-space-2); padding-block: var(--rn-space-5); color: var(--rn-secondary); border-block-start: 1px solid var(--rn-line); }
 .app-shell .shift-empty h2 { font-size: var(--rn-type-section); color: var(--rn-ink); }
 
 @media(min-width:1024px) {
