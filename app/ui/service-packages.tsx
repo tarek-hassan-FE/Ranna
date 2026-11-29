@@ -173,7 +173,7 @@ export function ServicePackageSettings({state, busy, run, t}: {
 
   return <section className="service-menu-catalog" aria-labelledby="service-categories">
     <div className="service-menu-header">
-      <div><h2 id="service-categories">{t("Categories and services", "التصنيفات والخدمات")}</h2>
+      <div><h2 id="service-categories">{t("Services across branches", "خدمات كل الفروع")}</h2>
         {returnBranch && <a className="text-link" href={withBranch("/?view=services", returnBranch)}>{t("Return to branch availability", "ارجع لخدمات الفرع")}</a>}
       </div>
       <button type="button" className="btn primary" disabled={busy || categories.length >= 20}
@@ -228,7 +228,9 @@ export function BranchServiceAvailability({ catalog, primaryBranch, t, run, busy
   const items=catalog?.items.filter(item=>item.active)??[];
   return <section className="panel form-panel">
     <h2>{t("Branch service menu","خدمات الفرع")}</h2>
-    <p>{t("Manage categories, names and prices from the primary branch. Choose which services are available here.","عدّل التصنيفات والأسماء والأسعار من الفرع الرئيسي، واختار الخدمات المتاحة هنا.")}</p>
+    <p>{items.length
+      ? t("Choose the services available at this branch.", "اختار الخدمات المتاحة في الفرع ده.")
+      : t("No active services in the shared menu yet.", "لسه مفيش خدمات مفعّلة في قائمة كل الفروع.")}</p>
     {primaryBranch&&<a className="text-link" href={withBranch("/?view=services&returnBranch="+encodeURIComponent(typeof location === "undefined" ? "" : currentBranch() ?? ""),primaryBranch)}>{t("Edit the shared menu","عدّل قائمة كل الفروع")}</a>}
     {items.length>0&&<form onSubmit={event=>{event.preventDefault();void run({action:"services.availability",hiddenIds:hidden},t("Branch menu saved","اتحفظت خدمات الفرع"));}}>
       {items.map(item=><label className="policy-assisted" key={item.id}>

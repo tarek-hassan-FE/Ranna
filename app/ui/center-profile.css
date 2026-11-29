@@ -54,10 +54,7 @@
   align-items: center;
   gap: var(--rn-space-2);
   margin-block-start: var(--rn-space-2);
-  padding: var(--rn-space-2) var(--rn-space-3);
-  border-radius: var(--rn-radius-control);
-  background: var(--rn-soft);
-  color: var(--rn-ink);
+  color: var(--rn-secondary);
 }
 
 .center-profile-layout,

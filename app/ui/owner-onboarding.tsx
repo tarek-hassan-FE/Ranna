@@ -305,7 +305,7 @@ export function OwnerSetupComplete({ branch, branchId, entrance, completion, lan
             <a className="btn secondary" href={`/join?access=${encodeURIComponent(entrance)}`} target="_blank" rel="noreferrer">{t("Preview guest check-in", "عاين تسجيل العميل")}</a>
             <a className="btn secondary" href={withBranch("/?view=reception", branchId)}>{t("Print entrance QR", "اطبع كود المدخل")}</a>
           </div>}
-          <button className="btn secondary" type="button" onClick={openOverview}>{t("Go to overview", "افتح النظرة العامة")}</button>
+          <button className="text-link onboarding-overview" type="button" onClick={openOverview}>{t("Go to overview", "افتح النظرة العامة")}</button>
         </div>
       </section>
     </main>
