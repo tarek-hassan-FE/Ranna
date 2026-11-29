@@ -32,29 +32,46 @@ export function SettingsIndex({ role, t, vehicle }: Omit<Navigation, "go">) {
       {groups.map(group => {
         const links = pages.filter(page => group.views.some(view => view === page.view));
         if (!links.length) return null;
-        const teamEntry = links.some(page => page.view === "settings-team") ? "settings-team" : "settings-shifts";
         return <section key={group.en} className="settings-index-group">
           <h2>{t(group.en, group.ar)}</h2>
-          {links.filter(page => !["settings-team", "settings-shifts", "settings-roles"].includes(page.view) || page.view === teamEntry)
-            .map(page => <a key={page.view} className="settings-index-link" href={withBranch(`/?view=${page.view}`)}>
-              <span>{page.view === "settings-team" ? t("Team", "الفريق") : t(page.en, page.ar)}</span><ChevronRight size={17} aria-hidden/>
-            </a>)}
+          {links.some(page => page.view === "settings-team") &&
+            <a className="settings-index-link" href={withBranch(`/?view=settings-team&id=${teamSetupKey}`)}>
+              <span>{t("Set up your team", "جهّز فريقك")}</span><ChevronRight size={17} aria-hidden/>
+            </a>}
+          {links.map(page => <a key={page.view} className="settings-index-link" href={withBranch(`/?view=${page.view}`)}>
+            <span>{t(page.en, page.ar)}</span><ChevronRight size={17} aria-hidden/>
+          </a>)}
         </section>;
       })}
     </div>
   </div>;
 }
 
-export function TeamTabs({ role, view, go, t }: Navigation & { view: string }) {
-  const tabs = [
-    ["settings-team", t("People & logins", "الناس والحسابات")],
-    ["settings-shifts", t("Workers & shifts", "الموظفين والورديات")],
-    ["settings-roles", t("Roles", "الأدوار")],
-  ] as const;
-  const allowed = tabs.filter(([page]) => permittedSettings(role).some(setting => setting.view === page));
-  if (allowed.length < 2) return null;
-  return <nav className="team-tabs" aria-label={t("Team settings", "إعدادات الفريق")}>
-    {allowed.map(([page, label]) => <button key={page} type="button" aria-current={view === page ? "page" : undefined}
-      onClick={() => go(page)}>{label}</button>)}
-  </nav>;
+export const teamSetupKey = "team-setup";
+const teamSteps = [
+  { view: "settings-team", en: "People & logins", ar: "الناس والحسابات" },
+  { view: "settings-shifts", en: "Workers & shifts", ar: "الموظفين والورديات" },
+  { view: "settings-roles", en: "Roles", ar: "الأدوار" },
+] as const;
+
+export function TeamSetupGuide({ view, t }: { view: string; t: Translate }) {
+  const active = teamSteps.findIndex(step => step.view === view);
+  return <ol className="team-setup-guide" aria-label={t("Team setup progress", "تقدّم إعداد الفريق")}>
+    {teamSteps.map((step, index) => <li key={step.view} aria-current={index === active ? "step" : undefined}>
+      <span className="team-setup-number">{index + 1}</span>
+      <span>{t(step.en, step.ar)}</span>
+    </li>)}
+  </ol>;
+}
+
+export function TeamSetupContinue({ view, t, go, busy }: {
+  view: string; t: Translate; go: (view: SettingsView, id?: string) => void; busy: boolean;
+}) {
+  const next = teamSteps[teamSteps.findIndex(step => step.view === view) + 1];
+  return <div className="team-setup-actions">
+    <button type="button" className="btn primary" disabled={busy}
+      onClick={() => next ? go(next.view, teamSetupKey) : go("settings-home")}>
+      {next ? t("Continue", "كمّل") : t("Finish team setup", "خلّص إعداد الفريق")}
+    </button>
+  </div>;
 }

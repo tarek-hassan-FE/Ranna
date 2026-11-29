@@ -5,7 +5,7 @@ import { businessTypeSchema, genericPickupInstruction, vehiclePickupInstruction,
 import { serviceQueue, canStartVisit, joinSchema, vehicleFields, waitPolicySchema, waitingDefaults, keyHandoverRequired, programSchema, promotionsSchema, optionalBusinessPhone, mapUrlSchema, currentPromotions, promotionsEnabled, isVehicleBusiness, activeGuest, guestPosition, employeeAssignment, employeeBusy, employeeOnShift, employeeUsable, currentProgram, programOpen, cardExpired, type WaitPolicy, type Program, type Promotion, type LegacyPromotion, type Employee, type Shift, activeEmployees, activeShifts, suggestedEmployee, employeeQueue } from "./vehicle.ts";
 import { paymentSchema, type PaymentInstructions } from "./payment.ts";
 import { cairoDate } from "./cairo-time.ts";
-import { setupAnswers, setupQuestion, type SetupAnswers, type SetupQuestion } from "./owner-setup.ts";
+import { setupAnswers, setupPickupInstruction, setupPreferences, setupQuestion, type SetupAnswers, type SetupPreferences, type SetupQuestion } from "./owner-setup.ts";
 
 export type TicketStatus = "preparing" | "ready" | "collected" | "cancelled";
 export type Ticket = PolicyVisit & { washPassId?:string; services?:ServiceSelection; guestName?:string; detailsConfirmedAt?:number; intakePending?:boolean; id: string; number: number; reference: string; name: string; note: string; status: TicketStatus; createdAt: number; readyAt?: number; acknowledgedAt?: number; collectedAt?: number; memberId?: string; phone?: string; carModel?: string; plate?: string; guestId?: string; employeeId?: string; assignments?: {employeeId:string;at:number;reason:string;prevOrder?:number;movedTo?:number}[]; loyaltyAward?:{memberId:string;programVersion:number;visit:number;note:string;at:number;by?:string;voidedAt?:number;voidedBy?:string;voidReason?:string}; loyaltyRedeem?:{memberId:string;programVersion:number;at:number;by?:string} };
@@ -14,7 +14,7 @@ export type Member = { lastEarnedDay?:string;customerId?:string;linkRequestId?:s
 export type Activity = { id: string; text: string; textAr: string; time: number; actor?:string };
 const setupName = z.string().trim().min(1).max(60);
 const setupBranch = z.string().trim().min(1).max(70);
-type SetupDraft = { version: 1; name: string; branch?: string; next?: SetupQuestion; launch?: SetupAnswers };
+type SetupDraft = { version: 1; name: string; branch?: string; next?: SetupQuestion; launch?: SetupAnswers; preferences?: SetupPreferences };
 
 const onboardingSchema = z.strictObject({
   step:z.number().int().min(0).max(9),waitlist:z.boolean(),completed:z.boolean(),
@@ -46,7 +46,7 @@ export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("loyalty.void"), id: z.string(), reason: z.string().trim().min(3).max(160) }),
   z.strictObject({
     action: z.literal("business.setup"), name: setupName, branch: setupBranch.optional(),
-    waitlist: z.boolean().optional(), next: setupQuestion.optional(), launch: setupAnswers.optional(),
+    waitlist: z.boolean().optional(), next: setupQuestion.optional(), launch: setupAnswers.optional(), preferences: setupPreferences.optional(),
   }),
   z.strictObject({action:z.literal("business.details"),onboarding:onboardingSchema.optional(),type:businessTypeSchema.optional(),phone:optionalBusinessPhone.optional(),mapUrl:mapUrlSchema.optional(),name:z.string().trim().min(1).max(60),nameAr:z.string().trim().max(60),branch:z.string().trim().min(1).max(70),pickup:z.string().trim().min(1).max(100)}),
   z.strictObject({ action: z.literal("business.update"), onboarding:onboardingSchema.optional(), rotation:z.strictObject({mode:z.enum(["round_robin","manual"]),shiftId:z.string().uuid().nullable()}).optional(), configured:z.boolean().optional(), operations:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)}).optional(), waitPolicy:waitPolicySchema.optional(), program:programSchema.safeExtend({version:z.number().int().nonnegative()}).optional(), loyaltyEnrollmentEnabled:z.boolean().optional(), joinEnabled:z.boolean().optional(), joinVersion:z.number().int().nonnegative().optional(), phone:optionalBusinessPhone.optional(), mapUrl:mapUrlSchema.optional(), type: businessTypeSchema.optional(), name: z.string().trim().min(1).max(60), nameAr: z.string().trim().max(60), branch: z.string().trim().min(1).max(70), pickup: z.string().trim().min(1).max(100), waitlist: z.boolean(), loyalty: z.boolean(), target: z.number().int().min(1).max(30) }).transform(({onboarding,rotation,configured,operations,waitPolicy,program,loyaltyEnrollmentEnabled,joinEnabled,joinVersion,...settings})=>settings),
@@ -353,21 +353,25 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     const draft = business.setupDraft;
     if (cmd.branch && draft && draft.name !== cmd.name)
       throw new Error("The saved center name has changed. Go back and review it. اسم المركز المحفوظ اتغيّر؛ ارجع وراجعه.");
-    if ((cmd.next || cmd.launch) && (!vehicle || !cmd.branch))
+    if ((cmd.next || cmd.launch || cmd.preferences) && (!cmd.branch || (!vehicle && !cmd.preferences)))
       throw new Error("Enter a car-wash branch name before saving first-day setup. اكتب اسم فرع المغسلة قبل ما تكمّل الإعداد.");
     const launch = cmd.launch ?? draft?.launch;
-    if (cmd.next || !cmd.branch || (!vehicle && cmd.waitlist === undefined)) {
+    const preferences = cmd.preferences ?? draft?.preferences;
+    if (cmd.next || !cmd.branch || (!preferences && !vehicle && cmd.waitlist === undefined)) {
       business.setupDraft = {
         version: 1, name: cmd.name, branch: cmd.branch ?? draft?.branch,
         ...(cmd.next ? { next: cmd.next } : {}),
         ...(launch ? { launch } : {}),
+        ...(preferences ? { preferences } : {}),
       };
       record("Setup progress saved", "اتحفظ تقدم الإعداد");
     } else {
+      if (preferences && (!cmd.preferences || !preferences.pickup || !preferences.operations || !preferences.payment))
+        throw new Error("Complete pickup, service timing and payment guidance before finishing. كمّل مكان الاستلام ومدة الخدمة وطريقة الدفع الأول.");
       if (launch) {
         if (!cmd.launch)
           throw new Error("Refresh to finish first-day setup. حدّث الصفحة علشان تكمّل إعداد أول يوم.");
-        if (!launch.pricing || !launch.staffing || (launch.policyRequired === undefined && !business.placePolicy))
+        if (!launch.pricing || (!preferences && !launch.staffing) || (launch.policyRequired === undefined && !business.placePolicy))
           throw new Error("Review first-day setup before finishing. راجع إعدادات أول يوم قبل ما تخلّص.");
         if (launch.pricing === "ranna" && (!business.servicesEnabled || !publicCatalog(business.services).items.some(item => item.price > 0)))
           throw new Error("Add an available wash with a price before finishing. ضيف خدمة متاحة بسعرها قبل ما تخلّص.");
@@ -381,15 +385,16 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
       // The seeded Arabic placeholder must not override the actual display name.
       if (business.nameAr === "نشاطك") business.nameAr = "";
       business.branch = cmd.branch;
-      business.pickup ||= vehicle ? vehiclePickupInstruction : genericPickupInstruction;
-      business.waitlist = vehicle || cmd.waitlist === true;
+      if (preferences?.pickup) business.pickup = setupPickupInstruction(preferences.pickup);
+      else business.pickup ||= vehicle ? vehiclePickupInstruction : genericPickupInstruction;
+      business.waitlist = vehicle || (preferences ? legacy?.waitlist ?? business.waitlist : cmd.waitlist === true);
       if (vehicle) {
         business.joinEnabled ??= true;
         business.returnEnabled ??= false;
       }
       business.waitPolicy ??= legacy?.waitPolicy;
-      business.operations ??= legacy?.operations;
-      business.payment ??= legacy?.payment;
+      business.operations = preferences?.operations ?? business.operations ?? legacy?.operations;
+      business.payment = preferences?.payment ?? business.payment ?? legacy?.payment;
       business.configured = true;
       delete business.setupDraft;
       delete business.onboarding;

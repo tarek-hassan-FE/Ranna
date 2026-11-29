@@ -1,11 +1,13 @@
 "use client";
 
 import {useContext, useEffect, useId, useState} from "react";
+import {ClipboardList} from "lucide-react";
 import {planAllows} from "../../lib/entitlements";
 import type {Workspace} from "../../lib/model";
 import {publicCatalog} from "../../lib/service-packages";
-import {activeEmployees, activeShifts} from "../../lib/vehicle";
+import {activeEmployees, activeShifts, isVehicleBusiness} from "../../lib/vehicle";
 import {branchFetch, withBranch} from "./branch-navigation";
+import {teamSetupKey} from "./settings-navigation";
 import {PlanContext} from "./plan-access";
 
 type Translate = (en: string, ar: string) => string;
@@ -44,49 +46,74 @@ export default function BranchReadiness({state, branch, primary, t}: {
   </button>;
 
   const {business} = state;
-  const items = [
+  const vehicle = isVehicleBusiness(state);
+  const hasAccess = staff?.some(member => member.role !== "owner" && !member.revoked_at && (member.branchIds ?? [primary]).includes(branch));
+  const needsRoster = vehicle && planAllows(plan, "assignment") && business.assignmentEnabled !== false
+    && !(activeEmployees(state).length > 0 && activeShifts(state).length > 0);
+  const steps = [
     {
-      applicable: true,
-      complete: Boolean(business.placePolicy),
-      href: withBranch("/?view=settings-policy&returnBranch=" + encodeURIComponent(branch), primary ?? branch),
-      label: t("Publish center policy", "انشر سياسة المركز"),
+      label: t("Check-in", "الاستقبال"),
+      action: vehicle
+        ? business.placePolicy ? undefined : {
+          title: t("Publish your center policy", "انشر سياسة المركز"),
+          detail: t("Show guests your policy before check-in.", "اعرض سياستك للعملاء قبل ما يسجّلوا."),
+          href: withBranch("/?view=settings-policy&returnBranch=" + encodeURIComponent(branch), primary ?? branch),
+        }
+        : state.tickets.length || state.guests.length ? undefined : {
+          title: t("Create your first ticket", "اعمل أول تذكرة"),
+          detail: t("Give a guest a link to follow their visit.", "ادّي العميل رابط يتابع منه زيارته."),
+          href: withBranch("/?view=cashier", branch),
+        },
+      available: true,
     },
     {
-      applicable: true,
-      complete: staff?.some(member => member.role !== "owner" && !member.revoked_at && (member.branchIds ?? [primary]).includes(branch)),
-      href: withBranch("/?view=settings-team", branch),
-      label: staff ? t("Set up team access", "اضبط صلاحيات الفريق") : t("Review team access", "راجع صلاحيات الفريق"),
+      label: t("Services", "الخدمات"),
+      action: business.servicesEnabled && publicCatalog(business.services).items.length > 0 ? undefined : {
+        title: t("Set up your service menu", "جهّز قائمة الخدمات"),
+        detail: t("Add the services and prices guests can choose.", "ضيف الخدمات والأسعار اللي العملاء يقدروا يختاروا منها."),
+        href: withBranch("/?view=services", branch),
+      },
+      available: vehicle && planAllows(plan, "services"),
     },
     {
-      applicable: planAllows(plan, "services"),
-      complete: business.servicesEnabled && publicCatalog(business.services).items.length > 0,
-      href: withBranch("/?view=services", branch),
-      label: t("Set up service menu", "اضبط قائمة الخدمات"),
+      label: t("Team", "الفريق"),
+      action: !hasAccess ? {
+        title: staff ? t("Set up team access", "اضبط صلاحيات الفريق") : t("Review team access", "راجع صلاحيات الفريق"),
+        detail: t("Decide who can sign in and work at this branch.", "حدد مين يقدر يسجّل دخول ويشتغل في الفرع ده."),
+        href: withBranch(`/?view=settings-team&id=${teamSetupKey}`, branch),
+      } : needsRoster ? {
+        title: t("Set up employees and shifts", "اضبط الموظفين والورديات"),
+        detail: t("Add workers and schedule the shifts they work.", "ضيف الموظفين وحدد وردياتهم."),
+        href: withBranch("/?view=settings-shifts", branch),
+      } : undefined,
+      available: true,
     },
-    {
-      applicable: planAllows(plan, "assignment") && business.assignmentEnabled !== false,
-      complete: activeEmployees(state).length > 0 && activeShifts(state).length > 0,
-      href: withBranch("/?view=settings-shifts", branch),
-      label: t("Set up employees and shifts", "اضبط الموظفين والورديات"),
-    },
-  ].filter(item => item.applicable);
-  const remaining = items.filter(item => !item.complete);
-  const complete = items.length - remaining.length;
-  const progress = staff
-    ? t(`${complete} of ${items.length} complete`, `${complete} من ${items.length} خلصوا`)
-    : t(`${complete} of ${items.length} confirmed`, `اتأكدنا من ${complete} من ${items.length}`);
+  ];
+  const current = steps.find(step => step.available && step.action);
+  const action = current?.action;
 
   return <section className="branch-readiness" aria-labelledby={headingId}>
     <div className="branch-readiness-header">
-      <div className="branch-readiness-progress">
-        <h2 id={headingId}>{t("Optional branch setup", "إعدادات إضافية للفرع")}</h2>
-        <span id={headingId + "-status"}>{progress}</span>
-        <progress aria-labelledby={headingId} aria-describedby={headingId + "-status"} value={complete} max={items.length}/>
-      </div>
+      <h2 id={headingId}>{t("Optional branch setup", "إعدادات إضافية للفرع")}</h2>
       <button type="button" className="text-link" onClick={() => setDismissed(true)}>{t("Hide", "اخفي")}</button>
     </div>
-    {remaining.length > 0 && <ul className="branch-readiness-links">
-      {remaining.map(item => <li key={item.href}><a className="text-link" href={item.href}>{item.label}</a></li>)}
-    </ul>}
+    <div className="branch-readiness-action">
+      <ClipboardList size={24} aria-hidden="true" />
+      <div>
+        <h3>{action?.title ?? t("Your branch setup is complete", "إعداد الفرع خلص")}</h3>
+        {action && <p>{action.detail}</p>}
+      </div>
+      {action && <a className="btn secondary small" href={action.href} aria-label={action.title}>{t("Open", "افتح")}</a>}
+    </div>
+    <ol className="branch-readiness-steps" aria-label={t("Branch setup progress", "تقدّم إعداد الفرع")}>
+      {steps.map((step, index) => {
+        const status = !step.available ? "unavailable" : step === current ? "current" : step.action ? "pending" : "complete";
+        return <li key={step.label} data-status={status} aria-current={step === current ? "step" : undefined}>
+          <span>{index + 1}. {step.label}</span>
+          <span className="sr-only">{status === "unavailable" ? t("Unavailable", "مش متاح")
+            : status === "complete" ? t("Complete", "تم") : status === "pending" ? t("Pending", "لسه") : t("Current step", "الخطوة الحالية")}</span>
+        </li>;
+      })}
+    </ol>
   </section>;
 }

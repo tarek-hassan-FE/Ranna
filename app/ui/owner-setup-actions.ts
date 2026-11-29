@@ -5,47 +5,6 @@ import { branchFetch } from "./branch-navigation";
 
 type Translate = (en: string, ar: string) => string;
 type Run = (command: Command) => Promise<Workspace | null>;
-type Member = { email: string; role: string; revoked_at: string | null; branchIds: string[]; signedIn: boolean };
-type TeamRole = { id: string; permissions: string[] };
-
-async function request<T>(path: string, fallback: string, body?: object): Promise<T> {
-  const response = await branchFetch(path, body ? {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  } : { cache: "no-store" });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || fallback);
-  return result;
-}
-
-async function loadSetupStaff(t: Translate) {
-  const result = await request<{ members: Member[] }>("/api/staff", t("Couldn’t check team access. Try again.", "مقدرناش نراجع صلاحيات الفريق. جرّب تاني."));
-  return result.members;
-}
-
-export async function prepareReception(email: string, branch: string, t: Translate) {
-  const members = await loadSetupStaff(t);
-  const member = members.find(item => item.email.toLowerCase() === email);
-  if (member) {
-    if (!member.revoked_at && ["admin", "cashier", "operator"].includes(member.role) && member.branchIds?.includes(branch))
-      return member.signedIn;
-    throw new Error(t(
-      "This email already has a different access setup. Use another email, or choose to run reception yourself and update access in Settings.",
-      "الإيميل ده له صلاحيات مختلفة. استخدم إيميل تاني أو اختار إنك تمسك الاستقبال وعدّل الصلاحيات من الإعدادات.",
-    ));
-  }
-  const fallback = t("Couldn’t add reception access. Try again.", "مقدرناش نضيف صلاحية الاستقبال. جرّب تاني.");
-  const { roles } = await request<{ roles: TeamRole[] }>("/api/roles", fallback);
-  const reception = roles.find(role => role.permissions.length === 1 && role.permissions[0] === "cashier");
-  if (!reception) throw new Error(t(
-    "The check-in role is unavailable. You can run reception yourself and assign the team in Settings.",
-    "دور الاستقبال مش متاح. ممكن تمسك الاستقبال وتضيف الفريق من الإعدادات.",
-  ));
-  await request("/api/staff", fallback, { action: "add", email, roles: [reception.id], branches: [branch] });
-  return false;
-}
-
 export async function prepareFirstService(business: Workspace["business"], answers: SetupAnswers, run: Run, t: Translate) {
   let current = business;
   const catalog = current.services;
@@ -73,6 +32,13 @@ export async function prepareFirstService(business: Workspace["business"], answe
 }
 
 export async function publishSetupPolicy(text: string, t: Translate) {
-  await request("/api/place-policy", t("Couldn’t publish the center policy. Try again.", "مقدرناش ننشر سياسة المركز. جرّب تاني."),
-    { ar: text, en: "", assisted: false });
+  const response = await branchFetch("/api/place-policy", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ar: text, en: "", assisted: false }),
+  });
+  if (!response.ok) {
+    const result = await response.json();
+    throw new Error(result.error || t("Couldn’t publish the center policy. Try again.", "مقدرناش ننشر سياسة المركز. جرّب تاني."));
+  }
 }
