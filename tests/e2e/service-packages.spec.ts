@@ -71,9 +71,11 @@ test('reception reviews an updated branch quote before checking in a walk-in',as
  state.role='cashier';state.workspace.business.branch='New Cairo';state.workspace.tickets=[];
  enable(state);
  await page.goto('/?view=shift&branch='+branch);
+ await page.getByRole('button',{name:t('More check-in options','طرق تسجيل تانية')}).click();
+ await expect(page.getByRole('menuitem',{name:t('Entrance QR (guest self check-in)','كود المدخل (العميل يسجّل بنفسه)')})).toHaveAttribute('href','/?view=reception&branch='+branch);
+ await page.keyboard.press('Escape');
+ // Reception-led registration is the default: the primary button opens the form directly.
  await page.getByRole('button',{name:t('Check in a guest','سجّل عميل'),exact:true}).click();
- await expect(page.getByRole('menuitem',{name:t('Entrance QR','كود المدخل')})).toHaveAttribute('href','/?view=reception&branch='+branch);
- await page.getByRole('menuitem',{name:t('Check in manually','سجّل يدوي'),exact:true}).click();
  const intake=page.locator('#shift-intake');
  const submit=intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true});
  const phone=intake.locator('[name=phone]');
