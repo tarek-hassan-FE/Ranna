@@ -6,13 +6,13 @@ test('staff receives keys from a returning guest without needing the guest phone
  state.workspace.guests=[{id,number:1,name:'Guest',size:1,status:'called',createdAt:Date.now()-120000,phone:'+201012345678',carModel:'Corolla',plate:'ABC123',keysHandedOver:false,queueOrder:1,calledAt:Date.now()-30000,deadlineAt:Date.now()+300000,skipMode:'auto'}];
  await page.goto('/?view=shift');await openStage(page,t,'called');
  const card=page.locator('#shift-visit-'+id),received=card.getByRole('button',{name:t('Keys received','استلمنا المفتاح'),exact:true});
- await expect(card).toContainText(t('Waiting for the guest to return and hand over their keys','مستني العميل يرجع ويسلّم المفتاح'));
+ await expect(card).toContainText(t('Waiting for guest’s keys','مستني العميل يسلّم المفتاح'));
  page.once('dialog',dialog=>dialog.dismiss());await received.click();expect(state.posts).toHaveLength(0);
  page.once('dialog',dialog=>dialog.accept());await received.click();
  await expect.poll(()=>state.workspace.guests[0].keysHandedOver).toBe(true);
  expect(state.workspace.guests[0].queueOrder).toBe(1);expect(state.workspace.guests[0].deadlineAt).toBeUndefined();
  await expect(received).toHaveCount(0);
- await card.getByRole('button',{name:t('Start service → أحمد','ابدأ الخدمة ← أحمد'),exact:true}).click();
+ await card.getByRole('button',{name:t('Start → أحمد','ابدأ ← أحمد'),exact:true}).click();
  await expect.poll(()=>state.workspace.guests[0].status).toBe('in_service');await noOverflow(page);
 });
 

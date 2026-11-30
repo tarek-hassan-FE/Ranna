@@ -17,7 +17,7 @@ test('staff redeem a reward only inside the account owner’s visit before hando
  await expect(page.getByText(t('Loyalty reward used on this visit','مكافأة الولاء اتصرفت في الزيارة دي'))).toBeVisible();
  expect(state.posts.at(-1)?.body.command).toEqual({action:'visit.redeem',id:'ticket-one'});
  expect(state.workspace.members[0].stamps).toBe(0);
- await page.getByRole('button',{name:t('Hand over','سلّم العربية'),exact:true}).click();
+ await page.getByRole('button',{name:t('Hand over','سلّم'),exact:true}).click();
  await expect.poll(()=>state.workspace.tickets[0].status).toBe('collected');
  await noOverflow(page);
 });

@@ -1,4 +1,5 @@
 "use client";
+import MoreInfo from "./more-info";
 import { DropdownMenu } from "radix-ui";
 import { withBranch } from "./branch-navigation";
 import type { VisitCoverage } from "../../lib/wash-passes";
@@ -120,7 +121,7 @@ export default function MyShift({state:s,t,run,busy,role,permissions,selfEmploye
    </section>;})}</div>:
   <section id="shift-panel" className="shift-list" role={query.trim()||attentionFilter||selectedVisit?undefined:"tabpanel"} aria-labelledby={query.trim()||attentionFilter||selectedVisit?undefined:"shift-tab-"+tab}>
    {shown.map(card)}
-   {!shown.length&&<div className="shift-empty"><h2>{query.trim()?t("No active visit matches","مفيش زيارة حالية مطابقة"):selectedVisit?t("This visit has left the live queue","الزيارة دي خرجت من الطابور الحالي"):attentionFilter?t("No visits need this follow-up","مفيش زيارات محتاجة المتابعة دي"):t("No vehicles in this stage","مفيش عربيات في المرحلة دي")}</h2>{query.trim() && <p>{t("Check the number, or search by phone or plate.","راجع الرقم، أو دوّر بالموبايل أو اللوحة.")}</p>}{!query.trim()&&!attentionFilter&&!selectedVisit&&stages.filter(stage=>stage!==tab&&visits.some(v=>v.stage===stage)).map(stage=><button type="button" className="btn secondary" key={stage} onClick={()=>choose(stage)}>{labels[stage]} · {visits.filter(v=>v.stage===stage).length}</button>)}</div>}
+   {!shown.length&&<div className="shift-empty"><h2>{query.trim()?t("No active visit matches","مفيش زيارة حالية مطابقة"):selectedVisit?t("Visit left the queue","الزيارة خرجت من الطابور"):attentionFilter?t("Nothing to follow up","مفيش حاجة للمتابعة"):t("No vehicles in this stage","مفيش عربيات في المرحلة دي")}</h2>{query.trim() && <p>{t("Try phone or plate","جرّب الموبايل أو اللوحة")}</p>}{!query.trim()&&!attentionFilter&&!selectedVisit&&stages.filter(stage=>stage!==tab&&visits.some(v=>v.stage===stage)).map(stage=><button type="button" className="btn secondary" key={stage} onClick={()=>choose(stage)}>{labels[stage]} · {visits.filter(v=>v.stage===stage).length}</button>)}</div>}
   </section>}
   {role!=="handover" && s.business.assignmentEnabled!==false && activeEmployees(s).length>0 && <details className="panel shift-team-tools" open={selfEmployeeId ? true : undefined}>
     <summary>{t("Team availability","حالة الفريق")}</summary>
@@ -134,7 +135,7 @@ function TrackingCard({visit:v,url,t,done}:{visit:Visit;url:string;t:T;done:()=>
  useEffect(()=>{heading.current?.focus({preventScroll:true});heading.current?.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});},[v.id]);
  return <section className="panel shift-tracking" aria-labelledby="shift-tracking-title">
   <h2 id="shift-tracking-title" ref={heading} tabIndex={-1}>{t("Checked in · ticket ","اتسجّل · تذكرة ")}<bdi dir="ltr">{v.number}</bdi></h2>
-  <p>{t("Ask the guest to scan this with their phone camera to follow their car live and get alerts. The link is private to this visit.","خلّي العميل يمسح الكود بكاميرا موبايله علشان يتابع عربيته لايف وتوصله التنبيهات. الرابط خاص بالزيارة دي بس.")}</p>
+  <p>{t("Guest scans to follow live","العميل يمسح ويتابع لايف")}<MoreInfo t={t} detail={t("Ask the guest to scan this with their phone camera to follow their car live and get alerts. The link is private to this visit.","خلّي العميل يمسح الكود بكاميرا موبايله علشان يتابع عربيته لايف وتوصله التنبيهات. الرابط خاص بالزيارة دي بس.")}/></p>
   <TrackingQR url={url} t={t}/>
   <div className="shift-tracking-actions">
    <button type="button" className="btn secondary" onClick={async()=>{try{await navigator.clipboard.writeText(url);setCopied(true);}catch{setCopied(false);}}}><Copy size={16} aria-hidden/>{copied?t("Link copied","الرابط اتنسخ"):t("Copy link","انسخ الرابط")}</button>
@@ -171,29 +172,29 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
     coveredPrice={coverage?.state === "released" ? undefined : coverage?.coveredPrice}
     coveragePending={Boolean(ticket?.washPassId && !coverage)}/>
   {coverage?.state==="released"&&<p className="shift-hint">{t("Pass reservation released","اتلغى حجز غسلة الاشتراك")}</p>}
-  {g&&(g.keysHandedOver!==true||g.keysReceivedBy)&&<p className="shift-hint">{g.keysHandedOver===true?t("Team confirmed: keys received","الفريق أكّد استلام المفتاح"):g.keysHandedOver===false?t("Keys with guest · return required","المفتاح مع العميل · لازم يرجع"):t("Guest has not confirmed keys status yet","العميل لسه مأكّدش حالة المفتاح")}</p>}
-  {assignment&&<p className={`shift-assignment ${assignment.assigned?"is-assigned":"is-awaiting"}`}>{assignment.assigned?<><UserCheck size={16} aria-hidden/>{t("Assigned: ","الموظف: ")}<b>{assignment.name}</b></>:<><Hourglass size={16} aria-hidden/>{nextFree?t(`Assigned at start · next free: ${nextFree}`,`الموظف بيتحدد مع بداية الخدمة · عليه الدور: ${nextFree}`):t("No free employee on this shift","مفيش موظف فاضي في الوردية")}</>}</p>}
-  {g&&["waiting","called"].includes(v.stage)&&g.keysHandedOver!==true&&["owner","admin","cashier","counter","operator"].includes(role||"")&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>{if(confirm(t("Confirm you physically received this vehicle’s keys?","تأكّد إنك استلمت مفتاح العربية دي فعليًا؟")))void act(v,{action:"guest.keysReceived",id:g.id},t("Keys received by the team","الفريق استلم المفتاح"));}}>{t("Keys received","استلمنا المفتاح")}</button>}
+  {g&&(g.keysHandedOver!==true||g.keysReceivedBy)&&<p className="shift-hint">{g.keysHandedOver===true?t("Keys with team","المفتاح مع الفريق"):g.keysHandedOver===false?t("Keys with guest · must return","المفتاح مع العميل · لازم يرجع"):t("Keys: guest hasn’t confirmed","المفتاح: العميل لسه ماأكّدش")}</p>}
+  {assignment&&<p className={`shift-assignment ${assignment.assigned?"is-assigned":"is-awaiting"}`}>{assignment.assigned?<><UserCheck size={16} aria-hidden/>{t("Assigned: ","الموظف: ")}<b>{assignment.name}</b></>:<><Hourglass size={16} aria-hidden/>{nextFree?<>{t(`Next free: ${nextFree}`,`عليه الدور: ${nextFree}`)}<MoreInfo t={t} detail={t("The worker is assigned when service starts.","الموظف بيتحدد مع بداية الخدمة.")}/></>:t("No free worker on shift","مفيش موظف فاضي في الوردية")}</>}</p>}
+  {g&&["waiting","called"].includes(v.stage)&&g.keysHandedOver!==true&&["owner","admin","cashier","counter","operator"].includes(role||"")&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>{if(confirm(t("Confirm you physically received this vehicle’s keys?","تأكّد إنك استلمت مفتاح العربية دي فعليًا؟")))void act(v,{action:"guest.keysReceived",id:g.id},t("Keys received","الفريق استلم المفتاح"));}}>{t("Keys received","استلمنا المفتاح")}</button>}
   {flags.length>0&&<ul className="shift-flags">{flags.map(f=><li key={f} className={f}><TriangleAlert size={14} aria-hidden/>{attentionText(t,f)}</li>)}</ul>}
   {v.stage==="called"&&g?.deadlineAt&&!expired&&<p className="shift-hint">{t("Arrive before ","الوصول قبل ")}<bdi dir="ltr">{clock(t,g.deadlineAt)}</bdi></p>}
-  {((v.stage==="called"&&g?.keysHandedOver!==true)||v.stage==="ready")&&<p className="shift-hint">{(g?.acknowledgedAt??ticket?.acknowledgedAt)?t("Customer saw the alert. Arrival is not confirmed.","العميل شاف التنبيه. الوصول لسه مش مؤكد."):t("Customer hasn’t acknowledged the alert yet.","العميل لسه ما أكدش إنه شاف التنبيه.")}</p>}
+  {((v.stage==="called"&&g?.keysHandedOver!==true)||v.stage==="ready")&&<p className="shift-hint">{(g?.acknowledgedAt??ticket?.acknowledgedAt)?t("Guest saw alert · arrival not confirmed","العميل شاف التنبيه · الوصول مش مؤكد"):t("Guest hasn’t acknowledged alert","العميل لسه ماأكّدش التنبيه")}</p>}
   {v.stage==="ready"&&ticket&&!ticket.washPassId&&role!=="handover"&&<RewardRedeem state={s} ticket={ticket} t={t} run={run} busy={busy}/>}
   {policyBlocks&&(g||ticket)&&<StaffPolicy entry={(g||ticket)!} kind={linkKind} policy={s.business.placePolicy} link={link(linkId,linkKind)} run={run} busy={busy} t={t}/>}
   <div className="shift-actions">
-   {pendingPolicy && ["start","ready"].includes(action) && <p className="shift-waiting-note">{t("Guest must acknowledge the policy before continuing.","العميل لازم يأكّد إنه قرأ السياسة قبل ما تكمّل.")}</p>}
+   {pendingPolicy && ["start","ready"].includes(action) && <p className="shift-waiting-note">{t("Guest must acknowledge policy first","العميل لازم يأكّد قراءة السياسة الأول")}</p>}
    {action==="call"&&primary(t("Call","نادي"),{action:"guest.status",id:g!.id,status:"called"},t("Customer called","اتنادى العميل"))}
    {action==="start"&&g&&<StartService state={s} t={t} guest={g} can={can} busy={busy} working={working} act={(command,message)=>act(v,command,message)}/>}
-   {action==="ready"&&primary(t("Mark ready","جاهزة للاستلام"),{action:"ticket.status",id:ticket!.id,status:"ready"},t("Vehicle marked ready","العربية جاهزة"))}
-   {v.stage==="ready"&&action!=="handover"&&<p className="shift-waiting-note">{t("Tell the guest their car is ready. Ask your service team or a staff member with handover access to release it.","بلّغ العميل إن العربية جاهزة. اطلب من فريق الخدمة أو من موظف عنده صلاحية التسليم يسلّمها.")}</p>}
-   {action==="handover"&&ticket&&primary(t("Hand over","سلّم العربية"),{action:"ticket.status",id:ticket.id,status:"collected"},t("Vehicle handed over","العربية اتسلّمت"))}
-   {action==="await_turn"&&<p className="shift-waiting-note">{t("Waiting for earlier visits","مستني الزيارات اللي قبله")}</p>}
-   {action==="await_return"&&<p className="shift-waiting-note">{t("Waiting for the guest to return and hand over their keys","مستني العميل يرجع ويسلّم المفتاح")}</p>}
-   {action==="await_assignment"&&<p className="shift-waiting-note">{t("Waiting for a free employee on this shift","مستني موظف يفضى في الوردية")}</p>}
+   {action==="ready"&&primary(t("Mark ready","جاهزة"),{action:"ticket.status",id:ticket!.id,status:"ready"},t("Marked ready","العربية جاهزة"))}
+   {v.stage==="ready"&&action!=="handover"&&<p className="shift-waiting-note">{t("Ask a colleague to hand over","اطلب من زميل يسلّمها")}<MoreInfo t={t} detail={t("Tell the guest their car is ready. Ask your service team or a staff member with handover access to release it.","بلّغ العميل إن العربية جاهزة. اطلب من فريق الخدمة أو من موظف عنده صلاحية التسليم يسلّمها.")}/></p>}
+   {action==="handover"&&ticket&&primary(t("Hand over","سلّم"),{action:"ticket.status",id:ticket.id,status:"collected"},t("Handed over","العربية اتسلّمت"))}
+   {action==="await_turn"&&<p className="shift-waiting-note">{t("Earlier cars first","العربيات اللي قبله الأول")}</p>}
+   {action==="await_return"&&<p className="shift-waiting-note">{t("Waiting for guest’s keys","مستني العميل يسلّم المفتاح")}</p>}
+   {action==="await_assignment"&&<p className="shift-waiting-note">{t("Waiting for a free worker","مستني موظف يفضى")}</p>}
    {action==="await_details"&&<p className="shift-waiting-note">{t("Awaiting customer details","مستنيين بيانات العميل")}</p>}
-   {expired&&can.manage&&g&&<><button type="button" className="btn secondary" disabled={busy} onClick={()=>void act(v,{action:"guest.extend",id:g.id,minutes:5},t("Allowance extended","المهلة اتمدّت"))}>{t("Extend 5 min","مدّد 5 د")}</button><button type="button" className="btn secondary" disabled={busy} onClick={()=>void act(v,{action:"guest.status",id:g.id,status:"no_show"},t("Turn skipped","الدور اتخطى"))}>{t("Skip turn","تخطّى الدور")}</button></>}
+   {expired&&can.manage&&g&&<><button type="button" className="btn secondary" disabled={busy} onClick={()=>void act(v,{action:"guest.extend",id:g.id,minutes:5},t("Extended 5 min","المهلة اتمدّت 5 د"))}>{t("Extend 5 min","مدّد 5 د")}</button><button type="button" className="btn secondary" disabled={busy} onClick={()=>void act(v,{action:"guest.status",id:g.id,status:"no_show"},t("Turn skipped","الدور اتخطى"))}>{t("Skip turn","تخطّى الدور")}</button></>}
   </div>
   {result===true&&!working&&<p className="shift-saved" role="status"><CheckCircle2 size={15} aria-hidden/>{t("Saved","اتحفظ")}</p>}
-  {result===false&&!working&&<p className="shift-failed" role="alert">{t("Not saved. Check the details and try again.","ماتحفظش. راجع البيانات وحاول تاني.")}</p>}
+  {result===false&&!working&&<p className="shift-failed" role="alert">{t("Not saved · check and retry","ماتحفظش · راجع وجرّب تاني")}</p>}
   <details className="shift-details"><summary><span><MoreHorizontal size={18} aria-hidden/>{t("More","المزيد")}</span><ChevronDown size={16} aria-hidden/></summary><div>
    {v.phone&&<p className="shift-phone"><Phone size={15} aria-hidden/><bdi dir="ltr">{v.phone}</bdi></p>}
    {!policyBlocks&&(g||ticket)&&<StaffPolicy entry={(g||ticket)!} kind={linkKind} policy={s.business.placePolicy} link={link(linkId,linkKind)} run={run} busy={busy} t={t}/>}
@@ -201,7 +202,7 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
    {(g?.note||ticket?.note)&&<p>{t("Staff notes: ","ملاحظات الفريق: ")}{g?.note||ticket?.note}</p>}
    {(g?.reference||(!g&&ticket?.reference))&&<p>{t("Reference: ","المرجع: ")}{g?.reference||ticket?.reference}</p>}
    {ticket?.loyaltyAward?.note?<p className="vehicle-note">{ticket.loyaltyAward.note}</p>:<LoyaltyInstruction state={s} memberId={g?.memberId??ticket?.memberId} t={t}/>}
-   {can.manage&&g&&v.stage==="called"&&g.keysHandedOver!==true&&!expired&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>void act(v,{action:"guest.extend",id:g.id,minutes:5},t("Allowance extended","المهلة اتمدّت"))}>{t("Extend 5 min","مدّد 5 د")}</button>}
+   {can.manage&&g&&v.stage==="called"&&g.keysHandedOver!==true&&!expired&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>void act(v,{action:"guest.extend",id:g.id,minutes:5},t("Extended 5 min","المهلة اتمدّت 5 د"))}>{t("Extend 5 min","مدّد 5 د")}</button>}
    {priority&&g&&v.stage==="waiting"&&serviceQueue(s).filter(x=>x.status==="waiting").length>1&&<QueuePriority guest={g} state={s} t={t} run={run} busy={busy}/>}
    {can.assign&&ticket&&v.stage==="in_service"&&<FeatureGate t={t} feature="assignment"><AssignmentControl state={s} t={t} run={run} busy={busy} kind="ticket" id={ticket.id}/></FeatureGate>}
    {g&&<details className="shift-track-qr"><summary><QrCode size={16} aria-hidden/>{t("Tracking QR","كود المتابعة")}</summary><TrackingQR url={link(g.id,"guest")} t={t}/></details>}

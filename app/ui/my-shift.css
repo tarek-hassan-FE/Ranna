@@ -159,3 +159,13 @@
 .app-shell .shift-column-list { display: grid; grid-auto-rows: max-content; gap: var(--rn-space-3); align-content: start; max-block-size: max(420px, calc(100dvh - 260px)); overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
 .app-shell .shift-column-list .shift-card .shift-id { font-size: clamp(30px, 3.2vw, 40px); }
 .app-shell .shift-column-empty { margin: 0; padding: var(--rn-space-4) var(--rn-space-2); color: var(--rn-secondary); font-size: var(--rn-type-small); text-align: center; }
+
+/* Inline ⓘ explanation for short card lines. */
+.app-shell .more-info { display: inline-grid; place-items: center; inline-size: 32px; block-size: 32px; margin-inline-start: var(--rn-space-1); padding: 0; border: 0; border-radius: 999px; background: none; color: var(--rn-secondary); vertical-align: middle; cursor: pointer; }
+.app-shell .more-info::after { content: ""; position: absolute; inset: -6px; }
+.app-shell .more-info { position: relative; }
+.app-shell .more-info[aria-expanded="true"] { background: var(--rn-soft); color: var(--rn-ink); }
+.app-shell .more-info-detail { display: block; margin-top: var(--rn-space-1); font-size: var(--rn-type-small); font-weight: 500; line-height: 1.6; color: var(--rn-secondary); }
+.app-shell .more-info-detail[hidden] { display: none; }
+.app-shell .shift-assignment:has(.more-info-detail) { flex-wrap: wrap; }
+.app-shell .shift-assignment .more-info-detail { flex-basis: 100%; margin-top: 0; }

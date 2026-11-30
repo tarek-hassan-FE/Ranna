@@ -30,9 +30,9 @@ test('operator finds a vehicle, sees its status and does the next step from one 
  const called=page.locator('#shift-visit-guest-called');await expect(called).toBeFocused();
  await expect(called).toContainText(t('Arrival allowance expired','مهلة الوصول خلصت'));
  // Just-in-time: nobody is reserved; the start button names the next free worker.
- await expect(called).toContainText(t('next free: ','عليه الدور: ')+'أحمد');
+ await expect(called).toContainText(t('Next free: ','عليه الدور: ')+'أحمد');
  await expect(called.getByText(t('Change employee','غيّر الموظف'))).toBeVisible();
- await called.getByRole('button',{name:t('Start service → أحمد','ابدأ الخدمة ← أحمد'),exact:true}).click();
+ await called.getByRole('button',{name:t('Start → أحمد','ابدأ ← أحمد'),exact:true}).click();
  await expect.poll(()=>state.workspace.guests.find(g=>g.id==='guest-called')?.status).toBe('in_service');
  expect(state.workspace.tickets.at(-1)!.employeeId).toBe('worker-one');
  // Phones keep the selected tab across a reload; wider screens show the started visit in the In service column.
@@ -48,9 +48,9 @@ test('handover marks the visit collected from one tap and keeps acknowledgement 
  await page.goto('/?view=shift');const ready=await openStage(page,t,'ready');
  const card=ready.locator('#shift-visit-guest-ready');
  // The guest's acknowledgement is recorded on the visit, not only on the ticket.
- await expect(card).toContainText(t('Customer saw the alert. Arrival is not confirmed.','العميل شاف التنبيه. الوصول لسه مش مؤكد.'));
+ await expect(card).toContainText(t('Guest saw alert · arrival not confirmed','العميل شاف التنبيه · الوصول مش مؤكد'));
  await expect(card).not.toContainText(t('Guest confirmed: keys handed over','العميل أكّد: المفتاح متسلّم'));
- await card.getByRole('button',{name:t('Hand over','سلّم العربية'),exact:true}).click();
+ await card.getByRole('button',{name:t('Hand over','سلّم'),exact:true}).click();
  await expect.poll(()=>state.workspace.tickets[0].status).toBe('collected');
  await expect(card).toHaveCount(0);await noOverflow(page);
 });
@@ -58,7 +58,7 @@ test('service-only staff start with the suggestion but cannot choose; reception-
  seed(state);state.role='counter';await page.goto('/?view=shift');await openStage(page,t,'called');
  const called=page.locator('#shift-visit-guest-called');
  // Service staff start with the rotation suggestion but cannot choose another worker.
- await expect(called.getByRole('button',{name:t('Start service → أحمد','ابدأ الخدمة ← أحمد'),exact:true})).toBeVisible();
+ await expect(called.getByRole('button',{name:t('Start → أحمد','ابدأ ← أحمد'),exact:true})).toBeVisible();
  await expect(called.getByText(t('Change employee','غيّر الموظف'))).toHaveCount(0);
  state.role='cashier';await page.reload();await openStage(page,t,'waiting');
  await expect(page.locator('#shift-visit-guest-waiting .shift-primary')).toHaveCount(0);await noOverflow(page);
