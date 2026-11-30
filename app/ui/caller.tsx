@@ -423,7 +423,11 @@ function CustomerView({ state: s, washPass, id, kind, t, online, run, busy }: { 
     <p className="guest-business-name">{t(s.business.name,s.business.nameAr||s.business.name)} · {s.business.branch}</p>
     {reminder&&showReminder&&<BelongingsCard reminder={reminder} t={t}/>}
     <PolicyPrompt policy={s.business.placePolicy} t={t} busy={busy}
-      accept={acceptance=>void run({action:"policy.acknowledge",id,kind,source:"guest",acceptance}).then(done=>{if(done)reminderDone();})}/>
+      accept={acceptance=>{
+        // The reminder was on this same screen; mark it seen first so it does not flash again after the policy clears.
+        if(showReminder){markReminderSeen(kind,id);setSeen(true);}
+        void run({action:"policy.acknowledge",id,kind,source:"guest",acceptance});
+      }}/>
   </section>;
   if(showReminder&&reminder)return <section className="customer-ticket pickup-intake belongings-gate">
     <p className="guest-business-name">{t(s.business.name,s.business.nameAr||s.business.name)} · {s.business.branch}</p>
