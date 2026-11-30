@@ -16,15 +16,23 @@ test("handover is available to the designated receptionist and the service team"
   state.coverage={ [ticket.id]:{coveredPrice:15000,state:"reserved"} };
   await page.goto("/?view=shift&id=ready&branch="+branch);
   const card=page.locator(".shift-card");
-  const handover=page.getByRole("button",{name:t("Hand over","سلّم العربية"),exact:true});
-  await expect(card).toContainText(t("Ask your service team","اطلب من فريق الخدمة"));
+  const handover=page.getByRole("button",{name:t("Hand over","سلّم"),exact:true});
+  // The card shows a short line; the full explanation sits behind its ⓘ button.
+  await expect(card.locator(".shift-waiting-note")).toContainText(t("Ask a colleague to hand over","اطلب من زميل يسلّمها"));
+  const explain=card.locator(".shift-waiting-note").getByRole("button",{name:t("Explain","اشرح")});
+  const detail=card.locator(".shift-waiting-note .more-info-detail");
+  await expect(detail).toBeHidden();
+  await explain.click();
+  await expect(explain).toHaveAttribute("aria-expanded","true");
+  await expect(detail).toBeVisible();
+  await expect(detail).toContainText(t("Ask your service team","اطلب من فريق الخدمة"));
   await expect(handover).toHaveCount(0);
 
   state.permissions=["cashier","vehicle_handover"];
   await page.reload();
   await expect(card).toContainText(t("50 EGP","50 ج.م"));
   await expect(handover).toBeVisible();
-  await expect(page.getByRole("button",{name:t("Mark ready","جاهزة للاستلام"),exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:t("Mark ready","جاهزة"),exact:true})).toHaveCount(0);
   await noOverflow(page);
   await handover.click();
   await expect.poll(()=>state.workspace.tickets[0].status).toBe("collected");
