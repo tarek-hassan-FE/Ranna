@@ -1,5 +1,5 @@
 // Browser synchronization. Events invalidate authorized snapshots; they never carry data.
-export const liveViews = new Set(['overview','shift','cashier','counter','waitlist','loyalty','ticket','guest']);
+export const liveViews = new Set(['overview','shift','stations','cashier','counter','waitlist','loyalty','ticket','guest']);
 
 export function createRefreshQueue(read:(signal:AbortSignal)=>Promise<boolean>) {
   let current:Promise<boolean>|undefined,dirty=false,stopped=false;
