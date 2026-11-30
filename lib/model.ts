@@ -41,7 +41,7 @@ export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("alert.acknowledge"), kind: z.enum(["ticket", "guest"]), id: z.string(), readyAt: z.number().int().positive() }),
   z.strictObject({ action: z.literal("ticket.create"), reference: z.string().trim().max(40).default(""), name: z.string().trim().max(50).default(""), note: z.string().trim().max(160).default(""), ...vehicleFields }),
   z.strictObject({ action: z.literal("ticket.status"), id: z.string(), status: z.enum(["preparing", "ready", "collected", "cancelled"]) }),
-  z.strictObject({ action: z.literal("guest.create"), note:z.string().trim().max(160).default(""),reference:z.string().trim().max(40).default(""), name: z.string().trim().max(50), size: z.number().int().min(1).max(20), ...vehicleFields, services:serviceRequestSchema.optional() }),
+  z.strictObject({ action: z.literal("guest.create"), sectionId:z.string().max(40).optional(), note:z.string().trim().max(160).default(""),reference:z.string().trim().max(40).default(""), name: z.string().trim().max(50), size: z.number().int().min(1).max(20), ...vehicleFields, services:serviceRequestSchema.optional() }),
   z.strictObject({ action: z.literal("guest.status"), id: z.string(), status: z.enum(["waiting", "called", "seated", "no_show", "cancelled"]) }),
   // Rewards are redeemed only inside the card owner's own visit; stamps are voided only by the owner.
   z.strictObject({ action: z.literal("visit.redeem"), id: z.string() }),
@@ -238,12 +238,15 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if (cmd.action === "guest.join" && (!s.business.joinEnabled || !s.business.configured || !isVehicleBusiness(s))) throw new Error("Online check-in is unavailable. Please ask reception.");
     if (cmd.phone && (s.guests.some(g => g.phone === cmd.phone && activeGuest(g.status)) || s.tickets.some(t => t.phone === cmd.phone && !t.guestId && ["preparing","ready"].includes(t.status)))) throw new Error("Unable to add this check-in. Please ask reception.");
     if (cmd.action === "guest.create" && cmd.services && !isVehicleBusiness(s)) throw new Error("Service quotes require a vehicle workspace.");
+    // Reception can pick the section (e.g. VIP) in the same step; it must be a configured one.
+    if (cmd.action === "guest.create" && cmd.sectionId && !s.business.stations?.sections.some(x => x.id === cmd.sectionId)) throw new Error("Section not found. القسم مش موجود.");
     const services = selectServices(s.business, cmd.services);
     const policyVisit = isVehicleBusiness(s) && s.business.placePolicy ? {
       policyRequired: true,
       policyReceipt: cmd.action === "guest.join" ? acceptPolicy(s.business.placePolicy,cmd.acceptance,now,"guest") : undefined,
     } : {};
     s.guests.push({ ...policyVisit, id: cmd.action === "guest.join" ? cmd.id : services ? requestId : crypto.randomUUID(), number: s.nextGuest++, name: cmd.name || "Customer", size: cmd.action === "guest.join" ? 1 : cmd.size, status: "waiting", createdAt: now, phone:cmd.phone, carModel:cmd.carModel, plate:cmd.plate, services, ...cmd.action==="guest.create"?{note:cmd.note,reference:cmd.reference}:{source:"qr" as const,keysHandedOver:cmd.keysHandedOver,keysUpdatedAt:now}, queueOrder: Math.max(0,...s.guests.map(guestPosition)) + 1 });
+    if (cmd.action === "guest.create" && cmd.sectionId) s.guests.at(-1)!.sectionId = cmd.sectionId;
     const registered=s.business.loyalty&&customerId&&s.members.find(m=>m.customerId===customerId);if(registered)s.guests.at(-1)!.memberId=registered.id;
     record(`${cmd.name} joined the waiting list`, `انضم ${cmd.name} لقائمة الانتظار`);
     // Registration never starts service; staff explicitly confirm the start.

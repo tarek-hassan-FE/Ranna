@@ -44,52 +44,8 @@ export function LoyaltyInstruction({state:s,memberId,t}:{state:Workspace;memberI
   const p=m.program??currentProgram(s);const note=p.milestones.find(n=>n.visit===m.stamps+1)?.note;
   return <aside className="vehicle-note"><b>{t("Loyalty","الولاء")}: {m.stamps}/{p.target}</b>{(cardExpired(m,Date.now())||!programOpen(p,Date.now()))?<p>{t("Card expired. Renew it before earning another visit.","الكارت انتهى. جدده قبل إضافة زيارة جديدة.")}</p>:note?<p>{t(`Next completed visit (${m.stamps+1}): `,`الزيارة اللي جاية بعد ما تخلص (${m.stamps+1}): `)}{note}</p>:null}</aside>;
 }
-export function StaffVehicleIntake({state:s,t,run,busy,link,onQueued}:Props&{link?:(id:string,kind?:string)=>string;onQueued?:(id:string)=>void}){
- const [direct,setDirect]=useState("");
- const [error,setError]=useState("");const [revision,setRevision]=useState(0);
- const [selection, setSelection] = useState<ServiceRequest>();
- const catalog = s.business.servicesEnabled ? s.business.services : undefined;
- const menu = publicCatalog(catalog);
- const hasServices = menu.items.length > 0;
- const hasSelection = Boolean(selection?.ids.length);
- const needsReview = Boolean(hasSelection && (!hasServices || selection?.revision !== menu.revision));
-
- function reviewMenu() {
-  const ids = selection?.ids.filter(id => menu.items.some(item => item.id === id)) ?? [];
-  setSelection({revision:menu.revision, ids, note:""});
- }
-
- async function submit(e:FormEvent<HTMLFormElement>){
-  e.preventDefault();
-  if (needsReview) return;
-  const form = e.currentTarget;
-  const details=joinSchema.safeParse({name:value(form,"name"),phone:value(form,"phone"),carModel:value(form,"carModel"),plate:value(form,"plate")});
-  if(!details.success){setError(t("Enter a valid phone and a car model or plate.","اكتب موبايل صحيح وموديل العربية أو اللوحة."));return;}
-  setError("");
-  const next = await run({
-   action:"guest.create", ...details.data, size:1, note:value(form,"note"), reference:value(form,"reference"),
-   services:hasSelection ? selection : undefined,
-  }, t("Guest checked in","اتسجّل العميل"));
-  if (!next) return;
-  const visit = next.guests.find(guest => guest.phone === details.data.phone && activeGuest(guest.status));
-  if (visit) onQueued?.(visit.id);
-  setSelection(undefined);
-  setRevision(n=>n+1);
- }
- return <section className="panel form-panel"><h2>{t("Register a guest","سجّل عميل")}</h2><p>{t("Ask the guest for their mobile number, name and services. After saving, they scan a QR to follow their car.","اسأل العميل عن رقم موبايله واسمه والخدمات. بعد الحفظ، يمسح كود ويتابع عربيته.")}</p><form key={revision} onSubmit={submit}><VehicleFields t={t} includeName remember={false}/>
-  {needsReview && <div className="reception-quote-review">
-   <p role="status">{hasServices
-    ? t("Services or prices changed. Review the updated quote before saving.", "الخدمات أو الأسعار اتغيّرت. راجع السعر الجديد قبل الحفظ.")
-    : t("The service menu is unavailable. You can still check in without a quote.", "قائمة الخدمات مش متاحة. تقدر تسجّل العميل من غير سعر.")}</p>
-   <button type="button" className="btn secondary" disabled={busy} onClick={reviewMenu}>{hasServices
-    ? t("Review updated quote", "راجع السعر الجديد")
-    : t("Clear quote", "امسح السعر")}</button>
-  </div>}
-  {hasServices && <ServiceChoices catalog={catalog} receptionBranch={s.business.branch} t={t}
-   selection={hasSelection && selection ? selection : {revision:menu.revision,ids:[],note:""}}
-   onChange={setSelection} disabled={busy || needsReview}/>}
-  <label>{t("Staff notes","ملاحظات الفريق")}<input name="note" maxLength={160}/></label><label>{t("Reference (optional)","مرجع (اختياري)")}<input name="reference" maxLength={40}/></label>{error&&<p role="alert">{error}</p>}<button className="btn primary full" disabled={busy || needsReview}>{t("Check in guest","سجّل العميل")}</button></form>{s.business.pickupEnabled!==false&&link&&<details><summary>{t("Create a direct pickup ticket","إنشاء تذكرة استلام مباشرة")}</summary><form onSubmit={async e=>{e.preventDefault();const form=e.currentTarget;const next=await run({action:"ticket.create",name:value(form,"name"),note:value(form,"note"),reference:value(form,"reference")});if(next){setDirect(next.tickets.at(-1)!.id);form.reset();}}}><p>{t("Creates a direct ticket outside the waiting queue. The guest scans it to enter their details.","تذكرة مباشرة خارج طابور الانتظار. العميل يمسحها علشان يدخل بياناته.")}</p><label>{t("Name (optional)","الاسم (اختياري)")}<input name="name" maxLength={50}/></label><label>{t("Staff notes","ملاحظات الفريق")}<input name="note" maxLength={160}/></label><label>{t("Reference (optional)","مرجع (اختياري)")}<input name="reference" maxLength={40}/></label><button className="btn primary" disabled={busy}>{t("Create ticket","إنشاء التذكرة")}</button></form>{direct&&<><BrandedQR value={link(direct)} caption="CHECK IN" label={t("Scan to enter vehicle details","امسح الكود لتسجيل بيانات العربية")} loading={t("Preparing QR…","بنجهّز الكود…")} error={t("Use the ticket link","استخدم رابط التذكرة")}/><a href={link(direct)} target="_blank" rel="noopener noreferrer">{t("Open customer ticket","افتح تذكرة العميل")}</a></>}</details>}</section>;
-}
+// Reception registration lives in quick-register.tsx; the old name stays for existing imports.
+export {default as StaffVehicleIntake} from "./quick-register";
 export function QueuePriority({guest:g,state:s,t,run,busy}:Props&{guest:Guest}){
  const [open,setOpen]=useState(false);const queue=serviceQueue(s).filter(g=>g.status==="waiting");
  return <div className="queue-priority"><button className="btn secondary" aria-expanded={open} onClick={()=>setOpen(!open)}>{t("Change position","غيّر الترتيب")}</button>{open&&<form onSubmit={async e=>{e.preventDefault();const form=e.currentTarget;if(await run({action:"guest.reorder",id:g.id,position:Number(value(form,"position")),reason:value(form,"reason"),expectedOrder:queue.map(g=>g.id)}))setOpen(false);}}><label>{t("Waiting position","المركز في الانتظار")}<select name="position" defaultValue={queue.findIndex(x=>x.id===g.id)+1}>{queue.map((_,i)=><option key={i} value={i+1}>{i===0?t("Move to front","أول الطابور"):i+1}</option>)}</select></label><label>{t("Reason for priority change","سبب تغيير الترتيب")}<input name="reason" required minLength={3} maxLength={160}/></label><button className="btn primary" disabled={busy}>{t("Save position","احفظ الترتيب")}</button></form>}</div>;

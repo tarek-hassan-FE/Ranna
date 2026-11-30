@@ -1,0 +1,26 @@
+/* Reception quick registration: big touch targets, chips for one-tap choices. */
+.app-shell .quick-register form { display: grid; gap: var(--rn-space-4); }
+.app-shell .quick-register h2 { margin: 0 0 var(--rn-space-2); }
+.app-shell .quick-phone input { font-size: 1.375rem; font-weight: 700; letter-spacing: 0.02em; min-block-size: 56px; }
+.app-shell .quick-who { display: flex; align-items: center; gap: var(--rn-space-2); margin: 0; min-block-size: 24px; color: var(--rn-muted); font-size: var(--rn-type-small); }
+.app-shell .quick-who-returning { color: var(--rn-success); font-weight: 700; }
+.app-shell .quick-chips { display: flex; flex-wrap: wrap; gap: var(--rn-space-2); }
+.app-shell .quick-chip {
+  display: inline-flex; align-items: center; gap: var(--rn-space-2); max-inline-size: 100%;
+  min-block-size: var(--rn-target-min); padding: var(--rn-space-2) var(--rn-space-3);
+  border: 1px solid var(--rn-line-strong); border-radius: 999px; background: #fff; color: var(--rn-ink);
+  font: inherit; font-size: var(--rn-type-small); font-weight: 650; cursor: pointer; text-align: start;
+}
+.app-shell .quick-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-shell .quick-chip[aria-pressed="true"] { background: var(--rn-ink); border-color: var(--rn-ink); color: #fff; }
+.app-shell .quick-chip:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
+.app-shell .quick-chip:disabled { opacity: 0.55; cursor: default; }
+.app-shell .quick-car .guest-field input[name="plate"] { font-size: 1.125rem; font-weight: 700; text-transform: uppercase; }
+.app-shell .quick-sections { margin: 0; padding: 0; border: 0; display: grid; gap: var(--rn-space-2); }
+.app-shell .quick-sections legend { padding: 0; margin-block-end: var(--rn-space-2); font-weight: 700; }
+.app-shell .quick-label { display: flex; align-items: center; gap: var(--rn-space-1); margin: 0 0 var(--rn-space-2); font-weight: 700; }
+.app-shell .quick-more > summary { min-block-size: var(--rn-target-min); align-content: center; cursor: pointer; font-weight: 650; }
+.app-shell .quick-more[open] { display: grid; gap: var(--rn-space-3); }
+.app-shell .quick-more form { display: grid; gap: var(--rn-space-3); }
+.app-shell .quick-error { margin: 0; color: var(--color-danger-800); }
+@media (max-width: 400px) { .app-shell .quick-car.form-row { grid-template-columns: minmax(0, 1fr); } }
