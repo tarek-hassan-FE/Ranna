@@ -6,7 +6,8 @@ import {test as base,expect,type Page} from '@playwright/test';
 import {emptyWorkspace,customerWorkspace} from '../../lib/access.ts';
 import {applyCommand,type Workspace} from '../../lib/model.ts';
 import {reportMonth,summarize,performanceCsv} from '../../lib/reports.ts';
-type State={branches?:{id:string;name:string}[];coverage?:Record<string,import("../../lib/wash-passes").VisitCoverage>;workspace:Workspace;role:string;permissions?:string[];selectedPlan:PlanId;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null;branchIds?:string[];signedIn?:boolean}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string;self?:{memberId:string;employeeId?:string}};
+import {weekWindow,weeklyInsights,type InsightVisit} from '../../lib/insights.ts';
+type State={branches?:{id:string;name:string}[];coverage?:Record<string,import("../../lib/wash-passes").VisitCoverage>;workspace:Workspace;role:string;permissions?:string[];selectedPlan:PlanId;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null;branchIds?:string[];signedIn?:boolean}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string;insightsEmpty?:boolean;self?:{memberId:string;employeeId?:string}};
 export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>string;healthy:void}>({
  ar:async({},use,info)=>use(info.project.metadata.language==='ar'),
  t:async({ar},use)=>use((en,arabic)=>ar?arabic:en),
@@ -82,6 +83,14 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
     const days=Number(url.searchParams.get('days')||60),page=Number(url.searchParams.get('page')||1);
     const lapsed=Array.from({length:days===30?11:days===60?9:2},(_,i)=>({name:'Regular '+i,phone:'+20102222'+String(i).padStart(4,'0'),car_model:'Hyundai',plate:'XYZ'+i,visits:12-i,last_seen:new Date(Date.now()-(days+3+i)*86400000).toISOString()}));
     return json({total:40,active:18,frequency:{once:16,few:12,regular:8,loyal:4},days,lapsed:lapsed.length,neverReturned:7,guests:lapsed.slice((page-1)*8,page*8),page,pages:Math.max(1,Math.ceil(lapsed.length/8))});
+   }
+   if(url.pathname==='/api/insights'){
+    // Synthetic week: three cars across two services, one returning phone, one slow handover.
+    const w=weekWindow(url.searchParams.get('week')==='previous'?'previous':'current'),base=w.from+9*3600000,min=60000;
+    const wash={id:'svc-wash',title:'غسيل خارجي'},vac={id:'svc-vac',title:'مكنسة داخلي'};
+    const visit=(i:number,o:Partial<InsightVisit>={}):InsightVisit=>({visitId:'week-'+i,kind:'guest',number:i+1,createdAt:base+i*min*30,phone:'+20101234567'+i,name:'Guest '+i,status:'completed',serviceStartedAt:base+i*min*30+10*min,readyAt:base+i*min*30+40*min,completedAt:base+i*min*30+70*min,employeeId:'worker-one',employeeName:'أحمد',services:{items:[wash]},...o});
+    const visits=state.insightsEmpty?[]:[visit(0,{returning:true,services:{items:[wash,vac]}}),visit(1),visit(2,{phone:'+201012345670',employeeId:'worker-two',employeeName:'محمود'})];
+    return json({...weeklyInsights(visits,w),partial:false,generatedAt:new Date().toISOString()});
    }
    if(url.pathname==='/api/reports'){
     const month=url.searchParams.get('month')||reportMonth(),page=Number(url.searchParams.get('page')||1);
