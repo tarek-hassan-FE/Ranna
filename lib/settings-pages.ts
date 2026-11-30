@@ -7,6 +7,7 @@ export const settingsPages = [
   {view:"settings-shifts",en:"Employees & shifts",ar:"الموظفين والورديات",help:"shifts"},
   {view:"settings-promotions",en:"Promotions",ar:"العروض",help:"promotions"},
   {view:"settings-payments",en:"Payment instructions",ar:"تعليمات الدفع",help:"payments"},
+  {view:"settings-stations",en:"Stations",ar:"المحطات",help:"stations"},
   {view:"settings-timing",en:"Timing & follow-up",ar:"المدد والمتابعة",help:"timing"},
   {view:"settings-roles",en:"Roles & permissions",ar:"الأدوار والصلاحيات",help:"team",ownerOnly:true},
   {view:"settings-team",en:"Team access",ar:"صلاحيات الفريق",help:"team",ownerOnly:true},

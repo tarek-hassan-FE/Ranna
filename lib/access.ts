@@ -34,8 +34,8 @@ export function canCommand(role: Role, command: Command, permissions?:readonly s
   if(command.action === "loyalty.void") return role === "owner";
   if (role === "owner" || role === "admin") return true;
   if(role === "operator") return canCommand("cashier",command) || canCommand("counter",command);
-  if (role === "cashier") return command.action === "ticket.create" || command.action === "guest.create" || command.action === "visit.redeem" || command.action === "member.renew";
-  if (role === "counter") return command.action === "ticket.status" || command.action === "guest.status" || command.action === "guest.start" || command.action === "guest.extend" || command.action === "visit.redeem";
+  if (role === "cashier") return command.action === "visit.section" || command.action === "ticket.create" || command.action === "guest.create" || command.action === "visit.redeem" || command.action === "member.renew";
+  if (role === "counter") return command.action === "station.advance" || command.action === "station.back" || command.action === "visit.section" || command.action === "ticket.status" || command.action === "guest.status" || command.action === "guest.start" || command.action === "guest.extend" || command.action === "visit.redeem";
   return false;
 }
 export function emptyWorkspace(businessType?: unknown): Workspace {

@@ -1,5 +1,6 @@
 import { z } from "./validation.ts";
 import type { Workspace, Member } from "./model.ts";
+import { sectionOf, stationsOn } from "./stations.ts";
 
 export const digits = (value: string) => value.replace(/[٠-٩۰-۹]/g, c => String(c.charCodeAt(0) - (c <= "٩" ? 1632 : 1776)));
 export function normalizePhone(value: string) {
@@ -99,9 +100,11 @@ export function serviceQueue(s: Workspace) {
 export function canStartVisit(s: Workspace, id: string) {
   const g=s.guests.find(g=>g.id===id);
   if(!g || !["waiting","called"].includes(g.status))return false;
-  if(g.status==="waiting" && serviceQueue(s)[0]?.id!==id)return false;
+  // With stations each section keeps its own line and no worker is reserved per car.
+  const line=stationsOn(s)?serviceQueue(s).filter(x=>sectionOf(s,x)===sectionOf(s,g)):serviceQueue(s);
+  if(g.status==="waiting" && line[0]?.id!==id)return false;
   if(g.keysHandedOver===false)return false;
-  if(s.business.assignmentEnabled===false||!activeEmployees(s).length)return true;
+  if(stationsOn(s)||s.business.assignmentEnabled===false||!activeEmployees(s).length)return true;
   // Assignment happens at start: a usable reservation, or any free worker on shift.
   return employeeUsable(s,g.employeeId,id) || Boolean(suggestedEmployee(s,id));
 }
