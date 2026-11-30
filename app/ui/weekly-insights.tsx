@@ -41,6 +41,11 @@ export default function WeeklyInsights({ t }: { t: T }) {
   const topHours = data ? [...data.hours].filter(h => h.cars).sort((a, b) => b.cars - a.cars || a.hour - b.hour).slice(0, 3) : [];
   const hh = (h: number) => String(h).padStart(2, "0") + ":00";
 
+  const perDay = (heading: string, rows: { id: string; name: string; cars: number; days: number[] }[]) => data && <div className="weekly-table" role="region" tabIndex={0} aria-label={t("Scroll sideways for every day", "اسحب بالعرض لباقي الأيام")}><table>
+    <thead><tr><th>{heading}</th>{data.days.map(d => <th key={d.date}>{dayLabel(d.date)}</th>)}<th>{t("Week", "الأسبوع")}</th></tr></thead>
+    <tbody>{rows.map(r => <tr key={r.id}><th scope="row">{r.name}</th>{r.days.map((c, i) => <td key={i}>{c ? n(c) : "·"}</td>)}<td><b>{n(r.cars)}</b></td></tr>)}</tbody>
+  </table></div>;
+
   return <section className="panel weekly-insights" aria-labelledby="weekly-insights">
     <div className="weekly-heading">
       <div>
@@ -83,12 +88,14 @@ export default function WeeklyInsights({ t }: { t: T }) {
           <p className="subtle-note">{t("Waiting runs from check-in to service start, In service until ready, Ready until handover. Stretches over 12 hours are left out as unclosed visits.", "الانتظار من التسجيل لحد بداية الخدمة، والخدمة لحد ما تجهز، والجاهزة لحد التسليم. المدد اللي أكتر من 12 ساعة مش محسوبة لأنها غالبًا زيارة متقفلتش.")}</p>
         </details>
 
+        {data.sections.length > 0 && <details className="weekly-block">
+          <summary>{t("Cars per section", "العربيات في كل قسم")}</summary>
+          {perDay(t("Section", "القسم"), data.sections.map(r => ({ ...r, name: t(r.en ?? r.name, r.ar ?? r.name) })))}
+        </details>}
+
         <details className="weekly-block">
-          <summary>{data.sections.source === "stations" ? t("Cars per station", "العربيات في كل محطة") : t("Services per day", "الخدمات كل يوم")}</summary>
-          {data.sections.items.length ? <div className="weekly-table" role="region" tabIndex={0} aria-label={t("Scroll sideways for every day", "اسحب بالعرض لباقي الأيام")}><table>
-            <thead><tr><th>{data.sections.source === "stations" ? t("Station", "المحطة") : t("Service", "الخدمة")}</th>{data.days.map(d => <th key={d.date}>{dayLabel(d.date)}</th>)}<th>{t("Week", "الأسبوع")}</th></tr></thead>
-            <tbody>{data.sections.items.map(s => <tr key={s.id}><th scope="row">{s.name}</th>{s.days.map((c, i) => <td key={i}>{c ? n(c) : "·"}</td>)}<td><b>{n(s.cars)}</b></td></tr>)}</tbody>
-          </table></div> : <p>{t("Services appear here once guests pick them at check-in.", "الخدمات هتظهر هنا لما العملاء يختاروها وقت التسجيل.")}</p>}
+          <summary>{t("Services per day", "الخدمات كل يوم")}</summary>
+          {data.services.length ? perDay(t("Service", "الخدمة"), data.services) : <p>{t("Services appear here once guests pick them at check-in.", "الخدمات هتظهر هنا لما العملاء يختاروها وقت التسجيل.")}</p>}
         </details>
 
         <details className="weekly-block">
@@ -96,9 +103,10 @@ export default function WeeklyInsights({ t }: { t: T }) {
           {data.team.length ? <ul className="weekly-rows">{data.team.map(e => <li key={e.id}>
             <div><b>{e.name}</b></div>
             <span>{t(`${n(e.cars)} cars · ${n(e.handedOver)} handed over`, `${n(e.cars)} عربية · ${n(e.handedOver)} اتسلّمت`)}</span>
+            {e.stations > 0 && <small>{t(`${n(e.stations)} stations finished`, `خلّص ${n(e.stations)} محطة`)}</small>}
             {e.medianService !== null && <small>{t(`Median service ${n(e.medianService)} min`, `وسيط الخدمة ${n(e.medianService)} د`)}</small>}
-          </li>)}</ul> : <p>{t("No cars were assigned to an employee this week.", "مفيش عربيات اتعيّنت لموظف الأسبوع ده.")}</p>}
-          {data.unassigned > 0 && <p className="subtle-note">{t(`${n(data.unassigned)} cars had no assigned employee.`, `${n(data.unassigned)} عربية من غير موظف متعيّن.`)}</p>}
+          </li>)}</ul> : <p>{t("No employee was recorded on a car this week.", "مفيش موظف اتسجّل على عربية الأسبوع ده.")}</p>}
+          {data.unassigned > 0 && <p className="subtle-note">{t(`${n(data.unassigned)} cars had no employee recorded.`, `${n(data.unassigned)} عربية من غير موظف متسجّل.`)}</p>}
         </details>
 
         <details className="weekly-block">

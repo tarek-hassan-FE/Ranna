@@ -3,14 +3,18 @@
 import { cairoBoundary, cairoDate } from "./cairo-time.ts";
 import type { Visit } from "./reports.ts";
 
-// Station mode can attach the stations a car passed through. When any visit in the
-// week has them, the stage and section breakdowns switch from the three fixed stages
-// (Waiting / In service / Ready) to the branch's own stations.
-export type StationSpan = { id: string; name: string; startedAt: number; endedAt?: number };
+// Station mode keeps the service stations a car passed through (Reception and Pickup map to
+// Waiting and Ready) and the car's section. When any visit in the week has stations, stage
+// timings use them in place of the single "In service" stage. `by` is the worker who finished it.
+export type StationSpan = { id: string; name: string; startedAt: number; endedAt?: number; by?: string };
 export type InsightVisit = Visit & {
   services?: { items?: { id: string; title: string }[] } | null;
   stations?: StationSpan[] | null;
+  sectionId?: string | null;
 };
+export type SectionLabel = { id: string; ar: string; en: string };
+// Branch context the ledger doesn't hold: section labels and current employee names.
+export type InsightContext = { sections?: SectionLabel[]; employees?: { id: string; name: string }[] };
 export type Week = "current" | "previous";
 export type StageId = "waiting" | "in_service" | "ready";
 
@@ -58,7 +62,7 @@ export function maskPhone(phone: string) {
 
 type Stage = { id: string; stage?: StageId; name?: string; minutes: number[]; longest: { minutes: number; number: number } | null };
 
-export function weeklyInsights(all: InsightVisit[], w: WeekWindow) {
+export function weeklyInsights(all: InsightVisit[], w: WeekWindow, ctx: InsightContext = {}) {
   // Same rule as monthly reports: a visit counts once the guest's phone is confirmed.
   const inRange = (v: Visit, a: number, b: number) => v.createdAt >= a && v.createdAt <= b;
   const visits = all.filter(v => v.phone && inRange(v, w.from, w.to));
@@ -99,29 +103,45 @@ export function weeklyInsights(all: InsightVisit[], w: WeekWindow) {
     .map(({ minutes, ...s }) => ({ ...s, median: median(minutes), samples: minutes.length }));
   const slowest = stageItems.filter(s => s.median !== null).reduce<typeof stageItems[number] | null>((a, b) => (b.median ?? 0) > (a?.median ?? -1) ? b : a, null);
 
-  // Cars per section per day: stations when recorded, otherwise the services guests asked for.
-  const sections = new Map<string, { id: string; name: string; cars: number; days: number[] }>();
-  for (const v of visits) {
-    const d = dayIndex(v.createdAt);
-    const entries = withStations
-      ? (v.stations ?? []).map(s => ({ id: s.id, name: s.name }))
-      : (v.services?.items ?? []).map(i => ({ id: i.id, name: i.title }));
-    for (const e of new Map(entries.map(e => [e.id, e])).values()) {
-      const s = sections.get(e.id) ?? { id: e.id, name: e.name, cars: 0, days: Array(7).fill(0) };
-      s.name = e.name; s.cars++; if (d >= 0) s.days[d]++;
-      sections.set(e.id, s);
+  // Cars per day, grouped two ways: by the branch's section (station mode) and by requested service.
+  type Row = { id: string; name: string; ar?: string; en?: string; cars: number; days: number[] };
+  const tally = (pick: (v: InsightVisit) => { id: string; name: string }[]) => {
+    const rows = new Map<string, Row>();
+    for (const v of visits) {
+      const d = dayIndex(v.createdAt);
+      for (const e of new Map(pick(v).map(e => [e.id, e])).values()) {
+        const r = rows.get(e.id) ?? { id: e.id, name: e.name, cars: 0, days: Array(7).fill(0) };
+        r.name = e.name; r.cars++; if (d >= 0) r.days[d]++;
+        rows.set(e.id, r);
+      }
     }
-  }
+    return [...rows.values()].sort((a, b) => b.cars - a.cars);
+  };
+  const labels = ctx.sections ?? [];
+  const hasSections = visits.some(v => v.sectionId);
+  // Same rule as station mode: a missing or removed section counts as the first one.
+  const sectionFor = (v: InsightVisit) => labels.find(l => l.id === v.sectionId) ?? labels[0] ?? { id: v.sectionId!, ar: v.sectionId!, en: v.sectionId! };
+  const sections = hasSections ? tally(v => { const l = sectionFor(v); return [{ id: l.id, name: l.ar }]; })
+    .map(r => { const l = labels.find(x => x.id === r.id); return { ...r, ar: l?.ar ?? r.name, en: l?.en || l?.ar || r.name }; }) : [];
+  const services = tally(v => (v.services?.items ?? []).map(i => ({ id: i.id, name: i.title })));
 
-  // Who handled which car.
-  const team = new Map<string, { id: string; name: string; cars: number; handedOver: number; service: number[] }>();
+  // Who handled which car: the assigned employee, plus anyone who finished a station on it.
+  const names = new Map((ctx.employees ?? []).map(e => [e.id, e.name]));
+  const team = new Map<string, { id: string; name: string; cars: number; handedOver: number; stations: number; service: number[] }>();
+  const member = (id: string, name?: string) => {
+    const e = team.get(id) ?? { id, name: names.get(id) || name || "—", cars: 0, handedOver: 0, stations: 0, service: [] };
+    if (name && !names.has(id)) e.name = name;
+    team.set(id, e); return e;
+  };
   for (const v of visits) {
-    if (!v.employeeId) continue;
-    const e = team.get(v.employeeId) ?? { id: v.employeeId, name: v.employeeName || "—", cars: 0, handedOver: 0, service: [] };
-    e.cars++; if (done(v)) e.handedOver++;
-    const m = span(v.serviceStartedAt, v.readyAt); if (m !== null) e.service.push(m);
-    if (v.employeeName) e.name = v.employeeName;
-    team.set(e.id, e);
+    const worked = new Set<string>();
+    if (v.employeeId) {
+      const e = member(v.employeeId, v.employeeName); worked.add(e.id);
+      if (done(v)) e.handedOver++;
+      const m = span(v.serviceStartedAt, v.readyAt); if (m !== null) e.service.push(m);
+    }
+    for (const st of v.stations ?? []) if (st.by && st.endedAt !== undefined) { member(st.by).stations++; worked.add(st.by); }
+    for (const id of worked) team.get(id)!.cars++;
   }
 
   // Repeat customers by phone. "Returning" means an earlier visit exists in the ledger, in any week.
@@ -148,9 +168,9 @@ export function weeklyInsights(all: InsightVisit[], w: WeekWindow) {
     days, hours,
     busiestDay: busiest(days), peakHour: busiest(hours),
     stages: { source: withStations ? "stations" as const : "stages" as const, items: stageItems, slowest: slowest?.id ?? null },
-    sections: { source: withStations ? "stations" as const : "services" as const, items: [...sections.values()].sort((a, b) => b.cars - a.cars) },
+    sections, services,
     team: [...team.values()].map(({ service, ...e }) => ({ ...e, medianService: median(service) })).sort((a, b) => b.cars - a.cars || a.name.localeCompare(b.name)),
-    unassigned: visits.filter(v => !v.employeeId).length,
+    unassigned: visits.filter(v => !v.employeeId && !v.stations?.some(st => st.by)).length,
     customers: {
       unique: customers.length, returning: returning.length, new: customers.length - returning.length,
       // Owner-only, but masked anyway: this list is read on a phone at the counter.
@@ -175,10 +195,9 @@ export function weeklyHeadlines(i: WeeklyInsights, t: T, stageName: (id: string)
   if (i.busiestDay && i.peakHour) lines.push(t(`Busiest day ${weekday(i.busiestDay.date)} (${n(i.busiestDay.cars)}), busiest hour ${hh(i.peakHour.hour)}–${hh((i.peakHour.hour + 1) % 24)}.`, `أزحم يوم ${weekday(i.busiestDay.date)} (${n(i.busiestDay.cars)})، وأزحم ساعة ${hh(i.peakHour.hour)}–${hh((i.peakHour.hour + 1) % 24)}.`));
   const slow = i.stages.items.find(s => s.id === i.stages.slowest);
   if (slow?.median != null) lines.push(t(`Cars spend longest in ${stageName(slow.id)}: median ${n(slow.median)} min.`, `أطول وقت العربية بتقضيه في «${stageName(slow.id)}»: وسيط ${n(slow.median)} د.`));
-  const top = i.sections.items[0];
-  if (top) lines.push(i.sections.source === "stations"
-    ? t(`Busiest station: ${top.name} (${n(top.cars)} cars).`, `أكتر محطة عليها شغل: ${top.name} (${n(top.cars)} عربية).`)
-    : t(`Most requested service: ${top.name} (${n(top.cars)}).`, `أكتر خدمة اتطلبت: ${top.name} (${n(top.cars)}).`));
+  if (i.sections.length > 1) lines.push(t("By section: ", "حسب القسم: ") + i.sections.map(s => `${t(s.en ?? s.name, s.ar ?? s.name)} ${n(s.cars)}`).join(t(", ", "، ")) + ".");
+  const top = i.services[0];
+  if (top) lines.push(t(`Most requested service: ${top.name} (${n(top.cars)}).`, `أكتر خدمة اتطلبت: ${top.name} (${n(top.cars)}).`));
   const lead = i.team[0];
   if (lead) lines.push(t(`Most cars handled: ${lead.name} (${n(lead.cars)}).`, `أكتر حد اشتغل على عربيات: ${lead.name} (${n(lead.cars)}).`));
   lines.push(t(`${n(i.customers.returning)} of ${n(i.customers.unique)} customers came back.`, `${n(i.customers.returning)} من ${n(i.customers.unique)} عميل رجعوا تاني.`));

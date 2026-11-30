@@ -89,8 +89,8 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
     const w=weekWindow(url.searchParams.get('week')==='previous'?'previous':'current'),base=w.from+9*3600000,min=60000;
     const wash={id:'svc-wash',title:'غسيل خارجي'},vac={id:'svc-vac',title:'مكنسة داخلي'};
     const visit=(i:number,o:Partial<InsightVisit>={}):InsightVisit=>({visitId:'week-'+i,kind:'guest',number:i+1,createdAt:base+i*min*30,phone:'+20101234567'+i,name:'Guest '+i,status:'completed',serviceStartedAt:base+i*min*30+10*min,readyAt:base+i*min*30+40*min,completedAt:base+i*min*30+70*min,employeeId:'worker-one',employeeName:'أحمد',services:{items:[wash]},...o});
-    const visits=state.insightsEmpty?[]:[visit(0,{returning:true,services:{items:[wash,vac]}}),visit(1),visit(2,{phone:'+201012345670',employeeId:'worker-two',employeeName:'محمود'})];
-    return json({...weeklyInsights(visits,w),partial:false,generatedAt:new Date().toISOString()});
+    const visits=state.insightsEmpty?[]:[visit(0,{returning:true,sectionId:'vip',services:{items:[wash,vac]}}),visit(1,{sectionId:'normal'}),visit(2,{sectionId:'normal',phone:'+201012345670',employeeId:'worker-two',employeeName:'محمود'})];
+    return json({...weeklyInsights(visits,w,{sections:[{id:'normal',ar:'عادي',en:'Normal'},{id:'vip',ar:'VIP',en:'VIP'}]}),partial:false,generatedAt:new Date().toISOString()});
    }
    if(url.pathname==='/api/reports'){
     const month=url.searchParams.get('month')||reportMonth(),page=Number(url.searchParams.get('page')||1);

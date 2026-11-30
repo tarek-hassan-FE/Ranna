@@ -45,7 +45,7 @@ test('weekly counts, stages, services, team and repeat customers',()=>{
  assert.equal(stage('waiting').median,35);assert.equal(stage('waiting').samples,2);assert.equal(stage('waiting').longest?.minutes,60);
  assert.equal(stage('in_service').samples,2);assert.equal(stage('ready').median,13);
  assert.equal(i.stages.slowest,'waiting');
- assert.equal(i.sections.source,'services');assert.deepEqual(i.sections.items.map(s=>[s.name,s.cars,s.days[2],s.days[4]]),[['Outside wash',2,1,1],['Vacuum',1,1,0]]);
+ assert.deepEqual(i.sections,[]);assert.deepEqual(i.services.map(s=>[s.name,s.cars,s.days[2],s.days[4]]),[['Outside wash',2,1,1],['Vacuum',1,1,0]]);
  assert.deepEqual(i.team.map(e=>[e.name,e.cars,e.handedOver]),[['Ahmed',2,2],['Omar',1,0]]);assert.equal(i.unassigned,1);
  assert.equal(i.customers.unique,3);assert.equal(i.customers.returning,1);assert.equal(i.customers.new,2);
  assert.deepEqual(i.customers.regulars,[{name:'Mona',phone:'+201•••567',visits:2}]);
@@ -55,11 +55,17 @@ test('weekly counts, stages, services, team and repeat customers',()=>{
  assert.equal(text.includes('Mona'),false);
 });
 
-test('station spans replace the in-service stage and become the per-section breakdown',()=>{
- const visits=[visit({stations:[{id:'pre',name:'Pre-wash',startedAt:at('2026-11-23T08:10Z'),endedAt:at('2026-11-23T08:20Z')},{id:'dry',name:'Drying',startedAt:at('2026-11-23T08:20Z'),endedAt:at('2026-11-23T08:35Z')}]})];
- const i=weeklyInsights(visits,weekWindow('current',now));
+test('station mode: stations replace the in-service stage, cars group by section, station workers count',()=>{
+ const sections=[{id:'normal',ar:'عادي',en:'Normal'},{id:'vip',ar:'VIP',en:'VIP'}];
+ const stays=[{id:'pre',name:'الغسيل',startedAt:at('2026-11-23T08:10Z'),endedAt:at('2026-11-23T08:20Z'),by:'e3'},{id:'dry',name:'التنشيف',startedAt:at('2026-11-23T08:20Z'),endedAt:at('2026-11-23T08:35Z'),by:'e1'}];
+ const visits=[visit({stations:stays,sectionId:'vip'}),visit({createdAt:at('2026-11-24T08:00Z'),sectionId:'gone'}),visit({createdAt:at('2026-11-24T09:00Z'),employeeId:undefined})];
+ const i=weeklyInsights(visits,weekWindow('current',now),{sections,employees:[{id:'e3',name:'Karim'}]});
  assert.equal(i.stages.source,'stations');assert.deepEqual(i.stages.items.map(s=>s.id),['waiting','pre','dry','ready']);
- assert.equal(i.stages.slowest,'ready');assert.deepEqual(i.sections.items.map(s=>s.name),['Pre-wash','Drying']);
+ assert.equal(i.stages.slowest,'ready');
+ // A removed section falls back to the first one, like station mode does; no section counts there too.
+ assert.deepEqual(i.sections.map(s=>[s.id,s.en,s.cars,s.days[2],s.days[3]]),[['normal','Normal',2,0,2],['vip','VIP',1,1,0]]);
+ assert.deepEqual(i.team.map(e=>[e.name,e.cars,e.stations]),[['Ahmed',2,1],['Karim',1,1]]);assert.equal(i.unassigned,1);
+ assert.match(weeklyHeadlines(i,t,id=>id).join('\n'),/By section: Normal 2, VIP 1\./);
 });
 
 test('empty week and phone masking',()=>{
@@ -75,8 +81,8 @@ test('reporting ledger keeps requested services, and only on the visit',async()=
  const guestId=randomUUID(),ticketId=randomUUID(),services={items:[{id:randomUUID(),title:'Outside wash',icon:'wash',price:15000}],total:15000,currency:'EGP',note:'PRIVATE'};
  const state=emptyWorkspace('car_wash');
  state.guests=[{id:guestId,number:1,name:'Guest',phone:'+201001234567',size:1,status:'in_service',createdAt:at('2026-11-23T08:00Z'),ticketId}];
- state.tickets=[{id:ticketId,number:1,name:'Guest',reference:'',note:'PRIVATE NOTE',status:'preparing',guestId,phone:'+201001234567',services,createdAt:at('2026-11-23T08:10Z')} as never];
+ state.tickets=[{id:ticketId,number:1,name:'Guest',reference:'',note:'PRIVATE NOTE',status:'preparing',guestId,phone:'+201001234567',services,sectionId:'vip',stations:[{id:'pre',name:'الغسيل',startedAt:at('2026-11-23T08:10Z'),endedAt:at('2026-11-23T08:20Z'),by:'e1'}],createdAt:at('2026-11-23T08:10Z')} as never];
  await db.query('update public.ranna_workspaces set data=$2 where id=$1',[wid,JSON.stringify(state)]);
  const rows=(await db.query<{data:InsightVisit&Visit}>('select * from public.ranna_report_visits($1,$2)',[wid,'2026-11'])).rows;
- assert.equal(rows.length,1);assert.equal(rows[0].data.services?.items?.[0].title,'Outside wash');assert.equal('note' in rows[0].data,false);assert.deepEqual(Object.keys(rows[0].data.services!),['items']);assert.deepEqual(Object.keys(rows[0].data.services!.items![0]).sort(),['id','title']);
+ assert.equal(rows.length,1);assert.equal(rows[0].data.services?.items?.[0].title,'Outside wash');assert.equal('note' in rows[0].data,false);assert.deepEqual(Object.keys(rows[0].data.services!),['items']);assert.equal(rows[0].data.sectionId,'vip');assert.equal(rows[0].data.stations?.[0].by,'e1');assert.deepEqual(Object.keys(rows[0].data.services!.items![0]).sort(),['id','title']);
 });

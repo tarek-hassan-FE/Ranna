@@ -6,6 +6,10 @@ test('owners get a short weekly summary on the overview, with breakdowns one tap
  await expect(week.locator('.weekly-headlines li').first()).toHaveText(t('3 cars, 3 handed over.','3 عربية، اتسلّم منهم 3.'));
  await expect(week).toContainText(t('Most requested service: ','أكتر خدمة اتطلبت: ')+'غسيل خارجي (3)');
  await expect(week).toContainText(t('1 of 2 customers came back.','1 من 2 عميل رجعوا تاني.'));
+ await expect(week).toContainText(t('By section: Normal 2, VIP 1.','حسب القسم: عادي 2، VIP 1.'));
+ const bySection=week.locator('details',{hasText:t('Cars per section','العربيات في كل قسم')});
+ await bySection.locator('summary').click();
+ await expect(bySection.locator('tbody tr')).toHaveCount(2);
  // Sharing goes to WhatsApp as text only; no phone numbers leave the page.
  const share=week.getByRole('link',{name:t('Send on WhatsApp','ابعته على واتساب')});
  const href=decodeURIComponent(await share.getAttribute('href')||'');
