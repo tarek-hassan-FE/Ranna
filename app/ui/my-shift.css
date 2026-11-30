@@ -111,6 +111,7 @@
 .shift-team-tools > summary { min-block-size: 44px; align-content: center; cursor: pointer; }
 .app-shell .attention-strip > summary { display: flex; align-items: center; gap: var(--rn-space-2); min-block-size: 44px; cursor: pointer; font-weight: 700; }
 
+.app-shell .shift-check-in-actions { display: flex; align-items: center; gap: var(--rn-space-2); margin-inline-start: auto; }
 .app-shell .shift-check-in-menu {
   z-index: 8;
   display: grid;
