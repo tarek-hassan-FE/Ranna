@@ -1,4 +1,4 @@
-import { test, expect, noOverflow, finishSetupAtCounter } from "./fixtures";
+import {test,expect,noOverflow,finishSetupAtCounter,boardIsWide,stageColumn,stageTab} from "./fixtures";
 
 const primary = "00000000-0000-4000-8000-000000000011";
 const secondary = "00000000-0000-4000-8000-000000000012";
@@ -18,7 +18,9 @@ test("dashboard handover opens the ready lane with the prepaid balance due", asy
   await expect(page.getByRole("heading", {name:t("Today’s summary","ملخص النهارده")})).toBeVisible();
   await page.getByRole("button", { name: new RegExp(t("Ready to hand over", "جاهز للتسليم")) }).click();
   await expect(page).toHaveURL(new RegExp("view=shift.*branch=" + secondary));
-  await expect(page.locator("#shift-tab-ready")).toHaveAttribute("aria-selected", "true");
+  // The handover shortcut lands on the Ready stage: its tab on phones, its column on wider screens.
+  if (await boardIsWide(page)) await expect(stageColumn(page, t, "ready")).toBeVisible();
+  else await expect(stageTab(page, t, "ready")).toHaveAttribute("aria-selected", "true");
   const summary = page.locator(".shift-card .service-summary");
   for (const amount of [200, 150, 50]) await expect(summary.getByText(t(amount + " EGP", amount + " ج.م"), { exact: true }).first()).toBeVisible();
   await expect(summary).toContainText(t("Collect at handover", "المطلوب عند التسليم"));

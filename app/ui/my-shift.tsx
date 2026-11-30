@@ -5,7 +5,7 @@ import type { VisitCoverage } from "../../lib/wash-passes";
 import { StaffPolicy } from "./place-policy";
 import { planAllows } from "../../lib/entitlements";
 import { passSaleServices } from "../../lib/service-packages";
-import {useContext,useEffect,useLayoutEffect,useRef,useState} from "react";
+import {useContext,useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore} from "react";
 import {CarFront,CheckCircle2,ChevronDown,Clock3,Copy,Hourglass,Loader2,MoreHorizontal,Phone,Plus,QrCode,Search,TriangleAlert,UserCheck,WalletCards,X} from "lucide-react";
 import type {Command,Workspace} from "../../lib/model";
 import {code} from "../../lib/model";
@@ -30,6 +30,15 @@ const write=(key:string,value:string)=>{try{sessionStorage.setItem(key,value);}c
 const minutes=(since:number)=>Math.max(0,Math.floor((Date.now()-since)/60000));
 const clock=(t:T,at:number)=>new Date(at).toLocaleTimeString(t("en-GB","ar-EG-u-nu-latn"),{hour:"2-digit",minute:"2-digit",timeZone:"Africa/Cairo"});
 
+// Tablets and wider show every stage side by side; phones keep one stage at a time behind tabs.
+const wideQuery="(min-width: 768px)";
+function useWide(){
+ return useSyncExternalStore(change=>{const media=matchMedia(wideQuery);media.addEventListener("change",change);return()=>media.removeEventListener("change",change);},()=>matchMedia(wideQuery).matches,()=>false);
+}
+type Column={id:"waiting"|"in_service"|"ready";stages:Stage[]};
+// Called visits are the front of the waiting line, so they lead the Waiting column.
+const columns:Column[]=[{id:"waiting",stages:["called","waiting"]},{id:"in_service",stages:["in_service"]},{id:"ready",stages:["ready"]}];
+
 export default function MyShift({state:s,t,run,busy,role,permissions,selfEmployeeId,link,filter,coverage}:Props){
  const [selectedVisit,setSelectedVisit] = useState(()=>filter?.startsWith("visit:") ? filter.slice(6) : undefined);
  const [attentionFilter,setAttentionFilter]=useState<Attention | undefined>(filter === "arrival_expired" || filter === "missing_details" ? filter : undefined);
@@ -47,6 +56,8 @@ export default function MyShift({state:s,t,run,busy,role,permissions,selfEmploye
  const canStatus=["owner","admin","counter","operator"].includes(role||"")||Boolean(permissions?.includes("employee_assign"));
  const attention=visits.flatMap(v=>visitAttention(s,v,now).map(kind=>({visit:v,kind})));
  const shown=query.trim()?searchVisits(visits,query):attentionFilter?visits.filter(v=>visitAttention(s,v,now).includes(attentionFilter)):selectedVisit ? visits.filter(v=>v.id===selectedVisit) : visits.filter(v=>v.stage===tab);
+ const wide=useWide();
+ const columnsView=wide&&!query.trim()&&!attentionFilter&&!selectedVisit;
  const labels:Record<Stage,string>={waiting:t("Waiting","مستني"),called:t("Called","اتنادى"),in_service:t("In service","في الخدمة"),ready:t("Ready","جاهزة")};
  const tabRef=useRef(tab);tabRef.current=tab;
  const remember=()=>{scrolls.current[tabRef.current]=window.scrollY;write(scrollKey,JSON.stringify(scrolls.current));};
@@ -66,6 +77,7 @@ export default function MyShift({state:s,t,run,busy,role,permissions,selfEmploye
   card.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});card.focus({preventScroll:true});
  });
  function jump(v:Visit){setSelectedVisit(undefined);setAttentionFilter(undefined);remember();focusAfter.current=v.id;setQuery("");setTab(v.stage);write(tabKey,v.stage);}
+ const card=(v:Visit)=><ShiftCard key={v.id} visit={v} state={s} coverage={v.ticket ? coverage[v.ticket.id] : undefined} t={t} run={run} act={act} busy={busy} can={can} role={role} permissions={permissions} link={link} label={labels[v.stage]} working={working===v.id} result={result?.id===v.id?result.ok:undefined}/>;
  const act:Act=async(v,command,message)=>{setWorking(v.id);setResult(undefined);const done=await run(command,message);setWorking(undefined);setResult({id:v.id,ok:Boolean(done)});return Boolean(done);};
  return <div className="my-shift">
   <div className="vehicle-heading my-shift-heading">
@@ -90,7 +102,7 @@ export default function MyShift({state:s,t,run,busy,role,permissions,selfEmploye
   <label className="my-shift-search"><span className="sr-only">{t("Find a visit","دوّر على زيارة")}</span><Search size={18} aria-hidden/><input type="search" inputMode="search" enterKeyHint="search" autoComplete="off" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t("Ticket number, phone or plate","رقم التذكرة أو الموبايل أو اللوحة")} aria-label={t("Find a visit","دوّر على زيارة")}/>{query&&<button type="button" className="icon-button" aria-label={t("Clear search","امسح البحث")} onClick={()=>setQuery("")}><X size={16}/></button>}</label>
   {attention.length>0&&<details className="attention-strip" role="region" aria-label={t("Needs attention","محتاج متابعة")}><summary><TriangleAlert size={17} aria-hidden/>{t("Needs attention","محتاج متابعة")} <span>{attention.length}</span></summary><ul>{attention.map(({visit:v,kind})=><li key={v.id+kind}><button type="button" className={`attention-chip ${kind}`} onClick={()=>jump(v)}><b dir="ltr">{v.number}</b><span>{attentionText(t,kind)}</span></button></li>)}</ul></details>}
   {selectedVisit&&!query.trim()?<div className="shift-filter"><b>{t("Selected visit","الزيارة المختارة")}</b><button type="button" className="btn secondary" onClick={()=>setSelectedVisit(undefined)}>{t("Show all stages","اعرض كل المراحل")}</button></div>
-   :attentionFilter&&!query.trim()?<div className="shift-filter"><b>{attentionText(t,attentionFilter)}</b><button type="button" className="btn secondary" onClick={()=>setAttentionFilter(undefined)}>{t("Show all stages","اعرض كل المراحل")}</button></div>:query.trim()?<p className="my-shift-results" role="status">{t(`${shown.length} matching active visit${shown.length===1?"":"s"}`,`${shown.length} زيارة حالية مطابقة`)}</p>:
+   :attentionFilter&&!query.trim()?<div className="shift-filter"><b>{attentionText(t,attentionFilter)}</b><button type="button" className="btn secondary" onClick={()=>setAttentionFilter(undefined)}>{t("Show all stages","اعرض كل المراحل")}</button></div>:query.trim()?<p className="my-shift-results" role="status">{t(`${shown.length} matching active visit${shown.length===1?"":"s"}`,`${shown.length} زيارة حالية مطابقة`)}</p>:columnsView?null:
    <div className="shift-tabs" role="tablist" aria-label={t("Visit status","حالة الزيارة")} onKeyDown={event=>{
      const rtl = document.documentElement.dir === "rtl";
      const direction = event.key === (rtl ? "ArrowLeft" : "ArrowRight") ? 1 : event.key === (rtl ? "ArrowRight" : "ArrowLeft") ? -1 : 0;
@@ -100,10 +112,16 @@ export default function MyShift({state:s,t,run,busy,role,permissions,selfEmploye
      choose(next);
      document.getElementById("shift-tab-"+next)?.focus();
    }}>{stages.map(stage=>{const count=visits.filter(v=>v.stage===stage).length;return <button key={stage} type="button" role="tab" id={"shift-tab-"+stage} aria-selected={tab===stage} tabIndex={tab===stage?0:-1} aria-controls="shift-panel" className={`stage-${stage}`} onClick={()=>choose(stage)}><span>{labels[stage]}</span><b>{count}</b></button>;})}</div>}
+  {columnsView?<div className="shift-columns">{columns.map(column=>{
+   const items=column.stages.flatMap(stage=>visits.filter(v=>v.stage===stage));
+   return <section key={column.id} className={`shift-column stage-${column.id}`} aria-labelledby={"shift-column-"+column.id}>
+    <h2 id={"shift-column-"+column.id}><span>{labels[column.id]}</span><b>{items.length}</b></h2>
+    <div className="shift-column-list">{items.map(card)}{!items.length&&<p className="shift-column-empty">{t("No vehicles in this stage","مفيش عربيات في المرحلة دي")}</p>}</div>
+   </section>;})}</div>:
   <section id="shift-panel" className="shift-list" role={query.trim()||attentionFilter||selectedVisit?undefined:"tabpanel"} aria-labelledby={query.trim()||attentionFilter||selectedVisit?undefined:"shift-tab-"+tab}>
-   {shown.map(v=><ShiftCard key={v.id} visit={v} state={s} coverage={v.ticket ? coverage[v.ticket.id] : undefined} t={t} run={run} act={act} busy={busy} can={can} role={role} permissions={permissions} link={link} label={labels[v.stage]} working={working===v.id} result={result?.id===v.id?result.ok:undefined}/>)}
+   {shown.map(card)}
    {!shown.length&&<div className="shift-empty"><h2>{query.trim()?t("No active visit matches","مفيش زيارة حالية مطابقة"):selectedVisit?t("This visit has left the live queue","الزيارة دي خرجت من الطابور الحالي"):attentionFilter?t("No visits need this follow-up","مفيش زيارات محتاجة المتابعة دي"):t("No vehicles in this stage","مفيش عربيات في المرحلة دي")}</h2>{query.trim() && <p>{t("Check the number, or search by phone or plate.","راجع الرقم، أو دوّر بالموبايل أو اللوحة.")}</p>}{!query.trim()&&!attentionFilter&&!selectedVisit&&stages.filter(stage=>stage!==tab&&visits.some(v=>v.stage===stage)).map(stage=><button type="button" className="btn secondary" key={stage} onClick={()=>choose(stage)}>{labels[stage]} · {visits.filter(v=>v.stage===stage).length}</button>)}</div>}
-  </section>
+  </section>}
   {role!=="handover" && s.business.assignmentEnabled!==false && activeEmployees(s).length>0 && <details className="panel shift-team-tools" open={selfEmployeeId ? true : undefined}>
     <summary>{t("Team availability","حالة الفريق")}</summary>
     <TeamStrip state={s} t={t} run={run} busy={busy} canStatus={canStatus} selfEmployeeId={selfEmployeeId}/>

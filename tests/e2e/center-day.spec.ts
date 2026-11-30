@@ -1,10 +1,10 @@
-import {test,expect,noOverflow} from './fixtures';
+import {test,expect,noOverflow,openStage} from './fixtures';
 import {customerWorkspace} from '../../lib/access.ts';
 
 test('staff service timer excludes time spent waiting for pickup QR intake',async({page,t,state})=>{
  state.role='operator';state.workspace.guests=[];
  Object.assign(state.workspace.tickets[0],{createdAt:Date.now()-90*60000,detailsConfirmedAt:Date.now()-2*60000});
- await page.goto('/?view=shift');await page.getByRole('tab',{name:t('In service','في الخدمة'),exact:false}).click();
+ await page.goto('/?view=shift');await openStage(page,t,'in_service');
  const card=page.locator('#shift-visit-ticket-one');
  // The redesigned card shows the stage and its minutes in the status band.
  await expect(card.locator('.shift-status')).toHaveText(t('In service','في الخدمة'));
