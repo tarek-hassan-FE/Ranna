@@ -5,21 +5,26 @@ import OperationalAlerts from "./operational-alerts";
 import type { Workspace } from "../../lib/model";
 import { isVehicleBusiness } from "../../lib/vehicle";
 import { dashboard } from "../../lib/dashboard";
+import "./owner-dashboard.css";
+import { shiftVisits, visitAttention } from "../../lib/shift-board";
+import { attentionText } from "./my-shift";
 type T=(en:string,ar:string)=>string;
 export default function OwnerDashboard({state:s,t,go,branchSetup,dailyStats}:{state:Workspace;t:T;branchSetup?:ReactNode;dailyStats?:ReactNode;go:(view:"shift"|"cashier"|"counter"|"waitlist", filter?: string)=>void}) {
   const vehicle = isVehicleBusiness(s);
+  // Exceptions only, from the same rules the shift board uses; each one opens that car on the board.
+  const attention = vehicle ? shiftVisits(s).flatMap(v=>visitAttention(s,v).map(kind=>({visit:v,kind}))) : [];
   const availability = {
     free:t("Available","متاح"), busy:t("In service","في الخدمة"), break:t("On break","استراحة"),
     off:t("Off duty","خارج الشغل"), other_shift:t("Outside active shift","خارج الوردية النشطة"),
   };
   const d=dashboard(s);const format=(n:number)=>n.toLocaleString(t("en-GB","ar-EG-u-nu-latn"));
   const max=Math.max(1,...d.buckets.flatMap(b=>[b.arrivals,b.completed]));
-  const metrics = [
-    [t("Waiting", "مستنيين دورهم"), format(d.waiting)],
-    [t("Called", "اتنادى عليهم"), format(d.called)],
-    [t("In service", "في الخدمة"), format(d.inService)],
-    [t("Ready for pickup", "جاهزين للاستلام"), format(d.ready)],
-  ];
+  // Three live numbers. Called cars are the front of the waiting line, as on the shift board.
+  const now = [
+    ["waiting", t("Waiting", "مستنيين"), d.waiting + d.called],
+    ["in_service", t("In service", "في الخدمة"), d.inService],
+    ["ready", t("Ready", "جاهزة"), d.ready],
+  ] as const;
   const dailyTotals = [
     [t("Arrivals", "زيارات بدأت"), format(d.arrivals)],
     [t("Handovers", vehicle ? "عربيات اتسلّمت" : "طلبات اتسلّمت"), format(d.completed)],
@@ -27,18 +32,24 @@ export default function OwnerDashboard({state:s,t,go,branchSetup,dailyStats}:{st
     [t("Median service time", "وسيط وقت الخدمة"), d.median === null ? "—" : t(`${format(d.median)} min`, `${format(d.median)} د`)],
   ];
   return <><div className="page-heading"><div><h1>{t("Branch overview","متابعة الفرع")}</h1><p>{s.business.branch} · {t("Today, Cairo time","النهارده، بتوقيت القاهرة")}</p></div></div>
-    {(d.pending > 0 || d.overdue > 0 || d.ready > 0) && <section className="panel owner-actions"><h2>{t("Needs attention","محتاج متابعة")}</h2><div>{d.pending > 0 && <button className="btn secondary" onClick={()=>vehicle ? go("shift","missing_details") : go("cashier")}>{t("Awaiting customer details","مستنيين بيانات العميل")}: {format(d.pending)}</button>}{d.overdue > 0 && <button className="btn secondary" onClick={()=>vehicle ? go("shift","arrival_expired") : go("waitlist")}>{t("Overdue arrivals","تأخروا عن مهلة الوصول")}: {format(d.overdue)}</button>}{d.ready > 0 && <button className="btn primary" onClick={()=>vehicle ? go("shift","ready") : go("counter")}>{t("Ready to hand over","جاهز للتسليم")}: {format(d.ready)}</button>}</div></section>}
-    {branchSetup}
-    <OperationalAlerts state={s} t={t}/>
-    <section className="overview-metrics" aria-labelledby="branch-now">
+    <section className="overview-now" aria-labelledby="branch-now">
       <h2 id="branch-now">{t("Branch right now","الفرع دلوقتي")}</h2>
-      <dl className="owner-stats branch-now-grid">{metrics.map(([label,value]) =>
-        <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
-      )}</dl>
+      <div className="overview-now-grid">{now.map(([stage,label,value]) =>
+        <button key={stage} type="button" className={`overview-now-tile stage-${stage}`} onClick={()=>vehicle ? go("shift",stage) : go(stage==="waiting" ? "waitlist" : stage==="ready" ? "counter" : "cashier")}>
+          <span>{label}</span><b>{format(value)}</b>
+        </button>)}</div>
       {d.waiting > 0 && <a className="text-link overview-wait" href={withBranch(vehicle ? "/?view=shift&id=waiting" : "/?view=waitlist")}>
-        {t(`Open queue · longest wait ${format(d.longestWait)} min`, `افتح الطابور · أطول انتظار ${format(d.longestWait)} د`)}
+        {t(`Longest wait ${format(d.longestWait)} min`, `أطول انتظار ${format(d.longestWait)} د`)}
       </a>}
     </section>
+    {vehicle ? <section className="panel overview-attention" aria-labelledby="overview-attention">
+      <h2 id="overview-attention">{t("Needs attention","محتاج متابعة")} {attention.length > 0 && <span>{format(attention.length)}</span>}</h2>
+      {attention.length ? <ul>{attention.map(({visit:v,kind}) => <li key={v.id+kind}>
+        <button type="button" className={`overview-attention-item ${kind}`} onClick={()=>go("shift","visit:"+v.id)}><b dir="ltr">{v.number}</b><span>{attentionText(t,kind)}</span></button>
+      </li>)}</ul> : <p className="subtle-note">{t("Nothing needs attention","مفيش حاجة محتاجة متابعة")}</p>}
+    </section> : (d.pending > 0 || d.overdue > 0) && <section className="panel owner-actions"><h2>{t("Needs attention","محتاج متابعة")}</h2><div>{d.pending > 0 && <button className="btn secondary" onClick={()=>go("cashier")}>{t("Awaiting customer details","مستنيين بيانات العميل")}: {format(d.pending)}</button>}{d.overdue > 0 && <button className="btn secondary" onClick={()=>go("waitlist")}>{t("Overdue arrivals","تأخروا عن مهلة الوصول")}: {format(d.overdue)}</button>}</div></section>}
+    {branchSetup}
+    {!vehicle && <OperationalAlerts state={s} t={t}/>}
     <section className="overview-metrics" aria-labelledby="branch-today">
       <h2 id="branch-today">{t("Today’s summary","ملخص النهارده")}</h2>
       <dl className="overview-totals">{dailyTotals.map(([label,value]) =>

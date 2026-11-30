@@ -43,7 +43,7 @@ const columns:Column[]=[{id:"waiting",stages:["called","waiting"]},{id:"in_servi
 export default function MyShift({state:s,t,run,busy,role,permissions,selfEmployeeId,link,filter,coverage}:Props){
  const [selectedVisit,setSelectedVisit] = useState(()=>filter?.startsWith("visit:") ? filter.slice(6) : undefined);
  const [attentionFilter,setAttentionFilter]=useState<Attention | undefined>(filter === "arrival_expired" || filter === "missing_details" ? filter : undefined);
- const [tab,setTab]=useState<Stage>(()=>{if(filter==="ready" || role==="handover")return "ready";if(filter==="waiting")return "waiting";const saved=read(tabKey) as Stage|null;return saved&&stages.includes(saved)?saved:"waiting";});
+ const [tab,setTab]=useState<Stage>(()=>{if(filter==="ready" || role==="handover")return "ready";if(filter==="waiting")return "waiting";if(filter==="in_service")return "in_service";const saved=read(tabKey) as Stage|null;return saved&&stages.includes(saved)?saved:"waiting";});
  const [query,setQuery]=useState("");const [intake,setIntake]=useState(filter === "check-in");
  const [mine,setMine]=useState(()=>read(mineKey)==="1");const onlyMine=Boolean(s.business.assignmentEnabled!==false&&selfEmployeeId&&mine&&!filter);
  const [issued,setIssued]=useState<string>();
@@ -147,7 +147,7 @@ function TrackingQR({url,t}:{url:string;t:T}){
  return <BrandedQR value={url} caption="TRACK" label={t("Scan to follow your car","امسح الكود وتابع عربيتك")} loading={t("Preparing QR…","بنجهّز الكود…")} error={t("QR unavailable. Copy the link instead.","الكود مش متاح. انسخ الرابط بدله.")}/>;
 }
 
-function attentionText(t:T,kind:Attention){
+export function attentionText(t:T,kind:Attention){
  return kind==="arrival_expired"?t("Arrival allowance expired","مهلة الوصول خلصت"):kind==="missing_details"?t("Customer details missing","بيانات العميل ناقصة"):kind==="long_service"?t("Service running long","الخدمة طوّلت"):t("Collection overdue","الاستلام متأخر");
 }
 

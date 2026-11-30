@@ -1,0 +1,21 @@
+/* Manager overview: three live numbers, then the exceptions that need someone. */
+.app-shell .overview-now { display: grid; gap: var(--rn-space-3); margin-bottom: var(--rn-space-4); }
+.app-shell .overview-now h2 { margin: 0; font-size: var(--rn-type-section); }
+.app-shell .overview-now-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--rn-space-2); }
+.app-shell .overview-now-tile { display: grid; gap: var(--rn-space-1); align-content: start; min-height: 112px; padding: var(--rn-space-3); text-align: start; background: #fff; color: var(--rn-ink); border: 1px solid var(--rn-line); border-top: 6px solid var(--rn-line-strong); border-radius: var(--rn-radius-card); cursor: pointer; }
+.app-shell .overview-now-tile:hover { background: var(--rn-soft); }
+.app-shell .overview-now-tile:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
+.app-shell .overview-now-tile.stage-in_service { border-top-color: var(--rn-blue); }
+.app-shell .overview-now-tile.stage-ready { border-top-color: var(--rn-ready); }
+.app-shell .overview-now-tile span { font-size: var(--rn-type-small); font-weight: 700; color: var(--rn-secondary); }
+.app-shell .overview-now-tile b { font-family: var(--rn-font); font-size: clamp(36px, 9vw, 56px); font-weight: 800; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.app-shell .overview-wait { justify-self: start; font-size: var(--rn-type-small); }
+.app-shell .overview-attention { display: grid; gap: var(--rn-space-2); margin-bottom: var(--rn-space-4); }
+.app-shell .overview-attention h2 { display: flex; align-items: center; gap: var(--rn-space-2); margin: 0; font-size: var(--rn-type-section); }
+.app-shell .overview-attention h2 span { min-width: 28px; padding: 2px var(--rn-space-2); border-radius: 999px; background: var(--color-danger-50); color: var(--color-danger-800); font-size: var(--rn-type-small); text-align: center; font-variant-numeric: tabular-nums; }
+.app-shell .overview-attention ul { display: grid; gap: var(--rn-space-2); margin: 0; padding: 0; list-style: none; }
+.app-shell .overview-attention-item { display: flex; width: 100%; align-items: center; gap: var(--rn-space-3); min-height: 48px; padding: var(--rn-space-2) var(--rn-space-3); text-align: start; background: #fff; color: var(--rn-ink); border: 1px solid var(--color-danger-200); border-inline-start: 4px solid var(--color-danger-600); border-radius: var(--rn-radius-control); font-size: var(--rn-type-small); font-weight: 600; cursor: pointer; }
+.app-shell .overview-attention-item:hover { background: var(--color-danger-50); }
+.app-shell .overview-attention-item:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
+.app-shell .overview-attention-item b { font-size: var(--rn-type-body); font-weight: 800; font-variant-numeric: tabular-nums; }
+@media (max-width: 359px) { .app-shell .overview-now-grid { gap: var(--rn-space-1); } .app-shell .overview-now-tile { padding: var(--rn-space-2); } }

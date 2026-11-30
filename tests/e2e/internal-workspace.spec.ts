@@ -16,7 +16,8 @@ test("dashboard handover opens the ready lane with the prepaid balance due", asy
   await page.goto("/?view=overview&branch=" + secondary);
   await expect(page.getByRole("heading", {name:t("Branch right now","الفرع دلوقتي")})).toBeVisible();
   await expect(page.getByRole("heading", {name:t("Today’s summary","ملخص النهارده")})).toBeVisible();
-  await page.getByRole("button", { name: new RegExp(t("Ready to hand over", "جاهز للتسليم")) }).click();
+  // The overview's Ready number opens the ready cars on the shift board.
+  await page.getByRole("region", {name:t("Branch right now","الفرع دلوقتي")}).getByRole("button", { name: new RegExp("^" + t("Ready", "جاهزة")) }).click();
   await expect(page).toHaveURL(new RegExp("view=shift.*branch=" + secondary));
   // The handover shortcut lands on the Ready stage: its tab on phones, its column on wider screens.
   if (await boardIsWide(page)) await expect(stageColumn(page, t, "ready")).toBeVisible();
