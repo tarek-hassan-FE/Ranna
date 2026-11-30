@@ -9,7 +9,7 @@ import "./owner-dashboard.css";
 import { shiftVisits, visitAttention } from "../../lib/shift-board";
 import { attentionText } from "./my-shift";
 type T=(en:string,ar:string)=>string;
-export default function OwnerDashboard({state:s,t,go,branchSetup,dailyStats}:{state:Workspace;t:T;branchSetup?:ReactNode;dailyStats?:ReactNode;go:(view:"shift"|"cashier"|"counter"|"waitlist", filter?: string)=>void}) {
+export default function OwnerDashboard({state:s,t,go,branchSetup,dailyStats,weeklySummary}:{state:Workspace;t:T;branchSetup?:ReactNode;dailyStats?:ReactNode;weeklySummary?:ReactNode;go:(view:"shift"|"cashier"|"counter"|"waitlist", filter?: string)=>void}) {
   const vehicle = isVehicleBusiness(s);
   // Exceptions only, from the same rules the shift board uses; each one opens that car on the board.
   const attention = vehicle ? shiftVisits(s).flatMap(v=>visitAttention(s,v).map(kind=>({visit:v,kind}))) : [];
@@ -56,6 +56,7 @@ export default function OwnerDashboard({state:s,t,go,branchSetup,dailyStats}:{st
         <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
       )}</dl>
     </section>
+    {weeklySummary}
     {dailyStats}
     <div className="owner-insights"><section className="panel owner-chart"><h2>{t("Arrivals and handovers today","التسجيلات والتسليمات النهارده")}</h2>{d.arrivals || d.completed ? <><p>{t("Arrivals","التسجيلات")} <i className="chart-key arrivals"/> · {t("Handovers","التسليمات")} <i className="chart-key completed"/></p><div className="bar-chart">{d.buckets.map(b=><div className="chart-bucket" key={b.hour}><div className="bar-pair" aria-hidden="true"><i className="arrivals" style={{height:`${b.arrivals/max*100}%`}}/><i className="completed" style={{height:`${b.completed/max*100}%`}}/></div><b dir="ltr">{format(b.hour)}–{format(b.hour+4)}</b><small>{format(b.arrivals)} / {format(b.completed)}</small><span className="sr-only">{t("Arrivals / handovers","التسجيلات / التسليمات")}</span></div>)}</div></> : <p>{t("Activity will appear when customers check in.","الحركة هتظهر لما العملاء يسجلوا بياناتهم.")}</p>}</section>
     <section className="panel employee-summary"><h2>{t("Employee workload","توزيع شغل الموظفين")}</h2>{!d.employees.length&&<p>{t("Add employees in Settings to see their workload.","ضيف الموظفين من الإعدادات علشان تتابع توزيع الشغل.")}</p>}{d.employees.map(e=><div key={e.id}><b>{e.name}</b><span>{e.finishing?t("Finishing assigned car · outside active shift","بيخلّص عربية اتعيّنت له · خارج الوردية النشطة"):availability[e.status]}{e.assignment && <> · <bdi>{e.assignment}</bdi></>}</span><small>{t("Handovers today","تسليمات اليوم")}: {format(e.completed)}</small></div>)}</section></div>

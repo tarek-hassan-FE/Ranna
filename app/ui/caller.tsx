@@ -32,6 +32,7 @@ import GuestInsights from "./guest-insights";
 import GuestDirectory from "./guest-directory";
 import MonthlyReports from "./monthly-reports";
 import OwnerDashboard from "./owner-dashboard";
+import WeeklyInsights from "./weekly-insights";
 import Brand from "./ranna-brand";
 import GuestPrivacyFooter from "./guest-privacy-footer";
 import CustomerAlerts from "./customer-alerts";
@@ -258,6 +259,7 @@ export default function Ranna() {
       {role === "owner" && view==="overview" && <BusinessPlan t={t} compact/>}
       {view === "overview" && <OwnerDashboard state={workspace} t={t} go={go}
         branchSetup={role==="owner" && branchId ? <BranchReadiness key={`branch-setup:${branchId}`} state={workspace} branch={branchId} primary={primaryBranchId} t={t}/> : undefined}
+        weeklySummary={role==="owner" ? <WeeklyInsights key={`weekly:${branchId ?? "primary"}`} t={t}/> : undefined}
         dailyStats={vehicle && branchId && manager ? <DailyStats key={`daily-stats:${branchId}`} branch={branchId} t={t}/> : undefined}/>}
       {view === "shift" && vehicle && <MyShift key={selected} filter={selected} coverage={coverage} state={workspace} t={t} run={run} busy={busy} role={role} permissions={permissions} selfEmployeeId={selfEmployeeId} link={ticketUrl}/>}
       {view === "shift" && vehicle && <VisitActivity key={branchId} branch={manager ? branchId : undefined} state={workspace} role={role} t={t} run={run} busy={busy}/>}
