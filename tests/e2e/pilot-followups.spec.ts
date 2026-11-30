@@ -37,6 +37,8 @@ test("handover is available to the designated receptionist and the service team"
   await expect(handover).toBeVisible();
 });
 
+// f579fd9 (PR #106) compacted the Overview setup guide: one current action with an Open link and a
+// numbered step list with a text status for each step, instead of a progress bar and a link per step.
 test("optional branch setup shows progress and scoped settings links after intake",async({page,state,t})=>{
   state.branches=[{id:main,name:"Maadi"},{id:branch,name:"New Cairo"}];
   state.workspace.business.branch="New Cairo";
@@ -49,20 +51,24 @@ test("optional branch setup shows progress and scoped settings links after intak
   state.members.push({id:visit,email:"desk@example.com",role:"cashier",role_ids:[],revoked_at:null,branchIds:[main]});
   await page.goto("/?view=overview&branch="+branch);
   const summary=page.getByRole("region",{name:t("Optional branch setup","إعدادات إضافية للفرع")});
-  const progress=summary.getByRole("progressbar");
-  await expect(progress).toHaveAccessibleDescription(t("1 of 4 complete","1 من 4 خلصوا"));
-  await expect(progress).toHaveAttribute("value","1");
-  await expect(progress).toHaveAttribute("max","4");
+  const steps=summary.getByRole("list",{name:t("Branch setup progress","تقدّم إعداد الفرع")}).getByRole("listitem");
+  const status={current:t("Current step","الخطوة الحالية"),complete:t("Complete","تم"),pending:t("Pending","لسه"),unavailable:t("Unavailable","مش متاح")};
+  const labels=[t("Check-in","الاستقبال"),t("Services","الخدمات"),t("Team","الفريق")];
+  const expectSteps=(...states:(keyof typeof status)[])=>expect(steps).toHaveText(states.map((state,i)=>`${i+1}. ${labels[i]}${status[state]}`));
+  // The branch-hidden Wax item still leaves a visible menu, and the cashier only has access to Maadi.
+  await expectSteps("current","complete","pending");
+  await expect(summary.getByRole("link")).toHaveCount(1);
+  await expect(summary.getByRole("link",{name:t("Publish your center policy","انشر سياسة المركز")})).toHaveAttribute("href",`/?view=settings-policy&returnBranch=${branch}&branch=${main}`);
 
   state.workspace.business.branch="New Cairo East";
+  state.workspace.business.placePolicy={ar:"يرجى تسليم المفتاح للاستقبال.",en:"",assisted:false,version:"00000000-0000-4000-8000-0000000000aa"};
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   await expect(page.locator(".page-heading")).toContainText("New Cairo East");
   await expect(summary).toHaveCount(1);
   await expect(page.getByRole("region",{name:t("Daily totals","إجماليات اليوم")})).toHaveCount(1);
-
+  await expectSteps("complete","complete","current");
   await expect(summary.getByRole("link",{name:t("Set up service menu","اضبط قائمة الخدمات")})).toHaveCount(0);
-  await expect(summary.getByRole("link",{name:t("Set up team access","اضبط صلاحيات الفريق")})).toHaveAttribute("href",`/?view=settings-team&branch=${branch}`);
-  await expect(summary.getByRole("link",{name:t("Publish center policy","انشر سياسة المركز")})).toHaveAttribute("href",`/?view=settings-policy&returnBranch=${branch}&branch=${main}`);
+  await expect(summary.getByRole("link",{name:t("Set up team access","اضبط صلاحيات الفريق")})).toHaveAttribute("href",`/?view=settings-team&id=team-setup&branch=${branch}`);
   await noOverflow(page);
   await summary.getByRole("button",{name:t("Hide","اخفي"),exact:true}).click();
   await page.reload();
@@ -70,12 +76,13 @@ test("optional branch setup shows progress and scoped settings links after intak
   await expect(show).toBeVisible();
 
   state.selectedPlan="starter";
+  delete state.workspace.business.placePolicy;
   await page.goto("/?view=overview&branch="+main);
-  await expect(progress).toHaveAccessibleDescription(t("1 of 2 complete","1 من 2 خلصوا"));
+  await expectSteps("current","unavailable","complete");
   await expect(summary.getByRole("link")).toHaveCount(1);
   await page.goto("/?view=overview&branch="+branch);
   await show.click();
-  await expect(progress).toHaveAccessibleDescription(t("0 of 2 complete","0 من 2 خلصوا"));
+  await expectSteps("current","unavailable","pending");
   await noOverflow(page);
 });
 

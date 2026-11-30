@@ -70,7 +70,8 @@ test('queue managers bulk-cancel recent unstarted QR check-ins; others never see
  const qrCard=page.locator('.vehicle-join-qr');
  await expect(qrCard.getByRole('button',{name:t('Print QR','اطبع الكود')})).toBeVisible();
  await expect(qrCard.getByRole('link')).toHaveCount(0);
- await expect(qrCard.locator('.qr-print-branch')).toBeHidden();
+ // 3d2526c (PR #105) identifies the branch beside its entrance QR on screen, not only in print.
+ await expect(qrCard.locator('.qr-print-branch')).toHaveText(state.workspace.business.branch);
  const panel=page.locator('details.qr-review');await expect(panel.locator('summary')).toContainText('2');
  await panel.locator('summary').click();await expect(panel.getByRole('checkbox')).toHaveCount(2);
  const cancel=panel.getByRole('button',{name:new RegExp(t('Cancel selected','الغي المختار'))});await expect(cancel).toBeDisabled();

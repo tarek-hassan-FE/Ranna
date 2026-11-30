@@ -115,20 +115,41 @@ export async function confirmEntranceKeys(page: Page, t: (en: string, ar: string
   }
 }
 
+// Walks the owner setup from wherever it resumes to the overview, following the flow from
+// "Refine owner onboarding and workspace setup UX" (f579fd9, PR #106): pickup → pricing (counter)
+// → policy (none) → duration → payment instructions (required) → Finish setup. Team assignment
+// moved to Settings in that change, so there is no staffing step any more.
+export const setupPaymentInstructions = "Pay in cash at reception.";
 export async function finishSetupAtCounter(page: Page, t: (en: string, ar: string) => string) {
   const setup = page.locator(".onboarding-content");
   const next = setup.locator(".onboarding-next");
-  const counter = setup.getByRole("radio", { name: new RegExp(t("At my counter", "عند الكاشير")) });
-  const solo = setup.getByRole("radio", { name: t("I’ll handle check-in", "أنا همسك الاستقبال"), exact: true });
-  await expect(counter.or(solo)).toBeVisible();
-  if (await counter.isVisible()) {
-    await counter.check();
+  const heading = setup.getByRole("heading", { level: 1 });
+  const titles = {
+    pickup: t("Where should customers collect?", "العملاء يستلموا منين؟"),
+    pricing: t("Where will you record the wash and its price?", "هتسجّل الغسلة وسعرها فين؟"),
+    policy: t("Do customers need to accept a center policy before check-in?", "هل العميل لازم يأكّد إنه قرأ سياسة المركز قبل التسجيل؟"),
+    duration: t("How long does service usually take?", "الخدمة عندك بتاخد وقت قد إيه؟"),
+    payment: t("How should customers pay?", "العملاء يدفعوا إزاي؟"),
+  };
+  for (let step = 0; step < 8; step++) {
+    await expect(heading).toHaveText(new RegExp(Object.values(titles).map(title => title.replace(/[?؟]/g, "\\$&")).join("|")));
+    const title = (await heading.textContent())?.trim();
+    if (title === titles.pickup) {
+      const choices = setup.getByRole("radio");
+      if (!await setup.getByRole("radio", { checked: true }).count()) await choices.first().check();
+      expect(await choices.count()).toBeGreaterThan(0);
+    } else if (title === titles.pricing) {
+      await setup.getByRole("radio", { name: new RegExp(t("At my counter", "عند الكاشير")) }).check();
+    } else if (title === titles.policy) {
+      await setup.getByRole("radio", { name: t("No, we can start without one", "لأ، نقدر نبدأ من غير سياسة"), exact: true }).check();
+    } else if (title === titles.payment) {
+      const instructions = setup.getByLabel(t("Payment instructions", "تعليمات الدفع"), { exact: true });
+      if (!(await instructions.inputValue()).trim()) await instructions.fill(setupPaymentInstructions);
+      await setup.getByRole("button", { name: t("Finish setup", "خلّص الإعداد"), exact: true }).click();
+      break;
+    }
     await next.click();
+    await expect(heading).not.toHaveText(title!);
   }
-  await solo.check();
-  await next.click();
-  await setup.getByRole("radio", { name: t("No, we can start without one", "لأ، نقدر نبدأ من غير سياسة"), exact: true }).check();
-  await next.click();
-  await setup.getByRole("button", { name: t("Finish setup", "خلّص الإعداد"), exact: true }).click();
-  await setup.getByRole("button", { name: t("Go to overview", "افتح النظرة العامة"), exact: true }).click();
+  await page.getByRole("button", { name: t("Go to overview", "افتح النظرة العامة"), exact: true }).click();
 }
