@@ -12,7 +12,9 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
  t:async({ar},use)=>use((en,arabic)=>ar?arabic:en),
  state:async({page,context,ar,baseURL},use)=>{
   const state:State={workspace:emptyWorkspace('car_wash'),role:'owner',selectedPlan:'business',members:[],roles:[{id:'00000000-0000-4000-8000-000000000001',name:ar?'الاستقبال':'Check-in',permissions:['cashier']},{id:'00000000-0000-4000-8000-000000000002',name:ar?'فريق الخدمة':'Service team',permissions:['counter']},{id:'00000000-0000-4000-8000-000000000003',name:ar?'مدير':'Admin',permissions:['admin']}],posts:[],failNext:'',unexpected:[]};let version=1;
-  Object.assign(state.workspace.business,{configured:true,name:'Test centre',nameAr:'مركز الاختبار',branch:'Cairo',pickup:'Front desk',loyalty:true,joinEnabled:true});
+  Object.assign(state.workspace.business,{configured:true,name:'Test centre',nameAr:'مركز الاختبار',branch:'Cairo',pickup:'Front desk',loyalty:true,joinEnabled:true,
+   // Ticket specs start on live tracking; belongings-reminder.spec covers the reminder screen.
+   belongingsReminder:{enabled:false,ar:'',en:''}});
   state.workspace.employees=[{id:'worker-one',name:'أحمد',order:1,availability:'available'},{id:'worker-two',name:'منى',order:2,availability:'available'}];
   state.workspace.tickets=[{id:'ticket-one',number:1,name:'',reference:'',note:'Staff-only note',status:'preparing',phone:'+201012345678',carModel:'Toyota Corolla',plate:'ABC123',createdAt:Date.now()-60000,detailsConfirmedAt:Date.now()-50000}];state.workspace.nextTicket=2;
   await context.addInitScript(language=>{
