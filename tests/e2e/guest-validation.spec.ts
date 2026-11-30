@@ -25,7 +25,8 @@ test('steps validate their own fields, focus the first input, preserve back navi
  await phone.fill('+201012345');await expect(phone).toHaveAttribute('aria-invalid','true');
  await phone.fill('٠١٠ ١٢٣٤ ٥٦٧٨');await expect(phone).not.toHaveAttribute('aria-invalid','true');
  await next(page,t).click();await expect(car).toBeFocused();await expect(phone).toBeHidden();
- await next(page,t).click();await expect(car).toHaveAttribute('aria-invalid','true');await expect(car).toBeFocused();
+ // 9d93b0b asks about keys first, so the vehicle step is the last details step and submits the visit.
+ await page.getByRole('button',{name:t('Join the queue','احجز دورك'),exact:true}).click();await expect(car).toHaveAttribute('aria-invalid','true');await expect(car).toBeFocused();expect(state.posts).toHaveLength(0);
  await plate.fill('أ ب ١٢٣');await expect(car).not.toHaveAttribute('aria-invalid','true');
  await page.getByRole('button',{name:t('Back','رجوع'),exact:true}).click();await expect(form.locator('h1')).toBeFocused();await expect(phone).toHaveValue('٠١٠ ١٢٣٤ ٥٦٧٨');
  await next(page,t).click();await expect(plate).toHaveValue('أ ب ١٢٣');

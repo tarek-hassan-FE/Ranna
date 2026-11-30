@@ -96,10 +96,6 @@ export function BranchSettings({ branches, active, primary, business, t }: {
           </dl>
         </div> : defaultsError ? <p role="alert">{t("Could not load the new branch settings.","تعذّر تحميل إعدادات الفرع الجديد.")} <button type="button" className="text-link" onClick={()=>{setDefaultsError(false);setAttempt(n=>n+1);}}>{t("Retry","حاول تاني")}</button></p> : <p role="status">{t("Loading branch settings…","بنحمّل إعدادات الفرع…")}</p>}
 
-        <label>{t("Branch name or location", "اسم الفرع أو المكان")}
-          <input name="name" maxLength={70} required disabled={busy} /></label>
-        <label>{t("Map link (optional)", "رابط الموقع (اختياري)")}
-          <input name="mapUrl" type="url" maxLength={500} dir="ltr" disabled={busy} /></label>
         <button className="btn primary" disabled={busy || !defaults}>{t("Add branch", "ضيف فرع")}</button>
         {error && <p role="alert" className="center-profile-error">{error}</p>}
       </form>

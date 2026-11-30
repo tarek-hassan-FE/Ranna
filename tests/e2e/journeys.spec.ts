@@ -38,12 +38,14 @@ test('combined staff land on My shift instead of separate vehicle screens and ca
  // WebKit can report a native access-control error when document navigation
  // interrupts an intercepted response. Finish each screen's background read
  // before navigating again; keep the fixture's strict page-error checks intact.
+ // My shift no longer reads /api/loyalty-links (c312a44 moved that review to Reception tools),
+ // so wait for the shift board and its remaining background reads to settle instead.
  const openShift=async(view:string)=>{
-  const loaded=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/loyalty-links'&&response.request().method()==='GET');
   await page.goto('/?view='+view);await expect(page).toHaveURL(/view=shift/);
-  expect(await (await loaded).finished()).toBeNull();
+  await expect(page.getByRole('tablist',{name:t('Visit status','حالة الزيارة')})).toBeVisible();
+  await page.waitForLoadState('networkidle');
  };
- await openShift('cashier');await expect(page.getByRole('tablist',{name:t('Visit status','حالة الزيارة')})).toBeVisible();
+ await openShift('cashier');
  await openShift('counter');
  await page.goto('/?view=settings-team');await expect(page.getByRole('heading',{name:t('Your work screen','شاشة عملك'),exact:true})).toBeVisible();await expect(page.locator('.staff-access-panel')).toHaveCount(0);await noOverflow(page);
 });

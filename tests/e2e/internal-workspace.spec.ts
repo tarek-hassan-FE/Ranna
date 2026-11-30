@@ -89,8 +89,10 @@ test("a cashier can create a wash pass before looking up a customer", async ({ p
   });
 
   await page.goto("/?view=shift&branch=" + secondary);
-  await expect(page.getByRole("link", {name:t("Find a pass","دوّر على اشتراك")})).toHaveAttribute("href","/?view=reception&id=passes&branch="+secondary);
-  await page.getByRole("link", {name:t("Sell a wash pass","بيع اشتراك غسيل")}).click();
+  // c312a44 groups the check-in and pass actions under the "Check in a guest" menu.
+  await page.getByRole("button", {name:t("Check in a guest","سجّل عميل"),exact:true}).click();
+  await expect(page.getByRole("menuitem", {name:t("Find a pass","دوّر على اشتراك")})).toHaveAttribute("href","/?view=reception&id=passes&branch="+secondary);
+  await page.getByRole("menuitem", {name:t("Sell a wash pass","بيع اشتراك غسيل")}).click();
   const mobile = page.getByLabel(t("Customer mobile", "موبايل العميل"));
   const find = page.getByRole("button", { name: t("Find passes", "دوّر على الاشتراكات") });
   await expect(mobile).toBeFocused();
@@ -149,7 +151,8 @@ test("the service menu has its own navigation item and keeps the active branch",
   const index = "/?view=settings-home&branch=" + secondary;
   await page.goto(index);
   const settings = page.locator(".settings-index");
-  const team = settings.getByRole("link", {name:t("Team","الفريق"),exact:true});
+  // f579fd9 (PR #106) lists each team page by name in the settings index.
+  const team = settings.getByRole("link", {name:t("Team access","صلاحيات الفريق"),exact:true});
   await expect(team).toHaveAttribute("href", "/?view=settings-team&branch=" + secondary);
   await expect(settings.getByRole("link", {name:t("Service menu","قائمة الخدمات"),exact:true})).toHaveCount(0);
   const mobileMenu = page.getByRole("button", {name:t("Open menu","افتح القائمة")});

@@ -19,6 +19,9 @@ test('waiting vehicle guests see a hedged approximate queue wait before and afte
  await page.goto('/?view=guest&id='+id+'&access=synthetic');
  const estimate=page.locator('.wait-estimate');
  for(const keys of [false,true]){
+  // WebKit reports an access-control error when a reload interrupts an intercepted ticket poll;
+  // let in-flight reads finish first, as journeys.spec.ts does, keeping the strict error check.
+  await page.waitForLoadState('networkidle');
   state.workspace.guests[0].keysHandedOver=keys;await page.reload();
   await expect(estimate).toContainText(t('Approximate wait before your turn','انتظار تقريبي قبل دورك'));
   await expect(estimate).toContainText(t('may change it','ممكن يغيّروه'));

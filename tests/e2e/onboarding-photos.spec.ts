@@ -11,6 +11,18 @@ test("owners can upload optional place and branch photos during onboarding", asy
   const uploads: string[] = [];
   let failOnce = true;
 
+  // WebKit's Playwright does not expose File/Blob request bodies (postDataBuffer() is null), so record
+  // the exact bytes in the page before each upload and compare those when the body is not exposed.
+  await page.addInitScript(() => {
+    const original = window.fetch;
+    const uploads: number[][] = [];
+    Object.assign(window, { __photoUploads: uploads });
+    window.fetch = async (input, init) => {
+      if (String(input instanceof Request ? input.url : input).includes("/api/location-photos") && init?.body instanceof Blob)
+        uploads.push([...new Uint8Array(await init.body.arrayBuffer())]);
+      return original(input, init);
+    };
+  });
   await page.route("**/api/location-photos*", async route => {
     const request = route.request();
     const params = new URL(request.url()).searchParams;
@@ -18,7 +30,9 @@ test("owners can upload optional place and branch photos during onboarding", asy
     if (request.method() === "GET") return route.fulfill({ json: { photos } });
     expect(request.headers()["x-ranna-branch"]).toBe(branchId);
     expect(request.headers()["content-type"]).toBe("image/png");
-    expect(request.postDataBuffer()).toEqual(image);
+    const body = request.postDataBuffer()
+      ?? Buffer.from(await page.evaluate(() => (window as unknown as { __photoUploads: number[][] }).__photoUploads.at(-1) ?? []));
+    expect(body).toEqual(image);
     expect(params.get("expected")).toBe("none");
     const scope = params.get("scope")!;
     if (scope === "center" && failOnce) {
