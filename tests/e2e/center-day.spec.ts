@@ -6,7 +6,9 @@ test('staff service timer excludes time spent waiting for pickup QR intake',asyn
  Object.assign(state.workspace.tickets[0],{createdAt:Date.now()-90*60000,detailsConfirmedAt:Date.now()-2*60000});
  await page.goto('/?view=shift');await page.getByRole('tab',{name:t('In service','في الخدمة'),exact:false}).click();
  const card=page.locator('#shift-visit-ticket-one');
- await expect(card).toContainText(t('In service 2 min','في الخدمة من 2 د'));
+ // The redesigned card shows the stage and its minutes in the status band.
+ await expect(card.locator('.shift-status')).toHaveText(t('In service','في الخدمة'));
+ await expect(card.locator('.shift-time')).toHaveText(t('2 min','2 د'));
  await expect(card).not.toContainText(t('Service running long','الخدمة طوّلت'));
  await noOverflow(page);
 });
