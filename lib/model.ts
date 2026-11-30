@@ -4,6 +4,7 @@ import { z } from "./validation.ts";
 import { businessTypeSchema, genericPickupInstruction, vehiclePickupInstruction, type BusinessType } from "./business.ts";
 import { serviceQueue, canStartVisit, joinSchema, vehicleFields, waitPolicySchema, waitingDefaults, keyHandoverRequired, programSchema, promotionsSchema, optionalBusinessPhone, mapUrlSchema, currentPromotions, promotionsEnabled, isVehicleBusiness, activeGuest, guestPosition, employeeAssignment, employeeBusy, employeeOnShift, employeeUsable, currentProgram, programOpen, cardExpired, type WaitPolicy, type Program, type Promotion, type LegacyPromotion, type Employee, type Shift, activeEmployees, activeShifts, suggestedEmployee, employeeQueue } from "./vehicle.ts";
 import { paymentSchema, type PaymentInstructions } from "./payment.ts";
+import { reminderSchema, type BelongingsReminder } from "./belongings-reminder.ts";
 import { cairoDate } from "./cairo-time.ts";
 import { setupAnswers, setupPickupInstruction, setupPreferences, setupQuestion, type SetupAnswers, type SetupPreferences, type SetupQuestion } from "./owner-setup.ts";
 
@@ -23,7 +24,7 @@ const onboardingSchema = z.strictObject({
   operations:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)}).optional(),
 });
 
-export type Workspace = { business: { placePolicy?: PlacePolicy; servicesEnabled?:boolean; services?:ServiceCatalog; pickupEnabled?:boolean; assignmentEnabled?:boolean; returnEnabled?:boolean; onboarding?:z.infer<typeof onboardingSchema>; setupDraft?:SetupDraft; rotation?:{mode:"round_robin"|"manual";shiftId:string|null}; operations?:{serviceMinutes:number;stalledMinutes:number;pickupMinutes:number}; type?: BusinessType; waitPolicy?:WaitPolicy; program?:Program; promotions?:Promotion[]; promotionsEnabled?:boolean; promotion?:LegacyPromotion; payment?:PaymentInstructions; loyaltyEnrollmentEnabled?:boolean; joinEnabled?:boolean; joinVersion?:number; phone?:string; mapUrl?:string; name: string; nameAr: string; branch: string; pickup: string; waitlist: boolean; loyalty: boolean; target: number; configured: boolean }; shifts?:Shift[]; employees?:Employee[]; tickets: Ticket[]; guests: Guest[]; members: Member[]; activities: Activity[]; nextTicket: number; nextGuest: number; requests: string[] };
+export type Workspace = { business: { placePolicy?: PlacePolicy; belongingsReminder?: BelongingsReminder; servicesEnabled?:boolean; services?:ServiceCatalog; pickupEnabled?:boolean; assignmentEnabled?:boolean; returnEnabled?:boolean; onboarding?:z.infer<typeof onboardingSchema>; setupDraft?:SetupDraft; rotation?:{mode:"round_robin"|"manual";shiftId:string|null}; operations?:{serviceMinutes:number;stalledMinutes:number;pickupMinutes:number}; type?: BusinessType; waitPolicy?:WaitPolicy; program?:Program; promotions?:Promotion[]; promotionsEnabled?:boolean; promotion?:LegacyPromotion; payment?:PaymentInstructions; loyaltyEnrollmentEnabled?:boolean; joinEnabled?:boolean; joinVersion?:number; phone?:string; mapUrl?:string; name: string; nameAr: string; branch: string; pickup: string; waitlist: boolean; loyalty: boolean; target: number; configured: boolean }; shifts?:Shift[]; employees?:Employee[]; tickets: Ticket[]; guests: Guest[]; members: Member[]; activities: Activity[]; nextTicket: number; nextGuest: number; requests: string[] };
 
 export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({action:z.literal("policy.acknowledge"),kind:z.enum(["guest","ticket"]),id:z.string().uuid(),acceptance:policyAcceptance,source:z.enum(["guest","staff"])}),
@@ -63,6 +64,7 @@ export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("member.renew"), id:z.string() }),
   z.strictObject({ action: z.literal("promotions.configure"), promotions: promotionsSchema }),
   z.strictObject({ action: z.literal("payment.configure"), payment:paymentSchema }),
+  z.strictObject({ action: z.literal("reminder.configure"), reminder:reminderSchema }),
   z.strictObject({ action: z.literal("employee.create"), name:z.string().trim().min(1).max(50), shiftIds:z.array(z.string().uuid()).max(20).default([]) }),
   z.strictObject({ action: z.literal("employee.update"), id:z.string(), name:z.string().trim().min(1).max(50), availability:z.enum(["available","break","off_duty"]), shiftIds:z.array(z.string().uuid()).max(20).optional() }),
   z.strictObject({ action: z.literal("employee.assign"), kind:z.enum(["ticket","guest"]), id:z.string(), employeeId:z.string(), reason:z.string().trim().max(160).default("") }),
@@ -449,6 +451,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     record("Customer offers updated", "اتحدّثت عروض العملاء");
   }
   if (cmd.action === "payment.configure") { s.business.payment = cmd.payment; record("Payment instructions updated", "اتحدّثت تعليمات الدفع"); }
+  if (cmd.action === "reminder.configure") { s.business.belongingsReminder = cmd.reminder; record("Belongings reminder updated", "اتحدّث تذكير المتعلقات"); }
   if (cmd.action === "guest.extend") {
     const g = s.guests.find(g => g.id === cmd.id);
     if (!g || g.status !== "called" || g.keysHandedOver===true) throw new Error("This turn is no longer called.");

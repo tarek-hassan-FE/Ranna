@@ -55,6 +55,7 @@ import { branchFetch, currentBranch, withBranch } from "./branch-navigation";
 import { WashPassDesk, WashPassStatus } from "./wash-passes";
 import type { VisitCoverage, WashPassSummary } from "../../lib/wash-passes";
 import { PolicyPrompt, PolicySettings } from "./place-policy";
+import { BelongingsCard, ReminderSettings, markReminderSeen, reminderSeen } from "./belongings-reminder";
 import { LocationPhotos } from "./location-photos";
 import { CenterProfile } from "./center-profile";
 import { BranchSelect, BranchSettings } from "./branch-settings";
@@ -322,6 +323,7 @@ export default function Ranna() {
         {view==="settings-roles"&&role==="owner"&&<RoleSettings t={t} vehicle={vehicle}/>}
         {view==="settings-team"&&role==="owner"&&<StaffSettings t={t} state={workspace} run={run} roster={vehicle&&planAllows(planAccess,"assignment")} staffLimit={planAccess?.staffLimit} branches={branches} activeBranch={branchId}/>}
         {view==="settings-plan"&&role==="owner"&&<BusinessPlan t={t}/>}
+        {view==="settings-waiting"&&vehicle&&<ReminderSettings key={workspace.business.belongingsReminder?`${workspace.business.belongingsReminder.enabled}:${workspace.business.belongingsReminder.ar}:${workspace.business.belongingsReminder.en}`:"default"} state={workspace} t={t} run={run} busy={busy}/>}
         {["settings-waiting","settings-loyalty","settings-promotions","settings-payments","settings-timing","settings-shifts"].includes(view)&&<VehicleSettings key={view} section={view.replace("settings-","") as "waiting"|"loyalty"|"promotions"|"payments"|"timing"|"shifts"} state={workspace} t={t} run={run} busy={busy}/>}
         {teamSetup && <TeamSetupContinue view={view} t={t} go={go} busy={busy}/>}
       </div>}
@@ -412,10 +414,21 @@ function CustomerView({ state: s, washPass, id, kind, t, online, run, busy }: { 
     if (notificationSetup && entry && !["waiting","preparing","in_service"].includes(entry.status)) finishSetup();
   }, [notificationSetup, entry?.status, finishSetup]);
   const needsPolicy=entry?.policyRequired&&["waiting","called","preparing"].includes(entry.status);
-  if(needsPolicy&&s.business.placePolicy)return <section className="customer-ticket pickup-intake">
+  // Before live tracking, the guest sees the belongings reminder and the center policy together.
+  const reminder=s.business.belongingsReminder;
+  const [seen,setSeen]=useState(()=>reminderSeen(kind,id));
+  const showReminder=Boolean(reminder&&!seen&&entry&&["waiting","called","preparing"].includes(entry.status)&&!ticket?.intakePending&&!notificationSetup);
+  function reminderDone(){markReminderSeen(kind,id);setSeen(true);window.scrollTo({top:0,behavior:"instant"});}
+  if(needsPolicy&&s.business.placePolicy)return <section className="customer-ticket pickup-intake belongings-gate">
     <p className="guest-business-name">{t(s.business.name,s.business.nameAr||s.business.name)} · {s.business.branch}</p>
+    {reminder&&showReminder&&<BelongingsCard reminder={reminder} t={t}/>}
     <PolicyPrompt policy={s.business.placePolicy} t={t} busy={busy}
-      accept={acceptance=>void run({action:"policy.acknowledge",id,kind,source:"guest",acceptance})}/>
+      accept={acceptance=>void run({action:"policy.acknowledge",id,kind,source:"guest",acceptance}).then(done=>{if(done)reminderDone();})}/>
+  </section>;
+  if(showReminder&&reminder)return <section className="customer-ticket pickup-intake belongings-gate">
+    <p className="guest-business-name">{t(s.business.name,s.business.nameAr||s.business.name)} · {s.business.branch}</p>
+    <BelongingsCard reminder={reminder} t={t}/>
+    <button className="btn primary full" onClick={reminderDone}>{t("Got it, follow my car","تمام، تابع عربيتي")}</button>
   </section>;
   if (!entry) return <section className="customer-ticket"><Empty title={t("This ticket isn’t available", "التذكرة مش متاحة")} text={t("Ask the team for a current ticket link.", "اطلب من الفريق رابط التذكرة الحالي.")}/></section>;
   if(ticket?.intakePending) return <PickupIntake t={t} id={ticket.id} run={run} busy={busy} business={s.business} onSaved={setupNotifications}/>;

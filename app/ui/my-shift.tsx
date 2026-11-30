@@ -135,7 +135,7 @@ function TrackingCard({visit:v,url,t,done}:{visit:Visit;url:string;t:T;done:()=>
  useEffect(()=>{heading.current?.focus({preventScroll:true});heading.current?.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});},[v.id]);
  return <section className="panel shift-tracking" aria-labelledby="shift-tracking-title">
   <h2 id="shift-tracking-title" ref={heading} tabIndex={-1}>{t("Checked in · ticket ","اتسجّل · تذكرة ")}<bdi dir="ltr">{v.number}</bdi></h2>
-  <p>{t("Guest scans to follow live","العميل يمسح ويتابع لايف")}<MoreInfo t={t} detail={t("Ask the guest to scan this with their phone camera to follow their car live and get alerts. The link is private to this visit.","خلّي العميل يمسح الكود بكاميرا موبايله علشان يتابع عربيته لايف وتوصله التنبيهات. الرابط خاص بالزيارة دي بس.")}/></p>
+  <p>{t("Guest scans to follow live","العميل يمسح ويتابع لايف")}<MoreInfo t={t} detail={t("Ask the guest to scan this with their phone camera. They first see the belongings reminder and center policy, then follow their car live and get alerts. The link is private to this visit.","خلّي العميل يمسح الكود بكاميرا موبايله. هيشوف الأول تذكير المتعلقات وسياسة المركز، وبعدها يتابع عربيته لايف وتوصله التنبيهات. الرابط خاص بالزيارة دي بس.")}/></p>
   <TrackingQR url={url} t={t}/>
   <div className="shift-tracking-actions">
    <button type="button" className="btn secondary" onClick={async()=>{try{await navigator.clipboard.writeText(url);setCopied(true);}catch{setCopied(false);}}}><Copy size={16} aria-hidden/>{copied?t("Link copied","الرابط اتنسخ"):t("Copy link","انسخ الرابط")}</button>

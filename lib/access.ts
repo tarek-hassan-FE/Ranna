@@ -9,6 +9,7 @@ import { queueInfo, activePromotions, promotionsEnabled, cardExpired, currentPro
 import { genericPickupInstruction, vehiclePickupInstruction, initialBusinessType } from "./business.ts";
 import { publicCatalog } from "./service-packages.ts";
 import { activePayment } from "./payment.ts";
+import { effectiveReminder } from "./belongings-reminder.ts";
 
 import { canHandOverVehicles } from "./role-presets.ts";
 
@@ -111,7 +112,8 @@ export function staffWorkspace(s: Workspace, role: Role): Workspace {
 // Phone, map link and offers are owner-provided public contact details.
 export function publicBusiness(s: Workspace): Workspace["business"] {
   const b = s.business;
-  return {placePolicy:b.placePolicy?{...b.placePolicy,assisted:false}:undefined,servicesEnabled:b.servicesEnabled,services:b.servicesEnabled?publicCatalog(b.services):undefined,returnEnabled:b.returnEnabled,type:b.type,name:b.name,nameAr:b.nameAr,branch:b.branch,pickup:b.pickup,waitlist:b.waitlist,loyaltyEnrollmentEnabled:b.loyalty,loyalty:false,target:0,configured:b.configured,phone:b.phone,mapUrl:b.mapUrl,promotions:activePromotions(s),promotionsEnabled:promotionsEnabled(s)};
+  const reminder=effectiveReminder(b.belongingsReminder,isVehicleBusinessForProjection(s));
+  return {placePolicy:b.placePolicy?{...b.placePolicy,assisted:false}:undefined,belongingsReminder:reminder&&{enabled:true,...reminder},servicesEnabled:b.servicesEnabled,services:b.servicesEnabled?publicCatalog(b.services):undefined,returnEnabled:b.returnEnabled,type:b.type,name:b.name,nameAr:b.nameAr,branch:b.branch,pickup:b.pickup,waitlist:b.waitlist,loyaltyEnrollmentEnabled:b.loyalty,loyalty:false,target:0,configured:b.configured,phone:b.phone,mapUrl:b.mapUrl,promotions:activePromotions(s),promotionsEnabled:promotionsEnabled(s)};
 }
 const joinClaimsSchema = z.object({scope:z.literal("join"),workspace:z.string().uuid(),version:z.number().int().nonnegative()});
 // Compact entrance token: 16-byte workspace UUID + 4-byte version, 128-bit truncated MAC.
