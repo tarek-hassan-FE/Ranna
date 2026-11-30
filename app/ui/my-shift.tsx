@@ -83,17 +83,20 @@ export default function MyShift({state:s,t,run,busy,role,permissions,selfEmploye
  return <div className="my-shift">
   <div className="vehicle-heading my-shift-heading">
    <h1>{t("My shift","ورديتي")}</h1>
-   {create&&<DropdownMenu.Root dir={t("en","ar")==="en"?"ltr":"rtl"}>
-    <DropdownMenu.Trigger className="btn primary">{t("Check in a guest","سجّل عميل")}<ChevronDown size={16} aria-hidden/></DropdownMenu.Trigger>
-    <DropdownMenu.Content className="shift-check-in-menu" align="end" sideOffset={6} collisionPadding={12}>
-     <DropdownMenu.Item onSelect={()=>setIntake(!intake)}>
-      {intake?<X size={17} aria-hidden/>:<Plus size={17} aria-hidden/>}{intake?t("Close manual check-in","اقفل التسجيل اليدوي"):t("Check in manually","سجّل يدوي")}
-     </DropdownMenu.Item>
-     <DropdownMenu.Item asChild><a href={withBranch("/?view=reception")}><QrCode size={17} aria-hidden/>{t("Entrance QR","كود المدخل")}</a></DropdownMenu.Item>
-     {canSell&&<DropdownMenu.Item asChild><a href={withBranch("/?view=reception&id=sell-pass")}><WalletCards size={17} aria-hidden/>{t("Sell a wash pass","بيع اشتراك غسيل")}</a></DropdownMenu.Item>}
-     {s.business.servicesEnabled&&<DropdownMenu.Item asChild><a href={withBranch("/?view=reception&id=passes")}><Search size={17} aria-hidden/>{t("Find a pass","دوّر على اشتراك")}</a></DropdownMenu.Item>}
-    </DropdownMenu.Content>
-   </DropdownMenu.Root>}
+   {create&&<div className="shift-check-in-actions">
+    {/* Reception registers the guest by default; the entrance QR stays as an option for self check-in. */}
+    <button type="button" className="btn primary" aria-expanded={intake} aria-controls="shift-intake" onClick={()=>setIntake(!intake)}>
+     {intake?<X size={17} aria-hidden/>:<Plus size={17} aria-hidden/>}{intake?t("Close check-in","اقفل التسجيل"):t("Check in a guest","سجّل عميل")}
+    </button>
+    <DropdownMenu.Root dir={t("en","ar")==="en"?"ltr":"rtl"}>
+     <DropdownMenu.Trigger className="btn secondary icon-button" aria-label={t("More check-in options","طرق تسجيل تانية")}><MoreHorizontal size={18} aria-hidden/></DropdownMenu.Trigger>
+     <DropdownMenu.Content className="shift-check-in-menu" align="end" sideOffset={6} collisionPadding={12}>
+      <DropdownMenu.Item asChild><a href={withBranch("/?view=reception")}><QrCode size={17} aria-hidden/>{t("Entrance QR (guest self check-in)","كود المدخل (العميل يسجّل بنفسه)")}</a></DropdownMenu.Item>
+      {canSell&&<DropdownMenu.Item asChild><a href={withBranch("/?view=reception&id=sell-pass")}><WalletCards size={17} aria-hidden/>{t("Sell a wash pass","بيع اشتراك غسيل")}</a></DropdownMenu.Item>}
+      {s.business.servicesEnabled&&<DropdownMenu.Item asChild><a href={withBranch("/?view=reception&id=passes")}><Search size={17} aria-hidden/>{t("Find a pass","دوّر على اشتراك")}</a></DropdownMenu.Item>}
+     </DropdownMenu.Content>
+    </DropdownMenu.Root>
+   </div>}
   </div>
   {intake&&<div id="shift-intake" className="my-shift-intake"><StaffVehicleIntake onQueued={id=>{setIssued(id);setQuery("");setSelectedVisit(undefined);setAttentionFilter(undefined);setMine(false);setTab("waiting");write(tabKey,"waiting");setIntake(false);}} link={link} state={s} t={t} run={run} busy={busy}/></div>}
   {issued&&(()=>{const visit=visits.find(v=>v.guest?.id===issued);return visit?<TrackingCard visit={visit} url={link(issued,"guest")} t={t} done={()=>{setIssued(undefined);focusAfter.current=issued;setTab(visit.stage);write(tabKey,visit.stage);}}/>:null;})()}
@@ -135,7 +138,7 @@ function TrackingCard({visit:v,url,t,done}:{visit:Visit;url:string;t:T;done:()=>
  useEffect(()=>{heading.current?.focus({preventScroll:true});heading.current?.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});},[v.id]);
  return <section className="panel shift-tracking" aria-labelledby="shift-tracking-title">
   <h2 id="shift-tracking-title" ref={heading} tabIndex={-1}>{t("Checked in · ticket ","اتسجّل · تذكرة ")}<bdi dir="ltr">{v.number}</bdi></h2>
-  <p>{t("Guest scans to follow live","العميل يمسح ويتابع لايف")}<MoreInfo t={t} detail={t("Ask the guest to scan this with their phone camera to follow their car live and get alerts. The link is private to this visit.","خلّي العميل يمسح الكود بكاميرا موبايله علشان يتابع عربيته لايف وتوصله التنبيهات. الرابط خاص بالزيارة دي بس.")}/></p>
+  <p>{t("Guest scans to follow live","العميل يمسح ويتابع لايف")}<MoreInfo t={t} detail={t("Ask the guest to scan this with their phone camera. They first see the belongings reminder and center policy, then follow their car live and get alerts. The link is private to this visit.","خلّي العميل يمسح الكود بكاميرا موبايله. هيشوف الأول تذكير المتعلقات وسياسة المركز، وبعدها يتابع عربيته لايف وتوصله التنبيهات. الرابط خاص بالزيارة دي بس.")}/></p>
   <TrackingQR url={url} t={t}/>
   <div className="shift-tracking-actions">
    <button type="button" className="btn secondary" onClick={async()=>{try{await navigator.clipboard.writeText(url);setCopied(true);}catch{setCopied(false);}}}><Copy size={16} aria-hidden/>{copied?t("Link copied","الرابط اتنسخ"):t("Copy link","انسخ الرابط")}</button>

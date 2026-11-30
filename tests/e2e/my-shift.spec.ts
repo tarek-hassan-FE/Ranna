@@ -92,7 +92,6 @@ test('a manual check-in shows the guest a private QR to follow their car, and th
  state.workspace.tickets=[];state.workspace.guests=[];
  await page.goto('/?view=shift');
  await page.getByRole('button',{name:t('Check in a guest','سجّل عميل'),exact:true}).click();
- await page.getByRole('menuitem',{name:t('Check in manually','سجّل يدوي'),exact:true}).click();
  const intake=page.locator('#shift-intake');
  await intake.locator('[name=phone]').fill('01012345678');await intake.locator('[name=plate]').fill('QA123');
  await intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true}).click();

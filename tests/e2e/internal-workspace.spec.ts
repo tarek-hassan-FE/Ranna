@@ -92,8 +92,8 @@ test("a cashier can create a wash pass before looking up a customer", async ({ p
   });
 
   await page.goto("/?view=shift&branch=" + secondary);
-  // c312a44 groups the check-in and pass actions under the "Check in a guest" menu.
-  await page.getByRole("button", {name:t("Check in a guest","سجّل عميل"),exact:true}).click();
+  // Pass actions live under "More check-in options"; the primary button opens reception registration.
+  await page.getByRole("button", {name:t("More check-in options","طرق تسجيل تانية")}).click();
   await expect(page.getByRole("menuitem", {name:t("Find a pass","دوّر على اشتراك")})).toHaveAttribute("href","/?view=reception&id=passes&branch="+secondary);
   await page.getByRole("menuitem", {name:t("Sell a wash pass","بيع اشتراك غسيل")}).click();
   const mobile = page.getByLabel(t("Customer mobile", "موبايل العميل"));

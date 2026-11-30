@@ -76,7 +76,7 @@ export function StaffVehicleIntake({state:s,t,run,busy,link,onQueued}:Props&{lin
   setSelection(undefined);
   setRevision(n=>n+1);
  }
- return <section className="panel form-panel"><h2>{t("Register a guest","سجّل عميل")}</h2><p>{t("Use the same queue when helping a guest at reception.","نفس الطابور لو بتساعد العميل في الاستقبال.")}</p><form key={revision} onSubmit={submit}><VehicleFields t={t} includeName remember={false}/>
+ return <section className="panel form-panel"><h2>{t("Register a guest","سجّل عميل")}</h2><p>{t("Ask the guest for their mobile number, name and services. After saving, they scan a QR to follow their car.","اسأل العميل عن رقم موبايله واسمه والخدمات. بعد الحفظ، يمسح كود ويتابع عربيته.")}</p><form key={revision} onSubmit={submit}><VehicleFields t={t} includeName remember={false}/>
   {needsReview && <div className="reception-quote-review">
    <p role="status">{hasServices
     ? t("Services or prices changed. Review the updated quote before saving.", "الخدمات أو الأسعار اتغيّرت. راجع السعر الجديد قبل الحفظ.")
