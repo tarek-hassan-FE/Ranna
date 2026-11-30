@@ -22,6 +22,6 @@ test('owner sees visit frequency and lapsed regulars in the guest directory',asy
 test('guest insights stay hidden from non-owners',async({page,state})=>{
  state.role='admin';
  await page.goto('/?view=overview');
- await expect(page.locator('.owner-stats')).toBeVisible();
+ await expect(page.getByRole('region',{name:'Branch right now'}).or(page.getByRole('region',{name:'الفرع دلوقتي'}))).toBeVisible();
  await expect(page.locator('.guest-insights')).toHaveCount(0);
 });
