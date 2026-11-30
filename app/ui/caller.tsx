@@ -440,6 +440,11 @@ function CustomerView({ state: s, washPass, id, kind, t, online, run, busy }: { 
     {washPass&&<WashPassStatus pass={washPass} t={t}/>}
     {s.business.payment && (!washPass || washPass.state==="released" || (entry.services?.total??0)>washPass.coveredPrice) && paymentVisible(status) && <PaymentCard payment={s.business.payment} t={t}/>}
     {(s as Workspace & {customerCard?:{stamps:number;target:number;expiresAt?:number;expired:boolean;rewardReady:boolean;countedToday:boolean;redeemed:boolean}}).customerCard && <CustomerCard state={s} visitId={`${kind}:${id}`} t={t}/>}
+    {isVehicleBusiness(s) && s.business.loyaltyEnrollmentEnabled && !(s as Workspace & {customerCard?:unknown}).customerCard && !complete && !cancelled && <aside className="panel customer-loyalty-join">
+      <h2>{t("Join the loyalty program","اشترك في برنامج الولاء")}</h2>
+      <p>{t("Create your account with your name, mobile, email and password. Your visits count toward rewards, and you can add your cars to your garage.","اعمل حسابك باسمك وموبايلك وبريدك وكلمة سر. زياراتك بتتحسب للمكافآت، وتقدر تضيف عربياتك للجراج.")}</p>
+      <a className="btn secondary full" href={`/loyalty?access=${encodeURIComponent(new URLSearchParams(location.search).get("access")||"")}`}>{t("Join loyalty","اشترك في الولاء")}</a>
+    </aside>}
     <div className="ticket-dash"/>
     <p className={`customer-live ${online ? "" : "offline"}`}><i/>{online ? t("Connected · updates automatically", "متصل · تحديث تلقائي") : t("Connection lost · reconnecting", "الاتصال مفقود · بنحاول نرجع")}</p>
     {guest && ["waiting","called"].includes(status) && <Button className="text" disabled={busy} onClick={() => { if (confirm(t("Leave the waiting list?", "الخروج من قائمة الانتظار؟"))) run({ action:"guest.status", id:guest.id,status:"cancelled" }); }}>{t("Leave the list", "اخرج من القائمة")}</Button>}
