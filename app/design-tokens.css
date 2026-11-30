@@ -65,6 +65,41 @@
   --color-success-800: oklch(44.79% 0.1083 151.33);
   --color-success-900: oklch(39.25% 0.0896 152.54);
   --color-success-950: oklch(26.64% 0.0628 152.93);
+  /* 12 Nov 2026 forest & citron identity. forest-900 = #153C32, citron-300 = #D8EE83. */
+  --color-forest-50: oklch(97.50% 0.0120 173.72);
+  --color-forest-100: oklch(94.50% 0.0240 173.72);
+  --color-forest-200: oklch(88.50% 0.0450 173.72);
+  --color-forest-300: oklch(79.00% 0.0680 173.72);
+  --color-forest-400: oklch(66.00% 0.0800 173.72);
+  --color-forest-500: oklch(54.00% 0.0800 173.72);
+  --color-forest-600: oklch(46.00% 0.0720 173.72);
+  --color-forest-700: oklch(40.00% 0.0640 173.72);
+  --color-forest-800: oklch(36.00% 0.0570 173.72);
+  --color-forest-900: oklch(32.48% 0.0478 173.72);
+  --color-forest-950: oklch(23.00% 0.0380 173.72);
+  --color-citron-50: oklch(99.00% 0.0250 118.70);
+  --color-citron-100: oklch(97.50% 0.0500 118.70);
+  --color-citron-200: oklch(95.00% 0.0900 118.70);
+  --color-citron-300: oklch(91.00% 0.1348 118.70);
+  --color-citron-400: oklch(87.00% 0.1500 118.70);
+  --color-citron-500: oklch(82.00% 0.1600 118.70);
+  --color-citron-600: oklch(72.00% 0.1500 118.70);
+  --color-citron-700: oklch(60.00% 0.1300 118.70);
+  --color-citron-800: oklch(48.00% 0.1000 118.70);
+  --color-citron-900: oklch(40.00% 0.0800 118.70);
+  --color-citron-950: oklch(28.00% 0.0600 118.70);
+  /* Status colours, independent of the brand scales: yellow = ready/called, blue = in service.
+     Legacy pre-offset-ink values. status-yellow-ink is a darker text tone (8.3:1 on status-yellow-100);
+     yellow-950 on yellow-100 was only 3.3:1. */
+  --color-status-yellow-100: oklch(99.45% 0.0158 102.82);
+  --color-status-yellow-500: oklch(92.23% 0.1784 103.83);
+  --color-status-yellow-950: oklch(63.91% 0.1290 104.25);
+  --color-status-yellow-ink: oklch(42.00% 0.0850 104.25);
+  --color-status-blue-50: oklch(97.63% 0.0103 247.93);
+  --color-status-blue-600: oklch(52.50% 0.2559 262.65);
+  --color-status-blue-800: oklch(36.51% 0.1767 262.56);
+  --color-paper: oklch(97.63% 0.0110 89.72);
+  --color-lilac: oklch(88.75% 0.0401 296.63);
   --font-family-sans: Figtree Variable, system-ui, sans-serif;
   --font-family-arabic: Cairo Variable, system-ui, sans-serif;
   --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -96,10 +131,10 @@
   --rn-type-small: 14px;
   --rn-type-body: 16px;
   --rn-type-section: 20px;
-  --rn-status-service-bg: var(--color-primary-50);
-  --rn-status-service-text: var(--color-primary-800);
-  --rn-status-ready-bg: var(--color-yellow-100);
-  --rn-status-ready-text: var(--color-yellow-950);
+  --rn-status-service-bg: var(--color-status-blue-50);
+  --rn-status-service-text: var(--color-status-blue-800);
+  --rn-status-ready-bg: var(--color-status-yellow-100);
+  --rn-status-ready-text: var(--color-status-yellow-ink);
   --rn-status-done-bg: var(--color-success-50);
   --rn-status-done-text: var(--color-success-700);
 }

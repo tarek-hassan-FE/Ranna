@@ -212,7 +212,7 @@
 .app-shell .role-select>summary { font-size: var(--rn-type-body); }
 
 /* Native progress rendering otherwise ignores accent-color in some Chromium versions. */
-.customer-page .customer-ticket.is-ready { border-color: var(--color-yellow-300); }
+.customer-page .customer-ticket.is-ready { border-color: var(--color-status-yellow-500); }
 .customer-page .guest-journey { padding-bottom: var(--rn-space-4); }
 .customer-page .customer-acknowledgement { margin: 0 0 var(--rn-space-4); }
 .customer-page .customer-acknowledgement>small { margin: var(--rn-space-3) 0 0; }
