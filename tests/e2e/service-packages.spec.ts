@@ -1,4 +1,4 @@
-import {test,expect,noOverflow,confirmEntranceKeys} from './fixtures';
+import {test,expect,noOverflow,confirmEntranceKeys,openStage} from './fixtures';
 import {applyCommand} from '../../lib/model';
 import {customerWorkspace} from '../../lib/access';
 import {selectServices} from '../../lib/service-packages';
@@ -45,7 +45,7 @@ test('owner creates a category and adds services in it; the menu is locked on St
 test('guest and worker tickets preserve selections and guest instructions when feature pauses',async({page,state,t})=>{
  enable(state);state.workspace.tickets[0].services=selectServices(state.workspace.business,{revision:1,ids:items.map(i=>i.id),note:'Watch the rear seat'});state.workspace.business.servicesEnabled=false;
  await page.goto('/?view=ticket&id=ticket-one&access=synthetic');await expect(page.locator('.service-summary')).toContainText('400.25');await expect(page.locator('.service-summary')).toContainText('Watch the rear seat');
- await page.goto('/?view=shift');await page.getByRole('tab').filter({hasText:t('In service','في الخدمة')}).click();await expect(page.locator('.service-summary')).toContainText('Watch the rear seat');await noOverflow(page);
+ await page.goto('/?view=shift');const inService=await openStage(page,t,'in_service');await expect(inService.locator('.service-summary')).toContainText('Watch the rear seat');await noOverflow(page);
 });
 test('disabled service packages leave guest steps unchanged',async({page,state,t})=>{
  state.workspace.business.servicesEnabled=false;

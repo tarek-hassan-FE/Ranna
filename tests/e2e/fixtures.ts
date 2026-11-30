@@ -153,3 +153,31 @@ export async function finishSetupAtCounter(page: Page, t: (en: string, ar: strin
   }
   await page.getByRole("button", { name: t("Go to overview", "افتح النظرة العامة"), exact: true }).click();
 }
+
+// Shift board helpers. Phones show one stage at a time behind tabs; tablets and wider (≥768px)
+// show Waiting (with Called), In service and Ready as labelled columns side by side.
+export type ShiftStage = "waiting" | "called" | "in_service" | "ready";
+type T = (en: string, ar: string) => string;
+const stageNames = (t: T): Record<ShiftStage, string> => ({
+  waiting: t("Waiting", "مستني"), called: t("Called", "اتنادى"), in_service: t("In service", "في الخدمة"), ready: t("Ready", "جاهزة"),
+});
+export const boardIsWide = (page: Page) => page.evaluate(() => matchMedia("(min-width: 768px)").matches);
+export function stageColumn(page: Page, t: T, stage: ShiftStage) {
+  const column = stage === "called" ? "waiting" : stage;
+  return page.getByRole("region", { name: new RegExp("^" + stageNames(t)[column]) });
+}
+export function stageTab(page: Page, t: T, stage: ShiftStage) {
+  return page.getByRole("tablist", { name: t("Visit status", "حالة الزيارة") }).getByRole("tab", { name: new RegExp(stageNames(t)[stage]) });
+}
+/** Shows a stage and returns the container that holds its cards. */
+export async function openStage(page: Page, t: T, stage: ShiftStage) {
+  if (await boardIsWide(page)) {
+    const column = stageColumn(page, t, stage);
+    await expect(column).toBeVisible();
+    await expect(stageTab(page, t, stage)).toHaveCount(0);
+    return column;
+  }
+  await stageTab(page, t, stage).click();
+  await expect(stageTab(page, t, stage)).toHaveAttribute("aria-selected", "true");
+  return page.locator("#shift-panel");
+}

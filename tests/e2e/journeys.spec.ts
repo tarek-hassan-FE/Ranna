@@ -1,5 +1,5 @@
 import {readFile} from "node:fs/promises";
-import {test,expect,noOverflow,confirmEntranceKeys} from './fixtures';
+import {test,expect,noOverflow,confirmEntranceKeys,boardIsWide,stageColumn} from './fixtures';
 test('registration wizard validates each step, retains preferences and submits once',async({page,t,state})=>{
  await page.goto('/auth?signup=1&plan=business');await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();
  const business=page.getByRole('combobox',{name:t('Business type','نوع النشاط'),exact:true});await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();await expect(business).toBeVisible();expect(state.posts).toHaveLength(0);
@@ -42,7 +42,8 @@ test('combined staff land on My shift instead of separate vehicle screens and ca
  // so wait for the shift board and its remaining background reads to settle instead.
  const openShift=async(view:string)=>{
   await page.goto('/?view='+view);await expect(page).toHaveURL(/view=shift/);
-  await expect(page.getByRole('tablist',{name:t('Visit status','حالة الزيارة')})).toBeVisible();
+  // The board: stage tabs on phones, stage columns on wider screens.
+  await expect((await boardIsWide(page))?stageColumn(page,t,'in_service'):page.getByRole('tablist',{name:t('Visit status','حالة الزيارة')})).toBeVisible();
   await page.waitForLoadState('networkidle');
  };
  await openShift('cashier');

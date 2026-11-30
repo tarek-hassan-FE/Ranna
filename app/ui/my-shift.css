@@ -147,3 +147,15 @@
 .shift-tracking-actions .btn { display: inline-flex; align-items: center; gap: var(--rn-space-2); min-height: 44px; }
 .shift-track-qr > summary { display: inline-flex; align-items: center; gap: var(--rn-space-2); min-height: 44px; cursor: pointer; font-weight: 700; }
 .shift-track-qr[open] { display: grid; justify-items: center; gap: var(--rn-space-2); }
+
+/* Shift board columns (tablets and wider): every stage side by side, each column scrolls on its own. */
+.app-shell .shift-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--rn-space-3); align-items: start; }
+.app-shell .shift-column { display: grid; gap: var(--rn-space-2); min-width: 0; padding: var(--rn-space-2); background: var(--rn-soft); border: 1px solid var(--rn-line); border-radius: var(--rn-radius-card); }
+.app-shell .shift-column > h2 { display: flex; align-items: center; justify-content: space-between; gap: var(--rn-space-2); margin: 0; padding: var(--rn-space-1) var(--rn-space-2); font-size: var(--rn-type-body); font-weight: 800; }
+.app-shell .shift-column > h2 b { min-width: 28px; padding: 2px var(--rn-space-2); border-radius: 999px; background: #fff; text-align: center; font-variant-numeric: tabular-nums; }
+.app-shell .shift-column.stage-in_service > h2 b { background: var(--rn-blue); color: #fff; }
+.app-shell .shift-column.stage-ready > h2 b { background: var(--rn-ready); color: var(--rn-ink); }
+/* max-content rows: cards clip their band (overflow: hidden), so without this the capped height would squash them instead of scrolling. */
+.app-shell .shift-column-list { display: grid; grid-auto-rows: max-content; gap: var(--rn-space-3); align-content: start; max-block-size: max(420px, calc(100dvh - 260px)); overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+.app-shell .shift-column-list .shift-card .shift-id { font-size: clamp(30px, 3.2vw, 40px); }
+.app-shell .shift-column-empty { margin: 0; padding: var(--rn-space-4) var(--rn-space-2); color: var(--rn-secondary); font-size: var(--rn-type-small); text-align: center; }
