@@ -14,19 +14,24 @@ const shot=(name:string)=>`artifacts/station-mode/${name}-${test.info().project.
 
 test('a phone set to a station shows only its cars and moves them on with one button',async({page,t,state})=>{
  state.role='counter';seed(state);await page.goto('/?view=stations');
+ // Reception only registers cars; service staff can't, so it points them elsewhere.
  await expect(page.getByRole('heading',{level:1})).toHaveText(t('Reception','الاستقبال'));
+ await expect(page.locator('.station-car')).toHaveCount(0);
  const go=page.locator('.station-go');
- await expect(go).toContainText('W-01');
- await page.screenshot({path:shot('reception'),fullPage:false});
+ // The registered car waits on Interior, the first station of its route, which starts it.
+ await page.locator('.station-tabs').getByRole('button',{name:new RegExp(t('Interior','الداخلي'))}).click();
+ await expect(page.locator('.station-car')).toHaveCount(2);
+ await page.locator('.station-car',{hasText:'W-01'}).click();
+ await expect(page.locator('.station-car',{hasText:'W-01'})).toContainText(t('Waiting to start','مستنية تبدأ'));
+ await expect(go).toContainText(t('Start here','ابدأ هنا'));
+ await page.screenshot({path:shot('interior-waiting'),fullPage:false});
  await go.click();
  await expect.poll(()=>state.workspace.guests[0].status).toBe('in_service');
  const started=state.workspace.tickets.find(x=>x.guestId==='guest-reception')!;
  expect(started.stationId).toBe('interior');
  expect(started.employeeId).toBeUndefined();
-
- // Interior shows both cars; the station choice is remembered on this phone.
- await page.locator('.station-tabs').getByRole('button',{name:new RegExp(t('Interior','الداخلي'))}).click();
  await expect(page.locator('.station-car')).toHaveCount(2);
+ // The station choice is remembered on this phone.
  await page.reload();
  await expect(page.getByRole('heading',{level:1})).toHaveText(t('Interior','الداخلي'));
  await page.getByRole('combobox',{name:t('Who is working here?','مين شغال هنا؟')}).selectOption('worker-two');
@@ -45,6 +50,7 @@ test('section filter and the last station hand the car to pickup',async({page,t,
  state.role='operator';seed(state,'vip');
  Object.assign(state.workspace.tickets[0],{stationId:'exterior'});
  await page.goto('/?view=stations');
+ await page.locator('.station-tabs').getByRole('button',{name:new RegExp(t('Interior','الداخلي'))}).click();
  await page.getByRole('combobox',{name:t('Section','القسم')}).selectOption('vip');
  await expect(page.locator('.station-car')).toHaveCount(1);
  await page.locator('.station-tabs').getByRole('button',{name:new RegExp(t('Exterior','الخارجي'))}).click();
@@ -100,13 +106,15 @@ test('a manager shows a station QR and a worker pairs their own phone without an
  await phone.getByRole('button',{name:'منى'}).click();
  await expect(phone.getByRole('heading',{level:1})).toHaveText(t('Interior','الداخلي'));
  await expect(phone.locator('.station-tabs')).toHaveCount(0);
- await expect(phone.locator('.station-car')).toHaveCount(1);
- await expect(phone.locator('.station-car')).not.toContainText('+20');
+ // Its own car plus the registered car waiting to start here.
+ await expect(phone.locator('.station-car')).toHaveCount(2);
+ await expect(phone.locator('.station-car').first()).not.toContainText('+20');
+ await phone.locator('.station-car',{hasText:'A-001'}).click();
  await phone.screenshot({path:shot('phone-station')});
  await phone.locator('.station-go').click();
  await expect.poll(()=>state.workspace.tickets[0].stationId).toBe('exterior');
  expect(state.workspace.tickets[0].stations!.find(x=>x.id==='interior')!.by).toBe('worker-two');
- await expect(phone.locator('.station-car')).toHaveCount(0);
+ await expect(phone.locator('.station-car')).toHaveCount(1);
  // The manager unpairs the phone; it stops at once.
  await page.reload();
  page.once('dialog',d=>d.accept());
@@ -157,7 +165,6 @@ test('managers rename stations and make a printed QR from Advanced',async({page,
 test('the reception station registers a car with the My shift flow, on staff screens and paired phones',async({page,context,t,state})=>{
  seed(state);state.role='operator';
  const register=async(p:import('@playwright/test').Page,phone:string,plate:string)=>{
-  await p.getByRole('button',{name:t('Register a car','سجّل عربية')}).click();
   const form=p.locator('.quick-register'),next=form.getByRole('button',{name:t('Next','التالي')});
   await form.locator('[name=phone]').fill(phone);await next.click();
   await form.locator('[name=plate]').fill(plate);await next.click();
@@ -169,8 +176,13 @@ test('the reception station registers a car with the My shift flow, on staff scr
  await expect(page.locator('.shift-tracking')).toBeVisible();
  await page.screenshot({path:shot('reception-tracking'),fullPage:false});
  expect(state.workspace.guests.at(-1)).toMatchObject({phone:'+201022223333',plate:'RNA12',sectionId:'vip'});
+ // Reception had the car in hand, so the first station can start it straight away.
+ expect(state.workspace.guests.at(-1)!.keysHandedOver).toBe(true);
  await page.locator('.shift-tracking').getByRole('button',{name:t('Done','تمام')}).click();
- await expect(page.locator('.station-car[aria-pressed=true]')).toContainText('RNA12');
+ await expect(page.locator('.quick-register [name=phone]')).toBeVisible();
+ await expect(page.locator('.station-car')).toHaveCount(0);
+ await page.locator('.station-tabs').getByRole('button',{name:new RegExp(t('Interior','الداخلي'))}).click();
+ await expect(page.locator('.station-car',{hasText:'RNA12'})).toContainText(t('Waiting to start','مستنية تبدأ'));
 
  // A phone paired to reception gets the same flow and the guest's tracking QR.
  const id=crypto.randomUUID();

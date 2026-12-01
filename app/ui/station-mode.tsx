@@ -2,7 +2,7 @@
 import { vehicleName } from "../../lib/vehicle-catalog";
 import "./station-mode.css";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { CarFront, Clock3, Loader2, Plus, Search, Undo2, UserRound, X } from "lucide-react";
+import { CarFront, Clock3, Loader2, Search, Undo2, UserRound } from "lucide-react";
 import QuickRegister, { type GuestLookup } from "./quick-register";
 import { TrackingCard } from "./my-shift";
 import type { Command, Workspace } from "../../lib/model";
@@ -35,7 +35,6 @@ export default function StationMode({ state, t, run, busy, role, go, phone, regi
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState("");
   const [undo, setUndo] = useState<Undo>();
-  const [registering, setRegistering] = useState(false);
   const [issued, setIssued] = useState<string>();
   useEffect(() => { if (phone) return; setStation(recall(keys.station) || RECEPTION); setSection(recall(keys.section)); setWorker(recall(keys.worker)); }, [phone]);
   useEffect(() => { if (!undo) return; const id = window.setTimeout(() => setUndo(undefined), 10000); return () => window.clearTimeout(id); }, [undo]);
@@ -61,7 +60,11 @@ export default function StationMode({ state, t, run, busy, role, go, phone, regi
   </section>;
 
   const inSection = (c: Car) => !section || c.section === section;
-  const here = searchVisits(cars.filter(c => c.station === station && inSection(c)), query) as Car[];
+  // Reception only registers cars. A registered car waits on the first station of its route,
+  // and that station starts it.
+  const waitingFor = (c: Car) => c.station === RECEPTION && c.guest ? nextStation(state, c.guest, RECEPTION) : undefined;
+  const atStation = (c: Car, id: string) => id !== RECEPTION && (c.station === id || waitingFor(c) === id);
+  const here = searchVisits(cars.filter(c => atStation(c, station) && inSection(c)), query) as Car[];
   const current = here.find(c => c.id === selected) ?? here[0];
   const chooseStation = (id: string) => { setStation(id); remember(keys.station, id); setSelected(""); setUndo(undefined); };
   const by = team.some(e => e.id === worker) ? worker : undefined;
@@ -72,8 +75,7 @@ export default function StationMode({ state, t, run, busy, role, go, phone, regi
       if (g.keysHandedOver !== true) return { text: t("Car received", "استلمت العربية"), command: { action: "guest.keysReceived", id: g.id }, done: t("Car received", "اتسجّل استلام العربية") };
       if (g.policyRequired && !g.policyReceipt) return { text: t("Waiting for policy", "مستني تأكيد السياسة"), hint: t("Confirm the center policy from My shift first.", "أكّد سياسة المركز من ورديتي الأول.") };
       if (!canStartVisit(state, g.id)) return { text: t("Waiting for turn", "مستني دوره"), hint: t("Start the car ahead in this section first.", "ابدأ العربية اللي قبلها في القسم ده الأول.") };
-      const to = nextStation(state, g, RECEPTION);
-      return { text: t(`Start → ${label(to)}`, `ابدأ ← ${label(to)}`), command: { action: "station.advance", kind: "guest", id: g.id, from: RECEPTION, ...(by ? { by } : {}) }, done: t(`Sent to ${label(to)}`, `راحت ${label(to)}`) };
+      return { text: t("Start here", "ابدأ هنا"), command: { action: "station.advance", kind: "guest", id: g.id, from: RECEPTION, ...(by ? { by } : {}) }, done: t(`${c.number} started`, `${c.number} بدأت`) };
     }
     if (!ticket) return { text: "" };
     const kind = { kind: "ticket" as const, id: ticket.id };
@@ -102,21 +104,24 @@ export default function StationMode({ state, t, run, busy, role, go, phone, regi
   const canRegister = station === RECEPTION && Boolean(registration) && (Boolean(phone) || ["owner", "admin", "cashier", "operator"].includes(role ?? ""));
   const issuedCar = issued ? cars.find(c => c.guest?.id === issued) : undefined;
   const issuedUrl = issued ? registration?.link(issued) : undefined;
-  const focusFlow = registering || Boolean(issuedCar && issuedUrl);
-  return <section className={`station-mode${focusFlow ? " is-registering" : ""}`} aria-label={t("Station mode", "وضع المحطات")}>
+  const reception = station === RECEPTION;
+  return <section className={`station-mode${reception ? " is-reception" : ""}`} aria-label={t("Station mode", "وضع المحطات")}>
     <header className="station-head">
       <h1>{label(station)}</h1>
-      <p className="station-muted">{t(`${here.length} cars here`, `${here.length} عربية هنا`)}</p>
+      {!reception && <p className="station-muted">{t(`${here.length} cars here`, `${here.length} عربية هنا`)}</p>}
     </header>
     {phone?.top}
-    {canRegister && <button type="button" className={`btn ${registering ? "secondary" : "primary"} station-register`} aria-expanded={registering} onClick={() => { setRegistering(!registering); setIssued(undefined); }}>
-      {registering ? <X size={18} aria-hidden /> : <Plus size={18} aria-hidden />}{registering ? t("Close registration", "اقفل التسجيل") : t("Register a car", "سجّل عربية")}</button>}
-    {canRegister && registering && <QuickRegister state={state} t={t} run={run} busy={busy} lookup={registration?.lookup}
-      onQueued={id => { setRegistering(false); setSelected(id); setIssued(id); setQuery(""); }} />}
-    {issuedCar && issuedUrl && <TrackingCard visit={issuedCar} url={issuedUrl} t={t} done={() => setIssued(undefined)} />}
+    {reception && (issuedCar && issuedUrl
+      ? <TrackingCard visit={issuedCar} url={issuedUrl} t={t} done={() => setIssued(undefined)} />
+      : canRegister ? <QuickRegister key={issued ?? "new"} state={state} t={t} run={run} busy={busy} lookup={registration?.lookup} onQueued={async id => {
+          // Reception registers the car in person, so it has the car and keys: the first station can start it.
+          await run({ action: "guest.keysReceived", id });
+          setIssued(id);
+        }} />
+      : <p className="station-muted">{t("Cars are registered at reception. Pick another station.", "العربيات بتتسجّل من الاستقبال. اختار محطة تانية.")}</p>)}
     {!phone && <nav className="station-tabs" aria-label={t("Choose this phone's station", "اختار محطة الموبايل ده")}>
       {stations.map(x => {
-        const count = cars.filter(c => c.station === x.id && inSection(c)).length;
+        const count = cars.filter(c => atStation(c, x.id) && inSection(c)).length;
         return <button key={x.id} type="button" aria-pressed={x.id === station} onClick={() => chooseStation(x.id)}>
           <span>{name(x)}</span><b>{count}</b>
         </button>;
@@ -144,7 +149,8 @@ export default function StationMode({ state, t, run, busy, role, go, phone, regi
       : <ul className="station-list" role="list">
         {here.map(c => {
           const chosen = c.id === current?.id, mins = minutes(stationSince(c.guest, c.ticket, c.station));
-          const next = c.station === PICKUP ? undefined : nextStation(state, c.ticket ?? c.guest ?? {}, c.station);
+          const waiting = waitingFor(c) === station;
+          const next = c.station === PICKUP || waiting ? undefined : nextStation(state, c.ticket ?? c.guest ?? {}, c.station);
           return <li key={c.id}>
             <button type="button" className="station-car" aria-pressed={chosen} onClick={() => setSelected(c.id)}>
               <span className="station-car-id" dir="ltr">{c.number}</span>
@@ -152,6 +158,7 @@ export default function StationMode({ state, t, run, busy, role, go, phone, regi
               <span className="station-car-meta">
                 <span><Clock3 size={14} aria-hidden /> {t(`${mins} min here`, `${mins} د هنا`)}</span>
                 {sections.length > 1 && c.section && <span className={`station-section is-${c.section}`}>{name(sections.find(x => x.id === c.section))}</span>}
+                {waiting && <span className="station-waiting">{t("Waiting to start", "مستنية تبدأ")}</span>}
                 {next && <span>{t(`Next: ${label(next)}`, `بعدها: ${label(next)}`)}</span>}
               </span>
               {c.ticket?.services?.items.length || c.guest?.services?.items.length ? <span className="station-services">{(c.ticket?.services ?? c.guest?.services)!.items.map(i => i.title).join(" · ")}</span> : null}

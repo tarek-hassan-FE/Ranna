@@ -4,7 +4,7 @@ import type { Command, Guest, Ticket, Workspace } from "./model.ts";
 import { activeEmployees, employeeOnShift } from "./vehicle.ts";
 import { publicCatalog } from "./service-packages.ts";
 import { cairoBoundary, cairoDate, cairoMinutes } from "./cairo-time.ts";
-import { deviceLive, previousStation, stationOf, RECEPTION, type StationDevice } from "./stations.ts";
+import { deviceLive, nextStation, previousStation, stationOf, PICKUP, RECEPTION, type StationDevice } from "./stations.ts";
 
 export type PhoneSession = { workspace: string; device: string; exp: number; worker?: string; workerExp?: number };
 export const PAIR_MINUTES = 10;
@@ -52,7 +52,9 @@ export function phoneWorkspace(s: Workspace, device: StationDevice): Workspace {
       phone: masked(t.phone), services: services(t.services), ...policy(t),
     });
   };
-  for (const g of s.guests) { const { ticket } = linked(s, g); if (stationOf(s, g, ticket) === device.station) add(g, ticket); }
+  // Registered cars wait at reception; service stations see that line because the first
+  // station of a car's route starts it (and needs the line order to follow the queue).
+  for (const g of s.guests) { const { ticket } = linked(s, g), at = stationOf(s, g, ticket); if (at === device.station || (at === RECEPTION && device.station !== PICKUP)) add(g, ticket); }
   for (const t of s.tickets) if (!t.guestId && stationOf(s, undefined, t) === device.station) add(undefined, t);
   return {
     business: {
@@ -74,10 +76,13 @@ export function phoneCommand(s: Workspace, device: StationDevice, command: Comma
   const deny = () => { throw new Error("This car is not at your station. العربية دي مش في محطتك."); };
   switch (command.action) {
     case "station.advance": {
-      if (command.from !== device.station) deny();
+      const g0 = command.kind === "guest" ? s.guests.find(x => x.id === command.id) : undefined;
+      // The first station of a car's route starts it from the reception line.
+      const starts = command.from === RECEPTION && g0 && nextStation(s, g0, RECEPTION) === device.station;
+      if (command.from !== device.station && !starts) deny();
       const g = command.kind === "guest" ? s.guests.find(x => x.id === command.id) : undefined;
       const t = command.kind === "ticket" ? s.tickets.find(x => x.id === command.id) : undefined;
-      if (at(g, t) !== device.station) deny();
+      if (at(g, t) !== command.from) deny();
       const { by: _ignored, ...rest } = command;
       return { ...rest, ...(worker ? { by: worker } : {}) };
     }
@@ -99,7 +104,7 @@ export function phoneCommand(s: Workspace, device: StationDevice, command: Comma
     }
     case "guest.keysReceived": {
       const g = s.guests.find(x => x.id === command.id);
-      if (device.station !== RECEPTION || at(g) !== RECEPTION) deny();
+      if (!g || at(g) !== RECEPTION || (device.station !== RECEPTION && nextStation(s, g, RECEPTION) !== device.station)) deny();
       return command;
     }
     default: throw new Error("Station phones can only move cars. موبايل المحطة بينقل العربيات بس.");

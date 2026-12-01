@@ -26,7 +26,7 @@ test("a phone sees only its station's cars and no private details", () => {
   const { s, device, ticket } = setup();
   const view = phoneWorkspace(s, device);
   assert.deepEqual(view.tickets.map(t => t.id), [ticket.id]);
-  assert.equal(view.guests.length, 1, "only the linked guest, not the car waiting at reception");
+  assert.equal(view.guests.length, 2, "the linked guest and the reception line this station starts from");
   const text = JSON.stringify(view);
   for (const secret of ["Private Name", "Secret note", "01012345678", "+201012345678", hash]) assert.ok(!text.includes(secret), secret);
   assert.equal(view.tickets[0].phone, "•••678");
@@ -38,7 +38,11 @@ test("a phone can only move cars at its own station, and the server picks the wo
   const worker = s.employees![0].id;
   const move = phoneCommand(s, device, { action: "station.advance", kind: "ticket", id: ticket.id, from: "interior", by: "someone-else" }, worker);
   assert.equal(move.action === "station.advance" && move.by, worker);
-  assert.throws(() => phoneCommand(s, device, { action: "station.advance", kind: "guest", id: waiting.id, from: RECEPTION }), /not at your station/);
+  // Interior is the first station, so it starts cars waiting at reception; Exterior can't.
+  assert.doesNotThrow(() => phoneCommand(s, device, { action: "station.advance", kind: "guest", id: waiting.id, from: RECEPTION }));
+  assert.doesNotThrow(() => phoneCommand(s, device, { action: "guest.keysReceived", id: waiting.id }));
+  const exterior = { ...device, station: "exterior" };
+  assert.throws(() => phoneCommand(s, exterior, { action: "station.advance", kind: "guest", id: waiting.id, from: RECEPTION }), /not at your station/);
   assert.throws(() => phoneCommand(s, device, { action: "ticket.status", id: ticket.id, status: "collected" }), /not at your station/);
   assert.throws(() => phoneCommand(s, device, { action: "employee.create", name: "X", shiftIds: [] }), /only move cars/);
   const moved = run(s, move);
