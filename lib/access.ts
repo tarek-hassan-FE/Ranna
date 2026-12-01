@@ -28,7 +28,7 @@ export function canCommand(role: Role, command: Command, permissions?:readonly s
   if(command.action==="employee.status") return ["owner","admin","counter","operator"].includes(role) || Boolean(permissions?.includes("employee_assign"));
   if(command.action==="employee.link") return role==="owner";
   if(["guest.reorder","guest.cancelQr","employee.assign"].includes(command.action))return role==="owner"||role==="admin"||(permissions ? permissions.includes(command.action==="employee.assign"?"employee_assign":"queue_manage") : role==="operator");
-  if (["demo.reset","guest.join","queue.expire","ticket.details","member.enroll","member.link"].includes(command.action)) return false;
+  if (["device.create","device.pair","employee.pin","demo.reset","guest.join","queue.expire","ticket.details","member.enroll","member.link"].includes(command.action)) return false;
   if (command.action === "alert.acknowledge") return false;
   if(command.action === "business.setup" || command.action === "business.details" && command.onboarding) return role === "owner";
   if(command.action === "loyalty.void") return role === "owner";
@@ -92,7 +92,17 @@ export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { q
     ahead: guest ? (isVehicleBusinessForProjection(s)?queueInfo(s,guest.id).ahead:s.guests.filter(g=>g.status==="waiting"&&(g.queueOrder??g.number)<(guest.queueOrder??guest.number)).length) : 0,
   };
 }
+// Worker PIN hashes and pairing-code hashes never leave the server.
 export function staffWorkspace(s: Workspace, role: Role): Workspace {
+  const out = staffProjection(s, role);
+  const manager = role === "owner" || role === "admin";
+  return {
+    ...out,
+    ...(out.employees ? { employees: out.employees.map(({ pinHash, ...e }) => ({ ...e, ...(pinHash ? { hasPin: true } : {}) })) } : {}),
+    stationDevices: manager ? out.stationDevices?.map(({ codeHash: _code, ...d }) => d) : undefined,
+  };
+}
+function staffProjection(s: Workspace, role: Role): Workspace {
   if (role === "owner") return s;
   if (s.business.setupDraft) {
     const { setupDraft: _draft, ...business } = s.business;

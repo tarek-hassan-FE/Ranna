@@ -1,17 +1,20 @@
 "use client";
 import { vehicleName } from "../../lib/vehicle-catalog";
 import "./station-mode.css";
-import { useEffect, useMemo, useState } from "react";
-import { CarFront, Clock3, Loader2, Search, Undo2, UserRound } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { CarFront, Clock3, Loader2, QrCode, Search, Undo2, UserRound } from "lucide-react";
+import BrandedQR from "./branded-qr";
+import { branchFetch } from "./branch-navigation";
 import type { Command, Workspace } from "../../lib/model";
 import { SettingsTitle } from "./settings-help";
 import { shiftVisits, searchVisits, type Visit } from "../../lib/shift-board";
 import { activeEmployees, canStartVisit, employeeOnShift } from "../../lib/vehicle";
-import { allStations, defaultStationConfig, nextStation, previousStation, sectionOf, stationOf, stationSince, stationsOn, PICKUP, RECEPTION, type StationLabel } from "../../lib/stations";
+import { deviceLive, stationName, allStations, defaultStationConfig, nextStation, previousStation, sectionOf, stationOf, stationSince, stationsOn, PICKUP, RECEPTION, type StationLabel } from "../../lib/stations";
 
 type T = (en: string, ar: string) => string;
 type Run = (cmd: Command, success?: string) => Promise<Workspace | null>;
-type Props = { state: Workspace; t: T; run: Run; busy: boolean; role?: string; go?: (view: "settings-stations") => void };
+// `phone`: a paired station phone. It is locked to one station and the server records the worker.
+type Props = { state: Workspace; t: T; run: Run; busy: boolean; role?: string; go?: (view: "settings-stations") => void; phone?: { station: string; top?: ReactNode } };
 type Undo = { label: string; command: Command };
 
 // Device preferences: a phone mounted at one station stays on it between visits.
@@ -22,15 +25,16 @@ const minutes = (since: number) => Math.max(0, Math.floor((Date.now() - since) /
 
 type Car = Visit & { station: string; section?: string };
 
-export default function StationMode({ state, t, run, busy, role, go }: Props) {
+export default function StationMode({ state, t, run, busy, role, go, phone }: Props) {
   const manager = role === "owner" || role === "admin";
-  const [station, setStation] = useState(RECEPTION);
+  const [chosenStation, setStation] = useState(RECEPTION);
+  const station = phone?.station ?? chosenStation;
   const [section, setSection] = useState("");
   const [worker, setWorker] = useState("");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState("");
   const [undo, setUndo] = useState<Undo>();
-  useEffect(() => { setStation(recall(keys.station) || RECEPTION); setSection(recall(keys.section)); setWorker(recall(keys.worker)); }, []);
+  useEffect(() => { if (phone) return; setStation(recall(keys.station) || RECEPTION); setSection(recall(keys.section)); setWorker(recall(keys.worker)); }, [phone]);
   useEffect(() => { if (!undo) return; const id = window.setTimeout(() => setUndo(undefined), 10000); return () => window.clearTimeout(id); }, [undo]);
 
   const name = (x: StationLabel | undefined) => x ? t(x.en || x.ar, x.ar) : "";
@@ -96,14 +100,15 @@ export default function StationMode({ state, t, run, busy, role, go }: Props) {
       <h1>{label(station)}</h1>
       <p className="station-muted">{t(`${here.length} cars here`, `${here.length} عربية هنا`)}</p>
     </header>
-    <nav className="station-tabs" aria-label={t("Choose this phone's station", "اختار محطة الموبايل ده")}>
+    {phone?.top}
+    {!phone && <nav className="station-tabs" aria-label={t("Choose this phone's station", "اختار محطة الموبايل ده")}>
       {stations.map(x => {
         const count = cars.filter(c => c.station === x.id && inSection(c)).length;
         return <button key={x.id} type="button" aria-pressed={x.id === station} onClick={() => chooseStation(x.id)}>
           <span>{name(x)}</span><b>{count}</b>
         </button>;
       })}
-    </nav>
+    </nav>}
     <div className="station-filters">
       {sections.length > 1 && <label>{t("Section", "القسم")}
         <select value={section} onChange={e => { setSection(e.target.value); remember(keys.section, e.target.value); setSelected(""); }}>
@@ -111,7 +116,7 @@ export default function StationMode({ state, t, run, busy, role, go }: Props) {
           {sections.map(x => <option key={x.id} value={x.id}>{name(x)}</option>)}
         </select>
       </label>}
-      {team.length > 0 && <label><span><UserRound size={14} aria-hidden /> {t("Who is working here?", "مين شغال هنا؟")}</span>
+      {!phone && team.length > 0 && <label><span><UserRound size={14} aria-hidden /> {t("Who is working here?", "مين شغال هنا؟")}</span>
         <select value={by ?? ""} onChange={e => { setWorker(e.target.value); remember(keys.worker, e.target.value); }}>
           <option value="">{t("Not recorded", "من غير اسم")}</option>
           {team.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
@@ -138,7 +143,7 @@ export default function StationMode({ state, t, run, busy, role, go }: Props) {
               </span>
               {c.ticket?.services?.items.length || c.guest?.services?.items.length ? <span className="station-services">{(c.ticket?.services ?? c.guest?.services)!.items.map(i => i.title).join(" · ")}</span> : null}
             </button>
-            {chosen && c.section && sections.length > 1 && (manager || role === "cashier" || role === "counter" || role === "operator") && c.station !== PICKUP &&
+            {!phone && chosen && c.section && sections.length > 1 && (manager || role === "cashier" || role === "counter" || role === "operator") && c.station !== PICKUP &&
         <div className="station-section-switch" role="group" aria-label={t("Section for this car", "قسم العربية دي")}>
           {sections.map(x => <button key={x.id} type="button" aria-pressed={c.section === x.id} disabled={busy || c.section === x.id}
             onClick={() => void run({ action: "visit.section", kind: c.guest ? "guest" : "ticket", id: c.guest?.id ?? c.ticket!.id, sectionId: x.id }, t(`Moved to ${name(x)}`, `اتنقلت ${name(x)}`))}>{name(x)}</button>)}
@@ -206,4 +211,80 @@ export function StationSettings({ state, t, run, busy }: Omit<Props, "go" | "rol
     </fieldset>}
     <div><button type="submit" className="btn primary" disabled={busy}>{t("Save stations", "احفظ المحطات")}</button></div>
   </form>;
+}
+
+const dateLabel = (time: number, ar: boolean) => new Intl.DateTimeFormat(ar ? "ar-EG-u-nu-latn" : "en-GB", { timeZone: "Africa/Cairo", weekday: "short", hour: "2-digit", minute: "2-digit" }).format(time);
+async function stationQr(body: unknown) {
+  const response = await branchFetch("/api/station-qr", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await response.json() as { url?: string; error?: string };
+  if (!response.ok) throw new Error(data.error || "Could not save.");
+  return data;
+}
+
+/** Managers pair workers' phones to one station by QR, see paired phones, unpair them and set worker PINs. */
+export function StationPhones({ state, t, run, busy, reload }: Omit<Props, "go" | "role" | "phone"> & { reload: () => void }) {
+  const ar = t("en", "ar") === "ar";
+  const [station, setStation] = useState(RECEPTION);
+  const [kind, setKind] = useState<"phone" | "wall">("phone");
+  const [until, setUntil] = useState<"shift" | "7" | "30">("shift");
+  const [qr, setQr] = useState<{ url: string; station: string; kind: "phone" | "wall" }>();
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState("");
+  const [pinFor, setPinFor] = useState("");
+  if (!stationsOn(state)) return null;
+  const stations = allStations(state);
+  const name = (id: string) => stationName(state, id, ar ? "ar" : "en");
+  const live = (state.stationDevices ?? []).filter(d => deviceLive(d));
+  const workers = activeEmployees(state);
+  const call = async (body: unknown, after?: (data: { url?: string }) => void) => {
+    setWorking(true); setError("");
+    try { const data = await stationQr(body); after?.(data); reload(); }
+    catch (e) { setError(e instanceof Error ? e.message : t("Could not save.", "ماتحفظش.")); }
+    finally { setWorking(false); }
+  };
+  return <section className="station-settings station-phones">
+    <fieldset>
+      <legend>{t("Pair a phone to a station", "وصّل موبايل بمحطة")}</legend>
+      <p className="station-fixed">{t("Workers scan the QR with their own phone. It opens that station only, with no account or app, and cannot see settings, reports, prices or customer phone numbers.",
+        "العامل يمسح الكود بموبايله. هيفتح المحطة دي بس، من غير حساب ولا تطبيق، ومش هيشوف الإعدادات ولا التقارير ولا الأسعار ولا أرقام العملاء.")}</p>
+      <label>{t("Station", "المحطة")}<select value={station} onChange={e => { setStation(e.target.value); setQr(undefined); }}>{stations.map(x => <option key={x.id} value={x.id}>{name(x.id)}</option>)}</select></label>
+      <fieldset className="station-choice"><legend>{t("QR type", "نوع الكود")}</legend>
+        <label><input type="radio" name="station-qr-kind" checked={kind === "phone"} onChange={() => { setKind("phone"); setQr(undefined); }} /><span><b>{t("Show on my phone", "أعرضه على موبايلي")}</b><small>{t("Works once, for 10 minutes.", "يشتغل مرة واحدة خلال 10 دقايق.")}</small></span></label>
+        <label><input type="radio" name="station-qr-kind" checked={kind === "wall"} onChange={() => { setKind("wall"); setQr(undefined); }} /><span><b>{t("Print for the wall", "أطبعه على الحيطة")}</b><small>{t("Stays until you unpair it. Workers need a PIN to use it.", "بيفضل لحد ما تفصله. العامل محتاج رقم سري علشان يستخدمه.")}</small></span></label>
+      </fieldset>
+      <label>{t("Phone stays paired until", "الموبايل يفضل متوصّل لحد")}<select value={until} onChange={e => setUntil(e.target.value as typeof until)}>
+        <option value="shift">{t("End of this shift", "آخر الوردية دي")}</option>
+        <option value="7">{t("7 days", "7 أيام")}</option>
+        <option value="30">{t("30 days", "30 يوم")}</option>
+      </select></label>
+      <div><button type="button" className="btn primary" disabled={busy || working} onClick={() => void call({ action: "create", station, kind, until }, data => data.url && setQr({ url: data.url, station, kind }))}>{working && <Loader2 className="spin" size={18} aria-hidden />}<QrCode size={18} aria-hidden /> {t("Show QR", "اعرض الكود")}</button></div>
+      {error && <p className="station-error" role="alert">{error}</p>}
+      {qr && <div className="station-qr">
+        <BrandedQR value={qr.url} label={name(qr.station)} caption={qr.kind === "wall" ? t("STATION · PIN", "محطة · رقم سري") : t("STATION · 10 MIN", "محطة · 10 دقايق")} loading={t("Making the QR…", "بنجهّز الكود…")} error={t("Could not draw the QR.", "الكود ماتعملش.")} />
+        <p className="station-fixed">{qr.kind === "wall" ? t("Print this page and stick it at the station.", "اطبع الصفحة دي والزقها عند المحطة.") : t("Ask the worker to scan it now with their phone camera.", "خلّي العامل يمسحه دلوقتي بكاميرا موبايله.")}</p>
+        {qr.kind === "wall" && <button type="button" className="btn secondary" onClick={() => window.print()}>{t("Print", "اطبع")}</button>}
+      </div>}
+    </fieldset>
+    <fieldset>
+      <legend>{t("Paired phones", "الموبايلات المتوصّلة")}</legend>
+      {live.length ? <ul className="station-devices" role="list">{live.map(d => <li key={d.id}>
+        <div><b>{d.label}</b><small>{name(d.station)} · {d.kind === "wall" ? t("Printed QR", "كود مطبوع") : d.pairedAt ? t("Paired", "متوصّل") : t("Waiting for scan", "مستني المسح")} · {t("until", "لحد")} {dateLabel(d.expiresAt, ar)}</small></div>
+        <button type="button" className="btn secondary" disabled={busy} onClick={() => { if (confirm(t(`Unpair ${d.label}? It stops working at once.`, `تفصل ${d.label}؟ هيقف فوراً.`))) void run({ action: "device.revoke", id: d.id }, t("Phone unpaired", "الموبايل اتفصل")); }}>{t("Unpair", "افصل")}</button>
+      </li>)}</ul> : <p className="station-fixed">{t("No phones are paired.", "مفيش موبايلات متوصّلة.")}</p>}
+    </fieldset>
+    {workers.length > 0 && <fieldset>
+      <legend>{t("Worker PINs", "الأرقام السرية للعمال")}</legend>
+      <p className="station-fixed">{t("Optional. A worker with a PIN types it after tapping their name, so nobody taps in for someone else. Printed QRs need a PIN.", "اختياري. العامل اللي ليه رقم سري بيكتبه بعد ما يضغط على اسمه، علشان محدش يسجّل باسم حد تاني. الكود المطبوع محتاج رقم سري.")}</p>
+      <ul className="station-devices" role="list">{workers.map(e => <li key={e.id}>
+        <div><b>{e.name}</b><small>{e.hasPin ? t("Has a PIN", "ليه رقم سري") : t("No PIN", "من غير رقم سري")}</small></div>
+        {pinFor === e.id ? <form className="station-pin-form" onSubmit={ev => { ev.preventDefault(); const pin = String(new FormData(ev.currentTarget).get("pin")); void call({ action: "pin", employee: e.id, pin }, () => setPinFor("")); }}>
+          <input name="pin" type="password" inputMode="numeric" pattern="\d{4}" maxLength={4} required autoFocus dir="ltr" aria-label={t(`New PIN for ${e.name}`, `رقم سري جديد لـ ${e.name}`)} />
+          <button type="submit" className="btn primary" disabled={working}>{t("Save", "احفظ")}</button>
+        </form> : <div className="station-row-actions">
+          <button type="button" className="btn secondary" onClick={() => setPinFor(e.id)}>{e.hasPin ? t("Change PIN", "غيّر") : t("Set PIN", "اعمل رقم سري")}</button>
+          {e.hasPin && <button type="button" className="btn secondary" disabled={working} onClick={() => void call({ action: "pin", employee: e.id, pin: null })}>{t("Remove", "امسح")}</button>}
+        </div>}
+      </li>)}</ul>
+    </fieldset>}
+  </section>;
 }

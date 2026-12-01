@@ -34,6 +34,14 @@ export function leaveStation(ticket: Ticket, now: number, by?: string) {
   if (open) { open.endedAt = now; if (by) open.by = by; }
 }
 
+// A phone paired to one station by QR. Only hashes of pairing codes are stored.
+// "phone" codes work once within 10 minutes; "wall" codes are printed and need a worker PIN.
+export type StationDevice = { id: string; station: string; label: string; kind: "phone" | "wall"; createdAt: number; expiresAt: number; codeHash?: string; codeExpiresAt?: number; pairedAt?: number; revokedAt?: number };
+export const deviceLive = (d: StationDevice | undefined, now = Date.now()): d is StationDevice => Boolean(d && !d.revokedAt && d.expiresAt > now);
+const hash = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+export const deviceCreateSchema = { id: z.string().uuid(), station: z.string().max(40), label: z.string().trim().min(1).max(40), kind: z.enum(["phone", "wall"]), expiresAt: z.number().int().positive(), codeHash: hash, codeExpiresAt: z.number().int().positive().optional() };
+export const pinHashSchema = hash;
+
 export const defaultStationConfig = (): StationConfig => ({
   enabled: true,
   sections: [{ id: "normal", ar: "عادي", en: "Normal" }, { id: "vip", ar: "VIP", en: "VIP" }],

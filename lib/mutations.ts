@@ -4,7 +4,7 @@ import {commandFeature,workspaceForPlan,preservePlanData} from "./entitlements";
 import {hasPlanFeature} from "./plans";
 import { admin } from "./supabase";
 import { readWorkspace, HttpError } from "./server";
-import { applyCommand, type Command } from "./model";
+import { applyCommand, effectiveCommand, type Command } from "./model";
 import { after } from "next/server";
 import { statusChanges } from "./push";
 import { notifyClosed } from "./delivery";
@@ -20,7 +20,7 @@ export async function mutate(wid: string, command: Command, requestId: string, a
       if(bookingError)throw bookingError;if(!booking)throw new HttpError(409,"Booking request already used. حاول بطلب جديد.");
       return {...snapshot,bookingGuestId:booking.guest_id as string};
     }
-    if (duplicate) { if (duplicate.actor !== actor || duplicate.action !== command.action) throw new HttpError(409,"Request identifier already used."); return snapshot; }
+    if (duplicate) { if (duplicate.actor !== actor || (duplicate.action !== command.action && command.action !== "station.advance")) throw new HttpError(409,"Request identifier already used."); return snapshot; }
     if(bookQueue){
       const {data:bookings,error:bookingError}=await db.from("ranna_queue_bookings").select("guest_id").eq("workspace_id",wid).eq("customer_id",customerId!).order("created_at",{ascending:false}).limit(100);
       if(bookingError)throw bookingError;
@@ -30,26 +30,28 @@ export async function mutate(wid: string, command: Command, requestId: string, a
     const plan=(await readBusinessPlan(wid)).selected_plan;
     const feature=commandFeature(command);
     if (feature && !hasPlanFeature(plan,feature)) throw new HttpError(403,"Upgrade to Growth to use this feature. رقّي لباقة النمو لاستخدام الميزة.");
-    let next;
+    let next, actionName:string=command.action;
     try { const source=workspaceForPlan(snapshot.workspace,plan);
+      // A station tap that crosses a stage is checked by the database as that stage change.
+      const effective=effectiveCommand(source,command);actionName=effective.action;
       next = applyCommand(source,command,requestId,Date.now(),customerId);
-      if(["guest.reorder","employee.assign","employee.status","guest.start","guest.keysReceived"].includes(command.action)&&next.activities[0]?.id!==snapshot.workspace.activities[0]?.id)next.activities[0].actor=actor;
-      if(command.action==="policy.acknowledge"&&command.source==="staff"){
-        const entry=(command.kind==="guest"?next.guests:next.tickets).find(item=>item.id===command.id);
+      if(["guest.reorder","employee.assign","employee.status","guest.start","guest.keysReceived"].includes(effective.action)&&next.activities[0]?.id!==snapshot.workspace.activities[0]?.id)next.activities[0].actor=actor;
+      if(effective.action==="policy.acknowledge"&&effective.source==="staff"){
+        const entry=(effective.kind==="guest"?next.guests:next.tickets).find(item=>item.id===effective.id);
         if(entry?.policyReceipt)entry.policyReceipt.by=actor;
       }
-      if(command.action==="guest.keysReceived")next.guests.find(g=>g.id===command.id)!.keysReceivedBy=actor;
+      if(effective.action==="guest.keysReceived")next.guests.find(g=>g.id===effective.id)!.keysReceivedBy=actor;
       // Loyalty records keep the verified staff member who handed over, redeemed or voided.
-      if(command.action==="ticket.status"&&command.status==="collected"){const award=next.tickets.find(t=>t.id===command.id)?.loyaltyAward;if(award&&!snapshot.workspace.tickets.find(t=>t.id===command.id)?.loyaltyAward)award.by=actor;}
-      if(command.action==="visit.redeem")next.tickets.find(t=>t.id===command.id)!.loyaltyRedeem!.by=actor;
-      if(command.action==="loyalty.void")next.tickets.find(t=>t.id===command.id)!.loyaltyAward!.voidedBy=actor;
+      if(effective.action==="ticket.status"&&effective.status==="collected"){const award=next.tickets.find(t=>t.id===effective.id)?.loyaltyAward;if(award&&!snapshot.workspace.tickets.find(t=>t.id===effective.id)?.loyaltyAward)award.by=actor;}
+      if(effective.action==="visit.redeem")next.tickets.find(t=>t.id===effective.id)!.loyaltyRedeem!.by=actor;
+      if(effective.action==="loyalty.void")next.tickets.find(t=>t.id===effective.id)!.loyaltyAward!.voidedBy=actor;
       preservePlanData(next,snapshot.workspace,plan,command); }
     catch (error) { throw new HttpError(409,error instanceof Error ? error.message : "Order has changed."); }
     const {events,closed} = statusChanges(snapshot.workspace,next,actor);
     const event = events.length ? events : null;
     // Saving a closed entry deletes its alert devices, so read them first and notify after the commit.
     const closing = closed.length ? (await db.from("ranna_subscriptions").select("kind,target_id,subscription,language,token").eq("workspace_id",wid).in("target_id",closed.map(c=>c.id)).gt("expires_at",new Date().toISOString())).data || [] : [];
-    const { data: result, error: saveError } = await db.rpc(bookQueue ? "ranna_book_queue" : "ranna_commit", { wid, expected_version:snapshot.version,next_data:next,rid:requestId,actor_id:actor,action_name:command.action,event,...bookQueue?{booking_customer:customerId}:{} });
+    const { data: result, error: saveError } = await db.rpc(bookQueue ? "ranna_book_queue" : "ranna_commit", { wid, expected_version:snapshot.version,next_data:next,rid:requestId,actor_id:actor,action_name:actionName,event,...bookQueue?{booking_customer:customerId}:{} });
     const saved=bookQueue ? result?.saved : result;
     if(bookQueue&&result?.existing)return {...await readWorkspace(wid),bookingGuestId:result.guestId as string};
     if (saveError) {

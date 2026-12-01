@@ -50,7 +50,7 @@ export const promotionsSchema = z.array(promotionSchema).max(6);
 export type Promotion = { id: string; title: string; description: string; url: string; startAt: number | null; endAt: number | null };
 export type LegacyPromotion = Omit<Promotion, "id"> & { id?: string; enabled?: boolean };
 // memberId optionally links a staff login (ranna_members.id); archived workers keep their name for history.
-export type Employee = { id: string; name: string; availability: "available" | "break" | "off_duty"; order: number; shiftIds?: string[]; memberId?: string; archivedAt?: number };
+export type Employee = { id: string; name: string; availability: "available" | "break" | "off_duty"; order: number; shiftIds?: string[]; memberId?: string; archivedAt?: number; pinHash?: string; hasPin?: boolean };
 export type Shift = {id:string;name:string;start:string;end:string;archivedAt?:number};
 export const isVehicleBusiness = (s: Workspace) => s.business.type === "car_wash" || s.business.type === "car_detailing";
 export const activeGuest = (status: string) => ["waiting", "called", "in_service", "ready"].includes(status);
