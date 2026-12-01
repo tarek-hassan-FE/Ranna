@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { MIN_VEHICLE_QUERY, searchVehicleCatalog, vehicleQuery } from "../../lib/vehicle-catalog";
+import { MIN_VEHICLE_QUERY, searchVehicleCatalog, vehicleName, vehicleQuery } from "../../lib/vehicle-catalog";
 
 type Props = {
   id: string;
@@ -90,7 +90,7 @@ export function GuestCarModel({ id, value, selected, error, helpId, t, onEdit, o
         aria-activedescendant={expanded && options[active] ? `${listId}-${active}` : undefined}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error ${helpId}` : helpId} data-selected-model={selected}
-        autoComplete="off" dir="auto" maxLength={60} value={value}
+        autoComplete="off" dir="auto" maxLength={60} value={selected ? vehicleName(selected, arabic) : value}
         placeholder={t("e.g. Toyota Corolla", "مثلاً تويوتا كورولا")}
         onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
         onChange={event => { onEdit(event.target.value); setOpen(true); setActive(-1); }}

@@ -7,7 +7,7 @@ import {emptyWorkspace,customerWorkspace} from '../../lib/access.ts';
 import {applyCommand,type Workspace} from '../../lib/model.ts';
 import {reportMonth,summarize,performanceCsv} from '../../lib/reports.ts';
 import {weekWindow,weeklyInsights,type InsightVisit} from '../../lib/insights.ts';
-type State={branches?:{id:string;name:string}[];coverage?:Record<string,import("../../lib/wash-passes").VisitCoverage>;workspace:Workspace;role:string;permissions?:string[];selectedPlan:PlanId;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null;branchIds?:string[];signedIn?:boolean}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string;insightsEmpty?:boolean;self?:{memberId:string;employeeId?:string}};
+type State={lookup?:{name:string;visits:number;cars:{carModel:string;plate:string}[]}|null;branches?:{id:string;name:string}[];coverage?:Record<string,import("../../lib/wash-passes").VisitCoverage>;workspace:Workspace;role:string;permissions?:string[];selectedPlan:PlanId;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null;branchIds?:string[];signedIn?:boolean}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string;insightsEmpty?:boolean;self?:{memberId:string;employeeId?:string}};
 export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>string;healthy:void}>({
  ar:async({},use,info)=>use(info.project.metadata.language==='ar'),
  t:async({ar},use)=>use((en,arabic)=>ar?arabic:en),
@@ -75,6 +75,8 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
    if(url.pathname==='/api/loyalty-links')return json({requests:[],total:1});
    if(url.pathname==='/api/customer/profile')return json({profile:null});
    if(url.pathname==='/api/join'&&req.method()==='GET')return json({business:state.workspace.business,activeVisit:state.joinActiveVisit});
+   // Reception's returning-guest lookup; specs set state.lookup to simulate a known number.
+   if(url.pathname==='/api/guests/lookup')return json({guest:state.lookup??null});
    if(url.pathname==='/api/guests'){
     const page=Number(url.searchParams.get('page')||1);const all=Array.from({length:25},(_,i)=>({name:'Guest '+i,phone:'+20101234'+String(i).padStart(4,'0'),car_model:'Toyota',plate:'ABC'+i,visits:i+1,last_seen:new Date().toISOString()}));
     const matched=all.filter(g=>g.name.includes(url.searchParams.get('name')||''));return json({guests:matched.slice((page-1)*20,page*20),total:Math.max(1,Math.ceil(matched.length/20)),count:matched.length});

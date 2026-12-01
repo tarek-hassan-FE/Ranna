@@ -113,3 +113,13 @@ export function searchVehicleCatalog(value: string) {
     return rank === null ? [] : [{ option, rank }];
   }).sort((a, b) => a.rank - b.rank).slice(0, 8).map(({ option: { label, arabic } }) => ({ label, arabic }));
 }
+
+const arabicNames = new Map(catalog.map(option => [option.label, option.arabic]));
+/**
+ * How a stored car model is shown. Catalog models are stored under their English label
+ * (history stays stable) and shown in Arabic by default; anything typed freely is shown as typed.
+ */
+export function vehicleName(value: string | undefined, arabic = true) {
+  if (!value) return "";
+  return arabic ? arabicNames.get(value) ?? value : value;
+}

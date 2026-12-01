@@ -1,4 +1,5 @@
 "use client";
+import { vehicleName } from "../../lib/vehicle-catalog";
 import { ServiceChoices } from "./service-packages";
 import type { ServiceCatalog, ServiceRequest } from "../../lib/service-packages";
 
@@ -99,7 +100,7 @@ export default function GuestIntakeSteps({ t, withKeys = false, visible = true, 
       <p>{t("Same details for this visit?", "نستخدم نفس البيانات للزيارة دي؟")}</p>
       <dl>{saved.name && <div><dt><UserRound size={17}/><span className="guest-sr-only">{t("Name", "الاسم")}</span></dt><dd>{saved.name}</dd></div>}
       <div><dt><Phone size={17}/><span className="guest-sr-only">{t("Mobile number", "رقم الموبايل")}</span></dt><dd><bdi dir="ltr">{saved.phone}</bdi></dd></div>
-      {saved.carModel && <div><dt><CarFront size={17}/><span className="guest-sr-only">{t("Car model", "موديل العربية")}</span></dt><dd>{saved.carModel}</dd></div>}
+      {saved.carModel && <div><dt><CarFront size={17}/><span className="guest-sr-only">{t("Car model", "موديل العربية")}</span></dt><dd>{vehicleName(saved.carModel, t("en", "ar") === "ar")}</dd></div>}
       {saved.plate && <div><dt><RectangleEllipsis size={17}/><span className="guest-sr-only">{t("License plate", "رقم اللوحة")}</span></dt><dd>{saved.plate}</dd></div>}</dl>
       <button type="button" className="text-link" disabled={busy} onClick={() => { flushSync(() => setReview(false)); move(0); }}>{t("Change details", "غيّر البيانات")}</button>
     </section> : <><GuestStepProgress step={step + Number(withKeys)} withKeys={withKeys} withServices={servicesEnabled} t={t}/>

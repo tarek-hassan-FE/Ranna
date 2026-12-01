@@ -149,7 +149,7 @@ test('car search starts at two characters, suggests models, and submits the cano
  await expect(list.getByRole('option',{name:/Toyota Corolla/})).toHaveCount(0);
  await car.press('ArrowDown');
  await car.press('Enter');
- await expect(car).toHaveValue('Nissan Sunny');
+ await expect(car).toHaveValue(t('Nissan Sunny','نيسان صني'));
  await expect(car).not.toHaveAttribute('aria-invalid','true');
  await expect(list).toBeHidden();
  let model;
@@ -170,7 +170,7 @@ test('tapping a suggested car model selects it on touch phones',async({page,t})=
  await car.pressSequentially('corol',{delay:30});
  const option=list.getByRole('option',{name:/Toyota Corolla/}).first();await expect(option).toBeVisible();
  if(test.info().project.use.hasTouch)await option.tap();else await option.click();
- await expect(car).toHaveValue('Toyota Corolla');await expect(car).not.toHaveAttribute('aria-invalid','true');await expect(list).toBeHidden();
+ await expect(car).toHaveValue(t('Toyota Corolla','تويوتا كورولا'));await expect(car).not.toHaveAttribute('aria-invalid','true');await expect(list).toBeHidden();
  // A tap outside closes suggestions without changing the typed value.
  await car.fill('Toyota Cor');await expect(list).toBeVisible();
  await page.locator('.guest-vehicle-fields > p').click();await expect(list).toBeHidden();await expect(car).toHaveValue('Toyota Cor');
