@@ -1,0 +1,56 @@
+/* Settings → Stations. Composition only; panels, fields, buttons, switches and the
+   Advanced disclosure come from system.css / settings-pages.css like other settings pages. */
+.app-shell .station-settings { display: grid; gap: var(--rn-space-5); max-width: 640px; }
+.app-shell .station-settings .business-feature { padding-block: 0 var(--rn-space-3); }
+.app-shell .station-settings .field-help { margin: 0; color: var(--rn-secondary); font-size: var(--rn-type-small); }
+.app-shell .station-settings .field-error { margin: 0; color: var(--color-danger-800); font-size: var(--rn-type-small); }
+
+/* Read-only route: Reception → … → Pickup */
+.app-shell .station-summary { display: grid; gap: var(--rn-space-2); margin-block: var(--rn-space-4) var(--rn-space-2); }
+.app-shell .station-summary-label { color: var(--rn-secondary); font-size: var(--rn-type-small); font-weight: 600; }
+.app-shell .station-path { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rn-space-1) var(--rn-space-2); list-style: none; margin: 0 0 var(--rn-space-2); padding: 0; }
+.app-shell .station-path li { padding: var(--rn-space-1) var(--rn-space-3); border-radius: 999px; background: var(--rn-soft); color: var(--rn-ink); font-size: var(--rn-type-small); font-weight: 700; }
+.app-shell .station-path-arrow { margin-inline-start: var(--rn-space-2); color: var(--rn-secondary); font-weight: 400; }
+.app-shell .station-path.is-sections li { background: var(--rn-lilac); color: var(--rn-lilac-ink); }
+
+/* Editors inside Advanced */
+.app-shell .station-editor { display: grid; gap: var(--rn-space-5); }
+.app-shell .station-names { display: grid; gap: var(--rn-space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+.app-shell .station-names legend { padding: 0; margin-bottom: var(--rn-space-1); font-size: var(--rn-type-body); font-weight: 800; }
+.app-shell .station-names ol { display: grid; gap: var(--rn-space-2); list-style: none; margin: 0; padding: 0; }
+.app-shell .station-names ol li { display: flex; align-items: center; gap: var(--rn-space-1); }
+.app-shell .station-names ol input { flex: 1; min-width: 0; margin: 0; }
+.app-shell .station-names > .btn { justify-self: start; }
+.app-shell .station-service { display: grid; gap: var(--rn-space-1); padding-block: var(--rn-space-2); border-top: 1px solid var(--rn-line); }
+.app-shell .station-service b { font-size: var(--rn-type-small); }
+.app-shell .station-service div { display: flex; flex-wrap: wrap; gap: 0 var(--rn-space-4); }
+.app-shell .station-service label { display: inline-flex; align-items: center; gap: var(--rn-space-2); margin: 0; min-height: var(--rn-target-min); font-size: var(--rn-type-small); font-weight: 600; }
+.app-shell .station-editor > .btn.primary { width: 100%; }
+
+/* Phones panel */
+.app-shell .station-phones > p { margin: 0 0 var(--rn-space-3); color: var(--rn-secondary); }
+.app-shell .station-subhead { margin: var(--rn-space-4) 0 0; font-size: var(--rn-type-body); }
+.app-shell .station-list-rows { display: grid; list-style: none; margin: 0; padding: 0; }
+.app-shell .station-list-rows li { display: flex; align-items: center; justify-content: space-between; gap: var(--rn-space-3); min-height: 60px; padding-block: var(--rn-space-2); border-top: 1px solid var(--rn-line); }
+.app-shell .station-list-rows li:first-child { border-top: 0; }
+.app-shell .station-list-rows li > div:first-child { display: grid; gap: 2px; min-width: 0; }
+.app-shell .station-list-rows small { color: var(--rn-secondary); font-size: var(--rn-type-small); }
+.app-shell .station-list-rows .btn { flex-shrink: 0; min-width: 88px; }
+.app-shell .station-row-actions { display: flex; align-items: center; gap: var(--rn-space-1); }
+.app-shell .station-pin-form { display: flex; gap: var(--rn-space-2); }
+.app-shell .station-pin-form input { width: 96px; margin: 0; letter-spacing: .3em; text-align: center; }
+.app-shell .station-inline { display: grid; grid-template-columns: 1fr 1fr; gap: var(--rn-space-2); }
+.app-shell .station-inline label { margin: 0; }
+.app-shell .station-phones .settings-advanced-body { display: grid; gap: var(--rn-space-5); }
+
+.app-shell .station-qr { position: relative; display: grid; justify-items: center; gap: var(--rn-space-3); margin-top: var(--rn-space-3); padding: var(--rn-space-4); border: 1px solid var(--rn-line); border-radius: var(--rn-radius-card); background: var(--rn-ground); }
+.app-shell .station-qr .ranna-qr-card { width: 100%; max-width: 300px; }
+.app-shell .station-qr .field-help { text-align: center; }
+.app-shell .station-qr-close { position: absolute; inset-block-start: var(--rn-space-2); inset-inline-end: var(--rn-space-2); }
+
+@media print {
+  body * { visibility: hidden; }
+  .station-qr, .station-qr * { visibility: visible; }
+  .station-qr { position: fixed; inset: 0; align-content: center; border: 0; }
+  .station-qr button, .station-qr p { display: none; }
+}

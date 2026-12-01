@@ -44,7 +44,8 @@ import { GuestVisitMemory } from "./guest-visit-memory";
 import RoleSettings from "./role-settings";
 import StaffSettings from "./staff-settings";
 import MyShift from "./my-shift";
-import StationMode, { StationPhones, StationSettings } from "./station-mode";
+import StationMode from "./station-mode";
+import StationSettings from "./station-settings";
 import { stationsOn } from "../../lib/stations";
 import { abilities } from "../../lib/shift-board";
 import { TeamSetupContinue, TeamSetupGuide, teamSetupKey } from "./settings-navigation";
@@ -330,8 +331,7 @@ export default function Ranna() {
         {view==="settings-team"&&role==="owner"&&<StaffSettings t={t} state={workspace} run={run} roster={vehicle&&planAllows(planAccess,"assignment")} staffLimit={planAccess?.staffLimit} branches={branches} activeBranch={branchId}/>}
         {view==="settings-plan"&&role==="owner"&&<BusinessPlan t={t}/>}
         {view==="settings-waiting"&&vehicle&&<ReminderSettings key={workspace.business.belongingsReminder?`${workspace.business.belongingsReminder.enabled}:${workspace.business.belongingsReminder.ar}:${workspace.business.belongingsReminder.en}`:"default"} state={workspace} t={t} run={run} busy={busy}/>}
-        {view==="settings-stations"&&vehicle&&<StationSettings key={JSON.stringify(workspace.business.stations??null)} state={workspace} t={t} run={run} busy={busy}/>}
-        {view==="settings-stations"&&vehicle&&<StationPhones state={workspace} t={t} run={run} busy={busy} reload={()=>void load()}/>}
+        {view==="settings-stations"&&vehicle&&<StationSettings state={workspace} t={t} run={run} busy={busy} reload={()=>void load()}/>}
         {["settings-waiting","settings-loyalty","settings-promotions","settings-payments","settings-timing","settings-shifts"].includes(view)&&<VehicleSettings key={view} section={view.replace("settings-","") as "waiting"|"loyalty"|"promotions"|"payments"|"timing"|"shifts"} state={workspace} t={t} run={run} busy={busy}/>}
         {teamSetup && <TeamSetupContinue view={view} t={t} go={go} busy={busy}/>}
       </div>}
