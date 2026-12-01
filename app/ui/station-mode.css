@@ -76,6 +76,6 @@
 .app-shell .station-phone-worker span { display: inline-flex; align-items: center; gap: var(--rn-space-2); }
 .app-shell .station-phone-worker .btn { min-height: var(--rn-target-min); }
 /* Reception registers cars with My shift's flow; while it is open the car list steps aside. */
-.app-shell .station-register { width: 100%; min-height: 52px; font-size: var(--rn-type-body); }
-.app-shell .station-mode.is-registering :is(.station-filters, .station-list, .station-empty, .station-dock) { display: none; }
+.app-shell .station-mode.is-reception :is(.station-filters, .station-list, .station-empty, .station-dock) { display: none; }
+.app-shell .station-waiting { padding: 0 var(--rn-space-2); border-radius: 999px; background: var(--rn-ready, #D8EE83); color: var(--rn-ink); }
 .app-shell .station-mode .quick-register, .app-shell .station-mode .shift-tracking { margin: 0; }

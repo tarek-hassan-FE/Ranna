@@ -108,3 +108,17 @@ test("service and check-in roles can use station phones; only managers configure
   assert.equal(canCommand("counter", configure), false);
   assert.equal(canCommand("owner", configure), true);
 });
+
+test("reception can register a car without a mobile and it still moves to ready", () => {
+  let s = workspace();
+  s = run(s, { action: "guest.create", name: "", size: 1, carModel: "Corolla", plate: "NOPH1", note: "", reference: "" });
+  const g = s.guests[0];
+  assert.equal(g.phone, undefined);
+  s = run(s, { action: "guest.keysReceived", id: g.id });
+  s = run(s, { action: "station.advance", kind: "guest", id: g.id, from: RECEPTION });
+  s = run(s, { action: "station.advance", kind: "guest", id: g.id, from: "interior" });
+  s = run(s, { action: "station.advance", kind: "guest", id: g.id, from: "exterior" });
+  assert.equal(s.tickets[0].status, "ready");
+  assert.throws(() => run(s, { action: "guest.create", name: "", size: 1, carModel: "", plate: "", note: "", reference: "" }), /car model or plate/);
+  assert.throws(() => run(s, { action: "guest.join", keysHandedOver: true, id: crypto.randomUUID(), name: "", carModel: "Rio", plate: "X1" }), /phone|unavailable/);
+});

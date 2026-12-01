@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, CarFront, Check, ClipboardCheck, Crown, Loader2, Phone, Plus, Repeat2, Sparkles, UserCheck, UserPlus, Zap } from "lucide-react";
 import type { Command, Workspace } from "../../lib/model";
-import { activeGuest, joinSchema, phoneSchema } from "../../lib/vehicle";
+import { activeGuest, joinSchema, noPhoneVisitSchema, phoneSchema } from "../../lib/vehicle";
 import { savedCatalogVehicle, vehicleName } from "../../lib/vehicle-catalog";
 import { publicCatalog, servicePrice, type ServiceRequest } from "../../lib/service-packages";
 import { stationsOn } from "../../lib/stations";
@@ -126,7 +126,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
 
   function go(next: Step) { moved.current = true; setError(""); setStep(next); }
   function forward() {
-    if (step === "phone" && !fullPhone) { setError(t("Enter an 11-digit mobile starting with 010, 011, 012 or 015, or + and the country code.", "اكتب موبايل 11 رقم يبدأ بـ 010 أو 011 أو 012 أو 015، أو + وكود البلد.")); return; }
+    if (step === "phone" && !fullPhone) { setError(phone.trim() ? t("Enter an 11-digit mobile starting with 010, 011, 012 or 015, or + and the country code.", "اكتب موبايل 11 رقم يبدأ بـ 010 أو 011 أو 012 أو 015، أو + وكود البلد.") : t("Type the mobile, or tap Skip.", "اكتب الموبايل، أو اضغط تخطّي.")); return; }
     if (step === "car" && !car.plate.trim() && !car.carModel.trim()) { setError(t("Enter the plate or the car model.", "اكتب رقم اللوحة أو موديل العربية.")); return; }
     go(steps[Math.min(at + 1, steps.length - 1)]);
   }
@@ -147,7 +147,9 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
 
   async function register(override?: { services?: ServiceRequest }) {
     if (needsReview && !override) return;
-    const details = joinSchema.safeParse({ name, phone, carModel: savedCatalogVehicle(car.carModel) || car.carModel, plate: car.plate });
+    const vehicle = { name, carModel: savedCatalogVehicle(car.carModel) || car.carModel, plate: car.plate };
+    // The mobile is optional: without it the guest still gets a tracking QR, but no lookup or loyalty.
+    const details = phone.trim() ? joinSchema.safeParse({ ...vehicle, phone }) : noPhoneVisitSchema.safeParse(vehicle);
     if (!details.success) { setError(t("Check the mobile number and the car.", "راجع رقم الموبايل وبيانات العربية.")); return; }
     setError("");
     const services = override?.services ?? (hasSelection ? selection : undefined);
@@ -161,7 +163,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
     if (!next) return;
     // The new visit is the one that was not there before (paired phones only see masked numbers).
     const visit = next.guests.find(guest => !before.has(guest.id) && activeGuest(guest.status))
-      ?? next.guests.find(guest => guest.phone === details.data.phone && activeGuest(guest.status));
+      ?? (fullPhone ? next.guests.find(guest => guest.phone === fullPhone && activeGuest(guest.status)) : undefined);
     reset();
     if (visit) onQueued?.(visit.id);
   }
@@ -188,7 +190,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
     </header>
 
     <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (step === "confirm") void register(); else forward(); }} noValidate>
-      {step === "phone" && screen(<Phone size={36}/>, t("Guest mobile", "موبايل العميل"), <>
+      {step === "phone" && screen(<Phone size={36}/>, t("Guest mobile (optional)", "موبايل العميل (اختياري)"), <>
         <input id={`${id}-phone`} name="phone" className="qr-big-input" type="tel" inputMode="tel" dir="ltr" autoComplete="off" autoFocus maxLength={40}
           aria-label={t("Guest mobile", "موبايل العميل")} placeholder="010 1234 5678" value={phone} disabled={busy}
           onChange={e => { setPhone(e.target.value); setError(""); }}/>
@@ -245,7 +247,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
 
       {step === "confirm" && screen(<ClipboardCheck size={36}/>, t("Check and register", "راجع وسجّل"), <>
         <ul className="qr-summary">
-          <li><Phone size={18} aria-hidden/><bdi dir="ltr">{phone}</bdi></li>
+          <li><Phone size={18} aria-hidden/>{phone.trim() ? <bdi dir="ltr">{phone}</bdi> : t("No mobile", "من غير موبايل")}</li>
           <li><CarFront size={18} aria-hidden/><span>{carLabel(car) || "—"}</span>{car.plate && <bdi dir="ltr">{car.plate}</bdi>}</li>
           {sections.length > 1 && <li><Crown size={18} aria-hidden/><span>{t(sectionOf(sectionId)!.en || sectionOf(sectionId)!.ar, sectionOf(sectionId)!.ar)}</span></li>}
           {hasServices && <li className="qr-summary-services">{chosen.length ? chosen.map(item => <span key={item.id} className="qr-service"><ServiceIcon icon={item.icon}/>{item.title}</span>) : <span>{t("No services yet", "لسه مفيش خدمات")}</span>}</li>}
@@ -265,6 +267,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
       {step === "confirm"
         ? <button className="btn primary full large qr-go" disabled={busy || needsReview}><Check size={20} aria-hidden/>{t("Check in guest", "سجّل العميل")}</button>
         : <button className="btn primary full large qr-go" disabled={busy}>{t("Next", "التالي")}<Next size={20} aria-hidden/></button>}
+      {step === "phone" && <button type="button" className="btn secondary full large qr-skip" disabled={busy} onClick={() => { setPhone(""); go("car"); }}>{t("Skip, no mobile", "تخطّي من غير موبايل")}</button>}
     </form>
 
     {step === "confirm" && <details className="qr-more"><summary>{t("Notes and reference", "ملاحظات ومرجع")}</summary>

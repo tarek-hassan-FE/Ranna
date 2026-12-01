@@ -46,7 +46,7 @@ export function searchVisits(visits:Visit[],query:string){
 export function visitAttention(s:Workspace,v:Visit,now=Date.now()):Attention[]{
  const out:Attention[]=[];
  if(v.stage==="called"&&v.guest?.deadlineAt!==undefined&&now>=v.guest.deadlineAt)out.push("arrival_expired");
- if(v.ticket&&!v.ticket.phone&&v.ticket.status==="preparing")out.push("missing_details");
+ if(v.ticket&&!v.ticket.phone&&!v.ticket.guestId&&v.ticket.status==="preparing")out.push("missing_details");
  const flag=v.ticket?ticketAttention(s,v.ticket,now):null;
  if(flag==="service")out.push("long_service");
  if(flag==="pickup")out.push("overdue_pickup");
@@ -62,7 +62,7 @@ export function abilities(role?:string,permissions?:readonly string[]):Abilities
 export function nextAction(s:Workspace,v:Visit,can:Abilities):NextAction{
  if(v.stage==="ready")return (can.handover ?? can.manage) ? "handover" : "none";
  if(!can.manage)return "none";
- if(v.stage==="in_service")return v.ticket?.phone?"ready":"await_details";
+ if(v.stage==="in_service")return v.ticket?.phone||v.ticket?.guestId?"ready":"await_details";
  const g=v.guest!;
  // Cars already handed over can start directly. Guests keeping their keys are called back.
  if(g.keysHandedOver===true)return canStartVisit(s,g.id)?"start":serviceQueue(s)[0]?.id!==g.id?"await_turn":"await_assignment";
