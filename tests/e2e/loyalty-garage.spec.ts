@@ -9,7 +9,7 @@ test('a guest joins loyalty from the ticket with name, mobile, email and passwor
   return route.fulfill({json:{...visit,account:null,member:null}});
  });
  await page.goto(ticket);
- const join=page.getByRole('link',{name:t('Join loyalty','اشترك في الولاء')});
+ const join=page.getByRole('link',{name:t('Join','اشترك'),exact:true});
  await expect(join).toHaveAttribute('href','/loyalty?access=synthetic-capability');
  await join.click();await expect(page).toHaveURL('/loyalty?access=synthetic-capability');
  await page.getByLabel(t('Full name','اسمك بالكامل')).fill('Mona');

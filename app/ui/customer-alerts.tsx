@@ -160,7 +160,7 @@ export default function CustomerAlerts({ id, kind, readyAt, acknowledgedAt, acti
   // Keep a visible confirmation so guests (and paired iPhone browsers) know alerts are on, with mute one tap away.
   if (mode === "enabled") return compact ? null : <div className="alert-enabled guest-alert-status"><span role="status"><Check size={15} aria-hidden="true"/>{t("Notifications enabled", "الإشعارات مفعّلة")}</span><button type="button" disabled={working} onClick={disable}>{t("Mute this ticket", "إيقاف للتذكرة دي")}</button>{error && <p role="alert">{error}</p>}</div>;
   return <aside className="customer-alerts" aria-label={t("Order alerts", "تنبيهات الطلب")}>
-    {!compact && <div className="alert-heading"><span><Bell size={21}/></span><div><b>{t("We’ll give you a nudge.", "هننبّهك أول ما يجهز.")}</b><p>{t("Enable alerts for this ticket, then enjoy your wait.", "فعّل تنبيهات التذكرة وخد راحتك مستني دوره.")}</p></div></div>}
+    {!compact && <div className="alert-heading"><span><Bell size={21}/></span><div><b>{t("Get a ping when it’s ready", "خد تنبيه أول ما تجهز")}</b><p>{t("Optional. This page updates on its own.", "اختياري. الصفحة بتتحدّث لوحدها.")}</p></div></div>}
     {(mode === "available" || mode === "error") && <button className="btn primary full" disabled={working || (!registration.current && !pairedBrowser)} onClick={enable}>{working ? <Loader2 size={16} className="spin"/> : <Bell size={16}/>} {typeof Notification!=="undefined"&&Notification.permission==="granted"?t("Reconnect notifications","وصّل التنبيهات تاني"):t("Enable notifications", "فعّل الإشعارات")}</button>}
     {mode === "install" && <BrowserPairing t={t}/>}
     {pairedBrowser && <button type="button" className="alert-vibrate" disabled={working} onClick={async () => {
@@ -174,6 +174,5 @@ export default function CustomerAlerts({ id, kind, readyAt, acknowledgedAt, acti
     {mode === "error" && !error && <p className="alert-detail">{t("Couldn’t connect notifications. Keep this page open, or reload to try again.", "مقدرناش نوصّل الإشعارات. خلّي الصفحة مفتوحة أو حدّثها للمحاولة تاني.")}</p>}
     {!compact && canVibrate && <button className="alert-vibrate" onClick={() => { setVibration(!vibration); if (!vibration) navigator.vibrate?.(120); }}>{vibration ? <Check size={14}/> : <Smartphone size={14}/>} {vibration ? t("Page vibration on", "اهتزاز الصفحة مفعّل") : t("Enable vibration while this page is open", "فعّل الاهتزاز والصفحة مفتوحة")}</button>}
     {error && <p className="alert-error" role="alert">{error}</p>}
-    {!compact && <small>{t("Your choice. You can still follow your order without permission.", "الاختيار ليك. تقدر تتابع الطلب من غير أي صلاحيات.")}</small>}
   </aside>;
 }

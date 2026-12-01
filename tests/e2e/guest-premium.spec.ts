@@ -24,12 +24,14 @@ test('confirm saved details skips contact and vehicle but still asks about physi
  expect(state.posts).toHaveLength(0);
 });
 
-test('ready is green and completed ticket keeps payment above the fold without progress steps',async({page,state,t},info)=>{
+test('ready is citron and completed ticket keeps payment above the fold without progress steps',async({page,state,t},info)=>{
  state.workspace.tickets[0].status='ready';state.workspace.tickets[0].readyAt=Date.now();
  state.workspace.business.payment={enabled:true,instructions:'Pay at reception',url:''};
  await page.goto(ticket);await expect(page.locator('.guest-status-hero.ready')).toBeVisible();
- expect(await page.locator('.guest-status-icon').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgb(202, 234, 207)');
- const header=await page.locator('.guest-center').evaluate(el=>Array.from(el.children).map(child=>child.getBoundingClientRect().top));expect(Math.max(...header)-Math.min(...header)).toBeLessThan(16);
+ // Ready follows the forest & citron status colours: citron with dark ink, paired with the "ready" words.
+ expect(await page.locator('.guest-status-icon').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe(await page.evaluate(()=>{const probe=document.createElement('i');probe.style.background='var(--rn-citron)';document.body.append(probe);const value=getComputedStyle(probe).backgroundColor;probe.remove();return value;}));
+ // The center has its own card above the ticket.
+ const [center,ticketCard]=await Promise.all([page.locator('.guest-center').boundingBox(),page.locator('.customer-ticket').boundingBox()]);expect(center!.y+center!.height).toBeLessThanOrEqual(ticketCard!.y);
  state.workspace.tickets[0].status='collected';state.workspace.tickets[0].collectedAt=Date.now();await page.reload();
  await expect(page.locator('.guest-status-hero.done')).toBeVisible();await expect(page.locator('.guest-journey')).toHaveCount(0);await expect(page.locator('.customer-payment')).toBeInViewport();await noOverflow(page);
  await page.screenshot({path:`artifacts/guest-premium/${info.project.name}-completed.png`,fullPage:true});
