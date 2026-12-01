@@ -67,8 +67,12 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
     if(!state.phone)return json({error:'Scan the station QR to pair this phone.'},401);
     if(input?.action==='worker'){if(!pinOk(input.worker,input.pin))return json({error:'Wrong PIN.'},403);state.phone.worker=input.worker;}
     if(input?.action==='signout')state.phone.worker=undefined;
+    if(input?.action==='lookup')return json({guest:state.lookup??null});
     if(input?.action==='command'){const device=liveDevice(state.workspace,state.phone.device);if(!device)return view();
-     try{state.workspace=applyCommand(state.workspace,phoneCommand(state.workspace,device,input.command,state.phone.worker),input.requestId);version++;}catch(e){return json({error:(e as Error).message},403);}}
+     try{state.workspace=applyCommand(state.workspace,phoneCommand(state.workspace,device,input.command,state.phone.worker),input.requestId);version++;}catch(e){return json({error:(e as Error).message},403);}
+     if(input.command.action==='guest.create'){const guest=state.workspace.guests.at(-1)!;
+      const d=liveDevice(state.workspace,state.phone.device)!,worker=state.workspace.employees?.find(e=>e.id===state.phone!.worker);
+      return json({device:{station:d.station,label:d.label,kind:d.kind,expiresAt:d.expiresAt},worker:worker&&{id:worker.id,name:worker.name},needsWorker:false,workspace:phoneWorkspace(state.workspace,d),issued:{id:guest.id,url:new URL(baseURL!).origin+'/?view=guest&id='+guest.id+'&access=synthetic'}});}}
     return view();
    }
    if(url.pathname==='/api/roles'){

@@ -29,8 +29,16 @@ const sameCar = (a: Car, b: Car) => a.plate === b.plate && a.carModel === b.carM
  * mobile → car → section (station mode only) → services (menu only) → confirm.
  * A returning guest can be checked in "like last time" straight from the first screen.
  */
-export default function QuickRegister({ state: s, t, run, busy, link, onQueued }: {
+export type GuestLookup = (phone: string) => Promise<{ guest: null | { name: string; visits: number; cars: Car[] } } | null>;
+const staffLookup: GuestLookup = async phone => {
+  const response = await branchFetch("/api/guests/lookup?phone=" + encodeURIComponent(phone), { cache: "no-store" });
+  return response.ok ? await response.json() : null;
+};
+
+export default function QuickRegister({ state: s, t, run, busy, link, onQueued, lookup: find = staffLookup }: {
   state: Workspace; t: T; run: Run; busy: boolean; link?: (id: string, kind?: string) => string; onQueued?: (id: string) => void;
+  /** Paired reception phones look guests up through their own endpoint. */
+  lookup?: GuestLookup;
 }) {
   const id = useId();
   const arabic = t("en", "ar") === "ar";
@@ -80,8 +88,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued }
     setLookup({ state: "loading", cars: [] });
     const timer = window.setTimeout(async () => {
       try {
-        const response = await branchFetch("/api/guests/lookup?phone=" + encodeURIComponent(fullPhone), { cache: "no-store" });
-        const data = response.ok ? await response.json() as { guest: null | { name: string; visits: number; cars: Car[] } } : null;
+        const data = await find(fullPhone);
         if (cancelled) return;
         if (!data) { setLookup({ state: "error", cars: [] }); return; }
         setLookup(data.guest ? { state: "returning", name: data.guest.name, visits: data.guest.visits, cars: data.guest.cars } : { state: "new", cars: [] });
@@ -146,12 +153,15 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued }
     const services = override?.services ?? (hasSelection ? selection : undefined);
     const form = document.getElementById(`${id}-notes`) as HTMLFormElement | null;
     const data = form ? new FormData(form) : undefined;
+    const before = new Set(s.guests.map(guest => guest.id));
     const next = await run({
       action: "guest.create", ...details.data, size: 1, note: String(data?.get("note") || ""), reference: String(data?.get("reference") || ""),
       services, ...(sections.length > 1 ? { sectionId: sectionId ?? sections[0].id } : {}),
     }, t("Guest checked in", "اتسجّل العميل"));
     if (!next) return;
-    const visit = next.guests.find(guest => guest.phone === details.data.phone && activeGuest(guest.status));
+    // The new visit is the one that was not there before (paired phones only see masked numbers).
+    const visit = next.guests.find(guest => !before.has(guest.id) && activeGuest(guest.status))
+      ?? next.guests.find(guest => guest.phone === details.data.phone && activeGuest(guest.status));
     reset();
     if (visit) onQueued?.(visit.id);
   }

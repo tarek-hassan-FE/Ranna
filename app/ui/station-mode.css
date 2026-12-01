@@ -75,3 +75,7 @@
 .app-shell .station-phone-worker { display: flex; align-items: center; justify-content: space-between; gap: var(--rn-space-2); padding: var(--rn-space-2) var(--rn-space-3); background: var(--rn-soft); border-radius: var(--rn-radius-control); font-weight: 700; }
 .app-shell .station-phone-worker span { display: inline-flex; align-items: center; gap: var(--rn-space-2); }
 .app-shell .station-phone-worker .btn { min-height: var(--rn-target-min); }
+/* Reception registers cars with My shift's flow; while it is open the car list steps aside. */
+.app-shell .station-register { width: 100%; min-height: 52px; font-size: var(--rn-type-body); }
+.app-shell .station-mode.is-registering :is(.station-filters, .station-list, .station-empty, .station-dock) { display: none; }
+.app-shell .station-mode .quick-register, .app-shell .station-mode .shift-tracking { margin: 0; }

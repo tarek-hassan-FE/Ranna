@@ -153,3 +153,35 @@ test('managers rename stations and make a printed QR from Advanced',async({page,
  await expect.poll(()=>state.workspace.stationDevices?.[0]?.kind).toBe('wall');
  await noOverflow(page);
 });
+
+test('the reception station registers a car with the My shift flow, on staff screens and paired phones',async({page,context,t,state})=>{
+ seed(state);state.role='operator';
+ const register=async(p:import('@playwright/test').Page,phone:string,plate:string)=>{
+  await p.getByRole('button',{name:t('Register a car','سجّل عربية')}).click();
+  const form=p.locator('.quick-register'),next=form.getByRole('button',{name:t('Next','التالي')});
+  await form.locator('[name=phone]').fill(phone);await next.click();
+  await form.locator('[name=plate]').fill(plate);await next.click();
+  await form.getByRole('button',{name:'VIP',exact:true}).click();
+  await form.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true}).click();
+ };
+ await page.goto('/?view=stations');
+ await register(page,'01022223333','RNA12');
+ await expect(page.locator('.shift-tracking')).toBeVisible();
+ await page.screenshot({path:shot('reception-tracking'),fullPage:false});
+ expect(state.workspace.guests.at(-1)).toMatchObject({phone:'+201022223333',plate:'RNA12',sectionId:'vip'});
+ await page.locator('.shift-tracking').getByRole('button',{name:t('Done','تمام')}).click();
+ await expect(page.locator('.station-car[aria-pressed=true]')).toContainText('RNA12');
+
+ // A phone paired to reception gets the same flow and the guest's tracking QR.
+ const id=crypto.randomUUID();
+ state.workspace.stationDevices=[{id,station:'reception',label:'Reception phone',kind:'phone',createdAt:Date.now(),expiresAt:Date.now()+86400000,codeHash:'c'.repeat(43)}];
+ const phone=await context.newPage();
+ await phone.goto(`/station#pair=00000000-0000-4000-8000-000000000010.${id}.${'c'.repeat(24)}`);
+ await phone.getByRole('button',{name:t('Pair this phone','وصّل الموبايل')}).click();
+ await phone.getByRole('button',{name:'منى'}).click();
+ await register(phone,'01144445555','PHN77');
+ await expect(phone.locator('.shift-tracking img')).toBeVisible();
+ await phone.screenshot({path:shot('phone-reception-tracking')});
+ expect(state.workspace.guests.at(-1)).toMatchObject({phone:'+201144445555',plate:'PHN77'});
+ await noOverflow(phone);
+});

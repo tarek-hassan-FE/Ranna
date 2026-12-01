@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { CheckCircle2, Loader2, LogOut, QrCode, TriangleAlert, UserRound } from "lucide-react";
 import Brand from "./ranna-brand";
 import StationMode from "./station-mode";
+import type { GuestLookup } from "./quick-register";
 import type { Command, Workspace } from "../../lib/model";
 import { stationName } from "../../lib/stations";
 
@@ -15,7 +16,7 @@ type Screen = { kind: "loading" } | { kind: "pair"; pair: string } | { kind: "pi
 
 const post = async (body: unknown) => {
   const response = await fetch("/api/station", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" });
-  return { status: response.status, data: await response.json() as View & { error?: string; workers?: Worker[] } };
+  return { status: response.status, data: await response.json() as View & { error?: string; workers?: Worker[]; issued?: { id: string; url: string } } };
 };
 
 export default function StationPhone() {
@@ -24,6 +25,7 @@ export default function StationPhone() {
   const [screen, setScreen] = useState<Screen>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error?: boolean }>();
+  const [links, setLinks] = useState<Record<string, string>>({});
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const say = (text: string, error = false) => { setNotice({ text, error }); clearTimeout(timer.current); timer.current = setTimeout(() => setNotice(undefined), 3800); };
 
@@ -57,6 +59,8 @@ export default function StationPhone() {
       if (status === 428 && data.workers && screen.kind === "pair") { setScreen({ kind: "pin", pair: screen.pair, workers: data.workers }); return null; }
       if (status === 401) { setScreen({ kind: "unpaired", message: data.error ?? "" }); return null; }
       if (status >= 400) { say(data.error ?? t("Could not save. Try again.", "ماتحفظش. جرّب تاني."), true); if (screen.kind === "ready") void load(); return null; }
+      const issued = data.issued;
+      if (issued) setLinks(l => ({ ...l, [issued.id]: issued.url }));
       setScreen({ kind: "ready", view: data });
       if (success) say(success);
       return data.workspace;
@@ -98,7 +102,12 @@ export default function StationPhone() {
     <span><UserRound size={16} aria-hidden /> {view.worker ? view.worker.name : t("No name", "من غير اسم")}</span>
     {view.worker && <button type="button" className="btn secondary" disabled={busy} onClick={() => void send({ action: "signout" })}><LogOut size={16} aria-hidden /> {t("Not me", "مش أنا")}</button>}
   </div>;
-  return frame(<StationMode state={state} t={t} run={run} busy={busy} phone={{ station: view.device.station, top }} />);
+  const lookup = async (phone: string) => {
+    const { status, data } = await post({ action: "lookup", phone });
+    return status === 200 ? data as unknown as Awaited<ReturnType<GuestLookup>> : null;
+  };
+  return frame(<StationMode state={state} t={t} run={run} busy={busy} phone={{ station: view.device.station, top }}
+    registration={view.device.station === "reception" ? { link: id => links[id], lookup } : undefined} />);
 }
 
 function WorkerPicker({ t, busy, workers, title, note, empty, choose }: {
