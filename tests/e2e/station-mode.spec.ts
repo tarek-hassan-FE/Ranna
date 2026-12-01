@@ -70,3 +70,58 @@ test('owners turn station mode on; locations without it keep the old board',asyn
  await page.screenshot({path:shot('settings'),fullPage:true});
  await noOverflow(page);
 });
+
+test('a manager shows a station QR and a worker pairs their own phone without an account',async({page,context,t,state})=>{
+ seed(state);
+ await page.goto('/?view=settings-stations');
+ await page.getByRole('combobox',{name:t('Station','المحطة')}).selectOption('interior');
+ await page.getByRole('button',{name:t('Show QR','اعرض الكود')}).click();
+ await expect(page.locator('.station-qr img')).toBeVisible();
+ await page.screenshot({path:shot('manager-qr'),fullPage:false});
+ const url=state.posts.findLast(p=>p.path==='/api/station-qr')&&await page.evaluate(()=>document.querySelector('.station-qr img')?.getAttribute('alt'));
+ expect(url).toBeTruthy();
+ const device=state.workspace.stationDevices![0];
+ // The worker's phone opens the QR link: confirm, then tap a name.
+ const phone=await context.newPage();
+ await phone.goto(`/station#pair=00000000-0000-4000-8000-000000000010.${device.id}.${'c'.repeat(24)}`);
+ await phone.getByRole('button',{name:t('Pair this phone','وصّل الموبايل')}).click();
+ await expect(phone.getByRole('heading',{level:1})).toContainText(t('who is working?','مين شغال؟'));
+ await phone.screenshot({path:shot('phone-worker')});
+ await phone.getByRole('button',{name:'منى'}).click();
+ await expect(phone.getByRole('heading',{level:1})).toHaveText(t('Interior','الداخلي'));
+ await expect(phone.locator('.station-tabs')).toHaveCount(0);
+ await expect(phone.locator('.station-car')).toHaveCount(1);
+ await expect(phone.locator('.station-car')).not.toContainText('+20');
+ await phone.screenshot({path:shot('phone-station')});
+ await phone.locator('.station-go').click();
+ await expect.poll(()=>state.workspace.tickets[0].stationId).toBe('exterior');
+ expect(state.workspace.tickets[0].stations!.find(x=>x.id==='interior')!.by).toBe('worker-two');
+ await expect(phone.locator('.station-car')).toHaveCount(0);
+ // The manager unpairs the phone; it stops at once.
+ await page.reload();
+ page.once('dialog',d=>d.accept());
+ await page.getByRole('button',{name:t('Unpair','افصل')}).click();
+ await expect.poll(()=>state.workspace.stationDevices![0].revokedAt).toBeTruthy();
+ await phone.reload();
+ await expect(phone.getByRole('heading',{level:1})).toHaveText(t('Pair this phone','وصّل الموبايل ده بمحطة'));
+ await noOverflow(phone);
+});
+
+test('a printed QR pairs only with a worker PIN',async({page,context,t,state})=>{
+ seed(state);
+ state.workspace.employees![0].pinHash='p'.repeat(43);
+ const id=crypto.randomUUID();
+ state.workspace.stationDevices=[{id,station:'pickup',label:'Pickup wall',kind:'wall',createdAt:Date.now(),expiresAt:Date.now()+86400000,codeHash:'c'.repeat(43)}];
+ const phone=await context.newPage();
+ await phone.goto(`/station#pair=00000000-0000-4000-8000-000000000010.${id}.${'c'.repeat(24)}`);
+ await phone.getByRole('button',{name:t('Pair this phone','وصّل الموبايل')}).click();
+ await expect(phone.getByRole('button',{name:'منى'})).toHaveCount(0);
+ await phone.getByRole('button',{name:'أحمد'}).click();
+ const pin=phone.getByLabel(t('Your 4-digit PIN','الرقم السري (4 أرقام)'));
+ await pin.fill('9999');await phone.getByRole('button',{name:t('Continue','كمّل')}).click();
+ await expect(phone.locator('.toast.is-error')).toBeVisible();
+ await pin.fill('1234');await phone.getByRole('button',{name:t('Continue','كمّل')}).click();
+ await expect(phone.getByRole('heading',{level:1})).toHaveText(t('Pickup','التسليم'));
+ await noOverflow(phone);
+ void page;
+});

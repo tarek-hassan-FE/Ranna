@@ -5,9 +5,11 @@ import {rolePresets} from '../../lib/role-presets.ts';
 import {test as base,expect,type Page} from '@playwright/test';
 import {emptyWorkspace,customerWorkspace} from '../../lib/access.ts';
 import {applyCommand,type Workspace} from '../../lib/model.ts';
+import {liveDevice,phoneCommand,phoneWorkers,phoneWorkspace} from '../../lib/station-phone.ts';
+const withPins=(s:Workspace):Workspace=>({...s,employees:s.employees?.map(e=>e.pinHash?{...e,hasPin:true}:e)});
 import {reportMonth,summarize,performanceCsv} from '../../lib/reports.ts';
 import {weekWindow,weeklyInsights,type InsightVisit} from '../../lib/insights.ts';
-type State={lookup?:{name:string;visits:number;cars:{carModel:string;plate:string}[]}|null;branches?:{id:string;name:string}[];coverage?:Record<string,import("../../lib/wash-passes").VisitCoverage>;workspace:Workspace;role:string;permissions?:string[];selectedPlan:PlanId;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null;branchIds?:string[];signedIn?:boolean}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string;insightsEmpty?:boolean;self?:{memberId:string;employeeId?:string}};
+type State={phone?:{device:string;worker?:string};lookup?:{name:string;visits:number;cars:{carModel:string;plate:string}[]}|null;branches?:{id:string;name:string}[];coverage?:Record<string,import("../../lib/wash-passes").VisitCoverage>;workspace:Workspace;role:string;permissions?:string[];selectedPlan:PlanId;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null;branchIds?:string[];signedIn?:boolean}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string;insightsEmpty?:boolean;self?:{memberId:string;employeeId?:string}};
 export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>string;healthy:void}>({
  ar:async({},use,info)=>use(info.project.metadata.language==='ar'),
  t:async({ar},use)=>use((en,arabic)=>ar?arabic:en),
@@ -44,7 +46,30 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
    if(url.pathname==='/api/workspace'||url.pathname==='/api/ticket'){
     if(input){state.workspace=applyCommand(state.workspace,input.command,input.requestId);version++;}
     const branchId = state.branches && (req.headers()["x-ranna-branch"] || state.branches[0].id);
-    return json({branchId, branches:state.branches, primaryBranchId:state.branches?.[0].id, coverage:state.coverage, workspace:url.pathname==='/api/ticket'?customerWorkspace(state.workspace,{kind:'ticket',id:'ticket-one',workspace:'synthetic-workspace',exp:Date.now()/1000+3600}):state.workspace,version,role:url.pathname==='/api/ticket'?'customer':state.role,permissions:state.permissions,self:url.pathname==='/api/ticket'?undefined:state.self,tokens:Object.fromEntries([...state.workspace.tickets,...state.workspace.guests].map(item=>[item.id,'synthetic-capability'])),joinAccess:'synthetic-join',planAccess:{selected_plan:plan.id,staffLimit:plan.staff}});
+    return json({branchId, branches:state.branches, primaryBranchId:state.branches?.[0].id, coverage:state.coverage, workspace:url.pathname==='/api/ticket'?customerWorkspace(state.workspace,{kind:'ticket',id:'ticket-one',workspace:'synthetic-workspace',exp:Date.now()/1000+3600}):withPins(state.workspace),version,role:url.pathname==='/api/ticket'?'customer':state.role,permissions:state.permissions,self:url.pathname==='/api/ticket'?undefined:state.self,tokens:Object.fromEntries([...state.workspace.tickets,...state.workspace.guests].map(item=>[item.id,'synthetic-capability'])),joinAccess:'synthetic-join',planAccess:{selected_plan:plan.id,staffLimit:plan.staff}});
+   }
+   // Station phones: synthetic stand-in for the signed cookie. Codes are 'c'*24, PIN 1234.
+   if(url.pathname==='/api/station-qr'){
+    if(input.action==='pin'){state.workspace=applyCommand(state.workspace,{action:'employee.pin',id:input.employee,pinHash:input.pin?'p'.repeat(43):null},crypto.randomUUID());version++;return json({});}
+    const id=crypto.randomUUID();
+    state.workspace=applyCommand(state.workspace,{action:'device.create',id,station:input.station,label:'Synthetic '+input.station,kind:input.kind,expiresAt:Date.now()+86400000,codeHash:'c'.repeat(43)},crypto.randomUUID());version++;
+    return json({url:new URL(baseURL!).origin+'/station#pair=00000000-0000-4000-8000-000000000010.'+id+'.'+'c'.repeat(24),id});
+   }
+   if(url.pathname==='/api/station'){
+    const view=()=>{const device=liveDevice(state.workspace,state.phone!.device);if(!device)return json({error:'This phone is no longer paired.'},401);
+     const worker=state.workspace.employees?.find(e=>e.id===state.phone!.worker);
+     return json({device:{station:device.station,label:device.label,kind:device.kind,expiresAt:device.expiresAt},worker:worker&&{id:worker.id,name:worker.name},needsWorker:!worker&&(device.kind==='wall'||phoneWorkers(state.workspace).length>0),workspace:phoneWorkspace(state.workspace,device)});};
+    const pinOk=(worker:string,pin?:string)=>{const e=state.workspace.employees?.find(x=>x.id===worker);return !e?.pinHash||pin==='1234';};
+    if(input?.action==='pair'){const device=input.pair.split('.')[1];const d=liveDevice(state.workspace,device);if(!d?.codeHash)return json({error:'This QR has expired or was already used.'},410);
+     if(d.kind==='wall'&&!input.worker)return json({needsPin:true,workers:phoneWorkers(state.workspace).filter(e=>e.pinHash).map(e=>({id:e.id,name:e.name}))},428);
+     if(input.worker&&!pinOk(input.worker,input.pin))return json({error:'Wrong PIN.'},403);
+     state.workspace=applyCommand(state.workspace,{action:'device.pair',id:device},crypto.randomUUID());state.phone={device,worker:input.worker};return view();}
+    if(!state.phone)return json({error:'Scan the station QR to pair this phone.'},401);
+    if(input?.action==='worker'){if(!pinOk(input.worker,input.pin))return json({error:'Wrong PIN.'},403);state.phone.worker=input.worker;}
+    if(input?.action==='signout')state.phone.worker=undefined;
+    if(input?.action==='command'){const device=liveDevice(state.workspace,state.phone.device);if(!device)return view();
+     try{state.workspace=applyCommand(state.workspace,phoneCommand(state.workspace,device,input.command,state.phone.worker),input.requestId);version++;}catch(e){return json({error:(e as Error).message},403);}}
+    return view();
    }
    if(url.pathname==='/api/roles'){
     if(input?.action==='save'){

@@ -6,6 +6,7 @@ import { serviceQueue, canStartVisit, joinSchema, vehicleFields, waitPolicySchem
 import { paymentSchema, type PaymentInstructions } from "./payment.ts";
 import { reminderSchema, type BelongingsReminder } from "./belongings-reminder.ts";
 import { cairoDate } from "./cairo-time.ts";
+import { deviceCreateSchema, deviceLive, pinHashSchema, allStations, type StationDevice } from "./stations.ts";
 import { stationConfigSchema, stationsOn, stationOf, nextStation, previousStation, routeOf, validateStationConfig, RECEPTION, PICKUP, type StationConfig, type StationSpan, enterStation, leaveStation } from "./stations.ts";
 import { setupAnswers, setupPickupInstruction, setupPreferences, setupQuestion, type SetupAnswers, type SetupPreferences, type SetupQuestion } from "./owner-setup.ts";
 
@@ -25,7 +26,7 @@ const onboardingSchema = z.strictObject({
   operations:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)}).optional(),
 });
 
-export type Workspace = { business: { stations?: StationConfig; placePolicy?: PlacePolicy; belongingsReminder?: BelongingsReminder; servicesEnabled?:boolean; services?:ServiceCatalog; pickupEnabled?:boolean; assignmentEnabled?:boolean; returnEnabled?:boolean; onboarding?:z.infer<typeof onboardingSchema>; setupDraft?:SetupDraft; rotation?:{mode:"round_robin"|"manual";shiftId:string|null}; operations?:{serviceMinutes:number;stalledMinutes:number;pickupMinutes:number}; type?: BusinessType; waitPolicy?:WaitPolicy; program?:Program; promotions?:Promotion[]; promotionsEnabled?:boolean; promotion?:LegacyPromotion; payment?:PaymentInstructions; loyaltyEnrollmentEnabled?:boolean; joinEnabled?:boolean; joinVersion?:number; phone?:string; mapUrl?:string; name: string; nameAr: string; branch: string; pickup: string; waitlist: boolean; loyalty: boolean; target: number; configured: boolean }; shifts?:Shift[]; employees?:Employee[]; tickets: Ticket[]; guests: Guest[]; members: Member[]; activities: Activity[]; nextTicket: number; nextGuest: number; requests: string[] };
+export type Workspace = { stationDevices?: StationDevice[]; business: { stations?: StationConfig; placePolicy?: PlacePolicy; belongingsReminder?: BelongingsReminder; servicesEnabled?:boolean; services?:ServiceCatalog; pickupEnabled?:boolean; assignmentEnabled?:boolean; returnEnabled?:boolean; onboarding?:z.infer<typeof onboardingSchema>; setupDraft?:SetupDraft; rotation?:{mode:"round_robin"|"manual";shiftId:string|null}; operations?:{serviceMinutes:number;stalledMinutes:number;pickupMinutes:number}; type?: BusinessType; waitPolicy?:WaitPolicy; program?:Program; promotions?:Promotion[]; promotionsEnabled?:boolean; promotion?:LegacyPromotion; payment?:PaymentInstructions; loyaltyEnrollmentEnabled?:boolean; joinEnabled?:boolean; joinVersion?:number; phone?:string; mapUrl?:string; name: string; nameAr: string; branch: string; pickup: string; waitlist: boolean; loyalty: boolean; target: number; configured: boolean }; shifts?:Shift[]; employees?:Employee[]; tickets: Ticket[]; guests: Guest[]; members: Member[]; activities: Activity[]; nextTicket: number; nextGuest: number; requests: string[] };
 
 export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({action:z.literal("policy.acknowledge"),kind:z.enum(["guest","ticket"]),id:z.string().uuid(),acceptance:policyAcceptance,source:z.enum(["guest","staff"])}),
@@ -82,6 +83,11 @@ export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({action:z.literal("stations.configure"),config:stationConfigSchema}),
   // One tap moves a car to its next station. `from` guards against a stale double tap.
   z.strictObject({action:z.literal("station.advance"),kind:z.enum(["guest","ticket"]),id:z.string(),from:z.string().max(40),by:z.string().max(80).optional()}),
+  // Station phones: created and paired only by the server (codes and PINs are hashed there).
+  z.strictObject({action:z.literal("device.create"),...deviceCreateSchema}),
+  z.strictObject({action:z.literal("device.pair"),id:z.string().uuid()}),
+  z.strictObject({action:z.literal("device.revoke"),id:z.string().uuid()}),
+  z.strictObject({action:z.literal("employee.pin"),id:z.string(),pinHash:pinHashSchema.nullable()}),
   z.strictObject({action:z.literal("station.back"),id:z.string(),from:z.string().max(40)}),
   z.strictObject({action:z.literal("visit.section"),kind:z.enum(["guest","ticket"]),id:z.string(),sectionId:z.string().max(40)}),
   z.strictObject({ action: z.literal("demo.reset") }),
@@ -592,6 +598,32 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     leaveStation(ticket, now);
     enterStation(s, ticket, back, now);
   }
+  if (cmd.action === "device.create") {
+    if (!stationsOn(s) || !allStations(s).some(x => x.id === cmd.station)) throw new Error("Turn on station mode and pick a station first. شغّل المحطات واختار محطة الأول.");
+    if (cmd.expiresAt <= now || cmd.expiresAt > now + 31 * 86400000) throw new Error("Choose when this pairing ends. اختار ميعاد انتهاء الربط.");
+    const kept = (s.stationDevices ?? []).filter(d => deviceLive(d, now));
+    if (kept.length >= 30) throw new Error("Unpair some phones first. The limit is 30. افصل شوية موبايلات الأول.");
+    s.stationDevices = [...kept, { id: cmd.id, station: cmd.station, label: cmd.label, kind: cmd.kind, createdAt: now, expiresAt: cmd.expiresAt, codeHash: cmd.codeHash, codeExpiresAt: cmd.kind === "phone" ? cmd.codeExpiresAt ?? now + 600000 : undefined }];
+    record(`Station QR created: ${cmd.label}`, `اتعمل كود محطة: ${cmd.label}`);
+  }
+  if (cmd.action === "device.pair") {
+    const device = s.stationDevices?.find(d => d.id === cmd.id);
+    if (!deviceLive(device, now) || !device.codeHash || (device.codeExpiresAt !== undefined && device.codeExpiresAt <= now)) throw new Error("This QR has expired or was used. اطلب كود جديد من المدير.");
+    device.pairedAt = now;
+    // A phone code works once; a printed code stays until it is unpaired.
+    if (device.kind === "phone") { device.codeHash = undefined; device.codeExpiresAt = undefined; }
+  }
+  if (cmd.action === "device.revoke") {
+    const device = s.stationDevices?.find(d => d.id === cmd.id);
+    if (!device) throw new Error("Phone not found.");
+    device.revokedAt = now; device.codeHash = undefined;
+    record(`Station phone unpaired: ${device.label}`, `اتفصل موبايل المحطة: ${device.label}`);
+  }
+  if (cmd.action === "employee.pin") {
+    const employee = s.employees?.find(e => e.id === cmd.id && !e.archivedAt);
+    if (!employee) throw new Error("Employee not found.");
+    if (cmd.pinHash) employee.pinHash = cmd.pinHash; else delete employee.pinHash;
+  }
   station?.after(s);
   if (cmd.action === "demo.reset") s = seed(now);
   s.requests = [...s.requests, requestId].slice(-100);
@@ -623,4 +655,9 @@ function planStationAdvance(input: Workspace, c: Advance, now: number): { comman
   const next = nextStation(input, ticket!, c.from);
   if (next === PICKUP) return { command: { action: "ticket.status", id: ticket!.id, status: "ready" }, after: s => { const t = find(s).ticket; if (t) leaveStation(t, now, c.by); } };
   return { after: s => { const t = find(s).ticket!; leaveStation(t, now, c.by); enterStation(s, t, next!, now); } };
+}
+/** The command the database should validate: a station tap that crosses a stage is checked as that stage change. */
+export function effectiveCommand(s: Workspace, raw: Command, now = Date.now()) {
+  const c = commandSchema.parse(raw);
+  return c.action === "station.advance" ? planStationAdvance(s, c, now).command ?? c : c;
 }

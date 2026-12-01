@@ -34,4 +34,4 @@ export async function proxy(request: NextRequest) {
   response.headers.set("Cache-Control", "private, no-store");
   return response;
 }
-export const config = { matcher: ["/", "/partners", "/access", "/auth/:path*", "/join", "/guest", "/loyalty", "/privacy", "/terms", "/creator/:path*"] };
+export const config = { matcher: ["/", "/station", "/partners", "/access", "/auth/:path*", "/join", "/guest", "/loyalty", "/privacy", "/terms", "/creator/:path*"] };

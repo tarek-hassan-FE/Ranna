@@ -72,3 +72,44 @@
 .app-shell .station-go-id { white-space: nowrap; }
 .app-shell .station-list > li { display: grid; gap: var(--rn-space-1); }
 @media (max-width: 360px) { .app-shell .station-go { font-size: 17px; gap: var(--rn-space-2); min-height: 56px; } .app-shell .station-mode { padding-bottom: 120px; } }
+
+/* Paired station phone (/station): no navigation, so the dock sits on the bottom edge. */
+.app-shell.station-phone { display: block; }
+.app-shell.station-phone .app-main { margin: 0; width: 100%; max-width: 720px; margin-inline: auto; padding: var(--rn-space-3) var(--rn-space-4) calc(var(--rn-space-4) + env(safe-area-inset-bottom)); }
+.app-shell.station-phone .station-dock { bottom: 0; padding-bottom: calc(var(--rn-space-3) + env(safe-area-inset-bottom)); }
+.app-shell.station-phone .station-mode { padding-bottom: 112px; }
+.app-shell .station-phone-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--rn-space-2); margin-bottom: var(--rn-space-3); }
+.app-shell .station-phone-lang { min-height: var(--rn-target-min); padding-inline: var(--rn-space-3); }
+.app-shell .station-phone-card { display: grid; gap: var(--rn-space-4); justify-items: stretch; padding: var(--rn-space-5) var(--rn-space-4); background: #fff; border: 1px solid var(--rn-line); border-radius: var(--rn-radius-card); text-align: center; }
+.app-shell .station-phone-card > svg { justify-self: center; color: var(--rn-ink); }
+.app-shell .station-phone-card h1 { margin: 0; font-size: clamp(24px, 7vw, 30px); }
+.app-shell .station-phone-card p { margin: 0; color: var(--rn-secondary); font-size: var(--rn-type-body); }
+.app-shell .station-phone-card label { display: grid; gap: var(--rn-space-2); text-align: start; margin: 0; font-weight: 700; }
+.app-shell .station-pin { font-size: 28px; letter-spacing: .5em; text-align: center; min-height: 60px; }
+.app-shell .station-workers { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: var(--rn-space-2); list-style: none; margin: 0; padding: 0; }
+.app-shell .station-workers button { width: 100%; min-height: 64px; padding: var(--rn-space-2); border: 2px solid var(--rn-line); border-radius: var(--rn-radius-card); background: var(--rn-ground); font-size: 18px; font-weight: 800; color: var(--rn-ink); }
+.app-shell .station-workers button:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
+.app-shell .station-phone-worker { display: flex; align-items: center; justify-content: space-between; gap: var(--rn-space-2); padding: var(--rn-space-2) var(--rn-space-3); background: var(--rn-soft); border-radius: var(--rn-radius-control); font-weight: 700; }
+.app-shell .station-phone-worker span { display: inline-flex; align-items: center; gap: var(--rn-space-2); }
+.app-shell .station-phone-worker .btn { min-height: var(--rn-target-min); }
+.app-shell .station-choice { padding: 0; border: 0; background: none; gap: var(--rn-space-2); }
+.app-shell .station-choice label { display: flex; align-items: flex-start; gap: var(--rn-space-3); padding: var(--rn-space-3); border: 1px solid var(--rn-line); border-radius: var(--rn-radius-control); margin: 0; }
+.app-shell .station-choice input { width: 20px; height: 20px; margin-top: 2px; flex-shrink: 0; }
+.app-shell .station-choice span { display: grid; gap: 2px; }
+.app-shell .station-choice small, .app-shell .station-devices small { color: var(--rn-secondary); font-size: var(--rn-type-small); }
+.app-shell .station-qr { display: grid; gap: var(--rn-space-3); justify-items: center; }
+.app-shell .station-qr .ranna-qr-card { max-width: 320px; width: 100%; }
+.app-shell .station-error { margin: 0; color: var(--color-danger-700); font-size: var(--rn-type-small); }
+.app-shell .station-devices { display: grid; gap: var(--rn-space-2); list-style: none; margin: 0; padding: 0; }
+.app-shell .station-devices li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rn-space-2); padding: var(--rn-space-3) 0; border-top: 1px solid var(--rn-line); }
+.app-shell .station-devices li:first-child { border-top: 0; }
+.app-shell .station-devices li > div:first-child { display: grid; gap: 2px; }
+.app-shell .station-pin-form { display: flex; gap: var(--rn-space-2); }
+.app-shell .station-pin-form input { width: 110px; margin: 0; letter-spacing: .3em; text-align: center; }
+.app-shell .station-phones { margin-top: var(--rn-space-5); }
+@media print {
+  body * { visibility: hidden; }
+  .station-qr, .station-qr * { visibility: visible; }
+  .station-qr { position: fixed; inset: 0; align-content: center; }
+  .station-qr button, .station-qr p { display: none; }
+}
