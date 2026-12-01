@@ -22,6 +22,13 @@ test("uploads become bounded WebP images without identifying metadata",async()=>
   await assert.rejects(optimizeCenterPhoto(Buffer.alloc(photoUploadLimit+1),"image/jpeg"),{status:413});
 });
 
+test("logos stay small and keep transparency",async()=>{
+  const file=await sharp({create:{width:1200,height:800,channels:4,background:{r:21,g:60,b:50,alpha:0}}}).png().toBuffer();
+  const logo=await optimizeCenterPhoto(file,"image/png","logo");
+  const actual=await sharp(logo).metadata();
+  assert.deepEqual([actual.format,actual.width,actual.height,actual.hasAlpha],["webp",512,341,true]);
+});
+
 test("photos are independently managed per branch and only published for visible centers",async()=>{
   const db=new PGlite();
   try {
@@ -70,9 +77,22 @@ test("photos are independently managed per branch and only published for visible
     await save(branch,"branch",next,null);
     assert.deepEqual(await refs([owner,branch]),{[owner]:primary,[branch]:center});
 
+    const logoRef=async(wid:string)=>(await db.query<{id:string|null}>("select public.ranna_center_logo_ref($1) id",[wid])).rows[0].id;
+    assert.equal(await logoRef(branch),null);
+    const logo=await save(branch,"logo",null,photo);
+    assert.equal(await logoRef(owner),logo);
+    assert.equal(await logoRef(branch),logo);
+    assert.equal(await logoRef(other),null);
+    assert.deepEqual(await refs([owner,branch]),{[owner]:primary,[branch]:center});
+    assert.deepEqual(Buffer.from((await published(logo!))!,"base64"),photo);
+    await assert.rejects(save(owner,"logo",null,photo),/Photo changed/);
+    await assert.rejects(save(owner,"cover",null,photo),/Invalid photo scope/);
+
     await db.query("update public.ranna_business_plans set access_enabled=false where workspace_id=$1",[owner]);
     assert.deepEqual(await refs([owner,branch]),{});
     assert.equal(await published(center!),null);
+    assert.equal(await logoRef(branch),null);
+    assert.equal(await published(logo!),null);
     await assert.rejects(save(branch,"branch",null,photo),/Location is unavailable/);
     await db.exec("reset role; set role anon");
     await assert.rejects(db.query("select * from public.ranna_center_photos"),/permission denied/);
