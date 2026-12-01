@@ -44,7 +44,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued }
   const [lookup, setLookup] = useState<Lookup>({ state: "idle", cars: [] });
   const [error, setError] = useState("");
   const [direct, setDirect] = useState("");
-  const edited = useRef({ name: false, car: false, section: false });
+  const edited = useRef({ name: false, car: false, section: false, services: false });
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
 
@@ -74,6 +74,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued }
     if (!edited.current.name) setName("");
     if (!edited.current.car) setCar({ carModel: "", plate: "", selected: "" });
     if (!edited.current.section) setSectionId(undefined);
+    if (!edited.current.services) setSelection(undefined);
     if (!fullPhone) { setLookup({ state: "idle", cars: [] }); return; }
     let cancelled = false;
     setLookup({ state: "loading", cars: [] });
@@ -101,8 +102,10 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued }
     if (!edited.current.name && knownName) setName(knownName);
     if (!edited.current.car && cars[0]) pickCar(cars[0], false);
     if (!edited.current.section && previous?.sectionId && sections.some(x => x.id === previous.sectionId)) setSectionId(previous.sectionId);
+    // A returning guest starts from last visit's services; reception can still change them.
+    if (!edited.current.services && repeatIds.length) setSelection({ revision: menu.revision, ids: repeatIds, note: "" });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- prefill when the lookup result changes only.
-  }, [knownName, cars, previous?.sectionId]);
+  }, [knownName, cars, previous?.sectionId, repeatIds.join(",")]);
 
   // Each new screen announces itself; the first screen keeps focus in the number field.
   useEffect(() => {
@@ -125,14 +128,14 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued }
     const selected = savedCatalogVehicle(next.carModel) || "";
     setCar({ carModel: selected || next.carModel, plate: next.plate, selected });
   }
-  function chooseServices(ids: string[]) { setSelection({ revision: menu.revision, ids, note: "" }); }
+  function chooseServices(ids: string[]) { edited.current.services = true; setSelection({ revision: menu.revision, ids, note: "" }); }
   function reviewMenu() {
     const ids = selection?.ids.filter(x => menu.items.some(item => item.id === x)) ?? [];
     setSelection({ revision: menu.revision, ids, note: "" });
   }
   function reset() {
     setPhone(""); setName(""); setCar({ carModel: "", plate: "", selected: "" }); setOtherCar(false); setSectionId(undefined); setSelection(undefined);
-    setError(""); edited.current = { name: false, car: false, section: false }; moved.current = false; setStep("phone");
+    setError(""); edited.current = { name: false, car: false, section: false, services: false }; moved.current = false; setStep("phone");
   }
 
   async function register(override?: { services?: ServiceRequest }) {
@@ -227,7 +230,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued }
         </div>}
         <ServiceChoices catalog={catalog} receptionBranch={s.business.branch} t={t}
           selection={hasSelection && selection ? selection : { revision: menu.revision, ids: [], note: "" }}
-          onChange={setSelection} disabled={busy || needsReview}/>
+          onChange={next => { edited.current.services = true; setSelection(next); }} disabled={busy || needsReview}/>
       </>)}
 
       {step === "confirm" && screen(<ClipboardCheck size={36}/>, t("Check and register", "راجع وسجّل"), <>
