@@ -2,6 +2,7 @@
 // tokens and hashing live in lib/station-phone-server.ts.
 import type { Command, Guest, Ticket, Workspace } from "./model.ts";
 import { activeEmployees, employeeOnShift } from "./vehicle.ts";
+import { publicCatalog } from "./service-packages.ts";
 import { cairoBoundary, cairoDate, cairoMinutes } from "./cairo-time.ts";
 import { deviceLive, previousStation, stationOf, RECEPTION, type StationDevice } from "./stations.ts";
 
@@ -54,7 +55,11 @@ export function phoneWorkspace(s: Workspace, device: StationDevice): Workspace {
   for (const g of s.guests) { const { ticket } = linked(s, g); if (stationOf(s, g, ticket) === device.station) add(g, ticket); }
   for (const t of s.tickets) if (!t.guestId && stationOf(s, undefined, t) === device.station) add(undefined, t);
   return {
-    business: { type: s.business.type, name: s.business.name, nameAr: s.business.nameAr, branch: s.business.branch, pickup: "", waitlist: true, loyalty: false, target: 0, configured: true, stations: s.business.stations },
+    business: {
+      type: s.business.type, name: s.business.name, nameAr: s.business.nameAr, branch: s.business.branch, pickup: "", waitlist: true, loyalty: false, target: 0, configured: true, stations: s.business.stations,
+      // Reception phones register cars, so they get the public menu guests already see at check-in.
+      ...(device.station === RECEPTION && s.business.servicesEnabled ? { servicesEnabled: true, services: publicCatalog(s.business.services) } : {}),
+    },
     employees: phoneWorkers(s).map(e => ({ id: e.id, name: e.name, order: e.order, availability: "available" as const, ...(e.pinHash ? { hasPin: true } : {}) })),
     tickets, guests, members: [], activities: [], requests: [], nextTicket: 0, nextGuest: 0,
   };
@@ -85,6 +90,11 @@ export function phoneCommand(s: Workspace, device: StationDevice, command: Comma
       // Undo of "ready" from the last service station returns the car to this station.
       const t = s.tickets.find(x => x.id === command.id);
       if (command.status !== "preparing" || t?.status !== "ready" || t.stationId !== device.station) deny();
+      return command;
+    }
+    case "guest.create": {
+      // Reception phones register cars exactly like reception staff do in My shift.
+      if (device.station !== RECEPTION) deny();
       return command;
     }
     case "guest.keysReceived": {

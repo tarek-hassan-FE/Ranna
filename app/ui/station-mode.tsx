@@ -2,7 +2,9 @@
 import { vehicleName } from "../../lib/vehicle-catalog";
 import "./station-mode.css";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { CarFront, Clock3, Loader2, Search, Undo2, UserRound } from "lucide-react";
+import { CarFront, Clock3, Loader2, Plus, Search, Undo2, UserRound, X } from "lucide-react";
+import QuickRegister, { type GuestLookup } from "./quick-register";
+import { TrackingCard } from "./my-shift";
 import type { Command, Workspace } from "../../lib/model";
 import { shiftVisits, searchVisits, type Visit } from "../../lib/shift-board";
 import { activeEmployees, canStartVisit, employeeOnShift } from "../../lib/vehicle";
@@ -11,7 +13,9 @@ import { allStations, defaultStationConfig, nextStation, previousStation, sectio
 type T = (en: string, ar: string) => string;
 type Run = (cmd: Command, success?: string) => Promise<Workspace | null>;
 // `phone`: a paired station phone. It is locked to one station and the server records the worker.
-type Props = { state: Workspace; t: T; run: Run; busy: boolean; role?: string; go?: (view: "settings-stations") => void; phone?: { station: string; top?: ReactNode } };
+type Props = { state: Workspace; t: T; run: Run; busy: boolean; role?: string; go?: (view: "settings-stations") => void; phone?: { station: string; top?: ReactNode };
+  /** Reception registers new cars here with the same flow as My shift. `link` is the guest's tracking link. */
+  registration?: { link: (guestId: string) => string | undefined; lookup?: GuestLookup } };
 type Undo = { label: string; command: Command };
 
 // Device preferences: a phone mounted at one station stays on it between visits.
@@ -22,7 +26,7 @@ const minutes = (since: number) => Math.max(0, Math.floor((Date.now() - since) /
 
 type Car = Visit & { station: string; section?: string };
 
-export default function StationMode({ state, t, run, busy, role, go, phone }: Props) {
+export default function StationMode({ state, t, run, busy, role, go, phone, registration }: Props) {
   const manager = role === "owner" || role === "admin";
   const [chosenStation, setStation] = useState(RECEPTION);
   const station = phone?.station ?? chosenStation;
@@ -31,6 +35,8 @@ export default function StationMode({ state, t, run, busy, role, go, phone }: Pr
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState("");
   const [undo, setUndo] = useState<Undo>();
+  const [registering, setRegistering] = useState(false);
+  const [issued, setIssued] = useState<string>();
   useEffect(() => { if (phone) return; setStation(recall(keys.station) || RECEPTION); setSection(recall(keys.section)); setWorker(recall(keys.worker)); }, [phone]);
   useEffect(() => { if (!undo) return; const id = window.setTimeout(() => setUndo(undefined), 10000); return () => window.clearTimeout(id); }, [undo]);
 
@@ -92,12 +98,22 @@ export default function StationMode({ state, t, run, busy, role, go, phone }: Pr
     if (next) { setUndo(action.undo?.(next)); setSelected(""); }
   };
 
-  return <section className="station-mode" aria-label={t("Station mode", "وضع المحطات")}>
+  // Same reception roles as My shift's check-in; a paired reception phone always can.
+  const canRegister = station === RECEPTION && Boolean(registration) && (Boolean(phone) || ["owner", "admin", "cashier", "operator"].includes(role ?? ""));
+  const issuedCar = issued ? cars.find(c => c.guest?.id === issued) : undefined;
+  const issuedUrl = issued ? registration?.link(issued) : undefined;
+  const focusFlow = registering || Boolean(issuedCar && issuedUrl);
+  return <section className={`station-mode${focusFlow ? " is-registering" : ""}`} aria-label={t("Station mode", "وضع المحطات")}>
     <header className="station-head">
       <h1>{label(station)}</h1>
       <p className="station-muted">{t(`${here.length} cars here`, `${here.length} عربية هنا`)}</p>
     </header>
     {phone?.top}
+    {canRegister && <button type="button" className={`btn ${registering ? "secondary" : "primary"} station-register`} aria-expanded={registering} onClick={() => { setRegistering(!registering); setIssued(undefined); }}>
+      {registering ? <X size={18} aria-hidden /> : <Plus size={18} aria-hidden />}{registering ? t("Close registration", "اقفل التسجيل") : t("Register a car", "سجّل عربية")}</button>}
+    {canRegister && registering && <QuickRegister state={state} t={t} run={run} busy={busy} lookup={registration?.lookup}
+      onQueued={id => { setRegistering(false); setSelected(id); setIssued(id); setQuery(""); }} />}
+    {issuedCar && issuedUrl && <TrackingCard visit={issuedCar} url={issuedUrl} t={t} done={() => setIssued(undefined)} />}
     {!phone && <nav className="station-tabs" aria-label={t("Choose this phone's station", "اختار محطة الموبايل ده")}>
       {stations.map(x => {
         const count = cars.filter(c => c.station === x.id && inSection(c)).length;

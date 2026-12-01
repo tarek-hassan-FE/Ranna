@@ -1,9 +1,13 @@
 // Paired station phones: no account. A signed httpOnly cookie names the workspace and the
 // pairing; every request re-reads the pairing so an unpaired phone stops at once.
 import { z } from "../../../lib/validation.ts";
-import { body, failure, json, readWorkspace, HttpError } from "../../../lib/server";
+import { body, failure, json, readWorkspace, HttpError, ticketSecret } from "../../../lib/server";
 import { rateLimit } from "../../../lib/rate-limit";
 import { mutate } from "../../../lib/mutations";
+import { guestLookup } from "../../../lib/guest-lookup";
+import { phoneSchema, activeGuest } from "../../../lib/vehicle";
+import { signTicket } from "../../../lib/access";
+import { RECEPTION } from "../../../lib/stations";
 import { commandSchema, type Workspace } from "../../../lib/model";
 import { liveDevice, phoneCommand, phoneWorkers, phoneWorkspace, shiftEnd, type PhoneSession } from "../../../lib/station-phone";
 import { codeHash, pinHash, readSession, sameHash, splitPair, writeSession } from "../../../lib/station-phone-server";
@@ -14,6 +18,7 @@ const input = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("pair"), pair: z.string().max(120), worker: z.string().max(80).optional(), pin: pin.optional() }),
   z.strictObject({ action: z.literal("worker"), worker: z.string().max(80), pin: pin.optional() }),
   z.strictObject({ action: z.literal("signout") }),
+  z.strictObject({ action: z.literal("lookup"), phone: z.string().max(40) }),
   z.strictObject({ action: z.literal("unpair") }),
   z.strictObject({ action: z.literal("command"), command: commandSchema, requestId: z.string().uuid() }),
 ]);
@@ -81,10 +86,28 @@ export async function POST(request: Request) {
     if (data.action === "signout") { const next = { ...session, worker: undefined, workerExp: undefined }; await writeSession(next); return json(view(s, next)); }
     if (data.action === "worker") { const next = await signIn(request, s, session, data.worker, data.pin, device.kind === "wall"); await writeSession(next); return json(view(s, next)); }
     if (view(s, session).needsWorker) throw new HttpError(403, "Tap your name first. اضغط على اسمك الأول.");
+    if (data.action === "lookup") {
+      // Same exact-number lookup reception staff get, only on a reception phone.
+      if (device.station !== RECEPTION) throw new HttpError(403, "Only the reception phone registers cars. موبايل الاستقبال بس بيسجّل العربيات.");
+      const phone = phoneSchema.safeParse(data.phone);
+      if (!phone.success) throw new HttpError(400, "Enter a full mobile number. اكتب رقم الموبايل كامل.");
+      await rateLimit(request, "guest-lookup", "device:" + device.id, 60);
+      return json(await guestLookup(session.workspace, phone.data));
+    }
     let command;
     try { command = phoneCommand(s, device, data.command, session.worker); }
     catch (error) { throw new HttpError(403, error instanceof Error ? error.message : "Not allowed."); }
     const saved = await mutate(session.workspace, command, data.requestId, "device:" + device.id);
-    return json(view(saved.workspace, session));
+    // A car registered at reception gets its private tracking link for the guest to scan.
+    let issued: { id: string; url: string } | undefined;
+    if (command.action === "guest.create") {
+      const guest = saved.workspace.guests.find(g => g.phone === command.phone && activeGuest(g.status));
+      if (guest) {
+        const origin = process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin;
+        const access = signTicket({ workspace: session.workspace, kind: "guest", id: guest.id, exp: guest.createdAt + 7 * 86400000 }, ticketSecret());
+        issued = { id: guest.id, url: `${origin}/?view=guest&id=${encodeURIComponent(guest.id)}&access=${encodeURIComponent(access)}` };
+      }
+    }
+    return json({ ...view(saved.workspace, session), issued });
   } catch (e) { return failure(e, { workspaceId: monitoringWorkspace, route: "/api/station" }); }
 }

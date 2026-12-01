@@ -134,7 +134,7 @@ export default function MyShift({state:s,t,run,busy,role,permissions,selfEmploye
  </div>;
 }
 /** Shown after a manual check-in so the guest can scan and follow their car like a QR check-in. */
-function TrackingCard({visit:v,url,t,done}:{visit:Visit;url:string;t:T;done:()=>void}){
+export function TrackingCard({visit:v,url,t,done}:{visit:Visit;url:string;t:T;done:()=>void}){
  const heading=useRef<HTMLHeadingElement>(null);const [copied,setCopied]=useState(false);
  useEffect(()=>{heading.current?.focus({preventScroll:true});heading.current?.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});},[v.id]);
  return <section className="panel shift-tracking" aria-labelledby="shift-tracking-title">

@@ -265,7 +265,7 @@ export default function Ranna() {
         branchSetup={role==="owner" && branchId ? <BranchReadiness key={`branch-setup:${branchId}`} state={workspace} branch={branchId} primary={primaryBranchId} t={t}/> : undefined}
         weeklySummary={role==="owner" ? <WeeklyInsights key={`weekly:${branchId ?? "primary"}`} t={t}/> : undefined}
         dailyStats={vehicle && branchId && manager ? <DailyStats key={`daily-stats:${branchId}`} branch={branchId} t={t}/> : undefined}/>}
-      {view === "stations" && vehicle && <StationMode state={workspace} t={t} run={run} busy={busy} role={role} go={go}/>}
+      {view === "stations" && vehicle && <StationMode state={workspace} t={t} run={run} busy={busy} role={role} go={go} registration={{link:id=>ticketUrl(id,"guest")}}/>}
       {view === "shift" && vehicle && <MyShift key={selected} filter={selected} coverage={coverage} state={workspace} t={t} run={run} busy={busy} role={role} permissions={permissions} selfEmployeeId={selfEmployeeId} link={ticketUrl}/>}
       {view === "shift" && vehicle && <VisitActivity key={branchId} branch={manager ? branchId : undefined} state={workspace} role={role} t={t} run={run} busy={busy}/>}
       {view === "reception" && <div className="reception-tools">

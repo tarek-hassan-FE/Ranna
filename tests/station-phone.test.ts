@@ -87,3 +87,12 @@ test("a pairing lasts to the end of the active shift or the Cairo day", () => {
   assert.equal(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(until), "16:00");
   assert.equal(pairingEnd(s, "7", now), now + 7 * 86400000);
 });
+
+test("only a reception phone registers cars, and it sees the public menu", () => {
+  const { s, device } = setup();
+  const create: Command = { action: "guest.create", name: "", size: 1, phone: "01055556666", carModel: "Rio", plate: "NEW1", note: "", reference: "" };
+  assert.throws(() => phoneCommand(s, device, create), /not at your station/);
+  const reception = { ...device, station: RECEPTION };
+  assert.deepEqual(phoneCommand(s, reception, create), create);
+  assert.equal(phoneWorkspace(s, device).business.services, undefined);
+});

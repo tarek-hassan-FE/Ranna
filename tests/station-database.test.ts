@@ -54,6 +54,8 @@ test("station moves commit for service staff and paired phones only", async t =>
     await save({ action: "device.pair", id }, "device:" + id);
     await save({ action: "station.advance", kind: "guest", id: normal, from: RECEPTION }, "device:" + id);
     await assert.rejects(tryActor({ action: "employee.create", name: "Sneaky", shiftIds: [] }, "device:" + id), /not paired/);
+    // A reception phone registers a car like reception staff.
+    await save({ action: "guest.create", name: "", size: 1, phone: "01012345609", carModel: "Rio", plate: "NEW9", note: "", reference: "" }, "device:" + id);
     await save({ action: "device.revoke", id });
     const ticket = current.tickets.find(x => x.guestId === normal)!.id;
     await assert.rejects(tryActor({ action: "station.advance", kind: "ticket", id: ticket, from: "interior" }, "device:" + id), /not paired/);
