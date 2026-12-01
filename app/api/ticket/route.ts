@@ -2,6 +2,7 @@ import {publicPlanWorkspace} from "../../../lib/business-plan";
 import {customerAccount} from "../../../lib/customer";
 import { z } from "../../../lib/validation.ts";
 import { admin } from "../../../lib/supabase";
+import { publicPhotoUrl } from "../../../lib/center-photos";
 import { body,failure,json,publicContext,readCustomerSnapshot,HttpError } from "../../../lib/server";
 import type { Claims } from "../../../lib/access";
 import type { Workspace } from "../../../lib/model";
@@ -20,7 +21,11 @@ async function project(snapshot:{ workspace:Workspace; version:number },claims:C
     if(result.error)throw result.error;
     washPass=result.data??undefined;
   }
-  return {version:snapshot.version,workspace:customerWorkspace(await publicPlanWorkspace(claims.workspace,source),claims),washPass};
+  // The business logo is optional decoration: a failed lookup must never block live tracking,
+  // so it falls back to the name-only header.
+  const logo=await admin().rpc("ranna_center_logo_ref",{wid:claims.workspace});
+  const logoUrl=!logo.error&&typeof logo.data==="string"?publicPhotoUrl(logo.data):undefined;
+  return {version:snapshot.version,workspace:{...customerWorkspace(await publicPlanWorkspace(claims.workspace,source),claims),logoUrl},washPass};
 }
 export async function GET(request:Request) {let monitoringWorkspace:string|undefined;
   try {const {claims}=await publicContext(request);monitoringWorkspace=claims.workspace;await settleQueue(claims.workspace);const s=await readCustomerSnapshot(claims); return json(await project(s,claims));}

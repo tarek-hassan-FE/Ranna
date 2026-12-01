@@ -21,7 +21,7 @@ export async function GET(request:Request) {
     const input=query(request,previewQuery);
     const ctx=await owner(request,"branch" in input ? input.branch : undefined);
     if("scope" in input) {
-      const workspaceId=input.scope==="center"?ctx.businessId:ctx.workspaceId;
+      const workspaceId=input.scope==="branch"?ctx.workspaceId:ctx.businessId;
       const {data,error}=await ctx.db.from("ranna_center_photos").select("image")
         .eq("workspace_id",workspaceId).eq("scope",input.scope).eq("id",input.id).maybeSingle();
       if(error) throw error;
@@ -35,6 +35,7 @@ export async function GET(request:Request) {
       photos:{
         center:data.find(row=>row.scope==="center"&&row.workspace_id===ctx.businessId)?.id??null,
         branch:data.find(row=>row.scope==="branch"&&row.workspace_id===ctx.workspaceId)?.id??null,
+        logo:data.find(row=>row.scope==="logo"&&row.workspace_id===ctx.businessId)?.id??null,
       },
       branch:ctx.workspaceId,
     });
@@ -52,7 +53,7 @@ async function save(request:Request, remove:boolean) {
       const contentType=request.headers.get("content-type")??"";
       if(!photoTypes.some(type=>type===contentType))
         throw new HttpError(415,"Choose a JPEG, PNG, or WebP photo. اختار صورة JPEG أو PNG أو WebP.");
-      const photo=await optimizeCenterPhoto(await readBodyBytes(request,photoUploadLimit),contentType);
+      const photo=await optimizeCenterPhoto(await readBodyBytes(request,photoUploadLimit),contentType,input.scope);
       imageHex=photo.toString("hex");
     }
     const {data,error}=await ctx.db.rpc("ranna_save_center_photo",{

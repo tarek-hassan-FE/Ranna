@@ -82,7 +82,7 @@ export function LocationPhotos({branchId, branchName, t}: {branchId:string;branc
 
   return <section className="center-profile-card location-photos" aria-labelledby="profile-photos">
     <h2 id="profile-photos"><Images size={20} aria-hidden />{t("Customer-facing photos","الصور اللي بتظهر للعملاء")}</h2>
-    <p>{t("The center photo is shared across all branches. Add a branch photo to show it for this branch.", "صورة المركز مشتركة بين كل الفروع. ضيف صورة للفرع لو عايزها تظهر للعملاء في الفرع ده.")}</p>
+    <p>{t("The center photo and logo are shared across all branches. Add a branch photo to show it for this branch.", "صورة المركز واللوجو مشتركين بين كل الفروع. ضيف صورة للفرع لو عايزها تظهر للعملاء في الفرع ده.")}</p>
     {!photos && !error && <p role="status">{t("Loading photos…","بنحمّل الصور…")}</p>}
     {error && <p role="alert">{error} <button type="button" className="text-link" onClick={()=>void load()}>{t("Retry","حاول تاني")}</button></p>}
     {photos && <div className="location-photo-grid">
@@ -90,6 +90,8 @@ export function LocationPhotos({branchId, branchName, t}: {branchId:string;branc
         refreshing={refreshing} refresh={load} saved={id=>setPhotos(current=>({...current!,center:id}))}/>
       <PhotoEditor scope="branch" title={t("Branch photo","صورة الفرع")} description={branchName} id={photos.branch} inherited={photos.center} branchId={branchId} t={t}
         refreshing={refreshing} refresh={load} saved={id=>setPhotos(current=>({...current!,branch:id}))}/>
+      <PhotoEditor scope="logo" title={t("Center logo","لوجو المركز")} description={t("Shown next to your name on customers’ live tickets. A square image works best.","بيظهر جنب اسم المركز في متابعة العميل لعربيته. الأفضل صورة مربعة.")} id={photos.logo??null} branchId={branchId} t={t}
+        refreshing={refreshing} refresh={load} saved={id=>setPhotos(current=>({...current!,logo:id}))}/>
     </div>}
   </section>;
 }
@@ -158,7 +160,7 @@ function PhotoEditor({scope,title,description,id,inherited,branchId,t,refreshing
       <h3>{title}</h3>
       <p className="workspace-scope" dir="auto">{description}</p>
     </div>
-    {(!onSaving || source) && <div className="location-photo-preview">
+    {(!onSaving || source) && <div className={`location-photo-preview${scope==="logo"?" is-logo":""}`}>
       {source ? <Image src={source} alt="" fill unoptimized sizes="(min-width: 680px) 460px, 100vw" /> :
         <span><ImagePlus size={24} aria-hidden />{t("No photo added", "لسه مفيش صورة")}</span>}
     </div>}
@@ -168,7 +170,7 @@ function PhotoEditor({scope,title,description,id,inherited,branchId,t,refreshing
       <p>{t("JPEG, PNG, or WebP · up to 24 MB", "JPEG أو PNG أو WebP · لحد ٢٤ ميجابايت")}</p>
     </div>
     <input ref={field} type="file" accept={photoTypes.join(",")} disabled={busy} hidden
-      aria-label={t(`Choose ${scope} photo`, scope === "center" ? "اختار صورة المركز" : "اختار صورة الفرع")}
+      aria-label={scope === "logo" ? t("Choose center logo","اختار لوجو المركز") : t(`Choose ${scope} photo`, scope === "center" ? "اختار صورة المركز" : "اختار صورة الفرع")}
       onChange={event=>{
         const next=event.target.files?.[0];
         if(!next) return;
