@@ -62,3 +62,4 @@
 .app-shell .qr-more > summary { min-block-size: var(--rn-target-min); align-content: center; cursor: pointer; font-weight: 650; }
 .app-shell .qr-more[open] { display: grid; gap: var(--rn-space-3); }
 .app-shell .qr-more form { display: grid; gap: var(--rn-space-3); }
+.app-shell .qr-skip { margin-top: var(--rn-space-2); }

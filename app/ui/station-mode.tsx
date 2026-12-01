@@ -80,7 +80,7 @@ export default function StationMode({ state, t, run, busy, role, go, phone, regi
     if (!ticket) return { text: "" };
     const kind = { kind: "ticket" as const, id: ticket.id };
     if (c.station === PICKUP) return { text: t("Hand over to customer", "سلّم العربية للعميل"), command: { action: "station.advance", ...kind, from: PICKUP, ...(by ? { by } : {}) }, done: t("Handed over", "العربية اتسلّمت") };
-    if (!ticket.phone) return { text: t("Waiting for car details", "مستنية بيانات العربية"), hint: t("The customer still needs to scan the QR.", "العميل لسه محتاج يسجّل من الكود.") };
+    if (!ticket.phone && !ticket.guestId) return { text: t("Waiting for car details", "مستنية بيانات العربية"), hint: t("The customer still needs to scan the QR.", "العميل لسه محتاج يسجّل من الكود.") };
     const to = nextStation(state, ticket, c.station);
     if (to === PICKUP && ticket.policyRequired && !ticket.policyReceipt) return { text: t("Waiting for policy", "مستني تأكيد السياسة"), hint: t("Confirm the center policy from My shift first.", "أكّد سياسة المركز من ورديتي الأول.") };
     return {

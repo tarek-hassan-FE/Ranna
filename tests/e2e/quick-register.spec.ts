@@ -81,3 +81,22 @@ test('a returning guest can pick another known car and a one-tap bundle',async({
  await expect(page.locator('.shift-tracking')).toBeVisible();
  expect(created(state)[0]).toMatchObject({name:'Mona',plate:'XYZ9',carModel:'BMW X5'});
 });
+
+test('the mobile is optional: reception can skip it and still give the guest a tracking QR',async({page,t,state})=>{
+ state.workspace.tickets=[];state.workspace.guests=[];
+ await page.goto('/?view=shift');
+ await page.getByRole('button',{name:t('Check in a guest','سجّل عميل'),exact:true}).click();
+ const intake=page.locator('#shift-intake');
+ await expect(intake.getByRole('heading',{name:t('Guest mobile (optional)','موبايل العميل (اختياري)')})).toBeVisible();
+ await intake.getByRole('button',{name:t('Next','التالي')}).click();
+ await expect(intake.getByRole('alert')).toContainText(t('Skip','تخطّي'));
+ await intake.getByRole('button',{name:t('Skip, no mobile','تخطّي من غير موبايل')}).click();
+ await intake.locator('[name=plate]').fill('NOPH1');
+ await intake.getByRole('button',{name:t('Next','التالي')}).click();
+ await expect(intake.locator('.qr-summary')).toContainText(t('No mobile','من غير موبايل'));
+ await intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true}).click();
+ await expect(page.locator('.shift-tracking')).toBeVisible();
+ const created=state.workspace.guests.at(-1)!;
+ expect(created.plate).toBe('NOPH1');expect(created.phone).toBeUndefined();
+ await noOverflow(page);
+});

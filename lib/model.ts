@@ -209,7 +209,8 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     const allowed: Record<TicketStatus, TicketStatus[]> = { preparing: ["ready", "cancelled"], ready: ["preparing", "collected", "cancelled"], collected: [], cancelled: [] };
     if (!allowed[ticket.status].includes(cmd.status)) throw new Error("This ticket has already changed. Refresh and try again.");
     if(ticket.policyRequired && !ticket.policyReceipt && cmd.status === "ready") throw new Error("Acknowledge the center policy before marking this visit ready. أكّد الاطلاع على سياسة المركز الأول.");
-    if(isVehicleBusiness(s) && !ticket.phone && ["ready","collected"].includes(cmd.status)) throw new Error("The customer must scan the QR and enter vehicle details first. العميل لازم يسجّل بيانات العربية من الكود الأول.");
+    // Direct tickets wait for the guest to scan and enter the car; reception-registered visits may have no mobile.
+    if(isVehicleBusiness(s) && !ticket.phone && !ticket.guestId && ["ready","collected"].includes(cmd.status)) throw new Error("The customer must scan the QR and enter vehicle details first. العميل لازم يسجّل بيانات العربية من الكود الأول.");
     if (cmd.status === "cancelled" && ticket.status === "preparing") restoreTurn(ticket);
     ticket.status = cmd.status;
     if (cmd.status === "ready") { ticket.readyAt = now; ticket.acknowledgedAt = undefined; }
@@ -239,7 +240,8 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
   if (cmd.action === "guest.create" || cmd.action === "guest.join") {
     if (!isVehicleBusiness(s) && !s.business.waitlist) throw new Error("The waiting list is disabled.");
     if (s.guests.filter(g => activeGuest(g.status)).length >= 100) throw new Error("The waiting list is full.");
-    if (isVehicleBusiness(s) && (!cmd.phone || (!cmd.carModel && !cmd.plate))) throw new Error("Enter a phone number and car model or plate.");
+    // Reception may skip the mobile; a guest checking in by QR always gives one.
+    if (isVehicleBusiness(s) && ((cmd.action === "guest.join" && !cmd.phone) || (!cmd.carModel && !cmd.plate))) throw new Error("Enter a phone number and car model or plate.");
     if (cmd.action === "guest.join" && !cmd.keysHandedOver && s.business.returnEnabled===false) throw new Error(keyHandoverRequired);
     if (cmd.action === "guest.join" && (!s.business.joinEnabled || !s.business.configured || !isVehicleBusiness(s))) throw new Error("Online check-in is unavailable. Please ask reception.");
     if (cmd.phone && (s.guests.some(g => g.phone === cmd.phone && activeGuest(g.status)) || s.tickets.some(t => t.phone === cmd.phone && !t.guestId && ["preparing","ready"].includes(t.status)))) throw new Error("Unable to add this check-in. Please ask reception.");

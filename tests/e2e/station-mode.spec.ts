@@ -166,7 +166,8 @@ test('the reception station registers a car with the My shift flow, on staff scr
  seed(state);state.role='operator';
  const register=async(p:import('@playwright/test').Page,phone:string,plate:string)=>{
   const form=p.locator('.quick-register'),next=form.getByRole('button',{name:t('Next','التالي')});
-  await form.locator('[name=phone]').fill(phone);await next.click();
+  if(phone){await form.locator('[name=phone]').fill(phone);await next.click();}
+  else await form.getByRole('button',{name:t('Skip, no mobile','تخطّي من غير موبايل')}).click();
   await form.locator('[name=plate]').fill(plate);await next.click();
   await form.getByRole('button',{name:'VIP',exact:true}).click();
   await form.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true}).click();
@@ -191,9 +192,11 @@ test('the reception station registers a car with the My shift flow, on staff scr
  await phone.goto(`/station#pair=00000000-0000-4000-8000-000000000010.${id}.${'c'.repeat(24)}`);
  await phone.getByRole('button',{name:t('Pair this phone','وصّل الموبايل')}).click();
  await phone.getByRole('button',{name:'منى'}).click();
- await register(phone,'01144445555','PHN77');
+ await register(phone,'','PHN77');
  await expect(phone.locator('.shift-tracking img')).toBeVisible();
  await phone.screenshot({path:shot('phone-reception-tracking')});
- expect(state.workspace.guests.at(-1)).toMatchObject({phone:'+201144445555',plate:'PHN77'});
+ // The mobile is optional on the reception phone too.
+ expect(state.workspace.guests.at(-1)).toMatchObject({plate:'PHN77'});
+ expect(state.workspace.guests.at(-1)!.phone).toBeUndefined();
  await noOverflow(phone);
 });

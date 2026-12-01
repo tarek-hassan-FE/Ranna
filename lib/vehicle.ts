@@ -25,6 +25,8 @@ export const vehicleFields = {
   plate: z.string().trim().max(24).transform(digits).default(""),
 };
 export const joinSchema = z.strictObject({ name: z.string().trim().max(50), phone: phoneSchema, carModel: z.string().trim().max(60), plate: z.string().trim().max(24).transform(digits) }).refine(v => Boolean(v.carModel || v.plate), {message:"Enter a car model or license plate.",path:["carModel"]});
+// Reception may register a car without the guest's mobile (no lookup, loyalty or SMS-style follow-up then).
+export const noPhoneVisitSchema = z.strictObject({ name: z.string().trim().max(50), carModel: z.string().trim().max(60), plate: z.string().trim().max(24).transform(digits) }).refine(v => Boolean(v.carModel || v.plate), {message:"Enter the plate or the car model."});
 export const waitPolicySchema = z.strictObject({ graceMinutes: z.number().int().min(1).max(60), mode: z.enum(["manual", "auto"]) });
 export type WaitPolicy = z.infer<typeof waitPolicySchema>;
 export const keyHandoverRequired = "Hand over your keys before joining. سلّم المفتاح للفريق قبل التسجيل.";
