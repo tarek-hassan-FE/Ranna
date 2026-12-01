@@ -2,7 +2,7 @@
 // Settings → Stations. One switch with good defaults; everything a manager rarely changes
 // sits in the page's collapsed "Advanced" sections, which open by themselves when changed.
 import "./station-settings.css";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Loader2, QrCode, Trash2, X } from "lucide-react";
 import type { Command, Workspace } from "../../lib/model";
 import { activeEmployees } from "../../lib/vehicle";
@@ -113,6 +113,15 @@ function StationPhones({ state, t, run, busy, reload }: Props) {
   const [working, setWorking] = useState("");
   const [error, setError] = useState("");
   const [pinFor, setPinFor] = useState("");
+  const closeQr = useRef<HTMLButtonElement>(null), opener = useRef<HTMLElement | null>(null);
+  // On a phone the QR covers the screen so it is easy to hold out for scanning.
+  useEffect(() => {
+    if (!qr) return;
+    closeQr.current?.focus();
+    const escape = (e: KeyboardEvent) => { if (e.key === "Escape") setQr(undefined); };
+    window.addEventListener("keydown", escape);
+    return () => { window.removeEventListener("keydown", escape); opener.current?.focus(); };
+  }, [qr]);
   const stations = allStations(state);
   const name = (id: string) => stationName(state, id, ar ? "ar" : "en");
   const live = (state.stationDevices ?? []).filter(d => deviceLive(d));
@@ -123,8 +132,10 @@ function StationPhones({ state, t, run, busy, reload }: Props) {
     catch (e) { setError(e instanceof Error ? e.message : t("Could not save.", "ماتحفظش.")); }
     finally { setWorking(""); }
   };
-  const showQr = (station: string, kind: "phone" | "wall", length: Until) =>
+  const showQr = (station: string, kind: "phone" | "wall", length: Until) => {
+    opener.current = document.activeElement as HTMLElement | null;
     void call(station + kind, { action: "create", station, kind, until: length }, data => data.url && setQr({ url: data.url, station, kind }));
+  };
   const advancedChanged = until !== "shift" || live.some(d => d.kind === "wall") || workers.some(e => e.hasPin);
   return <section className="panel form-panel station-phones">
     <SettingsTitle title={t("Station phones", "موبايلات المحطات")} topic="stations" t={t} />
@@ -138,11 +149,12 @@ function StationPhones({ state, t, run, busy, reload }: Props) {
       </li>;
     })}</ul>
     {error && <p className="field-error" role="alert">{error}</p>}
-    {qr && <div className="station-qr" role="region" aria-label={t("Station QR", "كود المحطة")}>
-      <button type="button" className="icon-button station-qr-close" onClick={() => setQr(undefined)} aria-label={t("Close", "اقفل")}><X size={20} aria-hidden /></button>
+    {qr && <div className="station-qr" role="dialog" aria-modal="true" aria-label={t(`QR for ${name(qr.station)}`, `كود ${name(qr.station)}`)}>
+      <button ref={closeQr} type="button" className="icon-button station-qr-close" onClick={() => setQr(undefined)} aria-label={t("Close", "اقفل")}><X size={20} aria-hidden /></button>
       <BrandedQR value={qr.url} label={name(qr.station)} caption={qr.kind === "wall" ? t("STATION · PIN", "محطة · رقم سري") : t("STATION · 10 MIN", "محطة · 10 دقايق")} loading={t("Making the QR…", "بنجهّز الكود…")} error={t("Could not draw the QR.", "الكود ماتعملش.")} />
       <p className="field-help">{qr.kind === "wall" ? t("Print it and stick it at the station. Workers type their PIN after scanning.", "اطبعه والزقه عند المحطة. العامل بيكتب رقمه السري بعد المسح.") : t("Works once in the next 10 minutes.", "يشتغل مرة واحدة خلال 10 دقايق.")}</p>
       {qr.kind === "wall" && <button type="button" className="btn secondary" onClick={() => window.print()}>{t("Print", "اطبع")}</button>}
+      <button type="button" className="btn primary station-qr-done" onClick={() => setQr(undefined)}>{t("Done", "تمام")}</button>
     </div>}
     {live.length > 0 && <>
       <h3 className="station-subhead">{t("Paired now", "متوصّل دلوقتي")}</h3>

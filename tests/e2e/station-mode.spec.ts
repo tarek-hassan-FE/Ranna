@@ -83,6 +83,13 @@ test('a manager shows a station QR and a worker pairs their own phone without an
  await page.screenshot({path:shot('manager-qr'),fullPage:false});
  const url=state.posts.findLast(p=>p.path==='/api/station-qr')&&await page.evaluate(()=>document.querySelector('.station-qr img')?.getAttribute('alt'));
  expect(url).toBeTruthy();
+ // Phones get the QR as a full-screen sheet with a thumb-reach Done button.
+ if((page.viewportSize()?.width??1280)<768){
+  const sheet=page.getByRole('dialog',{name:new RegExp(t('Interior','الداخلي'))});
+  await expect(sheet).toHaveCSS('position','fixed');
+  await sheet.getByRole('button',{name:t('Done','تمام')}).click();
+  await expect(sheet).toHaveCount(0);
+ }
  const device=state.workspace.stationDevices![0];
  // The worker's phone opens the QR link: confirm, then tap a name.
  const phone=await context.newPage();

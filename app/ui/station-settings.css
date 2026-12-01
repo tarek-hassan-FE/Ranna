@@ -54,3 +54,15 @@
   .station-qr { position: fixed; inset: 0; align-content: center; border: 0; }
   .station-qr button, .station-qr p { display: none; }
 }
+
+/* Phone first: the QR opens as a full-screen sheet above the bottom navigation, with the
+   close/done actions under the thumb. Wider screens keep it inline in the panel. */
+.app-shell .station-qr-done { display: none; }
+@media (max-width: 767px) {
+  .app-shell .station-qr { position: fixed; z-index: 60; inset: 0; margin: 0; border: 0; border-radius: 0; align-content: center; padding: var(--rn-space-6) var(--rn-space-4) calc(var(--rn-space-4) + env(safe-area-inset-bottom)); overflow-y: auto; }
+  .app-shell .station-qr .ranna-qr-card { max-width: min(340px, 100%); }
+  .app-shell .station-qr-done { display: inline-flex; width: 100%; min-height: 56px; }
+  .app-shell .station-list-rows .btn { min-height: 48px; }
+  .app-shell .station-inline { grid-template-columns: 1fr; }
+  .app-shell .station-pin-form input { width: 84px; }
+}
