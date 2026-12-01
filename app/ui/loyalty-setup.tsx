@@ -1,4 +1,5 @@
 "use client";
+import { vehicleName } from "../../lib/vehicle-catalog";
 
 import { useState, type FormEvent } from "react";
 import { CarFront, Check, Circle, Trash2 } from "lucide-react";
@@ -54,7 +55,7 @@ export default function LoyaltySetup({ member, garage, visitCar, t }: {
     <section className="loyalty-garage" aria-labelledby="loyalty-garage-title">
       <h3 id="loyalty-garage-title"><CarFront size={20} aria-hidden/>{t("My garage", "جراجي")}</h3>
       {cars.length ? <ul>{cars.map(car => <li key={car.id}>
-        <span><b>{car.carModel}</b> · <bdi dir="ltr">{car.plate}</bdi></span>
+        <span><b>{vehicleName(car.carModel, t("en", "ar") === "ar")}</b> · <bdi dir="ltr">{car.plate}</bdi></span>
         <button type="button" className="icon-button" disabled={busy} aria-label={t(`Remove ${car.plate}`, `امسح ${car.plate}`)}
           onClick={() => { if (confirm(t("Remove this car from your garage?", "تمسح العربية دي من جراجك؟"))) void send({ action: "remove", id: car.id }); }}><Trash2 size={18}/></button>
       </li>)}</ul> : <p>{t("Add the cars you bring so reception finds you faster.", "ضيف العربيات اللي بتجيبها علشان الاستقبال يلاقيك أسرع.")}</p>}

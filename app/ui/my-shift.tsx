@@ -1,4 +1,5 @@
 "use client";
+import { vehicleName } from "../../lib/vehicle-catalog";
 import MoreInfo from "./more-info";
 import { DropdownMenu } from "radix-ui";
 import { withBranch } from "./branch-navigation";
@@ -170,7 +171,7 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
   {/* Status band: colour plus one word, readable at a distance. The stage name is the label, never colour alone. */}
   <header className="shift-band"><span className="shift-status">{flags.length?<TriangleAlert size={18} aria-hidden/>:null}{label}</span><span className="shift-time"><Clock3 size={16} aria-hidden/>{v.stage==="waiting"?t(`#${position} · ${minutes(v.since)} min`,`#${position} · ${minutes(v.since)} د`):t(`${minutes(v.since)} min`,`${minutes(v.since)} د`)}</span></header>
   <h3 className="shift-id" id={"shift-number-"+v.id} dir="ltr">{v.number}{g&&ticket&&<small> · {code(ticket.number)}</small>}</h3>
-  <p className="shift-vehicle"><CarFront size={20} aria-hidden/>{v.carModel&&<b dir="auto">{v.carModel}</b>}<span className="shift-plate" dir="auto">{v.plate||t("No plate","بدون لوحة")}</span></p>
+  <p className="shift-vehicle"><CarFront size={20} aria-hidden/>{v.carModel&&<b dir="auto">{vehicleName(v.carModel,t("en","ar")==="ar")}</b>}<span className="shift-plate" dir="auto">{v.plate||t("No plate","بدون لوحة")}</span></p>
   <ServiceSummary services={g?.services??ticket?.services} t={t} collect={v.stage==="ready"} showUnquoted
     coveredPrice={coverage?.state === "released" ? undefined : coverage?.coveredPrice}
     coveragePending={Boolean(ticket?.washPassId && !coverage)}/>

@@ -1,4 +1,5 @@
 "use client";
+import { vehicleName } from "../../lib/vehicle-catalog";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, Ticket, Compass, ArrowUpRight } from 'lucide-react';
 import { guestVisits, finishedVisit, closedVisit, latestFinishedVisit, removeGuestVisit, saveGuestVisit, visitKey, latestGuestVisit, visitHome, type GuestVisit } from '../../lib/guest-visits';
@@ -48,7 +49,7 @@ function VisitCard({visit,initialOpen,rateable,t,onUpdate,onRemove}:{visit:Guest
     <summary><span className="visit-card-heading"><strong>{visit.business?t(visit.business.name,visit.business.nameAr||visit.business.name):t('Saved visit','زيارة محفوظة')}</strong><span>{visit.business?.branch}</span></span><span className="visit-card-number" dir="ltr">{visit.number}</span><span className="visit-card-date">{visit.observedOnly?t("Saved: ","اتحفظت: "):""}{date(visit.visitAt)}</span><span className="visit-card-status">{statusLabel(visit.status,t)}</span><ChevronDown size={18} aria-hidden="true"/></summary>
     {open&&<div className="visit-card-details">
       <p className="visit-saved" role="status">{fresh?t('Updated just now','اتحدّثت دلوقتي'):t('Saved on this device','محفوظة على الجهاز ده')} · {t('Last updated: ','آخر تحديث: ')}{date(visit.updatedAt)}</p>
-      {(visit.carModel||visit.plate)&&<p>{[visit.carModel,visit.plate].filter(Boolean).join(' · ')}</p>}
+      {(visit.carModel||visit.plate)&&<p>{[vehicleName(visit.carModel,t("en","ar")==="ar"),visit.plate].filter(Boolean).join(' · ')}</p>}
       {visit.completedAt&&<p>{t('Finished: ','انتهت: ')}{date(visit.completedAt)}</p>}
       <ServiceSummary services={visit.services} t={t}/>
       {visit.business?.pickup&&<p>{visit.business.pickup}</p>}

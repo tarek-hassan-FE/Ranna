@@ -1,4 +1,5 @@
 "use client";
+import { vehicleName } from "../../lib/vehicle-catalog";
 import "./station-mode.css";
 import { useEffect, useMemo, useState } from "react";
 import { CarFront, Clock3, Loader2, Search, Undo2, UserRound } from "lucide-react";
@@ -129,7 +130,7 @@ export default function StationMode({ state, t, run, busy, role, go }: Props) {
           return <li key={c.id}>
             <button type="button" className="station-car" aria-pressed={chosen} onClick={() => setSelected(c.id)}>
               <span className="station-car-id" dir="ltr">{c.number}</span>
-              <span className="station-car-vehicle">{c.plate && <b className="station-plate" dir="auto">{c.plate}</b>}{c.carModel && <span>{c.carModel}</span>}</span>
+              <span className="station-car-vehicle">{c.plate && <b className="station-plate" dir="auto">{c.plate}</b>}{c.carModel && <span>{vehicleName(c.carModel, t("en", "ar") === "ar")}</span>}</span>
               <span className="station-car-meta">
                 <span><Clock3 size={14} aria-hidden /> {t(`${mins} min here`, `${mins} د هنا`)}</span>
                 {sections.length > 1 && c.section && <span className={`station-section is-${c.section}`}>{name(sections.find(x => x.id === c.section))}</span>}
