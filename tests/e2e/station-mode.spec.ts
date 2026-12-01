@@ -66,7 +66,11 @@ test('owners turn station mode on; locations without it keep the old board',asyn
  await expect.poll(()=>state.workspace.business.stations?.enabled).toBe(true);
  await expect(page.getByRole('heading',{level:1})).toHaveText(t('Reception','الاستقبال'));
  await page.goto('/?view=settings-stations');
- await expect(page.getByRole('checkbox',{name:new RegExp(t('Use station mode','شغّل وضع المحطات'))})).toBeChecked();
+ const toggle=page.getByRole('switch',{name:t('Use station mode','شغّل وضع المحطات')});
+ await expect(toggle).toHaveAttribute('aria-checked','true');
+ // Good defaults: the route is shown, the editors stay folded away.
+ await expect(page.locator('.station-path').first()).toContainText(t('Interior','الداخلي'));
+ await expect(page.locator('.settings-advanced').first()).not.toHaveAttribute('open','');
  await page.screenshot({path:shot('settings'),fullPage:true});
  await noOverflow(page);
 });
@@ -74,12 +78,18 @@ test('owners turn station mode on; locations without it keep the old board',asyn
 test('a manager shows a station QR and a worker pairs their own phone without an account',async({page,context,t,state})=>{
  seed(state);
  await page.goto('/?view=settings-stations');
- await page.getByRole('combobox',{name:t('Station','المحطة')}).selectOption('interior');
- await page.getByRole('button',{name:t('Show QR','اعرض الكود')}).click();
+ await page.locator('.station-list-rows li',{hasText:t('Interior','الداخلي')}).getByRole('button',{name:'QR'}).click();
  await expect(page.locator('.station-qr img')).toBeVisible();
  await page.screenshot({path:shot('manager-qr'),fullPage:false});
  const url=state.posts.findLast(p=>p.path==='/api/station-qr')&&await page.evaluate(()=>document.querySelector('.station-qr img')?.getAttribute('alt'));
  expect(url).toBeTruthy();
+ // Phones get the QR as a full-screen sheet with a thumb-reach Done button.
+ if((page.viewportSize()?.width??1280)<768){
+  const sheet=page.getByRole('dialog',{name:new RegExp(t('Interior','الداخلي'))});
+  await expect(sheet).toHaveCSS('position','fixed');
+  await sheet.getByRole('button',{name:t('Done','تمام')}).click();
+  await expect(sheet).toHaveCount(0);
+ }
  const device=state.workspace.stationDevices![0];
  // The worker's phone opens the QR link: confirm, then tap a name.
  const phone=await context.newPage();
@@ -124,4 +134,22 @@ test('a printed QR pairs only with a worker PIN',async({page,context,t,state})=>
  await expect(phone.getByRole('heading',{level:1})).toHaveText(t('Pickup','التسليم'));
  await noOverflow(phone);
  void page;
+});
+
+test('managers rename stations and make a printed QR from Advanced',async({page,t,state})=>{
+ seed(state);
+ await page.goto('/?view=settings-stations');
+ const advanced=page.locator('.settings-advanced').first();
+ await advanced.locator('summary').click();
+ await advanced.getByRole('button',{name:t('Add a station','ضيف محطة')}).click();
+ await advanced.locator('.station-names').first().locator('input').last().fill('تلميع');
+ await advanced.getByRole('button',{name:t('Save stations','احفظ المحطات')}).click();
+ await expect.poll(()=>state.workspace.business.stations!.stations.map(x=>x.ar)).toEqual(['الداخلي','الخارجي','تلميع']);
+ await page.screenshot({path:shot('settings-advanced'),fullPage:true});
+ const phones=page.locator('.station-phones .settings-advanced');
+ await phones.locator('summary').click();
+ await phones.getByRole('button',{name:t('Make a printed QR','اعمل كود للطباعة')}).click();
+ await expect(page.locator('.station-qr img')).toBeVisible();
+ await expect.poll(()=>state.workspace.stationDevices?.[0]?.kind).toBe('wall');
+ await noOverflow(page);
 });
