@@ -16,7 +16,7 @@ test('live ticket shows the center logo beside its name and still fits a small p
  await expect.poll(()=>image.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0)).toBe(true);
  await expect(image).toHaveAttribute('alt','');
  const [logoBox,nameBox]=await Promise.all([header.locator('.guest-center-logo').boundingBox(),header.locator('b').boundingBox()]);
- expect(logoBox!.width).toBe(36);
+ expect(logoBox!.width).toBe(64);
  // The logo sits at the inline start: left of the name in English, right of it in Arabic.
  if(t('en','ar')==='ar')expect(logoBox!.x).toBeGreaterThan(nameBox!.x);else expect(logoBox!.x).toBeLessThan(nameBox!.x);
  await noOverflow(page);

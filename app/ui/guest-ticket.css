@@ -1,0 +1,471 @@
+/* Guest live ticket: center card on top, then a compact ticket.
+   Owns the layout of TicketSummary and the panels CustomerView stacks below it.
+   Loaded after system.css so it is the single owner of these components. */
+
+/* Center identity card */
+.customer-page .guest-center {
+  display: flex;
+  align-items: center;
+  gap: var(--rn-space-3);
+  inline-size: 100%;
+  max-inline-size: 460px;
+  margin: 0 auto var(--rn-space-3);
+  padding: var(--rn-space-4);
+  border: 1px solid var(--rn-line);
+  border-radius: var(--rn-radius-card);
+  background: #fff;
+  text-align: start;
+}
+
+.customer-page .guest-center-logo {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  inline-size: 64px;
+  block-size: 64px;
+  overflow: hidden;
+  border: 1px solid var(--rn-line);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.customer-page .guest-center-logo > img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  padding: 4px;
+}
+
+.customer-page .guest-center-text {
+  display: grid;
+  gap: var(--rn-space-1);
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.customer-page .guest-center-text > b {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--rn-ink);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.customer-page .guest-center-text > span {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rn-space-1);
+  color: var(--rn-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.customer-page .guest-center-text > span > svg {
+  flex-shrink: 0;
+  margin-block-start: 3px;
+}
+
+.customer-page .guest-center-text > small {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--rn-muted);
+  font-size: var(--rn-type-caption);
+}
+
+.customer-page .guest-center-text > small > i {
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: var(--rn-muted);
+}
+
+.customer-page .guest-center-text > small.live {
+  color: var(--rn-status-done-text);
+}
+
+.customer-page .guest-center-text > small.live > i {
+  background: var(--rn-success);
+}
+
+/* Gate screens (policy, belongings) sit right under the center card. */
+.customer-page .guest-center + .customer-ticket:is(.pickup-intake, .belongings-gate) {
+  margin-block-start: var(--rn-space-4);
+}
+
+/* Ticket card: one rhythm owner for the stacked panels. */
+.customer-page .customer-ticket:not(.pickup-intake, .guest-notification-step) {
+  display: grid;
+  gap: var(--rn-space-4);
+  padding: var(--rn-space-4);
+  text-align: start;
+}
+
+.customer-page .customer-ticket:not(.pickup-intake, .guest-notification-step) > * {
+  margin-block: 0;
+}
+
+.customer-page .customer-ticket .customer-ready-doodle {
+  justify-self: center;
+  inline-size: 64px;
+  block-size: 64px;
+}
+
+/* Status hero */
+.customer-page .guest-status-hero {
+  display: grid;
+  gap: var(--rn-space-3);
+  padding: var(--rn-space-4);
+  border: 1px solid #e4dfd0;
+  border-radius: var(--rn-radius-card);
+  background: var(--rn-paper);
+  color: var(--rn-ink);
+}
+
+.customer-page .guest-hero-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rn-space-3);
+}
+
+.customer-page .guest-status-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: var(--rn-radius-control);
+  background: var(--rn-soft);
+  color: var(--rn-ink);
+}
+
+.customer-page .guest-ticket-code {
+  margin: 0;
+  color: var(--rn-ink);
+  font-family: "Figtree", var(--rn-font);
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.customer-page .guest-hero-copy h1 {
+  margin: 0;
+  color: inherit;
+  font-size: 22px;
+  line-height: 1.4;
+}
+
+.customer-page .guest-hero-copy p {
+  margin: var(--rn-space-1) 0 0;
+  color: var(--rn-secondary);
+  font-size: var(--rn-type-small);
+  line-height: 1.6;
+}
+
+.customer-page .guest-car {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 6px;
+  max-inline-size: 100%;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: #ffffffc0;
+  color: var(--rn-secondary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.customer-page .guest-status-hero.service {
+  border-color: color-mix(in oklch, var(--rn-status-service-text) 22%, white);
+  background: var(--rn-status-service-bg);
+}
+.customer-page .guest-status-hero.service .guest-status-icon {
+  background: color-mix(in oklch, var(--rn-status-service-text) 12%, white);
+  color: var(--rn-status-service-text);
+}
+
+.customer-page .guest-status-hero:is(.ready, .called) {
+  border-color: var(--color-citron-500);
+  background: var(--color-citron-100);
+}
+.customer-page .guest-status-hero:is(.ready, .called) .guest-status-icon {
+  background: var(--rn-citron);
+  color: var(--rn-ink);
+}
+
+.customer-page .guest-status-hero.done {
+  border-color: color-mix(in oklch, var(--rn-status-done-text) 25%, white);
+  background: var(--rn-status-done-bg);
+}
+.customer-page .guest-status-hero.done .guest-status-icon {
+  background: color-mix(in oklch, var(--rn-status-done-text) 14%, white);
+  color: var(--rn-status-done-text);
+}
+
+.customer-page .guest-status-hero.closed {
+  border-color: #fecdd3;
+  background: #fff1f2;
+}
+.customer-page .guest-status-hero.closed .guest-status-icon {
+  background: #ffe4e6;
+  color: #be123c;
+}
+
+/* Waiting stats */
+.customer-page .guest-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--rn-space-2);
+  margin: 0;
+}
+
+.customer-page .guest-stats > div {
+  display: grid;
+  gap: 2px;
+  padding: 10px var(--rn-space-3);
+  border-radius: var(--rn-radius-control);
+  background: var(--rn-soft);
+}
+
+.customer-page .guest-stats dt {
+  display: flex;
+  align-items: center;
+  gap: var(--rn-space-1);
+  color: var(--rn-secondary);
+  font-size: var(--rn-type-caption);
+}
+
+.customer-page .guest-stats dd {
+  margin: 0;
+  color: var(--rn-ink);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.customer-page .customer-ticket > .guest-stats-note {
+  margin-block-start: calc(-1 * var(--rn-space-2));
+  color: var(--rn-muted);
+  font-size: var(--rn-type-caption);
+  line-height: 1.6;
+}
+
+/* Progress */
+.customer-page .guest-journey {
+  display: flex;
+  gap: 2px;
+  margin: 0;
+  padding: var(--rn-space-1) 0 0;
+  list-style: none;
+}
+
+.customer-page .guest-journey li {
+  position: relative;
+  display: grid;
+  flex: 1;
+  justify-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+  text-align: center;
+}
+
+.customer-page .guest-journey li > span {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  border-radius: 50%;
+  background: var(--color-neutral-200);
+  color: var(--rn-secondary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.customer-page .guest-journey li.reached > span {
+  background: var(--rn-ink);
+  color: var(--rn-citron);
+}
+
+.customer-page .guest-journey li[aria-current="step"] > span {
+  outline: 3px solid var(--rn-citron);
+}
+
+.customer-page .guest-journey li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 11px;
+  inset-inline-start: 50%;
+  inline-size: 100%;
+  block-size: 2px;
+  background: var(--color-neutral-200);
+}
+
+.customer-page .guest-journey li.reached:has(+ li.reached)::after {
+  background: var(--rn-ink);
+}
+
+.customer-page .guest-journey small {
+  color: var(--rn-secondary);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.customer-page .guest-journey li[aria-current="step"] small {
+  color: var(--rn-ink);
+  font-weight: 700;
+}
+
+/* Keys question */
+.customer-page .guest-keys.panel {
+  display: grid;
+  gap: var(--rn-space-2);
+  padding: var(--rn-space-4);
+  border: 1px solid var(--rn-line);
+  border-radius: var(--rn-radius-card);
+  background: #fff;
+}
+
+.customer-page .guest-keys h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--rn-space-2);
+  margin: 0;
+  font-size: var(--rn-type-body);
+}
+
+.customer-page .guest-keys.panel > p {
+  margin: 0;
+  color: var(--rn-secondary);
+  font-size: 13px;
+}
+
+.customer-page .guest-keys-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rn-space-2);
+  margin-block-start: var(--rn-space-1);
+}
+
+.customer-page .guest-keys-actions > .btn {
+  flex: 1 1 120px;
+}
+
+/* Services, folded */
+.customer-page .guest-services {
+  border: 1px solid var(--rn-line);
+  border-radius: var(--rn-radius-card);
+  background: #fff;
+}
+
+.customer-page .guest-services > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--rn-space-2);
+  min-block-size: 48px;
+  padding: var(--rn-space-2) var(--rn-space-4);
+  cursor: pointer;
+  list-style: none;
+}
+
+.customer-page .guest-services > summary::-webkit-details-marker {
+  display: none;
+}
+
+.customer-page .guest-services > summary > span {
+  flex: 1;
+  color: var(--rn-ink);
+  font-size: var(--rn-type-small);
+  font-weight: 700;
+}
+
+.customer-page .guest-services > summary small {
+  color: var(--rn-muted);
+  font-weight: 400;
+}
+
+.customer-page .guest-services > summary > b {
+  color: var(--rn-ink);
+  font-size: var(--rn-type-small);
+}
+
+.customer-page .guest-services > summary > svg {
+  color: var(--rn-muted);
+  transition: transform 0.16s;
+}
+
+.customer-page .guest-services[open] > summary > svg {
+  transform: rotate(180deg);
+}
+
+.customer-page .guest-services .service-summary {
+  margin: 0;
+  padding: 0 var(--rn-space-4) var(--rn-space-3);
+  border: 0;
+  background: none;
+}
+
+.customer-page .guest-services .service-summary > h3 {
+  display: none;
+}
+
+/* Loyalty invite */
+.customer-page .customer-loyalty-join {
+  display: flex;
+  align-items: center;
+  gap: var(--rn-space-3);
+  padding: var(--rn-space-3) var(--rn-space-4);
+  border: 1px solid var(--rn-line);
+  border-radius: var(--rn-radius-card);
+  background: var(--rn-paper);
+}
+
+.customer-page .customer-loyalty-join > svg {
+  flex-shrink: 0;
+  color: var(--rn-ink);
+}
+
+.customer-page .customer-loyalty-join > div {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.customer-page .customer-loyalty-join h2 {
+  margin: 0;
+  font-size: var(--rn-type-small);
+  font-weight: 800;
+}
+
+.customer-page .customer-loyalty-join p {
+  margin: 0;
+  color: var(--rn-secondary);
+  font-size: var(--rn-type-caption);
+}
+
+.customer-page .customer-loyalty-join > .btn {
+  flex-shrink: 0;
+  min-block-size: 44px;
+}
+
+@media (max-width: 359px) {
+  .customer-page .customer-loyalty-join > svg {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .customer-page .guest-services > summary > svg {
+    transition: none;
+  }
+}
