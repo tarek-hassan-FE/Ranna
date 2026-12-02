@@ -92,6 +92,19 @@ test("optional branch setup shows progress and scoped settings links after intak
   await show.click();
   await expectSteps("current","unavailable","pending");
   await noOverflow(page);
+
+  // Once every available step is done the card goes away, and so does the Show link after it was hidden.
+  await summary.getByRole("button",{name:t("Hide","اخفي"),exact:true}).click();
+  state.workspace.business.placePolicy={ar:"يرجى تسليم المفتاح للاستقبال.",en:"",assisted:false,version:"00000000-0000-4000-8000-0000000000aa"};
+  state.members.push({id:branch,email:"cairo@example.com",role:"cashier",role_ids:[],revoked_at:null,branchIds:[branch]});
+  await Promise.all([page.waitForResponse(r=>r.url().includes("/api/staff")),page.reload()]);
+  await expect(page.getByRole("region",{name:t("Daily totals","إجماليات اليوم")})).toHaveCount(1);
+  await expect(summary).toHaveCount(0);
+  await expect(show).toHaveCount(0);
+  await page.evaluate(key=>localStorage.removeItem(key),"ranna-branch-readiness:"+branch);
+  await Promise.all([page.waitForResponse(r=>r.url().includes("/api/staff")),page.reload()]);
+  await expect(page.getByRole("region",{name:t("Daily totals","إجماليات اليوم")})).toHaveCount(1);
+  await expect(summary).toHaveCount(0);
 });
 
 test("overview distinguishes employees outside the active shift",async({page,state,t})=>{
