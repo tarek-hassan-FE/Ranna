@@ -44,7 +44,7 @@ export const pinHashSchema = hash;
 
 export const defaultStationConfig = (): StationConfig => ({
   enabled: true,
-  sections: [{ id: "normal", ar: "عادي", en: "Normal" }, { id: "vip", ar: "VIP", en: "VIP" }],
+  sections: [{ id: "normal", ar: "عادي", en: "Normal" }],
   stations: [{ id: "interior", ar: "الداخلي", en: "Interior" }, { id: "exterior", ar: "الخارجي", en: "Exterior" }],
   routes: {},
 });
@@ -57,9 +57,15 @@ export const fixedStations = { reception: { id: RECEPTION, ar: "الاستقبا
 export function allStations(s: Workspace): StationLabel[] {
   return [fixedStations.reception, ...(s.business.stations?.stations ?? []), fixedStations.pickup];
 }
-/** Section for a visit; unknown or missing ids fall back to the first section. */
+// VIP is run as its own branch, so a VIP section (the old default) is never offered or shown.
+// Saved configs and visits keep it; visits in it simply count as the first section.
+const vipSection = (x: StationLabel) => x.id === "vip" || /\bvip\b/i.test(`${x.ar} ${x.en}`);
+export const visibleSections = (sections: readonly StationLabel[] = []) => sections.filter(x => !vipSection(x));
+/** Sections reception can choose and staff see. Fewer than two means sections are not shown at all. */
+export const sectionsOf = (s: Workspace) => visibleSections(s.business.stations?.sections);
+/** Section for a visit; unknown, hidden or missing ids fall back to the first section. */
 export function sectionOf(s: Workspace, entry: { sectionId?: string }) {
-  const sections = s.business.stations?.sections ?? [];
+  const sections = sectionsOf(s);
   return sections.find(x => x.id === entry.sectionId)?.id ?? sections[0]?.id;
 }
 /** Service stations this visit passes through, in configured order. */
@@ -97,7 +103,7 @@ export const stationName = (s: Workspace, id: string | undefined, language: stri
   return found ? (language === "ar" ? found.ar : found.en || found.ar) : "";
 };
 export const sectionName = (s: Workspace, id: string | undefined, language: string) => {
-  const found = s.business.stations?.sections.find(x => x.id === id);
+  const found = sectionsOf(s).find(x => x.id === id);
   return found ? (language === "ar" ? found.ar : found.en || found.ar) : "";
 };
 /** When the visit arrived at its current station. */

@@ -5,7 +5,8 @@ import type {Guest} from '../../lib/model.ts';
 // Synthetic only: W-01 is at reception with keys handed over, A-001 (fixture ticket) is at Interior.
 function seed(state:{workspace:import('../../lib/model.ts').Workspace},sectionId='normal'){
  const now=Date.now();
- state.workspace.business.stations=defaultStationConfig();
+ // VIP is its own branch; a second line at this branch is for trucks.
+ state.workspace.business.stations={...defaultStationConfig(),sections:[...defaultStationConfig().sections,{id:'trucks',ar:'نقل',en:'Trucks'}]};
  state.workspace.guests=[{id:'guest-reception',number:1,name:'',size:1,status:'waiting',createdAt:now-300000,phone:'+201055500011',carModel:'Kia Rio',plate:'KIA111',queueOrder:1,keysHandedOver:true,sectionId} as Guest];
  state.workspace.nextGuest=2;
  state.workspace.tickets[0].stations=[{id:'interior',name:'الداخلي',startedAt:now-60000}];
@@ -47,11 +48,11 @@ test('a phone set to a station shows only its cars and moves them on with one bu
 });
 
 test('section filter and the last station hand the car to pickup',async({page,t,state})=>{
- state.role='operator';seed(state,'vip');
+ state.role='operator';seed(state,'trucks');
  Object.assign(state.workspace.tickets[0],{stationId:'exterior'});
  await page.goto('/?view=stations');
  await page.locator('.station-tabs').getByRole('button',{name:new RegExp(t('Interior','الداخلي'))}).click();
- await page.getByRole('combobox',{name:t('Section','القسم')}).selectOption('vip');
+ await page.getByRole('combobox',{name:t('Section','القسم')}).selectOption('trucks');
  await expect(page.locator('.station-car')).toHaveCount(1);
  await page.locator('.station-tabs').getByRole('button',{name:new RegExp(t('Exterior','الخارجي'))}).click();
  await expect(page.locator('.station-car')).toHaveCount(0);
@@ -146,6 +147,8 @@ test('a printed QR pairs only with a worker PIN',async({page,context,t,state})=>
 
 test('managers rename stations and make a printed QR from Advanced',async({page,t,state})=>{
  seed(state);
+ // Default stations and sections, so Advanced starts closed.
+ state.workspace.business.stations=defaultStationConfig();
  await page.goto('/?view=settings-stations');
  const advanced=page.locator('.settings-advanced').first();
  await advanced.locator('summary').click();
@@ -170,14 +173,14 @@ test('the reception station registers a car with the My shift flow, on staff scr
   if(phone){await form.locator('[name=phone]').fill(phone);await expect(form.locator('[name=plate]')).toBeVisible();}
   else await form.getByRole('button',{name:t('Skip, no mobile','تخطّي من غير موبايل')}).click();
   await form.locator('[name=plate]').fill(plate);await next.click();
-  await form.getByRole('button',{name:'VIP',exact:true}).click();
+  await form.getByRole('button',{name:t('Trucks','نقل'),exact:true}).click();
   await form.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true}).click();
  };
  await page.goto('/?view=stations');
  await register(page,'01022223333','RNA12');
  await expect(page.locator('.shift-tracking')).toBeVisible();
  await page.screenshot({path:shot('reception-tracking'),fullPage:false});
- expect(state.workspace.guests.at(-1)).toMatchObject({phone:'+201022223333',plate:'RNA12',sectionId:'vip'});
+ expect(state.workspace.guests.at(-1)).toMatchObject({phone:'+201022223333',plate:'RNA12',sectionId:'trucks'});
  // Reception had the car in hand, so the first station can start it straight away.
  expect(state.workspace.guests.at(-1)!.keysHandedOver).toBe(true);
  await page.locator('.shift-tracking').getByRole('button',{name:t('Done','تمام')}).click();
@@ -200,4 +203,33 @@ test('the reception station registers a car with the My shift flow, on staff scr
  expect(state.workspace.guests.at(-1)).toMatchObject({plate:'PHN77'});
  expect(state.workspace.guests.at(-1)!.phone).toBeUndefined();
  await noOverflow(phone);
+});
+
+test('VIP runs as its own branch: an old VIP section is never offered at registration or shown on cars',async({page,t,state})=>{
+ seed(state);state.role='operator';
+ // A branch saved before VIP became a branch still has the old VIP section, and one car in it.
+ state.workspace.business.stations={...defaultStationConfig(),sections:[{id:'normal',ar:'عادي',en:'Normal'},{id:'vip',ar:'VIP',en:'VIP'}]};
+ state.workspace.guests[0].sectionId='vip';
+ await page.goto('/?view=stations');
+ await page.locator('.station-tabs').getByRole('button',{name:new RegExp(t('Interior','الداخلي'))}).click();
+ await expect(page.locator('.station-car')).toHaveCount(2);
+ await expect(page.getByRole('combobox',{name:t('Section','القسم')})).toHaveCount(0);
+ await expect(page.locator('.station-section')).toHaveCount(0);
+ await expect(page.locator('.station-mode')).not.toContainText('VIP');
+ await noOverflow(page);
+ await page.screenshot({path:`artifacts/vip-branch/station-cars-${test.info().project.name}.png`,fullPage:false});
+ await page.goto('/?view=shift');
+ await page.getByRole('button',{name:t('Check in a guest','سجّل عميل'),exact:true}).click();
+ const intake=page.locator('#shift-intake');
+ await intake.getByRole('button',{name:t('Skip, no mobile','تخطّي من غير موبايل')}).click();
+ await intake.locator('[name=plate]').fill('VIP01');await intake.getByRole('button',{name:t('Next','التالي')}).click();
+ // No section step: the car goes straight to services, and the car line has no section.
+ await expect(intake.getByRole('heading',{name:t('Services','الخدمات'),exact:true})).toBeVisible();
+ await expect(intake.locator('.qr-dots li')).toHaveCount(3);
+ await expect(intake.locator('.qr-card-chip')).toHaveCount(0);
+ await noOverflow(page);
+ await page.screenshot({path:`artifacts/vip-branch/registration-services-${test.info().project.name}.png`,fullPage:false});
+ await intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true}).click();
+ await expect(page.locator('.shift-tracking')).toBeVisible();
+ expect(state.workspace.guests.at(-1)!.sectionId).toBeUndefined();
 });

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { emptyWorkspace, canCommand } from "../lib/access.ts";
 import { applyCommand, type Command, type Workspace } from "../lib/model.ts";
-import { defaultStationConfig, routeOf, stationOf, stationSince, PICKUP, RECEPTION } from "../lib/stations.ts";
+import { defaultStationConfig, routeOf, sectionName, sectionOf, sectionsOf, stationOf, stationSince, PICKUP, RECEPTION } from "../lib/stations.ts";
 import { canStartVisit } from "../lib/vehicle.ts";
 
 const now = 1_800_000_000_000;
@@ -15,7 +15,7 @@ function workspace(stations = true) {
     { id: outside, title: "Outside wash", icon: "wash", price: 15000, active: true },
     { id: full, title: "Full service", icon: "full", price: 30000, active: true },
   ] });
-  if (stations) s = run(s, { action: "stations.configure", config: { ...defaultStationConfig(), routes: { [outside]: ["exterior"] } } });
+  if (stations) s = run(s, { action: "stations.configure", config: { ...defaultStationConfig(), sections: [...defaultStationConfig().sections, { id: "trucks", ar: "نقل", en: "Trucks" }], routes: { [outside]: ["exterior"] } } });
   return s;
 }
 const checkIn = (s: Workspace, phone: string, ids: string[]) => {
@@ -70,13 +70,13 @@ test("a stale double tap is rejected instead of skipping a station", () => {
 test("each section keeps its own line and the recorded worker must exist", () => {
   let first = checkIn(workspace(), "01012345678", [full]);
   const second = checkIn(first.s, "01198765432", [full]);
-  let s = run(second.s, { action: "visit.section", kind: "guest", id: second.id, sectionId: "vip" });
-  assert.equal(canStartVisit(s, second.id), true, "VIP car does not wait behind a normal car");
+  let s = run(second.s, { action: "visit.section", kind: "guest", id: second.id, sectionId: "trucks" });
+  assert.equal(canStartVisit(s, second.id), true, "a truck does not wait behind a car in the other line");
   s = run(s, { action: "employee.create", name: "Mostafa", shiftIds: [] });
   const worker = s.employees![0].id;
   s = run(s, { action: "station.advance", kind: "guest", id: second.id, from: RECEPTION, by: worker });
   const ticket = s.tickets.find(t => t.guestId === second.id)!;
-  assert.equal(ticket.sectionId, "vip");
+  assert.equal(ticket.sectionId, "trucks");
   assert.equal(ticket.employeeId, undefined, "no per-car reservation in station mode");
   assert.equal(ticket.receivedBy, worker);
   s = run(s, { action: "station.advance", kind: "ticket", id: ticket.id, from: "interior", by: worker });
@@ -102,7 +102,7 @@ test("service and check-in roles can use station phones; only managers configure
   assert.equal(canCommand("counter", advance), true);
   assert.equal(canCommand("operator", advance), true);
   assert.equal(canCommand("cashier", advance), false);
-  assert.equal(canCommand("cashier", { action: "visit.section", kind: "guest", id: "x", sectionId: "vip" }), true);
+  assert.equal(canCommand("cashier", { action: "visit.section", kind: "guest", id: "x", sectionId: "trucks" }), true);
   assert.equal(canCommand("display", advance), false);
   const configure: Command = { action: "stations.configure", config: defaultStationConfig() };
   assert.equal(canCommand("counter", configure), false);
@@ -121,4 +121,18 @@ test("reception can register a car without a mobile and it still moves to ready"
   assert.equal(s.tickets[0].status, "ready");
   assert.throws(() => run(s, { action: "guest.create", name: "", size: 1, carModel: "", plate: "", note: "", reference: "" }), /car model or plate/);
   assert.throws(() => run(s, { action: "guest.join", keysHandedOver: true, id: crypto.randomUUID(), name: "", carModel: "Rio", plate: "X1" }), /phone|unavailable/);
+});
+
+test("VIP is its own branch: the default has one section and an old VIP section is never offered or shown", () => {
+  assert.deepEqual(defaultStationConfig().sections.map(x => x.id), ["normal"]);
+  let s = workspace(false);
+  s = run(s, { action: "stations.configure", config: { ...defaultStationConfig(), sections: [{ id: "normal", ar: "عادي", en: "Normal" }, { id: "vip", ar: "VIP", en: "VIP" }] } });
+  assert.deepEqual(sectionsOf(s).map(x => x.id), ["normal"]);
+  // Visits saved in the old VIP section keep their data and count as the first section.
+  assert.equal(sectionOf(s, { sectionId: "vip" }), "normal");
+  assert.equal(sectionName(s, "vip", "ar"), "");
+  assert.throws(() => run(s, { action: "guest.create", name: "", size: 1, phone: "+201012345678", carModel: "", plate: "V1", note: "", reference: "", sectionId: "vip" }), /Section not found/);
+  // A renamed VIP section is hidden too; other sections stay.
+  s = run(s, { action: "stations.configure", config: { ...defaultStationConfig(), sections: [{ id: "normal", ar: "عادي", en: "Normal" }, { id: "sec-1", ar: "كبار VIP", en: "" }, { id: "trucks", ar: "نقل", en: "Trucks" }] } });
+  assert.deepEqual(sectionsOf(s).map(x => x.id), ["normal", "trucks"]);
 });

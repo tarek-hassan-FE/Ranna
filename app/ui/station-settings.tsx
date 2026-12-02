@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Loader2, QrCode, Trash2, X } from "lucide-react";
 import type { Command, Workspace } from "../../lib/model";
 import { activeEmployees } from "../../lib/vehicle";
-import { allStations, defaultStationConfig, deviceLive, stationName, type StationConfig, type StationLabel } from "../../lib/stations";
+import { allStations, defaultStationConfig, deviceLive, stationName, visibleSections, type StationConfig, type StationLabel } from "../../lib/stations";
 import AdvancedSettings from "./advanced-settings";
 import BrandedQR from "./branded-qr";
 import { SettingsTitle } from "./settings-help";
@@ -20,7 +20,7 @@ const newId = (prefix: string) => `${prefix}-${crypto.randomUUID().slice(0, 8)}`
 const label = (x: StationLabel, ar: boolean) => ar ? x.ar : x.en || x.ar;
 const sameAsDefault = (c: StationConfig) => {
   const d = defaultStationConfig(), ids = (xs: StationLabel[]) => xs.map(x => x.id + ":" + x.ar).join();
-  return ids(c.stations) === ids(d.stations) && ids(c.sections) === ids(d.sections) && !Object.keys(c.routes).length;
+  return ids(c.stations) === ids(d.stations) && ids(visibleSections(c.sections)) === ids(d.sections) && !Object.keys(c.routes).length;
 };
 async function stationQr(body: unknown) {
   const response = await branchFetch("/api/station-qr", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -49,7 +49,7 @@ export default function StationSettings(props: Props) {
           <span className="station-summary-label">{t("Every car goes", "العربية بتمشي")}</span>
           <ol className="station-path" aria-label={t("Station order", "ترتيب المحطات")}>{route.map((x, i) => <li key={x.id}>{label(x, ar)}{i < route.length - 1 && <span aria-hidden className="station-path-arrow">{ar ? "←" : "→"}</span>}</li>)}</ol>
           <span className="station-summary-label">{t("Sections", "الأقسام")}</span>
-          <ul className="station-path is-sections">{config.sections.map(x => <li key={x.id}>{label(x, ar)}</li>)}</ul>
+          <ul className="station-path is-sections">{visibleSections(config.sections).map(x => <li key={x.id}>{label(x, ar)}</li>)}</ul>
         </div>
         <AdvancedSettings changed={!sameAsDefault(config)} t={t}>
           <StationEditor key={JSON.stringify(config)} {...props} config={config} />
@@ -61,7 +61,11 @@ export default function StationSettings(props: Props) {
 }
 
 function StationEditor({ state, t, run, busy, config }: Props & { config: StationConfig }) {
-  const [draft, setDraft] = useState(() => structuredClone(config));
+  // VIP runs as its own branch: an old VIP section is left out here and dropped when the stations are saved.
+  const [draft, setDraft] = useState(() => {
+    const sections = visibleSections(config.sections);
+    return { ...structuredClone(config), sections: sections.length ? structuredClone(sections) : defaultStationConfig().sections };
+  });
   const ar = t("en", "ar") === "ar";
   const services = state.business.services?.items.filter(i => i.active) ?? [];
   const edit = (change: (d: StationConfig) => void) => setDraft(d => { const next = structuredClone(d); change(next); return next; });
@@ -84,7 +88,7 @@ function StationEditor({ state, t, run, busy, config }: Props & { config: Statio
   const save = () => run({ action: "stations.configure", config: { ...draft, routes: Object.fromEntries(Object.entries(draft.routes).filter(([id]) => services.some(s => s.id === id))) } }, t("Stations saved", "اتحفظت المحطات"));
   return <form className="station-editor" onSubmit={e => { e.preventDefault(); void save(); }}>
     {names("stations", t("Stations between reception and pickup", "المحطات بين الاستقبال والتسليم"), t("In the order cars go through them.", "بالترتيب اللي العربية بتعدّي بيه."), t("Add a station", "ضيف محطة"))}
-    {names("sections", t("Sections", "الأقسام"), t("Each section keeps its own line, like VIP and normal.", "كل قسم له دوره، زي VIP والعادي."), t("Add a section", "ضيف قسم"))}
+    {names("sections", t("Sections", "الأقسام"), t("Each section keeps its own line at this branch, like cars and trucks. VIP is set up as its own branch.", "كل قسم له دوره في الفرع ده، زي الملاكي والنقل. الـVIP بيتعمل فرع لوحده."), t("Add a section", "ضيف قسم"))}
     {services.length > 0 && <fieldset className="station-names">
       <legend>{t("Services that skip a station", "خدمات بتعدّي محطات أقل")}</legend>
       <p className="field-help">{t("By default every service goes through every station. Untick a station a service doesn't need, like Interior for an outside wash.", "كل الخدمات بتعدّي على كل المحطات. شيل العلامة من المحطة اللي الخدمة مش محتاجاها، زي الداخلي للغسيل الخارجي.")}</p>

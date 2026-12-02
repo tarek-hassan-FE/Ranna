@@ -8,7 +8,7 @@ import { TrackingCard } from "./my-shift";
 import type { Command, Workspace } from "../../lib/model";
 import { shiftVisits, searchVisits, type Visit } from "../../lib/shift-board";
 import { activeEmployees, canStartVisit, employeeOnShift } from "../../lib/vehicle";
-import { allStations, defaultStationConfig, nextStation, previousStation, sectionOf, stationOf, stationSince, stationsOn, PICKUP, RECEPTION, type StationLabel } from "../../lib/stations";
+import { allStations, defaultStationConfig, nextStation, previousStation, sectionOf, sectionsOf, stationOf, stationSince, stationsOn, PICKUP, RECEPTION, type StationLabel } from "../../lib/stations";
 
 type T = (en: string, ar: string) => string;
 type Run = (cmd: Command, success?: string) => Promise<Workspace | null>;
@@ -42,7 +42,7 @@ export default function StationMode({ state, t, run, busy, role, go, phone, regi
   const name = (x: StationLabel | undefined) => x ? t(x.en || x.ar, x.ar) : "";
   const stations = allStations(state);
   const label = (id: string | undefined) => name(stations.find(x => x.id === id));
-  const sections = state.business.stations?.sections ?? [];
+  const sections = sectionsOf(state);
   const team = activeEmployees(state).filter(e => employeeOnShift(state, e));
   const cars: Car[] = useMemo(() => shiftVisits(state).flatMap(v => {
     const at = stationOf(state, v.guest, v.ticket);
@@ -59,7 +59,8 @@ export default function StationMode({ state, t, run, busy, role, go, phone, regi
     </div> : <p className="station-muted">{t("Ask the manager to turn on station mode.", "اطلب من المدير يشغّل وضع المحطات.")}</p>}
   </section>;
 
-  const inSection = (c: Car) => !section || c.section === section;
+  // A remembered filter for a section that is gone or hidden (an old VIP one) shows every car.
+  const inSection = (c: Car) => sections.length < 2 || !sections.some(x => x.id === section) || c.section === section;
   // Reception only registers cars. A registered car waits on the first station of its route,
   // and that station starts it.
   const waitingFor = (c: Car) => c.station === RECEPTION && c.guest ? nextStation(state, c.guest, RECEPTION) : undefined;
@@ -129,7 +130,7 @@ export default function StationMode({ state, t, run, busy, role, go, phone, regi
     </nav>}
     <div className="station-filters">
       {sections.length > 1 && <label>{t("Section", "القسم")}
-        <select value={section} onChange={e => { setSection(e.target.value); remember(keys.section, e.target.value); setSelected(""); }}>
+        <select value={sections.some(x => x.id === section) ? section : ""} onChange={e => { setSection(e.target.value); remember(keys.section, e.target.value); setSelected(""); }}>
           <option value="">{t("All sections", "كل الأقسام")}</option>
           {sections.map(x => <option key={x.id} value={x.id}>{name(x)}</option>)}
         </select>

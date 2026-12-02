@@ -7,7 +7,7 @@ import type { Command, Workspace } from "../../lib/model";
 import { activeGuest, joinSchema, noPhoneVisitSchema, phoneSchema } from "../../lib/vehicle";
 import { savedCatalogVehicle, vehicleName } from "../../lib/vehicle-catalog";
 import { publicCatalog, type ServiceRequest } from "../../lib/service-packages";
-import { stationsOn } from "../../lib/stations";
+import { sectionsOf, stationsOn } from "../../lib/stations";
 import { lastVisit, popularBundles } from "../../lib/quick-register";
 import { GuestCarModel } from "./guest-car-model";
 import { ServiceChoices } from "./service-packages";
@@ -79,7 +79,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
   const hasServices = menu.items.length > 0;
   const hasSelection = Boolean(selection?.ids.length);
   const needsReview = Boolean(hasSelection && (!hasServices || selection?.revision !== menu.revision));
-  const sections = stationsOn(s) ? s.business.stations?.sections ?? [] : [];
+  const sections = stationsOn(s) ? sectionsOf(s) : [];
   // Services is always the last screen, even without a menu, so every car is registered from the same place.
   const steps: Step[] = ["phone", "car", ...(sections.length > 1 ? ["section" as const] : []), "services"];
   const at = Math.max(0, steps.indexOf(step));

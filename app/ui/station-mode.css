@@ -29,7 +29,6 @@
 .app-shell .station-car-meta { display: flex; flex-wrap: wrap; gap: var(--rn-space-1) var(--rn-space-3); font-size: var(--rn-type-small); color: var(--rn-secondary); font-weight: 600; }
 .app-shell .station-car-meta > span { display: inline-flex; align-items: center; gap: 4px; }
 .app-shell .station-section { padding: 0 var(--rn-space-2); border-radius: 999px; background: var(--rn-soft); color: var(--rn-ink); }
-.app-shell .station-section.is-vip { background: var(--rn-lilac); color: var(--rn-lilac-ink); }
 .app-shell .station-services { grid-column: 1 / -1; font-size: var(--rn-type-small); color: var(--rn-secondary); }
 .app-shell .station-empty { display: grid; justify-items: center; gap: var(--rn-space-2); padding: var(--rn-space-7) var(--rn-space-4); color: var(--rn-secondary); text-align: center; }
 .app-shell .station-empty p { margin: 0; font-size: var(--rn-type-body); }
