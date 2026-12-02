@@ -290,6 +290,7 @@ export default function Ranna() {
             ? <BranchServiceAvailability key={workspace.business.services?.revision ?? 0} catalog={workspace.business.services} primaryBranch={primaryBranchId} t={t} run={run} busy={busy}/>
             : <>
               <ServicePackageSettings key={workspace.business.services?.revision ?? 0} state={workspace} t={t} run={run} busy={busy}/>
+              {branches.length > 1 && <BranchServiceAvailability key={`primary:${workspace.business.services?.revision ?? 0}`} primary catalog={workspace.business.services} t={t} run={run} busy={busy}/>}
               <BusinessFeatures features={["services"]} owner scope={t("All branches","كل الفروع")} state={workspace} t={t} run={run} busy={busy}/>
             </>}
         </FeatureGate>

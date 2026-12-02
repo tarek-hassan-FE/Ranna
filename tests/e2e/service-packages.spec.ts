@@ -142,3 +142,19 @@ test('guest picks services category by category and can switch categories before
  await expect.poll(()=>received?.services?.ids.length).toBe(3);
  expect(received.services.ids).toEqual(expect.arrayContaining([items[0].id,items[1].id,'00000000-0000-4000-8000-000000000014']));
 });
+
+test('owner hides VIP services at the primary branch when the business has branches',async({page,state,t},info)=>{
+ enable(state);state.branches=[{id:'00000000-0000-4000-8000-000000000021',name:'Main'},{id:'00000000-0000-4000-8000-000000000022',name:'VIP'}];
+ await page.goto('/?view=services');
+ const local=page.getByRole('region',{name:t('Services at this branch','الخدمات المتاحة في الفرع ده'),exact:true});
+ await expect(local).toBeVisible();
+ await expect(local.getByRole('link',{name:t('Edit the shared menu','عدّل قائمة كل الفروع')})).toHaveCount(0);
+ await local.getByRole('checkbox',{name:'Interior detail'}).uncheck();
+ await local.getByRole('button',{name:t('Save branch availability','احفظ الخدمات المتاحة'),exact:true}).click();
+ await expect.poll(()=>state.workspace.business.services?.hiddenIds).toEqual([items[1].id]);
+ await expect(local.getByRole('checkbox',{name:'Interior detail'})).not.toBeChecked();
+ await noOverflow(page);await page.screenshot({path:`artifacts/service-packages/${info.project.name}-primary-hidden.png`,fullPage:true});
+ // A single-branch business keeps the plain shared-menu page.
+ state.branches=[state.branches[0]];await page.reload();
+ await expect(page.getByRole('region',{name:t('Services at this branch','الخدمات المتاحة في الفرع ده'),exact:true})).toHaveCount(0);
+});
