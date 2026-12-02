@@ -2,7 +2,7 @@ import {test,expect,noOverflow} from './fixtures';
 import {selectServices} from '../../lib/service-packages';
 const items=[{id:'00000000-0000-4000-8000-000000000011',title:'Exterior wash',icon:'wash' as const,price:15025,active:true},{id:'00000000-0000-4000-8000-000000000012',title:'Interior detail',icon:'interior' as const,price:25000,active:true}];
 const created=(state:any)=>state.posts.map((p:any)=>p.body.command).filter((c:any)=>c?.action==='guest.create');
-const stations={enabled:true,sections:[{id:'normal',ar:'عادي',en:'Normal'},{id:'vip',ar:'VIP',en:'VIP'}],stations:[{id:'interior',ar:'الداخلي',en:'Interior'}],routes:{}};
+const stations={enabled:true,sections:[{id:'normal',ar:'عادي',en:'Normal'},{id:'trucks',ar:'نقل',en:'Trucks'}],stations:[{id:'interior',ar:'الداخلي',en:'Interior'}],routes:{}};
 
 const shot=(name:string)=>`artifacts/registration-flow/${name}-${test.info().project.name}.png`;
 const cats=[{id:'00000000-0000-4000-8000-0000000000c1',ar:'غسيل',en:'Wash'},{id:'00000000-0000-4000-8000-0000000000c2',ar:'تلميع',en:'Polish'}];
@@ -11,7 +11,7 @@ const open=async(page:any,t:any)=>{await page.goto('/?view=shift');await page.ge
 const heading=(intake:any,t:any,en:string,ar:string)=>intake.getByRole('heading',{name:t(en,ar),exact:true});
 const mona=(state:any,id:string)=>{
  state.workspace.tickets=[];
- state.workspace.guests=[{id,number:1,size:1,name:'Mona',status:'completed',createdAt:Date.now()-86_400_000,phone:'+201012345678',carModel:'Kia Cerato',plate:'ABC123',services:selectServices(state.workspace.business,{revision:1,ids:[items[1].id],note:''}),sectionId:'vip'}];state.workspace.nextGuest=2;
+ state.workspace.guests=[{id,number:1,size:1,name:'Mona',status:'completed',createdAt:Date.now()-86_400_000,phone:'+201012345678',carModel:'Kia Cerato',plate:'ABC123',services:selectServices(state.workspace.business,{revision:1,ids:[items[1].id],note:''}),sectionId:'trucks'}];state.workspace.nextGuest=2;
  state.lookup={name:'Mona',visits:3,cars:[{carModel:'Kia Cerato',plate:'ABC123'}]};
 };
 
@@ -37,21 +37,21 @@ test('one screen per question that moves on by itself: mobile, car, section, the
  await intake.getByRole('option').first().click();
  await expect(heading(intake,t,'Section','القسم')).toBeVisible();
  await page.screenshot({path:shot('3-section'),fullPage:false});
- await intake.getByRole('button',{name:'VIP',exact:true}).click();
+ await intake.getByRole('button',{name:t('Trucks','نقل'),exact:true}).click();
  // Services shows only the services, with the car as one compact line at the top.
  await expect(heading(intake,t,'Services','الخدمات')).toBeVisible();
  await expect(intake.getByRole('button',{name:t('Next','التالي')})).toHaveCount(0);
  await expect(intake.locator('[name=phone]')).toHaveCount(0);
  const card=intake.locator('.qr-card');
  await expect(card).toContainText(t('Toyota Corolla','تويوتا كورولا'));
- await expect(card).toContainText('QA123');await expect(card).toContainText('VIP');
+ await expect(card).toContainText('QA123');await expect(card).toContainText(t('Trucks','نقل'));
  expect((await card.boundingBox())!.height).toBeLessThan(64);
  await intake.getByRole('checkbox',{name:/Exterior wash/}).check();
  await expect(intake.locator('.service-total')).toContainText('150.25');
  await noOverflow(page);
  await intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true}).click();
  await expect(page.locator('.shift-tracking')).toBeVisible();
- expect(created(state)[0]).toMatchObject({name:'Sara',phone:'+201011112222',plate:'QA123',carModel:'Toyota Corolla',sectionId:'vip',services:{ids:[items[0].id]}});
+ expect(created(state)[0]).toMatchObject({name:'Sara',phone:'+201011112222',plate:'QA123',carModel:'Toyota Corolla',sectionId:'trucks',services:{ids:[items[0].id]}});
  await page.locator('.shift-tracking').getByRole('button',{name:t('Done','تمام')}).click();
  await expect(page.locator('.shift-card').filter({hasText:'QA123'})).toContainText(t('Toyota Corolla','تويوتا كورولا'));
 });
@@ -99,7 +99,7 @@ test('going back never bounces forward, and the step dots and the car line jump 
  await next.click();
  await intake.locator('[name=plate]').fill('DOT12');
  await next.click();
- await intake.getByRole('button',{name:'VIP',exact:true}).click();
+ await intake.getByRole('button',{name:t('Trucks','نقل'),exact:true}).click();
  await expect(heading(intake,t,'Services','الخدمات')).toBeVisible();
  // Earlier steps are buttons; the current and later ones are not.
  await expect(intake.locator('.qr-dots button')).toHaveCount(3);
@@ -111,18 +111,18 @@ test('going back never bounces forward, and the step dots and the car line jump 
  await intake.locator('[name=plate]').fill('DOT34');
  await next.click();
  // The section answer is kept and the flow continues forward.
- await expect(intake.getByRole('button',{name:'VIP',exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(intake.getByRole('button',{name:t('Trucks','نقل'),exact:true})).toHaveAttribute('aria-pressed','true');
  await intake.getByRole('button',{name:t('Step 1: Mobile','خطوة 1: الموبايل')}).click();
  await expect(intake.locator('[name=phone]')).toHaveValue('01033334444');
  await page.waitForTimeout(900);
  await expect(heading(intake,t,'Guest mobile (optional)','موبايل العميل (اختياري)')).toBeVisible();
  await next.click();await next.click();
- await intake.getByRole('button',{name:'VIP',exact:true}).click();
+ await intake.getByRole('button',{name:t('Trucks','نقل'),exact:true}).click();
  await expect(intake.locator('.qr-card')).toContainText('DOT34');
  await noOverflow(page);
  await intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true}).click();
  await expect(page.locator('.shift-tracking')).toBeVisible();
- expect(created(state)[0]).toMatchObject({phone:'+201033334444',plate:'DOT34',sectionId:'vip'});
+ expect(created(state)[0]).toMatchObject({phone:'+201033334444',plate:'DOT34',sectionId:'trucks'});
 });
 
 test('a number already in the queue stays on the mobile screen',async({page,t,state})=>{
@@ -149,7 +149,7 @@ test('a returning guest is confirmed in a modal that opens by itself, then an em
  await expect(dialog).toContainText(t('3 visits','3 زيارات'));
  await expect(dialog).toContainText(t('Kia Cerato','كيا سيراتو'));
  await expect(dialog).toContainText('ABC123');
- await expect(dialog).toContainText('VIP');
+ await expect(dialog).toContainText(t('Trucks','نقل'));
  const yes=dialog.getByRole('button',{name:t("Yes, that's them",'أيوه، هو ده')});
  await expect(yes).toBeFocused();
  await page.keyboard.press('Tab');await page.keyboard.press('Tab');
@@ -170,11 +170,11 @@ test('a returning guest is confirmed in a modal that opens by itself, then an em
  await expect(heading(intake,t,'Which car?','أنهي عربية؟')).toBeVisible();
  await expect(intake.getByRole('button',{name:/ABC123/})).toHaveAttribute('aria-pressed','true');
  await intake.getByRole('button',{name:/ABC123/}).click();
- await intake.getByRole('button',{name:'VIP',exact:true}).click();
+ await intake.getByRole('button',{name:t('Trucks','نقل'),exact:true}).click();
  await expect(intake.getByRole('checkbox',{name:/Exterior wash/})).toBeChecked();
  await intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true}).click();
  await expect(page.locator('.shift-tracking')).toBeVisible();
- expect(created(state)[0]).toMatchObject({name:'Mona',plate:'ABC123',carModel:'Kia Cerato',sectionId:'vip',services:{ids:[items[0].id]}});
+ expect(created(state)[0]).toMatchObject({name:'Mona',plate:'ABC123',carModel:'Kia Cerato',sectionId:'trucks',services:{ids:[items[0].id]}});
 });
 
 test('declining the confirmation (or Escape) collects the details as for a new guest',async({page,t,state})=>{

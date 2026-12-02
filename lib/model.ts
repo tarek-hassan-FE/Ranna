@@ -7,7 +7,7 @@ import { paymentSchema, type PaymentInstructions } from "./payment.ts";
 import { reminderSchema, type BelongingsReminder } from "./belongings-reminder.ts";
 import { cairoDate } from "./cairo-time.ts";
 import { deviceCreateSchema, deviceLive, pinHashSchema, allStations, type StationDevice } from "./stations.ts";
-import { stationConfigSchema, stationsOn, stationOf, nextStation, previousStation, routeOf, validateStationConfig, RECEPTION, PICKUP, type StationConfig, type StationSpan, enterStation, leaveStation } from "./stations.ts";
+import { stationConfigSchema, sectionsOf, stationsOn, stationOf, nextStation, previousStation, routeOf, validateStationConfig, RECEPTION, PICKUP, type StationConfig, type StationSpan, enterStation, leaveStation } from "./stations.ts";
 import { setupAnswers, setupPickupInstruction, setupPreferences, setupQuestion, type SetupAnswers, type SetupPreferences, type SetupQuestion } from "./owner-setup.ts";
 
 export type TicketStatus = "preparing" | "ready" | "collected" | "cancelled";
@@ -246,8 +246,8 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if (cmd.action === "guest.join" && (!s.business.joinEnabled || !s.business.configured || !isVehicleBusiness(s))) throw new Error("Online check-in is unavailable. Please ask reception.");
     if (cmd.phone && (s.guests.some(g => g.phone === cmd.phone && activeGuest(g.status)) || s.tickets.some(t => t.phone === cmd.phone && !t.guestId && ["preparing","ready"].includes(t.status)))) throw new Error("Unable to add this check-in. Please ask reception.");
     if (cmd.action === "guest.create" && cmd.services && !isVehicleBusiness(s)) throw new Error("Service quotes require a vehicle workspace.");
-    // Reception can pick the section (e.g. VIP) in the same step; it must be a configured one.
-    if (cmd.action === "guest.create" && cmd.sectionId && !s.business.stations?.sections.some(x => x.id === cmd.sectionId)) throw new Error("Section not found. القسم مش موجود.");
+    // Reception can pick the section in the same step; it must be a configured, visible one.
+    if (cmd.action === "guest.create" && cmd.sectionId && !sectionsOf(s).some(x => x.id === cmd.sectionId)) throw new Error("Section not found. القسم مش موجود.");
     const services = selectServices(s.business, cmd.services);
     const policyVisit = isVehicleBusiness(s) && s.business.placePolicy ? {
       policyRequired: true,
@@ -585,7 +585,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     record(cmd.config.enabled ? "Station mode updated" : "Station mode turned off", cmd.config.enabled ? "اتحدّث نظام المحطات" : "اتقفل نظام المحطات");
   }
   if (cmd.action === "visit.section") {
-    if (!s.business.stations?.sections.some(x => x.id === cmd.sectionId)) throw new Error("Section not found. القسم مش موجود.");
+    if (!sectionsOf(s).some(x => x.id === cmd.sectionId)) throw new Error("Section not found. القسم مش موجود.");
     const guest = cmd.kind === "guest" ? s.guests.find(g => g.id === cmd.id) : s.guests.find(g => g.ticketId === cmd.id);
     const ticket = cmd.kind === "ticket" ? s.tickets.find(t => t.id === cmd.id) : guest?.ticketId ? s.tickets.find(t => t.id === guest.ticketId) : undefined;
     const active = (guest && activeGuest(guest.status)) || (ticket && ["preparing", "ready"].includes(ticket.status));

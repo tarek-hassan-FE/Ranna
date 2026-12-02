@@ -30,15 +30,15 @@ test("station moves commit for service staff and paired phones only", async t =>
     const rid = crypto.randomUUID(), next = applyCommand(current, command, rid);
     return db.query("select public.ranna_commit($1,$2,$3,$4,$5,$6,$7)", [owner, version, JSON.stringify(next), rid, actor, effectiveCommand(current, command).action, null]);
   };
-  await save({ action: "stations.configure", config: defaultStationConfig() });
+  await save({ action: "stations.configure", config: { ...defaultStationConfig(), sections: [...defaultStationConfig().sections, { id: "trucks", ar: "نقل", en: "Trucks" }] } });
   const checkIn = async (phone: string) => {
     await save({ action: "guest.create", name: "", size: 1, phone, carModel: "Corolla", plate: phone.slice(-4), note: "", reference: "" });
     const id = current.guests.at(-1)!.id; await save({ action: "guest.keysReceived", id }); return id;
   };
   const normal = await checkIn("01012345600"), vip = await checkIn("01012345601");
 
-  await t.test("a VIP car starts ahead of a waiting normal car (one line per section)", async () => {
-    await save({ action: "visit.section", kind: "guest", id: vip, sectionId: "vip" }, counter);
+  await t.test("a truck starts ahead of a waiting car in the other line (one line per section)", async () => {
+    await save({ action: "visit.section", kind: "guest", id: vip, sectionId: "trucks" }, counter);
     await save({ action: "station.advance", kind: "guest", id: vip, from: RECEPTION }, counter);
     assert.equal(current.guests.find(g => g.id === vip)!.status, "in_service");
   });
@@ -65,7 +65,7 @@ test("station moves commit for service staff and paired phones only", async t =>
     const ticket = current.tickets.find(x => x.guestId === vip)!;
     await db.query("select public.ranna_capture_report_item($1,'ticket',$2)", [owner, JSON.stringify(ticket)]);
     const row = await db.query<{ data: { stations?: unknown[]; sectionId?: string } }>("select data from public.ranna_report_sources where id=$1", [ticket.id]);
-    assert.equal(row.rows[0].data.sectionId, "vip");
+    assert.equal(row.rows[0].data.sectionId, "trucks");
     assert.ok(row.rows[0].data.stations?.length);
   });
 });

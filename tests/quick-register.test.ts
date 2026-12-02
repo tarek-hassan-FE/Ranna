@@ -36,10 +36,10 @@ test("one-tap bundles are recent combinations used twice, still on the menu",()=
 
 test("reception can set a configured section while checking a car in",()=>{
   let s=center();s.guests=[];
-  s.business.stations={enabled:true,sections:[{id:"normal",ar:"عادي",en:"Normal"},{id:"vip",ar:"VIP",en:"VIP"}],stations:[{id:"interior",ar:"الداخلي",en:"Interior"}],routes:{}};
+  s.business.stations={enabled:true,sections:[{id:"normal",ar:"عادي",en:"Normal"},{id:"trucks",ar:"نقل",en:"Trucks"}],stations:[{id:"interior",ar:"الداخلي",en:"Interior"}],routes:{}};
   const create={action:"guest.create" as const,name:"",size:1,phone:"+201012345678",carModel:"",plate:"ABC1",note:"",reference:""};
   assert.throws(()=>applyCommand(s,{...create,sectionId:"gold"},"r0"),/Section not found/);
-  s=applyCommand(s,{...create,sectionId:"vip"},"r1");
-  assert.equal(s.guests[0].sectionId,"vip");
-  assert.equal(canCommand("cashier",{...create,sectionId:"vip"}),true);
+  s=applyCommand(s,{...create,sectionId:"trucks"},"r1");
+  assert.equal(s.guests[0].sectionId,"trucks");
+  assert.equal(canCommand("cashier",{...create,sectionId:"trucks"}),true);
 });
