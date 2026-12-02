@@ -166,7 +166,8 @@ test('the reception station registers a car with the My shift flow, on staff scr
  seed(state);state.role='operator';
  const register=async(p:import('@playwright/test').Page,phone:string,plate:string)=>{
   const form=p.locator('.quick-register'),next=form.getByRole('button',{name:t('Next','التالي')});
-  if(phone){await form.locator('[name=phone]').fill(phone);await next.click();}
+  // A new number moves on to the car screen by itself.
+  if(phone){await form.locator('[name=phone]').fill(phone);await expect(form.locator('[name=plate]')).toBeVisible();}
   else await form.getByRole('button',{name:t('Skip, no mobile','تخطّي من غير موبايل')}).click();
   await form.locator('[name=plate]').fill(plate);await next.click();
   await form.getByRole('button',{name:'VIP',exact:true}).click();
