@@ -10,7 +10,7 @@
 .app-shell .overview-now-tile span { font-size: var(--rn-type-small); font-weight: 700; color: var(--rn-secondary); }
 .app-shell .overview-now-tile b { font-family: var(--rn-font); font-size: clamp(36px, 9vw, 56px); font-weight: 800; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .app-shell .overview-wait { justify-self: start; font-size: var(--rn-type-small); }
-.app-shell .overview-attention { display: grid; gap: var(--rn-space-2); margin-bottom: var(--rn-space-4); }
+.app-shell .overview-attention { display: grid; gap: var(--rn-space-3); margin-bottom: var(--rn-space-4); padding: var(--rn-card-padding); }
 .app-shell .overview-attention h2 { display: flex; align-items: center; gap: var(--rn-space-2); margin: 0; font-size: var(--rn-type-section); }
 .app-shell .overview-attention h2 span { min-width: 28px; padding: 2px var(--rn-space-2); border-radius: 999px; background: var(--color-danger-50); color: var(--color-danger-800); font-size: var(--rn-type-small); text-align: center; font-variant-numeric: tabular-nums; }
 .app-shell .overview-attention ul { display: grid; gap: var(--rn-space-2); margin: 0; padding: 0; list-style: none; }
