@@ -27,8 +27,14 @@ test('owner creates a category and adds services in it; the menu is locked on St
  await category.getByRole('button',{name:t('Add service','ضيف خدمة'),exact:true}).click();
  await category.getByLabel(t('Service name','اسم الخدمة')).fill('Steam wash');
  await category.getByLabel(t('Price (EGP)','السعر (جنيه)')).fill('١٨٠.٥٠');
- await category.getByText(t('Service options','خيارات الخدمة'),{exact:true}).click();
- await category.getByLabel(t('Icon','الأيقونة')).selectOption('steam');
+ // The icon is picked from one grid in the main form; a new service starts on the first icon.
+ const icons=category.getByRole('group',{name:t('Icon','الأيقونة')});
+ await expect(icons.getByRole('radio')).toHaveCount(10);
+ await expect(icons.getByRole('radio',{name:t('Water drops','نقط مية')})).toBeChecked();
+ await icons.getByRole('radio',{name:t('Steam','بخار')}).click();
+ await expect(icons.getByRole('radio',{name:t('Steam','بخار')})).toBeChecked();
+ await noOverflow(page);
+ await page.screenshot({path:`artifacts/service-icons/create-${test.info().project.name}.png`,fullPage:false});
  await category.getByRole('button',{name:t('Create service','أنشئ الخدمة'),exact:true}).click();
  await expect(category).toContainText('Steam wash');
  const saved=state.workspace.business.services!;
@@ -37,8 +43,18 @@ test('owner creates a category and adds services in it; the menu is locked on St
  });
  await category.getByRole('button',{name:t('Edit service: Steam wash','عدّل خدمة: Steam wash')}).click();
  await category.getByLabel(t('Price (EGP)','السعر (جنيه)')).fill('200');
+ // Editing shows the saved icon as the selected tile; arrow keys move the choice.
+ await expect(icons.getByRole('radio',{name:t('Steam','بخار')})).toBeChecked();
+ await icons.getByRole('radio',{name:t('Window','شباك')}).click();
+ await icons.getByRole('radio',{name:t('Window','شباك')}).focus();
+ await page.keyboard.press('ArrowDown');
+ await expect(icons.getByRole('radio',{name:t('Steam','بخار')})).toBeChecked();
+ await page.keyboard.press('ArrowUp');
+ await expect(icons.getByRole('radio',{name:t('Window','شباك')})).toBeChecked();
+ await page.screenshot({path:`artifacts/service-icons/edit-${test.info().project.name}.png`,fullPage:false});
  await category.getByRole('button',{name:t('Save service','احفظ الخدمة'),exact:true}).click();
  await expect(category).toContainText(t('200 EGP','200 ج.م'));
+ expect(state.workspace.business.services!.items.find(item=>item.title==='Steam wash')).toMatchObject({price:20000,icon:'glass'});
  await noOverflow(page);
  state.selectedPlan='starter';await page.reload();await expect(page.locator('.feature-lock')).toBeVisible();await expect(page.getByRole('button',{name:t('Upgrade to unlock','رقّي الباقة لفتح الميزة'),exact:true})).toBeVisible();
 });

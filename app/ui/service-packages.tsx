@@ -13,6 +13,12 @@ const icons:Record<ServicePackage["icon"],{Icon:ComponentType<{size?:number;"ari
  engine:{Icon:Cog,en:"Engine cleaning",ar:"تنظيف الموتور"},glass:{Icon:PanelsTopLeft,en:"Glass cleaning",ar:"تنظيف الزجاج"},
  steam:{Icon:Waves,en:"Steam cleaning",ar:"تنظيف بالبخار"},full:{Icon:CarFront,en:"Full detailing",ar:"عناية شاملة"},
 };
+// What each icon shows, for screen readers. Named after the picture, not a service, so no icon reads as a ready-made service.
+const iconNames:Record<ServicePackage["icon"],{en:string;ar:string}>={
+ wash:{en:"Water drops",ar:"نقط مية"},interior:{en:"Car seat",ar:"كرسي"},vacuum:{en:"Air",ar:"هوا"},polish:{en:"Sparkles",ar:"لمعة"},
+ ceramic:{en:"Shield",ar:"درع"},wheels:{en:"Wheel",ar:"عجلة"},engine:{en:"Gear",ar:"ترس"},glass:{en:"Window",ar:"شباك"},
+ steam:{en:"Steam",ar:"بخار"},full:{en:"Car",ar:"عربية"},
+};
 export function ServiceIcon({icon}:{icon:ServicePackage["icon"]}){const Icon=(icons[icon]??icons.wash).Icon;return <Icon size={26} aria-hidden/>;}
 export function ServiceChoices({catalog,selection,onChange,t,disabled,receptionBranch,tiles:tileMenu=false}:{catalog?:ServiceCatalog;selection:ServiceRequest;onChange:(next:ServiceRequest)=>void;t:T;disabled:boolean;receptionBranch?:string;
  /** Reception registration: the guest menu's big category tiles, then that category's service tiles, under the screen's own heading. */
@@ -181,6 +187,14 @@ export function ServicePackageSettings({state, busy, run, t}: {
         <label>{t("Service name", "اسم الخدمة")}<input name="title" required dir="auto" maxLength={80} defaultValue={service?.title}/></label>
         <label>{t("Price (EGP)", "السعر (جنيه)")}<input name="price" required inputMode="decimal" dir="ltr" defaultValue={service ? service.price / 100 : undefined}/></label>
       </div>
+      {/* Every icon is one tile; the saved icon is simply the selected tile. Native radios give arrow keys. */}
+      <fieldset className="service-icon-picker">
+        <legend>{t("Icon", "الأيقونة")}</legend>
+        <div className="service-icon-grid">{serviceIcons.map(id => { const Icon = icons[id].Icon; return <label key={id} className="service-icon-option">
+          <input type="radio" name="icon" value={id} defaultChecked={(service?.icon ?? serviceIcons[0]) === id} aria-label={t(iconNames[id].en, iconNames[id].ar)}/>
+          <Icon size={24} aria-hidden/><span className="service-icon-check" aria-hidden><Check size={12}/></span>
+        </label>; })}</div>
+      </fieldset>
       <details className="service-editor-options">
         <summary>{t("Service options", "خيارات الخدمة")}<ChevronDown size={16} aria-hidden/></summary>
         <div className="form-row">
@@ -188,9 +202,6 @@ export function ServicePackageSettings({state, busy, run, t}: {
             <option value="">{t("Uncategorized", "من غير تصنيف")}</option>
             {categories.map(category => <option key={category.id} value={category.id}>{categoryName(category)}</option>)}
           </select></label>}
-          <label>{t("Icon", "الأيقونة")}<select name="icon" defaultValue={service?.icon ?? "wash"}>
-            {serviceIcons.map(id => <option key={id} value={id}>{t(icons[id].en, icons[id].ar)}</option>)}
-          </select></label>
         </div>
         <label className="policy-assisted"><input type="checkbox" name="active" defaultChecked={service?.active ?? true}/>{t("Available to guests", "متاحة للعملاء")}</label>
         <label className="policy-assisted"><input type="checkbox" name="passEligible" defaultChecked={service?.passEligible === true}/>{t("Can be sold on a wash pass", "تتباع في اشتراك غسيل")}</label>
