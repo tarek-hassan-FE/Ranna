@@ -147,3 +147,46 @@ test('old check-in and service-team links open the shift board',async({page,t,st
   await expect(page.locator('.my-shift')).toBeVisible();
  }
 });
+
+test('the yard view shows each car in its stage zone and moves it only after the server saves',async({page,t,state})=>{
+ state.role='operator';
+ seed(state);
+ state.workspace.guests=[{...state.workspace.guests[1], keysHandedOver:true, queueOrder:1}];
+ await page.goto('/?view=shift');
+ await page.getByRole('button',{name:t('Yard','الساحة'),exact:true}).click();
+ const yard=page.getByRole('region',{name:t('Car wash yard','ساحة المغسلة')});
+ const car=yard.getByRole('button',{name:new RegExp('^W-01 · Kia Rio · KIA111')});
+ await expect(car).toHaveAttribute('data-zone','waiting');
+ // Search dims the cars that do not match.
+ const search=page.getByRole('searchbox',{name:t('Find a visit','دوّر على زيارة')});
+ await search.fill('A-001');
+ await expect(car).toHaveAttribute('data-dimmed','true');
+ await page.getByRole('button',{name:t('Clear search','امسح البحث')}).click();
+
+ await car.click();
+ const start=yard.getByRole('button',{name:t('Start → أحمد','ابدأ ← أحمد'),exact:true});
+ state.failNext='/api/workspace';
+ await start.click();
+ await expect(yard.getByRole('alert')).toContainText(t('Not saved','ماتحفظش'));
+ await expect(car).toHaveAttribute('data-zone','waiting');
+ await start.click();
+ await expect.poll(()=>state.workspace.guests[0].status).toBe('in_service');
+ await expect(car).toHaveAttribute('data-zone','wash');
+
+ await car.click();
+ await yard.getByRole('button',{name:t('Mark ready','جاهزة'),exact:true}).click();
+ await expect(car).toHaveAttribute('data-zone','ready');
+ await car.click();
+ await yard.getByRole('button',{name:t('Hand over','سلّم'),exact:true}).click();
+ await expect.poll(()=>state.workspace.guests[0].status).toBe('completed');
+ await expect(car).toHaveCount(0);
+
+ // The choice is remembered, and Open ticket takes staff to the card on the board.
+ await page.reload();
+ await expect(yard).toBeVisible();
+ await yard.getByRole('button',{name:/A-001/}).click();
+ await yard.getByRole('button',{name:t('Open ticket','افتح التذكرة')}).click();
+ await expect(page.getByRole('button',{name:t('Board','اللوحة'),exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('.shift-card:focus')).toContainText('A-001');
+ await noOverflow(page);
+});

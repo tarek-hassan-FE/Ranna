@@ -1,0 +1,138 @@
+.shift-yard {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--rn-line);
+  border-radius: var(--rn-radius-card);
+  isolation: isolate;
+  min-inline-size: 0;
+  background: linear-gradient(#d6d5d0, #f1f0eb 12%, #eeede8 65%, #dfded8);
+  color: #232520;
+}
+
+.shift-yard-scroll {
+  height: var(--yard-height);
+  overflow: auto;
+  scrollbar-width: thin;
+  box-shadow: inset 0 2px 7px #403f3122;
+}
+
+.shift-yard-scene {
+  position: relative;
+  container-type: inline-size;
+  margin-inline: auto;
+  width: min(100%, calc(var(--yard-height) * var(--yard-base-ratio)));
+  min-height: var(--yard-height);
+}
+
+.yard-scene-art { display: block; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.yard-scene-art :is(path,rect) { stroke-linejoin: round; stroke-linecap: round; }
+.yard-lamp-base { fill: #e2e1dc; stroke: #86857f; stroke-width: .85; }
+.yard-lamp-shadow { stroke: #a19f96; opacity: .34; stroke-width: 5; filter: blur(2px); }
+.yard-lamp-post { fill: none; stroke: #92918b; stroke-width: 2.4; }
+.yard-lamp-head { fill: none; stroke: #696963; stroke-width: 3.6; }
+.yard-lamp-highlight { fill: none; stroke: #f7f6ef; stroke-width: 1.3; }
+.yard-pad-shadow { fill: #8b8982; opacity: .45; filter: blur(3px); }
+.yard-pad-raised, .yard-wheel-stop-real { fill: url(#yard-curb); stroke: #92918a; stroke-width: 1.05; }
+.yard-pad-recess { fill: url(#yard-pad-light); stroke: #8c8b84; stroke-width: 1; }
+.yard-wheel-stop-real { filter: drop-shadow(1px 2px 1.2px #45443b6b); }
+.yard-stock-divider { fill: none; stroke: #9a9993; stroke-width: 2.3; }
+.yard-seam-side { fill: none; stroke: #c9c8c1; stroke-width: .8; }
+.yard-cross-seam { fill: none; stroke: #b5b4ae; stroke-width: 1; }
+.yard-cross-highlight { fill: none; stroke: #f8f7f2; stroke-width: 1.5; }
+
+.shift-yard :is(.yard-zone-name,.yard-car) {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.shift-yard .yard-zone-name {
+  margin: 0;
+  inline-size: max-content;
+  font-size: clamp(14px, 4.8cqw, 28px);
+  font-weight: 800;
+  color: var(--rn-ink);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* Zone names and counts match the board's columns; status colour always sits next to the word. */
+.shift-yard .yard-zone-name b {
+  min-inline-size: 1.6em;
+  padding: 0 .4em;
+  border-radius: 999px;
+  background: #fff;
+  font-size: .7em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.shift-yard .yard-zone-name.stage-in_service b { background: var(--rn-blue); color: #fff; }
+.shift-yard .yard-zone-name.stage-ready b { background: var(--rn-ready); color: var(--rn-ink); }
+.shift-yard .yard-car { width: 13%; height: 20.7cqw; min-height: 44px; }
+.shift-yard .yard-car[data-zone="waiting"] { width: 16.5%; }
+.shift-yard .yard-car[data-zone="wash"] { width: 22%; }
+.shift-yard .yard-car {
+  z-index: 2;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1px;
+  padding: 0;
+  border-radius: 7px;
+}
+.yard-car[aria-pressed="true"] { z-index: 3; }
+.yard-car[data-leaving="true"] { pointer-events: none; }
+.yard-car[data-dimmed="true"]:not([aria-pressed="true"]) { opacity: .26; }
+.yard-vehicle-art { display: block; width: 77%; height: auto; max-width: 78px; margin-bottom: -4px; object-fit: contain; pointer-events: none; }
+.yard-car[data-zone="wash"] .yard-vehicle-art { width: 47%; margin-top: 8%; }
+.yard-car[data-zone="waiting"] .yard-vehicle-art { width: 60%; }
+.yard-car:is(:hover,[aria-pressed="true"]) .yard-vehicle-art {
+  filter: drop-shadow(0 0 1.4px var(--rn-ink)) drop-shadow(0 0 5px var(--rn-citron));
+}
+.shift-yard .yard-car:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
+.yard-car-tag {
+  display: grid;
+  width: 100%;
+  padding-inline: 1px;
+  font-size: clamp(7px, 1.7cqw, 11px);
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.1;
+  text-transform: uppercase;
+  color: var(--rn-ink);
+}
+.yard-car-tag bdi:first-child { justify-self: center; padding: 0 4px; border-radius: 4px; background: #fffd; font-size: 1.15em; font-weight: 800; }
+/* Called cars wait in the Waiting zone; their number turns yellow like the board's Called cards. */
+.yard-car:is([data-stage="called"],[data-stage="ready"]) .yard-car-tag bdi:first-child { background: var(--rn-ready); }
+.yard-car[data-stage="in_service"] .yard-car-tag bdi:first-child { background: var(--rn-blue); color: #fff; }
+.yard-car-tag bdi { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.yard-car-tag bdi + bdi { font-weight: 600; }
+
+.shift-yard .yard-empty, .shift-yard .yard-sheet {
+  position: absolute;
+  z-index: 5;
+  inset-inline: 12px;
+  max-inline-size: 440px;
+  margin: 0 auto;
+  padding: var(--rn-space-3) var(--rn-space-4);
+  border: 1px solid var(--rn-line);
+  border-radius: var(--rn-radius-card);
+  color: var(--rn-ink);
+  background: #fffffff2;
+  box-shadow: 0 8px 24px #153c3222;
+}
+.shift-yard .yard-empty { inset-block-end: 12px; text-align: center; pointer-events: none; }
+.shift-yard .yard-sheet { inset-block-end: 12px; display: grid; gap: var(--rn-space-3); max-block-size: 70%; overflow: auto; }
+.shift-yard .yard-sheet:focus { outline: none; }
+.yard-sheet-heading { display: flex; gap: var(--rn-space-2); align-items: center; justify-content: space-between; }
+.yard-sheet-heading h3 { display: flex; align-items: center; gap: var(--rn-space-2); margin: 0; font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.yard-sheet-heading h3 span { padding: 2px var(--rn-space-2); border-radius: 8px; background: var(--rn-soft); font-size: var(--rn-type-small); }
+.yard-sheet.stage-in_service h3 span { background: var(--rn-blue); color: #fff; }
+.yard-sheet:is(.stage-called,.stage-ready) h3 span { background: var(--rn-ready); }
+.shift-yard .yard-sheet-car { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rn-space-2); margin: 0; font-size: 18px; }
+.shift-yard .yard-sheet .shift-primary { inline-size: 100%; min-block-size: 56px; font-size: 18px; }
+@media (prefers-reduced-motion: reduce) { .shift-yard * { transition: none !important; } }
+.shift-yard .yard-sheet[data-place="top"] { inset-block: 12px auto; }
+/* Wide screens: the yard is centred with room beside it, so the sheet docks to the side. */
+@media (min-width: 1024px) {
+  .shift-yard .yard-sheet, .shift-yard .yard-sheet[data-place="top"] { inset-block: 16px auto; inset-inline: auto 16px; inline-size: 320px; }
+}

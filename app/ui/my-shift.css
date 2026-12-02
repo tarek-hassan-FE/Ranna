@@ -194,3 +194,14 @@
 .app-shell .more-info-detail[hidden] { display: none; }
 .app-shell .shift-assignment:has(.more-info-detail) { flex-wrap: wrap; }
 .app-shell .shift-assignment .more-info-detail { flex-basis: 100%; margin-top: 0; }
+
+/* Board / Yard switch sits with search: one row on tablets, stacked on phones. */
+.app-shell .my-shift-find { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rn-space-2) var(--rn-space-3); }
+.app-shell .my-shift-find .my-shift-search { flex: 1 1 280px; }
+.app-shell .shift-view-switch { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--rn-line); border-radius: var(--rn-radius-control); background: #fff; }
+.app-shell .shift-view-switch button { display: inline-flex; align-items: center; gap: var(--rn-space-2); min-block-size: 42px; padding: 0 var(--rn-space-4); border: 0; border-radius: 9px; background: none; color: var(--rn-secondary); font: inherit; font-weight: 700; cursor: pointer; }
+.app-shell .shift-view-switch button[aria-pressed="true"] { background: var(--rn-ink); color: #fff; }
+.app-shell .shift-view-switch button:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 1px; }
+/* The yard fills what is left of the screen under the header, search and phone tab bar. */
+.app-shell .my-shift .shift-yard { --yard-height: clamp(340px, calc(100svh - 380px - env(safe-area-inset-bottom, 0px)), 980px); }
+@media (min-width: 1024px) { .app-shell .my-shift .shift-yard { --yard-height: clamp(420px, calc(100svh - 250px), 980px); } }
