@@ -151,6 +151,33 @@ test('the guest sees three plain states: being washed, ready, collected',async({
  await expect(page.locator('.guest-hero-copy p')).toHaveText(t('Thanks for visiting.','شكراً لزيارتك.'));
 });
 
+test('the owner sets a pickup policy and the guest reads it, folded in the wash and open when ready',async({page,t,state})=>{
+ seed(state);
+ await page.goto('/?view=settings-stations');
+ const panel=page.locator('.pickup-policy-settings');
+ await panel.getByLabel(t('Pickup policy in Arabic','سياسة الاستلام بالعربي')).fill('العربيات اللي متستلمش لحد 11 بالليل بتفضل في المغسلة لتاني يوم. هات التذكرة معاك.');
+ await panel.getByLabel(t('Pickup policy in English (optional)','سياسة الاستلام بالإنجليزي (اختياري)')).fill('Cars not collected by 11 pm stay at the center until the next morning. Bring your ticket.');
+ await panel.getByRole('button',{name:t('Save pickup policy','احفظ سياسة الاستلام')}).click();
+ await expect.poll(()=>state.workspace.business.pickupPolicy?.ar).toContain('11 بالليل');
+ await panel.scrollIntoViewIfNeeded();
+ await panel.screenshot({path:shot('settings-pickup-policy')});
+ await noOverflow(page);
+ const policy=t('Cars not collected by 11 pm','العربيات اللي متستلمش لحد 11 بالليل');
+ await page.goto('/?view=ticket&id=ticket-one&access=synthetic');
+ const folded=page.locator('details.guest-pickup-policy');
+ await expect(folded).not.toHaveAttribute('open','');
+ await expect(folded.locator('summary')).toHaveText(t('Pickup policy','سياسة الاستلام'));
+ await folded.locator('summary').click();
+ await expect(folded).toContainText(policy);
+ Object.assign(state.workspace.tickets[0],{status:'ready',readyAt:Date.now()});
+ await page.goto('/?view=ticket&id=ticket-one&access=synthetic');
+ const open=page.locator('section.guest-pickup-policy');
+ await expect(open.getByRole('heading',{name:t('Pickup policy','سياسة الاستلام')})).toBeVisible();
+ await expect(open).toContainText(policy);
+ await page.screenshot({path:shot('guest-ready-pickup-policy'),fullPage:true});
+ await noOverflow(page);
+});
+
 test('a printed QR pairs only with a worker PIN',async({page,context,t,state})=>{
  seed(state);
  state.workspace.employees![0].pinHash='p'.repeat(43);

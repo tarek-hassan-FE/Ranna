@@ -469,3 +469,26 @@
     transition: none;
   }
 }
+
+/* Pickup policy: open on the ready ticket, folded while the car is washed. Read only. */
+.customer-page .guest-pickup-policy {
+  display: grid;
+  gap: var(--rn-space-2);
+  padding: var(--rn-space-3) var(--rn-space-4);
+  border: 1px solid var(--rn-line);
+  border-radius: var(--rn-radius-card);
+  background: #fff;
+}
+.customer-page details.guest-pickup-policy { gap: 0; padding-block: 0; }
+.customer-page .guest-pickup-policy > h2 { margin: 0; font-size: var(--rn-type-body); font-weight: 800; color: var(--rn-ink); }
+.customer-page .guest-pickup-policy > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--rn-space-2);
+  min-block-size: 48px; cursor: pointer; list-style: none;
+  font-size: var(--rn-type-small); font-weight: 700; color: var(--rn-ink);
+}
+.customer-page .guest-pickup-policy > summary::-webkit-details-marker { display: none; }
+.customer-page .guest-pickup-policy > summary > svg { color: var(--rn-muted); transition: transform 0.16s; }
+.customer-page .guest-pickup-policy[open] > summary > svg { transform: rotate(180deg); }
+.customer-page details.guest-pickup-policy[open] > p { padding-bottom: var(--rn-space-3); }
+.customer-page .guest-pickup-policy > p { margin: 0; color: var(--rn-secondary); font-size: var(--rn-type-small); line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .customer-page .guest-pickup-policy > summary > svg { transition: none; } }
