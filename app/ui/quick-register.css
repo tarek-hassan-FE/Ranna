@@ -4,10 +4,17 @@
 .app-shell .qr-head { display: grid; grid-template-columns: var(--rn-target-min) 1fr auto; align-items: center; gap: var(--rn-space-2); }
 .app-shell .qr-head h2 { margin: 0; font-size: 1rem; color: var(--rn-muted); font-weight: 700; }
 .app-shell .qr-back { inline-size: var(--rn-target-min); block-size: var(--rn-target-min); }
-.app-shell .qr-dots { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.app-shell .qr-dots li { inline-size: 8px; block-size: 8px; border-radius: 999px; background: var(--rn-line-strong); }
-.app-shell .qr-dots li[data-done] { background: var(--rn-ink); }
-.app-shell .qr-dots li[data-on] { inline-size: 22px; background: var(--rn-ink); }
+.app-shell .qr-head h2 { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-shell .qr-dots { display: flex; align-items: center; margin: 0; padding: 0; list-style: none; }
+/* Each dot sits in its own box; done dots are 44px buttons that jump back to that screen. */
+.app-shell .qr-dot { display: grid; place-items: center; min-inline-size: 14px; block-size: var(--rn-target-min); padding: 0; border: 0; background: none; color: inherit; font: inherit; }
+.app-shell button.qr-dot { inline-size: var(--rn-target-min); cursor: pointer; border-radius: 999px; }
+.app-shell button.qr-dot:hover > span { box-shadow: 0 0 0 4px var(--rn-line); }
+.app-shell button.qr-dot:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: -4px; }
+.app-shell .qr-dot > span { display: block; inline-size: 8px; block-size: 8px; border-radius: 999px; background: var(--rn-line-strong); }
+.app-shell .qr-dots li[data-done] .qr-dot > span { inline-size: 10px; block-size: 10px; background: var(--rn-ink); }
+.app-shell .qr-dots li[data-on] .qr-dot { padding-inline: 4px; }
+.app-shell .qr-dots li[data-on] .qr-dot > span { inline-size: 22px; background: var(--rn-ink); }
 
 .app-shell .qr-screen { display: grid; justify-items: center; gap: var(--rn-space-4); text-align: center; }
 .app-shell .qr-screen > * { inline-size: 100%; }
@@ -46,9 +53,26 @@
 .app-shell .qr-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-shell .qr-chip[aria-pressed="true"] { background: #153C32; border-color: #153C32; color: #fff; }
 .app-shell .qr-screen .service-choice { text-align: start; }
+/* Category and service tiles in the registration services screen. */
+.app-shell .service-choice-tiles { display: grid; gap: var(--rn-space-3); }
+.app-shell .service-choice-tiles .service-category-card, .app-shell .service-choice-tiles .service-choice-card { min-block-size: 120px; }
 
-.app-shell .qr-summary { display: grid; gap: var(--rn-space-2); margin: 0; padding: 0; list-style: none; text-align: start; }
-.app-shell .qr-summary li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rn-space-2); min-block-size: 48px; padding: var(--rn-space-2) var(--rn-space-3); border-radius: var(--rn-radius-control); background: #FAF7EF; font-weight: 700; }
+/* Services screen: the car as one compact line at the top; tapping it goes back to the car screen. */
+.app-shell .qr-card {
+  display: flex; align-items: center; gap: var(--rn-space-2); min-block-size: var(--rn-target-min); padding: var(--rn-space-2) var(--rn-space-3);
+  border: 1px solid var(--rn-line); border-radius: var(--rn-radius-control); background: #FAF7EF; color: var(--rn-ink);
+  font: inherit; font-weight: 700; text-align: start; white-space: nowrap; overflow: hidden; cursor: pointer;
+}
+.app-shell .qr-card > * { flex: none; }
+.app-shell .qr-card b { flex: 0 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
+.app-shell .qr-card bdi { font-weight: 800; letter-spacing: 0.04em; }
+.app-shell .qr-card-chip { padding: 2px var(--rn-space-2); border-radius: 999px; background: #D8EE83; color: #153C32; font-size: 0.875rem; }
+.app-shell .qr-card-who { flex: 1 1 0; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; color: var(--rn-secondary); font-weight: 600; }
+.app-shell .qr-card-who bdi { font-weight: 600; letter-spacing: 0; }
+.app-shell .qr-card-who bdi + bdi::before { content: " · "; }
+.app-shell .qr-card-edit { margin-inline-start: auto; color: var(--rn-secondary); }
+.app-shell .qr-card:hover { border-color: var(--rn-line-strong); }
+.app-shell .qr-card:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
 .app-shell .qr-name { display: grid; gap: var(--rn-space-2); text-align: start; }
 .app-shell .qr-error { margin: 0; color: var(--color-danger-800); font-weight: 700; text-align: center; }
 .app-shell .qr-go { min-block-size: 56px; font-size: 1.125rem; gap: var(--rn-space-2); }
@@ -56,7 +80,6 @@
 .app-shell .qr-more[open] { display: grid; gap: var(--rn-space-3); }
 .app-shell .qr-more form { display: grid; gap: var(--rn-space-3); }
 .app-shell .qr-skip { margin-top: var(--rn-space-2); }
-.app-shell .qr-summary-name { margin-inline-start: auto; color: var(--rn-secondary); overflow-wrap: anywhere; }
 .app-shell .qr-no-menu { margin: 0; padding: var(--rn-space-3) var(--rn-space-4); border-radius: var(--rn-radius-control); background: #FAF7EF; color: var(--rn-secondary); font-weight: 650; }
 .app-shell .qr-more { text-align: start; }
 .app-shell .qr-more label { display: grid; gap: var(--rn-space-2); }

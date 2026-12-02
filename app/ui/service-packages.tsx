@@ -14,7 +14,9 @@ const icons:Record<ServicePackage["icon"],{Icon:ComponentType<{size?:number;"ari
  steam:{Icon:Waves,en:"Steam cleaning",ar:"تنظيف بالبخار"},full:{Icon:CarFront,en:"Full detailing",ar:"عناية شاملة"},
 };
 export function ServiceIcon({icon}:{icon:ServicePackage["icon"]}){const Icon=(icons[icon]??icons.wash).Icon;return <Icon size={26} aria-hidden/>;}
-export function ServiceChoices({catalog,selection,onChange,t,disabled,receptionBranch}:{catalog?:ServiceCatalog;selection:ServiceRequest;onChange:(next:ServiceRequest)=>void;t:T;disabled:boolean;receptionBranch?:string}){
+export function ServiceChoices({catalog,selection,onChange,t,disabled,receptionBranch,tiles:tileMenu=false}:{catalog?:ServiceCatalog;selection:ServiceRequest;onChange:(next:ServiceRequest)=>void;t:T;disabled:boolean;receptionBranch?:string;
+ /** Reception registration: the guest menu's big category tiles, then that category's service tiles, under the screen's own heading. */
+ tiles?:boolean}){
  const items=publicCatalog(catalog).items;
  const groups=groupServices(catalog);
  const chosen = items.filter(item => selection.ids.includes(item.id));
@@ -24,7 +26,7 @@ export function ServiceChoices({catalog,selection,onChange,t,disabled,receptionB
  const groupKey = (category?: ServiceCategory) => category?.id ?? "other";
  const groupName = (category?: ServiceCategory) => category ? t(category.en || category.ar, category.ar) : t("Other services", "خدمات أخرى");
  // Guests start from category tiles when the menu has more than one category.
- const browse = !reception && groups.length > 1;
+ const browse = (tileMenu || !reception) && groups.length > 1;
  const [openKey, setOpenKey] = useState<string>();
  const openGroup = browse ? groups.find(group => groupKey(group.category) === openKey) : undefined;
  const returnTo = useRef<string>(undefined);
@@ -42,14 +44,14 @@ export function ServiceChoices({catalog,selection,onChange,t,disabled,receptionB
    <input type="checkbox" checked={selected} disabled={disabled} onChange={() => toggle(item, selected)}/>
    <span className="service-art"><ServiceIcon icon={item.icon}/></span><span className="service-check" aria-hidden>{selected ? <Check size={15}/> : <Plus size={15}/>}</span><strong>{item.title}</strong><span className="service-card-price"><bdi>{servicePrice(item.price)}</bdi> <small>{t("EGP", "ج.م")}</small></span>
   </label>; })}</div>;
- return <section className={reception ? "service-choice reception-service-choice" : "service-choice"} aria-label={t("Choose service packages","اختار باقات الخدمات")}>
-  {reception ? <div className="service-choice-heading">
+ return <section className={tileMenu ? "service-choice service-choice-tiles" : reception ? "service-choice reception-service-choice" : "service-choice"} aria-label={t("Choose service packages","اختار باقات الخدمات")}>
+  {tileMenu ? null : reception ? <div className="service-choice-heading">
     <h3>{t("Services and quote","الخدمات والسعر")}</h3>
     <p>{receptionBranch} · {t("Choose the wash and any extras the guest agreed to.","اختار الغسلة والإضافات اللي اتفقت عليها مع العميل.")}</p>
   </div> : <div className="service-choice-heading"><span>{t("MADE FOR YOUR CAR","عناية على مزاج عربيتك")}</span><h1 tabIndex={-1}>{t("What can we do for your car?","نعمل إيه لعربيتك؟")}</h1><p>{browse ? t("Open a category and choose as many services as you like. You can switch categories before you finish, or continue without choosing.","افتح قسم واختار أكتر من خدمة. تقدر تتنقّل بين الأقسام قبل ما تخلّص، أو تكمّل من غير اختيار.") : t("Choose as many services as you like, or continue without choosing.","اختار أكتر من خدمة، أو كمّل من غير اختيار.")}</p></div>}
   {browse ? openGroup ? <div className="service-category-view">
     <button type="button" className="service-category-back" onClick={() => setOpenKey(undefined)}>{rtl ? <ArrowRight size={18} aria-hidden/> : <ArrowLeft size={18} aria-hidden/>}{t("All categories", "كل الأقسام")}</button>
-    <h2 className="service-group-title" ref={categoryHeading} tabIndex={-1}>{groupName(openGroup.category)}</h2>
+    <GroupHeading className="service-group-title" ref={categoryHeading} tabIndex={-1}>{groupName(openGroup.category)}</GroupHeading>
     {cards(openGroup.items)}
   </div> : <div className="service-category-grid" ref={tiles} role="list" aria-label={t("Service categories", "أقسام الخدمات")}>
     {groups.map(({ category, items: list }) => { const key = groupKey(category); const picked = list.filter(item => selection.ids.includes(item.id)).length; return <div role="listitem" key={key}>
@@ -57,6 +59,7 @@ export function ServiceChoices({catalog,selection,onChange,t,disabled,receptionB
         <span className="service-art"><ServiceIcon icon={list[0].icon}/></span>
         <strong>{groupName(category)}</strong>
         <small>{picked ? t(`${picked} of ${list.length} selected`, `${picked} من ${list.length} مختارة`) : (list.length === 1 ? t("1 service", "خدمة واحدة") : list.length === 2 ? t("2 services", "خدمتين") : t(`${list.length} services`, `${list.length} خدمات`))}</small>
+        {picked > 0 && <span className="service-category-count" aria-hidden>{picked}</span>}
         <span className="service-category-go" aria-hidden>{rtl ? <ChevronLeft size={18}/> : <ChevronRight size={18}/>}</span>
       </button>
     </div>; })}

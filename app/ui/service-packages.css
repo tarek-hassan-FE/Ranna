@@ -354,3 +354,4 @@
 .service-category-back:focus-visible { outline: 3px solid var(--color-primary-500); outline-offset: 3px; }
 @media (max-width: 350px) { .service-category-card { padding: var(--rn-space-3); } }
 @media (prefers-reduced-motion: reduce) { .service-category-card { transition: none; } }
+.service-category-count { position: absolute; inset-block-start: var(--rn-space-3); inset-inline-end: calc(var(--rn-space-3) + 34px); display: grid; min-inline-size: 28px; block-size: 28px; padding-inline: 6px; place-items: center; border-radius: 999px; background: var(--rn-ink); color: #fff; font-size: 0.875rem; font-weight: 800; }

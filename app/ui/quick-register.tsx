@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowRight, CarFront, Check, Crown, Loader2, Phone, Plus, Sparkles, UserCheck, UserPlus, Zap } from "lucide-react";
+import { ArrowLeft, ArrowRight, CarFront, Check, Crown, Loader2, PenLine, Phone, Plus, Sparkles, UserCheck, UserPlus, Zap } from "lucide-react";
 import type { Command, Workspace } from "../../lib/model";
 import { activeGuest, joinSchema, noPhoneVisitSchema, phoneSchema } from "../../lib/vehicle";
 import { savedCatalogVehicle, vehicleName } from "../../lib/vehicle-catalog";
@@ -31,6 +31,8 @@ const sameCar = (a: Car, b: Car) => a.plate === b.plate && a.carModel === b.carM
  * mobile → car (and name) → section (station mode only) → services, where the car is registered.
  * A known number opens a confirmation first; "Yes" fills in their car and section and goes straight to services.
  * Services always start empty: each visit is chosen fresh.
+ * Screens move on by themselves after a fresh answer (a looked-up number, a catalog model with its plate, a tile);
+ * arriving at a screen by going back never moves on, so editing an earlier answer stays on that screen.
  */
 export type GuestLookup = (phone: string) => Promise<{ guest: null | { name: string; visits: number; cars: Car[] } } | null>;
 const staffLookup: GuestLookup = async phone => {
@@ -59,6 +61,14 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
   const edited = useRef({ name: false, car: false, section: false, services: false });
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
+  // Set by typing the number, so only a fresh number (never a return to this screen) moves on by itself.
+  const armed = useRef(false);
+  // Set by changing the plate on the car screen; the plate's blur moves on only after a fresh change.
+  const plateChanged = useRef(false);
+  // "Yes" skips the car (and section) screens, so Back from services returns to the car.
+  const jumped = useRef(false);
+  // When a tap inside the form (Next, Back, a dot) took focus from the plate; Safari blurs without a related target.
+  const pressedAt = useRef(0);
   const nextButton = useRef<HTMLButtonElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const root = useRef<HTMLElement>(null);
@@ -115,6 +125,17 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
   const known = Boolean(fullPhone && returning && cars[0] && !queued);
   const checking = step === "phone" && Boolean(fullPhone) && lookup.state === "loading";
 
+  // A freshly typed number moves on once looked up: a known guest is confirmed in the modal,
+  // anyone else goes to the car screen after a short beat so "New guest" is seen. A queued number stays.
+  useEffect(() => {
+    if (step !== "phone" || !armed.current || !fullPhone || queued || confirming || busy) return;
+    if (lookup.state !== "new" && lookup.state !== "returning") return;
+    if (known) { armed.current = false; setError(""); setConfirming(true); return; }
+    const timer = window.setTimeout(() => { armed.current = false; go("car"); }, 400);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- react to the lookup result for this number only.
+  }, [lookup.state, fullPhone, step, queued, known]);
+
   // Each new screen announces itself; the first screen keeps focus in the number field.
   useEffect(() => {
     if (!moved.current) return;
@@ -125,7 +146,16 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run on screen change only.
   }, [step]);
 
-  function go(next: Step) { moved.current = true; setError(""); setStep(next); }
+  function go(next: Step) {
+    moved.current = true; plateChanged.current = false;
+    if (next !== "services") jumped.current = false;
+    if (next !== "phone") armed.current = false;
+    setError(""); setStep(next);
+  }
+  // The car screen moves on by itself once a catalog model and a plate are both in.
+  function carDone(next: Car & { selected: string }) {
+    if (step === "car" && next.selected && next.plate.trim()) go(steps[at + 1]);
+  }
   function forward() {
     if (step === "phone" && !fullPhone) { setError(phone.trim() ? t("Enter an 11-digit mobile starting with 010, 011, 012 or 015, or + and the country code.", "اكتب موبايل 11 رقم يبدأ بـ 010 أو 011 أو 012 أو 015، أو + وكود البلد.") : t("Type the mobile, or tap Skip.", "اكتب الموبايل، أو اضغط تخطّي.")); return; }
     if (step === "phone" && checking) return;
@@ -138,7 +168,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
     if (!edited.current.name) setName(knownName);
     if (!edited.current.car && cars[0]) { setOtherCar(false); pickCar(cars[0], false); }
     if (!edited.current.section && lastSection) setSectionId(lastSection);
-    setConfirming(false); go("services");
+    setConfirming(false); go("services"); jumped.current = true;
   }
   // "No": collect the details as for a new guest; the name stays as a suggestion and known cars stay one tap away.
   function declineGuest() {
@@ -157,7 +187,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
   }
   function reset() {
     setPhone(""); setName(""); setCar({ carModel: "", plate: "", selected: "" }); setOtherCar(false); setSectionId(undefined); setSelection(undefined);
-    setError(""); setConfirming(false); edited.current = { name: false, car: false, section: false, services: false }; moved.current = false; setStep("phone");
+    setError(""); setConfirming(false); edited.current = { name: false, car: false, section: false, services: false }; moved.current = false; armed.current = false; jumped.current = false; setStep("phone");
   }
 
   async function register() {
@@ -181,26 +211,34 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
     reset();
     if (visit) onQueued?.(visit.id);
   }
-  const screen = (icon: ReactNode, title: string, body: ReactNode) => <div className="qr-screen" data-step={step}>
+  const screen = (icon: ReactNode, title: string, body: ReactNode, lead?: ReactNode) => <div className="qr-screen" data-step={step}>
+    {lead}
     <span className="qr-art" aria-hidden>{icon}</span>
     <h3 ref={heading} tabIndex={-1}>{title}</h3>
     {body}
   </div>;
   const Back = t("ltr", "rtl") === "rtl" ? ArrowRight : ArrowLeft;
   const Next = t("ltr", "rtl") === "rtl" ? ArrowLeft : ArrowRight;
+  const back = step === "services" && jumped.current ? "car" : steps[at - 1];
+  const stepName: Record<Step, string> = { phone: t("Mobile", "الموبايل"), car: t("Car", "العربية"), section: t("Section", "القسم"), services: t("Services", "الخدمات") };
+  const who = [name.trim(), phone.trim()].filter(Boolean);
 
-  return <section ref={root} className="panel form-panel quick-register" aria-labelledby={`${id}-title`}>
+  return <section ref={root} className="panel form-panel quick-register" aria-labelledby={`${id}-title`} onPointerDownCapture={() => { pressedAt.current = Date.now(); }}>
     <header className="qr-head">
-      {at > 0 ? <button type="button" className="icon-button qr-back" aria-label={t("Back", "رجوع")} disabled={busy} onClick={() => go(steps[at - 1])}><Back size={20}/></button> : <span className="qr-back"/>}
+      {at > 0 ? <button type="button" className="icon-button qr-back" aria-label={t("Back", "رجوع")} disabled={busy} onClick={() => go(back)}><Back size={20}/></button> : <span className="qr-back"/>}
       <h2 id={`${id}-title`}>{t("Register a car", "سجّل عربية")}</h2>
-      <ol className="qr-dots" aria-label={t(`Step ${at + 1} of ${steps.length}`, `خطوة ${at + 1} من ${steps.length}`)}>{steps.map((x, i) => <li key={x} data-done={i < at || undefined} data-on={i === at || undefined}/>)}</ol>
+      <ol className="qr-dots" aria-label={t(`Step ${at + 1} of ${steps.length}`, `خطوة ${at + 1} من ${steps.length}`)}>{steps.map((x, i) => <li key={x} data-done={i < at || undefined} data-on={i === at || undefined}>
+        {/* Earlier screens are one tap away; every answer is kept. */}
+        {i < at ? <button type="button" className="qr-dot" disabled={busy} aria-label={t(`Step ${i + 1}: ${stepName[x]}`, `خطوة ${i + 1}: ${stepName[x]}`)} onClick={() => go(x)}><span/></button>
+          : <span className="qr-dot" aria-current={i === at ? "step" : undefined}><span/></span>}
+      </li>)}</ol>
     </header>
 
     <form ref={form} onSubmit={(e: FormEvent) => { e.preventDefault(); if (step === "services") void register(); else forward(); }} noValidate>
       {step === "phone" && screen(<Phone size={36}/>, t("Guest mobile (optional)", "موبايل العميل (اختياري)"), <>
         <input id={`${id}-phone`} name="phone" className="qr-big-input" type="tel" inputMode="tel" dir="ltr" autoComplete="off" autoFocus maxLength={40}
           aria-label={t("Guest mobile", "موبايل العميل")} placeholder="010 1234 5678" value={phone} disabled={busy}
-          onChange={e => { setPhone(e.target.value); setError(""); }}/>
+          onChange={e => { armed.current = true; setPhone(e.target.value); setError(""); }}/>
         <p className={`qr-who qr-who-${queued ? "queued" : lookup.state}`} role="status">
           {queued ? <>{t("Already in the queue", "موجود في الطابور")}</>
             : lookup.state === "loading" ? <><Loader2 size={18} className="spin" aria-hidden/>{t("Checking…", "بنشوف…")}</>
@@ -221,10 +259,15 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
         {(otherCar || !cars.length) && <div className="qr-car-fields">
           <input id={`${id}-plate`} name="plate" className="qr-big-input qr-plate" dir="ltr" autoComplete="off" autoCapitalize="characters" maxLength={24}
             aria-label={t("Plate number", "رقم اللوحة")} placeholder={t("Plate", "اللوحة")} value={car.plate} disabled={busy}
-            onChange={e => { edited.current.car = true; setCar({ ...car, plate: e.target.value }); setError(""); }}/>
+            onChange={e => { edited.current.car = true; plateChanged.current = true; setCar({ ...car, plate: e.target.value }); setError(""); }}
+            onBlur={e => {
+              // Moving to another field (model, name, Next) stays here; leaving the form (keyboard closed) moves on.
+              if (!plateChanged.current || (e.relatedTarget instanceof Node && root.current?.contains(e.relatedTarget)) || Date.now() - pressedAt.current < 600) return;
+              plateChanged.current = false; carDone(car);
+            }}/>
           <GuestCarModel id={`${id}-model`} helpId={`${id}-title`} t={t} value={car.carModel} selected={car.selected} error=""
             onEdit={value => { edited.current.car = true; setCar({ ...car, carModel: value, selected: "" }); setError(""); }}
-            onSelect={value => { edited.current.car = true; setCar({ ...car, carModel: value, selected: value }); }}/>
+            onSelect={value => { edited.current.car = true; const next = { ...car, carModel: value, selected: value }; setCar(next); carDone(next); }}/>
         </div>}
         <label className="qr-name">{t("Name (optional)", "الاسم (اختياري)")}<input name="name" autoComplete="off" maxLength={50} value={name} disabled={busy}
           onChange={e => { edited.current.name = true; setName(e.target.value); }}/></label>
@@ -237,17 +280,12 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
       </div>)}
 
       {step === "services" && screen(<Sparkles size={36}/>, t("Services", "الخدمات"), <>
-        <ul className="qr-summary" aria-label={t("Guest", "العميل")}>
-          <li><Phone size={18} aria-hidden/>{phone.trim() ? <bdi dir="ltr">{phone}</bdi> : t("No mobile", "من غير موبايل")}{name.trim() && <span className="qr-summary-name">{name}</span>}</li>
-          <li><CarFront size={18} aria-hidden/><span>{carLabel(car) || "—"}</span>{car.plate && <bdi dir="ltr">{car.plate}</bdi>}</li>
-          {sections.length > 1 && <li><Crown size={18} aria-hidden/><span>{sectionName(sectionId)}</span></li>}
-        </ul>
         {hasServices ? <>
           {bundles.length > 0 && <div className="qr-chips" role="group" aria-label={t("One tap", "بضغطة واحدة")}>
             {bundles.map(ids => <button key={ids.join()} type="button" className="qr-chip" aria-pressed={sameIds(selection?.ids ?? [], ids)} disabled={busy || needsReview}
               onClick={() => chooseServices(ids)}><Zap size={16} aria-hidden/><span>{serviceTitles(ids)}</span></button>)}
           </div>}
-          <ServiceChoices catalog={catalog} receptionBranch={s.business.branch} t={t}
+          <ServiceChoices catalog={catalog} receptionBranch={s.business.branch} t={t} tiles
             selection={hasSelection && selection ? selection : { revision: menu.revision, ids: [], note: "" }}
             onChange={next => { edited.current.services = true; setSelection(next); }} disabled={busy || needsReview}/>
         </> : <p className="qr-no-menu">{t("No service menu. Check the guest in without services.", "مفيش قائمة خدمات. سجّل العميل من غير خدمات.")}</p>}
@@ -255,7 +293,18 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
           <label>{t("Staff notes", "ملاحظات الفريق")}<input name="note" maxLength={160} disabled={busy}/></label>
           <label>{t("Reference (optional)", "مرجع (اختياري)")}<input name="reference" maxLength={40} disabled={busy}/></label>
         </details>
-      </>)}
+      </>,
+      // One compact line for the car; tapping it goes back to the car screen to change it.
+      <button type="button" className="qr-card" disabled={busy} onClick={() => go("car")}
+        aria-label={t(`Change car: ${[carLabel(car), car.plate, sections.length > 1 ? sectionName(sectionId) : "", ...who].filter(Boolean).join(", ")}`,
+          `غيّر العربية: ${[carLabel(car), car.plate, sections.length > 1 ? sectionName(sectionId) : "", ...who].filter(Boolean).join("، ")}`)}>
+        <CarFront size={20} aria-hidden/>
+        <b>{carLabel(car) || t("Car", "عربية")}</b>
+        {car.plate && <bdi dir="ltr">{car.plate}</bdi>}
+        {sections.length > 1 && <span className="qr-card-chip">{sectionName(sectionId)}</span>}
+        <span className="qr-card-who">{who.length ? who.map((x, i) => <bdi key={i} dir={i === who.length - 1 && phone.trim() ? "ltr" : "auto"}>{x}</bdi>) : t("No mobile", "من غير موبايل")}</span>
+        <PenLine size={18} aria-hidden className="qr-card-edit"/>
+      </button>)}
 
       {needsReview && <div className="reception-quote-review">
         <p role="status">{hasServices

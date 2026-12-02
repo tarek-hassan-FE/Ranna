@@ -79,9 +79,8 @@ test('reception reviews an updated branch quote before checking in a walk-in',as
  const intake=page.locator('#shift-intake');
  const submit=intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true});
  const phone=intake.locator('[name=phone]');
- await phone.fill('01012345678');await intake.getByRole('button',{name:t('Next','التالي')}).click();
+ await phone.fill('01012345678');await expect(intake.locator('[name=plate]')).toBeVisible();
  await intake.locator('[name=plate]').fill('QA123');await intake.getByRole('button',{name:t('Next','التالي')}).click();
- await expect(intake.locator('.service-choice')).toContainText('New Cairo');
  await expect(intake.locator('.service-total')).toContainText(t('No service quote yet','لسه مفيش سعر متسجّل للخدمات'));
  await intake.getByRole('checkbox',{name:/Exterior wash/}).check();
  await intake.getByRole('checkbox',{name:/Interior detail/}).check();
@@ -101,7 +100,7 @@ test('reception reviews an updated branch quote before checking in a walk-in',as
  const review=intake.getByRole('button',{name:t('Review updated quote','راجع السعر الجديد'),exact:true});
  await expect(review).toBeVisible();
  await expect(submit).toBeDisabled();
- await expect(intake.locator('.qr-summary')).toContainText('01012345678');
+ await expect(intake.locator('.qr-card')).toContainText('01012345678');
  await expect(intake.getByRole('checkbox',{name:/Interior detail/})).toHaveCount(0);
  await review.click();
  await expect(intake.locator('.service-total')).toContainText('175');
