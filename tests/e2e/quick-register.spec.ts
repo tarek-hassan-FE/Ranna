@@ -57,6 +57,32 @@ test('a returning guest checks in like last time from the first screen',async({p
  expect(created(state)[0]).toMatchObject({name:'Mona',plate:'ABC123',carModel:'Kia Cerato',sectionId:'vip',services:{ids:[items[1].id]}});
 });
 
+test('a returning guest goes on to choose this visit\'s services',async({page,t,state})=>{
+ Object.assign(state.workspace.business,{servicesEnabled:true,services:{revision:1,items},stations});
+ state.workspace.tickets=[];
+ state.workspace.guests=[{id:'00000000-0000-4000-8000-0000000000b4',number:1,size:1,name:'Mona',status:'completed',createdAt:Date.now()-86_400_000,phone:'+201012345678',carModel:'Kia Cerato',plate:'ABC123',services:selectServices(state.workspace.business,{revision:1,ids:[items[1].id],note:''}),sectionId:'vip'}];state.workspace.nextGuest=2;
+ state.lookup={name:'Mona',visits:3,cars:[{carModel:'Kia Cerato',plate:'ABC123'}]};
+ await page.goto('/?view=shift');
+ await page.getByRole('button',{name:t('Check in a guest','سجّل عميل'),exact:true}).click();
+ const intake=page.locator('#shift-intake');
+ await intake.locator('[name=phone]').fill('01012345678');
+ await expect(intake.locator('.qr-fast')).toContainText(t('Kia Cerato','كيا سيراتو'));
+ // A known number does not hide the way on: the skip button goes, the services button takes its place.
+ await expect(intake.getByRole('button',{name:t('Skip, no mobile','تخطّي من غير موبايل')})).toHaveCount(0);
+ await intake.getByRole('button',{name:t("Choose this visit's services",'اختار خدمات الزيارة دي')}).click();
+ await expect(intake.getByRole('heading',{name:t('Services','الخدمات'),exact:true})).toBeVisible();
+ // Last visit's services are offered, not preselected.
+ await expect(intake.getByRole('checkbox',{name:/Interior detail/})).not.toBeChecked();
+ await expect(intake.getByRole('button',{name:/Interior detail/})).toBeVisible();
+ await intake.getByRole('checkbox',{name:/Exterior wash/}).check();
+ await noOverflow(page);
+ await intake.getByRole('button',{name:t('Next','التالي')}).click();
+ await expect(intake.locator('.qr-summary')).toContainText('ABC123');
+ await intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true}).click();
+ await expect(page.locator('.shift-tracking')).toBeVisible();
+ expect(created(state)[0]).toMatchObject({name:'Mona',plate:'ABC123',carModel:'Kia Cerato',sectionId:'vip',services:{ids:[items[0].id]}});
+});
+
 test('a returning guest can pick another known car and a one-tap bundle',async({page,t,state})=>{
  Object.assign(state.workspace.business,{servicesEnabled:true,services:{revision:1,items}});
  const both=selectServices(state.workspace.business,{revision:1,ids:items.map(i=>i.id),note:''}),now=Date.now();
@@ -71,7 +97,9 @@ test('a returning guest can pick another known car and a one-tap bundle',async({
  const intake=page.locator('#shift-intake'),next=intake.getByRole('button',{name:t('Next','التالي')});
  await intake.locator('[name=phone]').fill('01012345678');
  await expect(intake.getByText(t('Returning · 3 visits','عميل راجع · 3 زيارات'))).toBeVisible();
- await next.click();
+ await intake.getByRole('button',{name:t("Choose this visit's services",'اختار خدمات الزيارة دي')}).click();
+ // Back reaches the car screen for a different car.
+ await intake.getByRole('button',{name:t('Back','رجوع')}).click();
  await intake.getByRole('button',{name:/XYZ9/}).click();
  await intake.getByRole('button',{name:'Exterior wash + Interior detail'}).click();
  await expect(intake.getByRole('checkbox',{name:/Interior detail/})).toBeChecked();

@@ -109,10 +109,9 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
     if (!edited.current.name && knownName) setName(knownName);
     if (!edited.current.car && cars[0]) pickCar(cars[0], false);
     if (!edited.current.section && previous?.sectionId && sections.some(x => x.id === previous.sectionId)) setSectionId(previous.sectionId);
-    // A returning guest starts from last visit's services; reception can still change them.
-    if (!edited.current.services && repeatIds.length) setSelection({ revision: menu.revision, ids: repeatIds, note: "" });
+    // Services change every visit, so they are never prefilled: "Same as last time" stays one tap away.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- prefill when the lookup result changes only.
-  }, [knownName, cars, previous?.sectionId, repeatIds.join(",")]);
+  }, [knownName, cars, previous?.sectionId]);
 
   // Each new screen announces itself; the first screen keeps focus in the number field.
   useEffect(() => {
@@ -168,7 +167,9 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
     if (visit) onQueued?.(visit.id);
   }
   // A returning guest with a known car and last services: one tap checks them in like last time.
-  const fastLane = returning && cars[0] && !queued && !needsReview;
+  const fastLane = Boolean(returning && cars[0] && !queued && !needsReview);
+  // Their car and section are already filled in, so reception goes straight on to this visit's services.
+  const pickServices = fastLane && hasServices;
   function likeLastTime() {
     if (!cars[0]) return;
     void register({ services: repeatIds.length ? { revision: menu.revision, ids: repeatIds, note: "" } : undefined });
@@ -204,7 +205,8 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
           <p><b>{name || t("Returning guest", "عميل راجع")}</b><span><CarFront size={16} aria-hidden/>{carLabel(cars[0])} <bdi dir="ltr">{cars[0].plate}</bdi></span>
             {repeatIds.length > 0 && <span><Sparkles size={16} aria-hidden/>{serviceTitles(repeatIds)}</span>}
             {sectionOf(previous?.sectionId) && sections.length > 1 && <span><Crown size={16} aria-hidden/>{t(sectionOf(previous?.sectionId)!.en || sectionOf(previous?.sectionId)!.ar, sectionOf(previous?.sectionId)!.ar)}</span>}</p>
-          <button type="button" className="btn primary full large" disabled={busy} onClick={likeLastTime}><Repeat2 size={18} aria-hidden/>{t("Check in like last time", "سجّل زي آخر مرة")}</button>
+          {pickServices && <button type="button" className="btn primary full large" disabled={busy} onClick={() => go("services")}><Sparkles size={18} aria-hidden/>{t("Choose this visit's services", "اختار خدمات الزيارة دي")}</button>}
+          <button type="button" className={`btn ${pickServices ? "secondary" : "primary"} full large`} disabled={busy} onClick={likeLastTime}><Repeat2 size={18} aria-hidden/>{t("Check in like last time", "سجّل زي آخر مرة")}</button>
         </div>}
       </>)}
 
@@ -266,8 +268,9 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
       {error && <p role="alert" className="qr-error">{error}</p>}
       {step === "confirm"
         ? <button className="btn primary full large qr-go" disabled={busy || needsReview}><Check size={20} aria-hidden/>{t("Check in guest", "سجّل العميل")}</button>
+        : step === "phone" && pickServices ? null
         : <button className="btn primary full large qr-go" disabled={busy}>{t("Next", "التالي")}<Next size={20} aria-hidden/></button>}
-      {step === "phone" && <button type="button" className="btn secondary full large qr-skip" disabled={busy} onClick={() => { setPhone(""); go("car"); }}>{t("Skip, no mobile", "تخطّي من غير موبايل")}</button>}
+      {step === "phone" && !fullPhone && <button type="button" className="btn secondary full large qr-skip" disabled={busy} onClick={() => { setPhone(""); go("car"); }}>{t("Skip, no mobile", "تخطّي من غير موبايل")}</button>}
     </form>
 
     {step === "confirm" && <details className="qr-more"><summary>{t("Notes and reference", "ملاحظات ومرجع")}</summary>
