@@ -240,7 +240,11 @@
 .app-shell .report-bars { height: 180px; display: flex; align-items: end; gap: 3px; padding-bottom: 24px; }
 .app-shell .report-bars>div { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: end; position: relative; }
 .app-shell .report-bars i { display: block; background: var(--rn-ink); border-radius: 3px 3px 0 0; }
-.app-shell .report-bars small { position: absolute; top: 100%; font-size: 9px; width: 100%; text-align: center; }
+.app-shell .report-bars>div { border-block-end: 1px solid var(--rn-line-strong); }
+/* 31 day labels can't fit a phone: label day 1 and every fifth day at a readable size. Exact counts stay in the bar title and CSV. */
+.app-shell .report-bars small { position: absolute; top: 100%; inset-inline-start: 50%; translate: -50% 0; padding-block-start: 4px; font-size: var(--rn-type-caption); color: var(--rn-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+[dir=rtl] .app-shell .report-bars small { translate: 50% 0; }
+.app-shell .report-bars>div:not(:first-child):not(:nth-child(5n)) small { visibility: hidden; }
 @media(max-width:767px) { .app-shell .report-downloads { display: grid; } .app-shell .report-email-heading h2 { font-size: 16px; } }
 .auth-page .auth-preferences { border: 1px solid var(--rn-line); border-radius: var(--rn-radius-control); padding: var(--rn-space-3); }
 .auth-page .auth-preferences summary { cursor: pointer; min-height: 24px; }
@@ -342,6 +346,8 @@
 .workspace-identity small { color: var(--rn-secondary); font-size: var(--rn-type-caption); }
 .settings-page-heading { display: grid; justify-items: start; gap: var(--rn-space-1); margin-block-end: var(--rn-space-5); }
 .settings-page-heading :is(h1,p) { margin: 0; }
+/* Every settings page gets the same title scale as the center profile and services pages. */
+.app-shell .settings-page-heading h1 { font-size: clamp(26px, 3vw, 36px); line-height: 1.4; }
 .settings-page-heading .settings-back { display: inline-flex; align-items: center; gap: var(--rn-space-1); }
 .settings-page-heading .settings-back:dir(ltr) svg { transform: scaleX(-1); }
 .workspace-account { position: relative; }

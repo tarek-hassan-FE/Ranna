@@ -7,3 +7,16 @@
 .business-feature b { display: block; margin-block-end: var(--rn-space-1); font-size: var(--rn-type-body); }
 .business-feature p{margin:0;max-width:55ch}
 .business-feature .toggle{flex-shrink:0}
+
+/* Settings pages stack several panels; give each its own breathing room instead of touching borders. */
+.app-shell .settings-single-page > :is(.panel,.vehicle-settings,section) + :is(.panel,.vehicle-settings,section) { margin-block-start: var(--rn-space-4); }
+/* A secondary action after a panel's form (e.g. Change entrance QR) sits apart from the form's save button. */
+.app-shell .form-panel > form + .btn { margin-block-start: var(--rn-space-3); }
+/* Offers: each offer is its own group, fields stack with label-to-field spacing, actions share one row. */
+.app-shell .promotion-row { display: grid; gap: var(--rn-space-3); margin: 0 0 var(--rn-space-4); padding: var(--rn-space-4); border: 1px solid var(--rn-line); border-radius: var(--rn-radius-card); min-width: 0; }
+.app-shell .promotion-row legend { padding-inline: var(--rn-space-1); font-weight: 800; color: var(--rn-ink); }
+.app-shell .promotion-row label { display: grid; gap: var(--rn-space-2); margin: 0; }
+.app-shell .promotion-row :is(input,textarea) { margin: 0; }
+.app-shell .promotion-row .btn.small { justify-self: start; }
+.app-shell .promotion-actions { display: flex; flex-wrap: wrap; gap: var(--rn-space-2); margin-block-start: var(--rn-space-2); }
+.app-shell .promotion-actions .btn { flex: 1 1 140px; min-height: 48px; }

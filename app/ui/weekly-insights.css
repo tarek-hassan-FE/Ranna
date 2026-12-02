@@ -1,5 +1,5 @@
 /* Owner weekly summary: headlines up front, breakdowns in disclosures. */
-.app-shell .weekly-insights { display: grid; gap: var(--rn-space-3); margin-block: var(--rn-space-4); }
+.app-shell .weekly-insights { display: grid; gap: var(--rn-space-3); margin-block: var(--rn-space-4); padding: var(--rn-card-padding); }
 .app-shell .weekly-heading { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: var(--rn-space-3); }
 .app-shell .weekly-heading h2 { margin: 0; font-size: var(--rn-type-section); }
 .app-shell .weekly-heading p { margin: var(--rn-space-1) 0 0; }
@@ -11,8 +11,13 @@
 .app-shell .weekly-headlines li { padding-inline-start: var(--rn-space-3); border-inline-start: 4px solid var(--rn-line-strong); font-weight: 600; line-height: 1.6; }
 .app-shell .weekly-headlines li:first-child { border-inline-start-color: var(--rn-ink); font-size: 1.125em; font-weight: 800; }
 .app-shell .weekly-share { display: flex; flex-wrap: wrap; gap: var(--rn-space-2); }
+.app-shell .weekly-share .btn { flex: 1 1 140px; white-space: nowrap; }
 .app-shell .weekly-block { border-top: 1px solid var(--rn-line); padding-top: var(--rn-space-2); }
-.app-shell .weekly-block summary { display: flex; align-items: center; min-height: 44px; font-weight: 800; cursor: pointer; }
+.app-shell .weekly-block summary { display: flex; align-items: center; min-height: 44px; font-weight: 800; cursor: pointer; list-style: none; }
+.app-shell .weekly-block summary::-webkit-details-marker { display: none; }
+/* Same chevron as the shift board's disclosures: down when closed, up when open. */
+.app-shell .weekly-block summary::after { content: ""; inline-size: 8px; block-size: 8px; margin-inline-start: auto; margin-inline-end: var(--rn-space-1); border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); flex-shrink: 0; }
+.app-shell .weekly-block[open] summary::after { transform: translateY(2px) rotate(225deg); }
 .app-shell .weekly-block summary:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; border-radius: 4px; }
 .app-shell .weekly-block > :not(summary) { margin-top: var(--rn-space-2); }
 .app-shell .weekly-days { display: grid; gap: var(--rn-space-1); margin: 0; padding: 0; list-style: none; }
