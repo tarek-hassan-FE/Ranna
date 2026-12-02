@@ -86,7 +86,8 @@ test('reception reviews an updated branch quote before checking in a walk-in',as
  await intake.getByRole('checkbox',{name:/Exterior wash/}).check();
  await intake.getByRole('checkbox',{name:/Interior detail/}).check();
  await expect(intake.locator('.service-total')).toContainText('400.25');
- await intake.getByRole('button',{name:t('Next','التالي')}).click();
+ // Services is the last screen: the guest is registered from here.
+ await expect(intake.getByRole('button',{name:t('Next','التالي')})).toHaveCount(0);
 
  let changed=false;
  await page.route('**/api/workspace',async route=>{

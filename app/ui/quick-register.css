@@ -23,9 +23,6 @@
 .app-shell .qr-who { display: flex; align-items: center; justify-content: center; gap: var(--rn-space-2); min-block-size: 28px; margin: 0; font-weight: 700; color: var(--rn-muted); }
 .app-shell .qr-who-returning { color: var(--rn-success); }
 .app-shell .qr-who-queued { color: var(--color-danger-800); }
-.app-shell .qr-fast { display: grid; gap: var(--rn-space-3); padding: var(--rn-space-4); border-radius: var(--rn-radius-card); background: #FAF7EF; border: 1px solid var(--rn-line); text-align: start; }
-.app-shell .qr-fast p { display: grid; gap: var(--rn-space-1); margin: 0; }
-.app-shell .qr-fast span { display: flex; align-items: center; gap: var(--rn-space-2); color: var(--rn-secondary); }
 
 .app-shell .qr-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--rn-space-3); }
 .app-shell .qr-tiles-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -52,10 +49,6 @@
 
 .app-shell .qr-summary { display: grid; gap: var(--rn-space-2); margin: 0; padding: 0; list-style: none; text-align: start; }
 .app-shell .qr-summary li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rn-space-2); min-block-size: 48px; padding: var(--rn-space-2) var(--rn-space-3); border-radius: var(--rn-radius-control); background: #FAF7EF; font-weight: 700; }
-.app-shell .qr-service { display: inline-flex; align-items: center; gap: var(--rn-space-1); padding: 2px var(--rn-space-2); border-radius: 999px; background: #fff; }
-.app-shell .qr-service svg { inline-size: 18px; block-size: 18px; }
-.app-shell .qr-total { display: flex; justify-content: space-between; margin: 0; }
-.app-shell .qr-total:empty { display: none; }
 .app-shell .qr-name { display: grid; gap: var(--rn-space-2); text-align: start; }
 .app-shell .qr-error { margin: 0; color: var(--color-danger-800); font-weight: 700; text-align: center; }
 .app-shell .qr-go { min-block-size: 56px; font-size: 1.125rem; gap: var(--rn-space-2); }
@@ -63,3 +56,32 @@
 .app-shell .qr-more[open] { display: grid; gap: var(--rn-space-3); }
 .app-shell .qr-more form { display: grid; gap: var(--rn-space-3); }
 .app-shell .qr-skip { margin-top: var(--rn-space-2); }
+.app-shell .qr-summary-name { margin-inline-start: auto; color: var(--rn-secondary); overflow-wrap: anywhere; }
+.app-shell .qr-no-menu { margin: 0; padding: var(--rn-space-3) var(--rn-space-4); border-radius: var(--rn-radius-control); background: #FAF7EF; color: var(--rn-secondary); font-weight: 650; }
+.app-shell .qr-more { text-align: start; }
+.app-shell .qr-more label { display: grid; gap: var(--rn-space-2); }
+
+/* Returning-guest confirmation: an in-app modal over the registration screen. */
+.app-shell .qr-confirm-backdrop {
+  position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: var(--rn-space-4);
+  background: rgb(21 60 50 / 0.55); animation: qr-fade 160ms ease-out;
+}
+.app-shell .qr-confirm {
+  display: grid; justify-items: center; gap: var(--rn-space-4); inline-size: min(100%, 420px); max-block-size: calc(100dvh - 2 * var(--rn-space-4)); overflow: auto;
+  padding: var(--rn-space-5); border-radius: var(--rn-radius-dialog); background: #fff; color: var(--rn-ink); text-align: center;
+  box-shadow: 0 24px 60px rgb(21 60 50 / 0.28); animation: qr-rise 180ms ease-out;
+}
+.app-shell .qr-confirm > * { inline-size: 100%; }
+.app-shell .qr-confirm h2 { margin: 0; font-size: 1.375rem; font-weight: 800; }
+.app-shell .qr-confirm-who { display: grid; gap: var(--rn-space-2); margin: 0; padding: 0; list-style: none; text-align: start; }
+.app-shell .qr-confirm-who li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rn-space-2); min-block-size: 48px; padding: var(--rn-space-2) var(--rn-space-3); border-radius: var(--rn-radius-control); background: #FAF7EF; font-weight: 700; }
+.app-shell .qr-confirm-who bdi { font-weight: 800; letter-spacing: 0.04em; }
+.app-shell .qr-confirm-name b { font-size: 1.125rem; overflow-wrap: anywhere; }
+.app-shell .qr-confirm-name span { margin-inline-start: auto; padding: 2px var(--rn-space-2); border-radius: 999px; background: #D8EE83; color: #153C32; font-size: 0.875rem; }
+.app-shell .qr-confirm .btn { min-block-size: 56px; gap: var(--rn-space-2); }
+.app-shell .qr-confirm .btn:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
+@keyframes qr-fade { from { opacity: 0; } }
+@keyframes qr-rise { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) {
+  .app-shell .qr-confirm-backdrop, .app-shell .qr-confirm { animation: none; }
+}
