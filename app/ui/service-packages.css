@@ -50,9 +50,10 @@
   box-shadow: inset 0 0 0 1px var(--rn-ink);
 }
 
-.service-choice-card:focus-within {
-  outline: 3px solid var(--color-primary-500);
-  outline-offset: 3px;
+/* Tiles show their selected state, not a focus ring, after a tap; only keyboard focus gets a ring. */
+.service-choice-card:has(> input:focus-visible) {
+  outline: 2px solid var(--rn-ink);
+  outline-offset: 2px;
 }
 
 .service-choice-card > input {
@@ -345,7 +346,8 @@
 .service-category-card[data-selected="true"] { border-color: var(--rn-ink); background: var(--color-yellow-50); box-shadow: inset 0 0 0 1px var(--rn-ink); }
 .service-category-card[data-selected="true"] small { color: var(--rn-ink); font-weight: 700; }
 .service-category-card[data-selected="true"] .service-art { background: var(--rn-yellow); }
-.service-category-card:focus-visible { outline: 3px solid var(--color-primary-500); outline-offset: 3px; }
+.service-choice .service-category-card:focus { outline: none; }
+.service-choice .service-category-card:focus-visible { outline: 2px solid var(--rn-ink); outline-offset: 2px; }
 .service-category-go { position: absolute; inset-block-start: var(--rn-space-3); inset-inline-end: var(--rn-space-3); display: grid; width: 28px; height: 28px; place-items: center; border-radius: 50%; background: var(--rn-soft); color: var(--rn-secondary); }
 .service-category-view { display: grid; gap: var(--rn-space-3); min-width: 0; }
 .service-category-view .service-group-title { margin: 0; font-size: 20px; }

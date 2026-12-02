@@ -283,3 +283,29 @@ test('the mobile is optional: reception can skip it and still give the guest a t
  expect(created.plate).toBe('NOPH1');expect(created.phone).toBeUndefined();
  await noOverflow(page);
 });
+
+test('a tapped service or category tile shows its selected state but no focus ring; the keyboard still gets one',async({page,t,state})=>{
+ Object.assign(state.workspace.business,{servicesEnabled:true,services:{revision:1,items:grouped,categories:cats}});
+ state.workspace.tickets=[];state.workspace.guests=[];
+ const intake=await open(page,t),next=intake.getByRole('button',{name:t('Next','التالي')});
+ await intake.getByRole('button',{name:t('Skip, no mobile','تخطّي من غير موبايل')}).click();
+ await intake.locator('[name=plate]').fill('RING1');await next.click();
+ const ring=(el:Element)=>{const s=getComputedStyle(el);return s.outlineStyle!=='none'&&parseFloat(s.outlineWidth)>0;};
+ const wash=intake.locator('.service-category-card').first();
+ await wash.click();
+ const card=intake.locator('.service-choice-card').first();
+ await card.click();
+ await expect(card).toHaveAttribute('data-selected','true');
+ await page.screenshot({path:shot(`tile-focus-${process.env.TILE_SHOT??'after'}`),fullPage:false,animations:'disabled'});
+ expect(await card.evaluate(ring)).toBe(false);
+ await intake.getByRole('button',{name:t('All categories','كل الأقسام')}).click();
+ expect(await wash.evaluate(ring)).toBe(false);
+ await wash.click();
+ // Keyboard users still see where they are.
+ // WebKit skips checkboxes on Tab without Full Keyboard Access, so the keyboard check runs in Chromium.
+ if(test.info().project.use.browserName==='webkit')return;
+ await page.keyboard.press('Shift');
+ await intake.getByRole('checkbox',{name:/Exterior wash/}).focus();
+ await expect(intake.getByRole('checkbox',{name:/Exterior wash/})).toBeFocused();
+ expect(await card.evaluate(ring)).toBe(true);
+});
