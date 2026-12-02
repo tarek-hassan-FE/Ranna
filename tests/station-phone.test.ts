@@ -2,8 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { emptyWorkspace, staffWorkspace, canCommand } from "../lib/access.ts";
 import { applyCommand, type Command, type Workspace } from "../lib/model.ts";
-import { defaultStationConfig, RECEPTION, PICKUP } from "../lib/stations.ts";
+import { defaultStationConfig, setMvpStations, RECEPTION, PICKUP, WASH } from "../lib/stations.ts";
 import { liveDevice, pairingEnd, phoneCommand, phoneWorkspace, shiftEnd } from "../lib/station-phone.ts";
+
+// Most tests here cover the middle-station flow, which MVP_STATIONS hides (not deletes).
+// The MVP tests at the end of the file switch it back on.
+setMvpStations(false);
 
 const now = 1_800_000_000_000;
 const run = (s: Workspace, command: Command, time = now) => applyCommand(s, command, crypto.randomUUID(), time);
@@ -99,4 +103,57 @@ test("only a reception phone registers cars, and it sees the public menu", () =>
   const reception = { ...device, station: RECEPTION };
   assert.deepEqual(phoneCommand(s, reception, create), create);
   assert.equal(phoneWorkspace(s, device).business.services, undefined);
+});
+
+// MVP: a Reception phone and a Pickup phone. The pickup phone has the cars in the wash and the ready ones.
+const mvp = (name: string, fn: () => void) => test(`MVP: ${name}`, () => { setMvpStations(true); try { fn(); } finally { setMvpStations(false); } });
+function mvpSetup() {
+  let s = emptyWorkspace("car_wash"); s.business.configured = true;
+  s = run(s, { action: "stations.configure", config: defaultStationConfig() });
+  const car = (phone: string) => { s = run(s, { action: "guest.create", name: "Private Name", size: 1, phone, carModel: "Corolla", plate: phone.slice(-4), note: "Secret", reference: "" }); return s.guests.at(-1)!.id; };
+  const washing = car("01012345671"), ready = car("01012345672"), waiting = car("01012345673");
+  s = run(s, { action: "station.advance", kind: "guest", id: washing, from: RECEPTION });
+  s = run(s, { action: "station.advance", kind: "guest", id: ready, from: RECEPTION });
+  const readyTicket = s.tickets.find(t => t.guestId === ready)!.id;
+  s = run(s, { action: "station.advance", kind: "ticket", id: readyTicket, from: WASH });
+  for (const station of [RECEPTION, PICKUP]) s = run(s, { action: "device.create", id: crypto.randomUUID(), station, label: station, kind: "phone", expiresAt: now + 3600000, codeHash: hash });
+  const [reception, pickup] = s.stationDevices!;
+  return { s, reception, pickup, washing: s.tickets.find(t => t.guestId === washing)!, ready: s.tickets.find(t => t.id === readyTicket)!, waiting };
+}
+
+mvp("the pickup phone sees cars in the wash and ready ones; reception sees its line and, read only, the wash", () => {
+  const { s, reception, pickup, washing, ready, waiting } = mvpSetup();
+  assert.deepEqual(phoneWorkspace(s, pickup).tickets.map(t => t.id).sort(), [washing.id, ready.id].sort());
+  assert.ok(!phoneWorkspace(s, pickup).guests.some(g => g.id === waiting), "no reception line on the pickup phone");
+  assert.ok(phoneWorkspace(s, reception).guests.some(g => g.id === waiting));
+  assert.ok(!phoneWorkspace(s, reception).tickets.some(t => t.id === ready.id), "ready cars are pickup's");
+  assert.ok(!JSON.stringify(phoneWorkspace(s, pickup)).includes("01012345671"));
+});
+
+mvp("the pickup phone may only mark ready, hand off and undo ready; reception only registers and starts", () => {
+  const { s, reception, pickup, washing, ready, waiting } = mvpSetup();
+  const worker = "w1";
+  assert.equal((phoneCommand(s, pickup, { action: "station.advance", kind: "ticket", id: washing.id, from: WASH }, worker) as { by?: string }).by, worker);
+  assert.doesNotThrow(() => phoneCommand(s, pickup, { action: "station.advance", kind: "ticket", id: ready.id, from: PICKUP }));
+  assert.doesNotThrow(() => phoneCommand(s, pickup, { action: "ticket.status", id: ready.id, status: "preparing" }));
+  assert.throws(() => phoneCommand(s, pickup, { action: "station.advance", kind: "guest", id: waiting, from: RECEPTION }), /not at your station/);
+  assert.throws(() => phoneCommand(s, pickup, { action: "guest.create", name: "", size: 1, carModel: "Rio", plate: "X", note: "", reference: "" }), /not at your station/);
+  assert.throws(() => phoneCommand(s, pickup, { action: "ticket.status", id: washing.id, status: "ready" }), /not at your station/);
+  // Wrong `from` for where the car is (a stale tap) is denied too.
+  assert.throws(() => phoneCommand(s, pickup, { action: "station.advance", kind: "ticket", id: washing.id, from: PICKUP }), /not at your station/);
+  assert.doesNotThrow(() => phoneCommand(s, reception, { action: "station.advance", kind: "guest", id: waiting, from: RECEPTION }));
+  assert.throws(() => phoneCommand(s, reception, { action: "station.advance", kind: "ticket", id: washing.id, from: WASH }), /not at your station/);
+  assert.throws(() => phoneCommand(s, reception, { action: "station.advance", kind: "ticket", id: ready.id, from: PICKUP }), /not at your station/);
+});
+
+mvp("a phone paired to a hidden middle station stops working and none can be created", () => {
+  setMvpStations(false);
+  let { s } = setup();
+  const interior = s.stationDevices![0];
+  assert.ok(liveDevice(s, interior.id, now));
+  setMvpStations(true);
+  assert.equal(liveDevice(s, interior.id, now), undefined);
+  assert.throws(() => run(s, { action: "device.create", id: crypto.randomUUID(), station: "interior", label: "x", kind: "phone", expiresAt: now + 1000, codeHash: hash }), /pick a station/);
+  s = run(s, { action: "device.create", id: crypto.randomUUID(), station: PICKUP, label: "Pickup", kind: "phone", expiresAt: now + 3600000, codeHash: hash });
+  assert.ok(liveDevice(s, s.stationDevices!.at(-1)!.id, now));
 });

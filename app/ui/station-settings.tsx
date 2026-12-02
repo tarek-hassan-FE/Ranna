@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Loader2, QrCode, Trash2, X } from "lucide-react";
 import type { Command, Workspace } from "../../lib/model";
 import { activeEmployees } from "../../lib/vehicle";
-import { allStations, defaultStationConfig, deviceLive, stationName, visibleSections, type StationConfig, type StationLabel } from "../../lib/stations";
+import { allStations, defaultStationConfig, deviceLive, stationName, visibleSections, MVP_STATIONS, type StationConfig, type StationLabel } from "../../lib/stations";
 import AdvancedSettings from "./advanced-settings";
 import BrandedQR from "./branded-qr";
 import { SettingsTitle } from "./settings-help";
@@ -40,7 +40,9 @@ export default function StationSettings(props: Props) {
       <SettingsTitle title={t("Station mode", "وضع المحطات")} topic="stations" t={t} />
       <div className="business-feature">
         <div><b id="stations-switch">{t("Use station mode", "شغّل وضع المحطات")}</b>
-          <p id="stations-switch-help">{t("Each phone stays on one station and moves a car on with one button. My shift keeps working as before.", "كل موبايل يبقى على محطة وينقل العربية بزرار واحد. ورديتي بتفضل زي ما هي.")}</p></div>
+          <p id="stations-switch-help">{MVP_STATIONS
+            ? t("Two phones. Reception registers a car and its wash starts. Pickup marks it ready, then handed off. My shift keeps working as before.", "موبايلين: الاستقبال يسجّل العربية والغسيل يبدأ على طول، والتسليم يعلّمها جاهزة وبعدين اتسلّمت. ورديتي بتفضل زي ما هي.")
+            : t("Each phone stays on one station and moves a car on with one button. My shift keeps working as before.", "كل موبايل يبقى على محطة وينقل العربية بزرار واحد. ورديتي بتفضل زي ما هي.")}</p></div>
         <button type="button" role="switch" aria-checked={on} aria-labelledby="stations-switch" aria-describedby="stations-switch-help" className={`toggle ${on ? "on" : ""}`} disabled={busy}
           onClick={() => void run({ action: "stations.configure", config: { ...(config ?? defaultStationConfig()), enabled: !on } }, on ? t("Station mode is off", "وضع المحطات اتقفل") : t("Station mode is on", "وضع المحطات اشتغل"))}><span /></button>
       </div>
@@ -48,12 +50,13 @@ export default function StationSettings(props: Props) {
         <div className="station-summary">
           <span className="station-summary-label">{t("Every car goes", "العربية بتمشي")}</span>
           <ol className="station-path" aria-label={t("Station order", "ترتيب المحطات")}>{route.map((x, i) => <li key={x.id}>{label(x, ar)}{i < route.length - 1 && <span aria-hidden className="station-path-arrow">{ar ? "←" : "→"}</span>}</li>)}</ol>
-          <span className="station-summary-label">{t("Sections", "الأقسام")}</span>
-          <ul className="station-path is-sections">{visibleSections(config.sections).map(x => <li key={x.id}>{label(x, ar)}</li>)}</ul>
+          {!MVP_STATIONS && <><span className="station-summary-label">{t("Sections", "الأقسام")}</span>
+          <ul className="station-path is-sections">{visibleSections(config.sections).map(x => <li key={x.id}>{label(x, ar)}</li>)}</ul></>}
         </div>
-        <AdvancedSettings changed={!sameAsDefault(config)} t={t}>
+        {/* MVP: middle stations, sections and per-service routes are hidden (kept in the saved config). */}
+        {!MVP_STATIONS && <AdvancedSettings changed={!sameAsDefault(config)} t={t}>
           <StationEditor key={JSON.stringify(config)} {...props} config={config} />
-        </AdvancedSettings>
+        </AdvancedSettings>}
       </>}
     </section>
     {on && <StationPhones {...props} />}
@@ -128,7 +131,8 @@ function StationPhones({ state, t, run, busy, reload }: Props) {
   }, [qr]);
   const stations = allStations(state);
   const name = (id: string) => stationName(state, id, ar ? "ar" : "en");
-  const live = (state.stationDevices ?? []).filter(d => deviceLive(d));
+  // Phones paired to a station that is hidden now (MVP) no longer work, so they are not listed.
+  const live = (state.stationDevices ?? []).filter(d => deviceLive(d) && stations.some(x => x.id === d.station));
   const workers = activeEmployees(state);
   const call = async (key: string, body: unknown, after?: (data: { url?: string }) => void) => {
     setWorking(key); setError("");

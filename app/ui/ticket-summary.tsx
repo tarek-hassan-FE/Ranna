@@ -16,7 +16,7 @@ export function GuestCenterCard({business,logoUrl,online,t}:{business:Workspace[
  </header>;
 }
 
-export default function TicketSummary({business,entry,kind,ahead,t,estimate,queue,queueEstimate}:{business:Workspace["business"];entry:Ticket|Guest;kind:"ticket"|"guest";ahead:number;estimate?:{min:number;max:number}|null;queue?:Queue;queueEstimate?:{min:number|null;max:number|null;averageMinutes:number};t:T}) {
+export default function TicketSummary({business,entry,kind,ahead,t,estimate,queue,queueEstimate,stationMode}:{business:Workspace["business"];entry:Ticket|Guest;kind:"ticket"|"guest";ahead:number;estimate?:{min:number;max:number}|null;queue?:Queue;queueEstimate?:{min:number|null;max:number|null;averageMinutes:number};stationMode?:boolean;t:T}) {
  const vehicle=business.type==="car_wash"||business.type==="car_detailing";
  const ar=t("en","ar")==="ar";
  const n=(value:number)=>value.toLocaleString("en-US");
@@ -29,6 +29,10 @@ export default function TicketSummary({business,entry,kind,ahead,t,estimate,queu
  const title=status==="no_show"?t("Your turn was skipped","فات دورك"):status==="cancelled"?t("Visit cancelled","الزيارة اتلغت"):complete?t("All done. See you next time!","خلصت زيارتك. نشوفك قريب!"):ready?(vehicle?t("Your vehicle is ready","عربيتك جاهزة للاستلام"):t("Your order is ready","طلبك جاهز للاستلام")):called?t("It’s your turn","الدور عليك دلوقتي"):service?(vehicle?t("We’re taking care of your vehicle","شغالين على عربيتك"):t("We’re preparing your order","بنجهّز طلبك")):t("Your place is saved","دورك محفوظ");
  // One short line: the next thing the guest should know or do. Counts and estimates live in the stats row.
  const description=closed?t("Check with reception for your next step.","راجع الاستقبال للخطوة الجاية."):complete?t("Thanks for visiting.","شكرًا لزيارتك."):ready?(business.pickup?t(`Collect at: ${business.pickup}`,`الاستلام: ${business.pickup}`):t("Head to reception to collect it.","اتجه للاستقبال علشان تستلم.")):called?(vehicle?t("Head to reception before your allowance ends.","اتوجّه للاستقبال قبل انتهاء المهلة."):t("Please go to the service desk.","اتوجّه لمكتب الخدمة.")):service?t("We’ll update this page when it’s ready.","هنحدّث الصفحة أول ما تجهز."):vehicle&&kind==="guest"&&(entry as Guest).keysHandedOver===false?t("We’ll call you back with your car when it’s your turn.","هنناديك ترجع بالعربية لما ييجي دورك."):dropoff?t("Your keys are with the team and your car is in line.","المفتاح مع الفريق وعربيتك في الدور."):queue&&queue.reason!=="queue"?(queue.reason==="confirmation"?t("You’re next. The team will confirm your start.","إنت التالي. الفريق هيأكد البداية."):queue.reason==="busy"?t("You’re next, as soon as someone is free.","إنت التالي أول ما حد يفضى."):t("You’re next. Reception will confirm your start.","إنت التالي. الاستقبال هيأكد البداية.")):t("Keep this page open to follow your turn.","خلّي الصفحة مفتوحة وتابع دورك.");
+ // Station mode (Reception + Pickup): three plain states, no queue, line or progress steps.
+ const plain=stationMode&&vehicle&&(service||ready||complete);
+ const shownTitle=plain?(complete?t("Collected","اتسلّمت"):ready?t("Your car is ready","عربيتك جاهزة"):t("Your car is being washed","بنغسل عربيتك")):title;
+ const shownDescription=plain?(complete?t("Thanks for visiting.","شكراً لزيارتك."):ready?t("Head to pickup to collect it.","اتجه للاستلام علشان تستلمها."):t("We’ll update this page when it’s ready.","هنحدّث الصفحة أول ما تجهز.")):description;
  const Icon=closed?X:complete?ShieldCheck:ready?Check:called?Bell:service?(vehicle?Car:ReceiptText):Clock3;
  const wait=queueEstimate?.min!==null&&queueEstimate?.min!==undefined?{min:queueEstimate.min,max:queueEstimate.max??queueEstimate.min}:estimate??undefined;
  const car=vehicle&&(entry.carModel||entry.plate)?[vehicleName(entry.carModel,ar),entry.plate].filter(Boolean).join(" · "):"";
@@ -39,14 +43,14 @@ export default function TicketSummary({business,entry,kind,ahead,t,estimate,queu
     <span className="guest-status-icon"><Icon size={22} aria-hidden="true"/></span>
     <p className="guest-ticket-code" dir="ltr">{kind==="ticket"?code(entry.number):waitCode(entry.number)}</p>
    </div>
-   <div className="guest-hero-copy" aria-live="polite" aria-atomic="true"><h1>{title}</h1><p>{description}</p></div>
+   <div className="guest-hero-copy" aria-live="polite" aria-atomic="true"><h1>{shownTitle}</h1><p>{shownDescription}</p></div>
    {car&&<p className="guest-car"><Car size={16} aria-hidden="true"/><bdi>{car}</bdi></p>}
   </div>
-  {waiting&&<dl className="guest-stats">
+  {waiting&&!stationMode&&<dl className="guest-stats">
    <div><dt><Users size={14} aria-hidden="true"/>{t("Ahead of you","قدامك")}</dt><dd>{ahead>0?<><bdi>{n(ahead)}</bdi> {vehicle?t(ahead===1?"car":"cars",ahead===1?"عربية":"عربيات"):t(ahead===1?"visit":"visits",ahead===1?"زيارة":"زيارات")}</>:t("No one","ولا حد")}</dd></div>
    <div className="wait-estimate" role="status"><dt><Clock3 size={14} aria-hidden="true"/>{t("Approx. wait","انتظار تقريبي")}</dt><dd>{wait?<><bdi dir="ltr">{n(wait.min)}–{n(wait.max)}</bdi> {t("min","د")}</>:t("Ask reception","اسأل الاستقبال")}</dd></div>
   </dl>}
-  {waiting&&wait&&<p className="guest-stats-note">{t("Estimate only; it can change as the queue moves.","تقدير وممكن يتغيّر مع حركة الطابور.")}</p>}
-  {!closed&&!complete&&<ol className="guest-journey" aria-label={t("Visit progress","مراحل الزيارة")}>{stages.map((label,i)=><li key={label} className={i<=step?"reached":""} aria-current={i===step?"step":undefined}><span>{i<step?<Check size={12} aria-hidden="true"/>:i+1}</span><small>{label}</small></li>)}</ol>}
+  {waiting&&wait&&!stationMode&&<p className="guest-stats-note">{t("Estimate only; it can change as the queue moves.","تقدير وممكن يتغيّر مع حركة الطابور.")}</p>}
+  {!closed&&!complete&&!stationMode&&<ol className="guest-journey" aria-label={t("Visit progress","مراحل الزيارة")}>{stages.map((label,i)=><li key={label} className={i<=step?"reached":""} aria-current={i===step?"step":undefined}><span>{i<step?<Check size={12} aria-hidden="true"/>:i+1}</span><small>{label}</small></li>)}</ol>}
  </>;
 }

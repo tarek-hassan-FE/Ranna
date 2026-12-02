@@ -4,11 +4,12 @@ import "./station-mode.css";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CarFront, Clock3, Loader2, Search, Undo2, UserRound } from "lucide-react";
 import QuickRegister, { type GuestLookup } from "./quick-register";
+import MvpStations from "./station-mvp";
 import { TrackingCard } from "./my-shift";
 import type { Command, Workspace } from "../../lib/model";
 import { shiftVisits, searchVisits, type Visit } from "../../lib/shift-board";
 import { activeEmployees, canStartVisit, employeeOnShift } from "../../lib/vehicle";
-import { allStations, defaultStationConfig, nextStation, previousStation, sectionOf, sectionsOf, stationOf, stationSince, stationsOn, PICKUP, RECEPTION, type StationLabel } from "../../lib/stations";
+import { allStations, defaultStationConfig, nextStation, previousStation, sectionOf, sectionsOf, stationOf, stationSince, stationsOn, MVP_STATIONS, PICKUP, RECEPTION, type StationLabel } from "../../lib/stations";
 
 type T = (en: string, ar: string) => string;
 type Run = (cmd: Command, success?: string) => Promise<Workspace | null>;
@@ -51,14 +52,18 @@ export default function StationMode({ state, t, run, busy, role, go, phone, regi
 
   if (!stationsOn(state)) return <section className="station-mode station-setup">
     <h1>{t("Station mode", "وضع المحطات")}</h1>
-    <p>{t("Set a phone to one station: Reception, Interior, Exterior or Pickup. It shows only the cars at that station with one big button to move each car on.",
+    <p>{MVP_STATIONS ? t("Two phones: Reception registers a car and its wash starts. Pickup marks it ready, then handed off, with one big button.",
+      "موبايلين: الاستقبال يسجّل العربية والغسيل يبدأ على طول. التسليم يعلّمها جاهزة وبعدين اتسلّمت، بزرار واحد كبير.")
+      : t("Set a phone to one station: Reception, Interior, Exterior or Pickup. It shows only the cars at that station with one big button to move each car on.",
       "خلّي كل موبايل على محطة: الاستقبال أو الداخلي أو الخارجي أو التسليم. يظهر عليه بس العربيات اللي عنده، وزرار واحد كبير ينقل العربية للمحطة اللي بعدها.")}</p>
     {manager ? <div className="station-setup-actions">
-      <button type="button" className="btn primary" disabled={busy} onClick={() => void run({ action: "stations.configure", config: { ...defaultStationConfig(), ...state.business.stations, enabled: true } }, t("Station mode is on", "وضع المحطات اشتغل"))}>{t("Turn on with Interior and Exterior", "شغّله بالداخلي والخارجي")}</button>
-      {go && <button type="button" className="btn secondary" onClick={() => go("settings-stations")}>{t("Customize stations", "عدّل المحطات")}</button>}
+      <button type="button" className="btn primary" disabled={busy} onClick={() => void run({ action: "stations.configure", config: { ...defaultStationConfig(), ...state.business.stations, enabled: true } }, t("Station mode is on", "وضع المحطات اشتغل"))}>{MVP_STATIONS ? t("Turn on station mode", "شغّل وضع المحطات") : t("Turn on with Interior and Exterior", "شغّله بالداخلي والخارجي")}</button>
+      {go && !MVP_STATIONS && <button type="button" className="btn secondary" onClick={() => go("settings-stations")}>{t("Customize stations", "عدّل المحطات")}</button>}
     </div> : <p className="station-muted">{t("Ask the manager to turn on station mode.", "اطلب من المدير يشغّل وضع المحطات.")}</p>}
   </section>;
 
+  // MVP: Reception and Pickup only, each a simple list of big cards with one button.
+  if (MVP_STATIONS) return <MvpStations state={state} t={t} run={run} busy={busy} role={role} phone={phone} registration={registration} />;
   // A remembered filter for a section that is gone or hidden (an old VIP one) shows every car.
   const inSection = (c: Car) => sections.length < 2 || !sections.some(x => x.id === section) || c.section === section;
   // Reception only registers cars. A registered car waits on the first station of its route,

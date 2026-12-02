@@ -2,8 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { emptyWorkspace, canCommand } from "../lib/access.ts";
 import { applyCommand, type Command, type Workspace } from "../lib/model.ts";
-import { defaultStationConfig, routeOf, sectionName, sectionOf, sectionsOf, stationOf, stationSince, PICKUP, RECEPTION } from "../lib/stations.ts";
+import { allStations, defaultStationConfig, routeOf, sectionName, sectionOf, sectionsOf, setMvpStations, stationConfigSchema, stationOf, stationSince, PICKUP, RECEPTION, WASH } from "../lib/stations.ts";
 import { canStartVisit } from "../lib/vehicle.ts";
+
+// Most tests here cover the middle-station flow, which MVP_STATIONS hides (not deletes).
+// The MVP tests at the end of the file switch it back on.
+setMvpStations(false);
 
 const now = 1_800_000_000_000;
 const run = (s: Workspace, command: Command, time = now) => applyCommand(s, command, crypto.randomUUID(), time);
@@ -135,4 +139,59 @@ test("VIP is its own branch: the default has one section and an old VIP section 
   // A renamed VIP section is hidden too; other sections stay.
   s = run(s, { action: "stations.configure", config: { ...defaultStationConfig(), sections: [{ id: "normal", ar: "عادي", en: "Normal" }, { id: "sec-1", ar: "كبار VIP", en: "" }, { id: "trucks", ar: "نقل", en: "Trucks" }] } });
   assert.deepEqual(sectionsOf(s).map(x => x.id), ["normal", "trucks"]);
+});
+
+// MVP: only Reception and Pickup. Registering starts the wash; Pickup marks ready, then handed off.
+const mvp = (name: string, fn: () => void) => test(`MVP: ${name}`, () => { setMvpStations(true); try { fn(); } finally { setMvpStations(false); } });
+
+mvp("only Reception and Pickup are offered; saved middle stations are kept but ignored", () => {
+  const s = workspace();
+  assert.deepEqual(allStations(s).map(x => x.id), [RECEPTION, PICKUP]);
+  assert.deepEqual(routeOf(s, { services: undefined }), [WASH]);
+  assert.deepEqual(s.business.stations!.stations.map(x => x.id), ["interior", "exterior"], "not deleted");
+  assert.ok(stationConfigSchema.safeParse({ ...defaultStationConfig(), stations: [] }).success, "saving works with no middle stations");
+  assert.ok(!stationConfigSchema.safeParse({ ...defaultStationConfig(), stations: [{ id: WASH, ar: "غسيل", en: "" }] }).success, "wash is reserved");
+  let empty = workspace(false);
+  empty = run(empty, { action: "stations.configure", config: { ...defaultStationConfig(), stations: [] } });
+  assert.equal(empty.business.stations!.stations.length, 0);
+});
+
+mvp("register -> in the wash -> ready -> handed off, two separate taps at pickup", () => {
+  let s = workspace();
+  s = run(s, { action: "guest.create", name: "", size: 1, phone: "+201012345678", carModel: "Corolla", plate: "MVP1", note: "", reference: "" });
+  const id = s.guests[0].id;
+  // Registering at reception starts the wash at once: no keys or start step.
+  s = run(s, { action: "station.advance", kind: "guest", id, from: RECEPTION });
+  const ticket = s.tickets[0];
+  assert.equal(ticket.status, "preparing");
+  assert.equal(where(s, id), WASH);
+  assert.deepEqual(ticket.stations?.map(x => x.id), [WASH]);
+  s = run(s, { action: "station.advance", kind: "ticket", id: ticket.id, from: WASH }, now + 60000);
+  assert.equal(s.tickets[0].status, "ready");
+  assert.equal(where(s, id), PICKUP);
+  assert.equal(s.tickets[0].collectedAt, undefined, "ready never hands off");
+  // A stale second "ready" tap does not hand the car off.
+  assert.throws(() => run(s, { action: "station.advance", kind: "ticket", id: ticket.id, from: WASH }), /already moved/);
+  // Undo the ready tap: back in the wash.
+  const undone = run(s, { action: "ticket.status", id: ticket.id, status: "preparing" });
+  assert.equal(where(undone, id), WASH);
+  // Acknowledgement is optional and never collects.
+  s = run(s, { action: "alert.acknowledge", kind: "ticket", id: ticket.id, readyAt: s.tickets[0].readyAt! });
+  assert.equal(s.tickets[0].status, "ready");
+  s = run(s, { action: "station.advance", kind: "ticket", id: ticket.id, from: PICKUP }, now + 120000);
+  assert.equal(s.tickets[0].status, "collected");
+  assert.equal(s.guests[0].status, "completed");
+  assert.equal(s.tickets[0].stations![0].endedAt, now + 60000);
+});
+
+mvp("a car parked at an old middle station shows as in the wash and can be readied", () => {
+  setMvpStations(false);
+  let s = workspace();
+  const { s: checked, id } = checkIn(s, "+201012345679", [full]);
+  s = run(checked, { action: "station.advance", kind: "guest", id, from: RECEPTION });
+  assert.equal(where(s, id), "interior");
+  setMvpStations(true);
+  assert.equal(where(s, id), WASH);
+  s = run(s, { action: "station.advance", kind: "ticket", id: s.tickets[0].id, from: WASH });
+  assert.equal(s.tickets[0].status, "ready");
 });
