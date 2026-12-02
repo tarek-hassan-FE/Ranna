@@ -253,16 +253,19 @@ export function ServicePackageSettings({state, busy, run, t}: {
   </section>;
 }
 
-export function BranchServiceAvailability({ catalog, primaryBranch, t, run, busy }: {
-  catalog?: ServiceCatalog; primaryBranch?: string; t:T; run:(command:Command,message?:string)=>Promise<Workspace|null>; busy:boolean;
+export function BranchServiceAvailability({ catalog, primaryBranch, primary, t, run, busy }: {
+  catalog?: ServiceCatalog; primaryBranch?: string; primary?: boolean; t:T; run:(command:Command,message?:string)=>Promise<Workspace|null>; busy:boolean;
 }) {
   const [hidden,setHidden]=useState(()=>catalog?.hiddenIds??[]);
   const items=catalog?.items.filter(item=>item.active)??[];
-  return <section className="panel form-panel">
-    <h2>{t("Branch service menu","خدمات الفرع")}</h2>
-    <p>{items.length
-      ? t("Choose the services available at this branch.", "اختار الخدمات المتاحة في الفرع ده.")
-      : t("No active services in the shared menu yet.", "لسه مفيش خدمات مفعّلة في قائمة كل الفروع.")}</p>
+  return <section className="panel form-panel" aria-labelledby={primary?"primary-branch-services":undefined}>
+    <h2 id={primary?"primary-branch-services":undefined}>{primary?t("Services at this branch","الخدمات المتاحة في الفرع ده"):t("Branch service menu","خدمات الفرع")}</h2>
+    <p>{!items.length
+      ? t("No active services in the shared menu yet.", "لسه مفيش خدمات مفعّلة في قائمة كل الفروع.")
+      : primary
+        ? t("Untick services this branch doesn't offer, like services only sold at a VIP branch. Other branches keep their own choices.",
+          "شيل علامة الخدمات اللي الفرع ده مش بيقدّمها، زي خدمات فرع الـVIP. كل فرع تاني له اختياراته.")
+        : t("Choose the services available at this branch.", "اختار الخدمات المتاحة في الفرع ده.")}</p>
     {primaryBranch&&<a className="text-link" href={withBranch("/?view=services&returnBranch="+encodeURIComponent(typeof location === "undefined" ? "" : currentBranch() ?? ""),primaryBranch)}>{t("Edit the shared menu","عدّل قائمة كل الفروع")}</a>}
     {items.length>0&&<form onSubmit={event=>{event.preventDefault();void run({action:"services.availability",hiddenIds:hidden},t("Branch menu saved","اتحفظت خدمات الفرع"));}}>
       {items.map(item=><label className="policy-assisted" key={item.id}>

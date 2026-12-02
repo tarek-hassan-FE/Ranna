@@ -281,7 +281,9 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
       throw new Error("The service menu changed. Review the current menu and try again. قائمة الخدمات اتغيّرت؛ راجعها وحاول تاني.");
     const categories=cmd.categories ?? s.business.services?.categories;
     if(cmd.items.some(item=>item.categoryId&&!categories?.some(category=>category.id===item.categoryId)))throw new Error("Choose a valid service category.");
-    s.business.services={revision:(s.business.services?.revision??0)+1,items:cmd.items,categories};
+    // A branch's own unavailable list (the primary's too) survives menu edits, minus removed services.
+    const hiddenIds=s.business.services?.hiddenIds?.filter(id=>cmd.items.some(item=>item.id===id));
+    s.business.services={revision:(s.business.services?.revision??0)+1,items:cmd.items,categories,...(hiddenIds?{hiddenIds}:{})};
     record("Service packages updated","اتحدّثت باقات الخدمات");
   }
   if(cmd.action==="feature.toggle") {

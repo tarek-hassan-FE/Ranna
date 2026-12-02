@@ -48,8 +48,7 @@ export async function POST(request:Request) {let monitoringWorkspace:string|unde
     const {readWorkspace}=await import("../../../lib/server");
     // A linked worker may set their own availability even without service permissions.
     const command=input.command;
-    if ((command.action==="services.configure"&&ctx.workspaceId!==ctx.businessId)
-      || (command.action==="services.availability"&&ctx.workspaceId===ctx.businessId))
+    if (command.action==="services.configure"&&ctx.workspaceId!==ctx.businessId)
       throw new HttpError(403,"Manage the shared menu at the primary branch. عدّل القائمة المشتركة في الفرع الرئيسي.");
     const self=ctx.role!=="handover"&&command.action==="employee.status"&&(await readWorkspace(ctx.workspaceId)).workspace.employees?.some(e=>e.id===command.id&&!e.archivedAt&&e.memberId===ctx.memberId);
     if (!self && !canCommand(ctx.role,command,ctx.permissions)) {
