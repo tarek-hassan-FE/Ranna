@@ -1,4 +1,5 @@
 import {test,expect,noOverflow,boardIsWide,openStage,stageColumn,stageTab} from './fixtures';
+import {customerWorkspace} from '../../lib/access.ts';
 import type {Guest} from '../../lib/model.ts';
 // Synthetic visits: W-01 waiting (next), W-02 called with an expired allowance,
 // plus the fixture's legacy in-service ticket A-001.
@@ -146,4 +147,26 @@ test('old check-in and service-team links open the shift board',async({page,t,st
   await expect(page).toHaveURL(/view=shift/);
   await expect(page.locator('.my-shift')).toBeVisible();
  }
+});
+
+test('a missed call is moved to the end of the line first, then removed',async({page,t,state})=>{
+ state.role='operator';seed(state);await page.goto('/?view=shift');
+ if(!await boardIsWide(page))await stageTab(page,t,'called').click();
+ const card=page.locator('#shift-visit-guest-called');
+ const move=card.getByRole('button',{name:t('Missed: move to end','فاته: لآخر الدور'),exact:true});await expect(move).toBeVisible();await noOverflow(page);
+ if(test.info().project.name==='chromium-en-desktop')await page.setViewportSize({width:1440,height:900});
+ const shot=(name:string)=>page.screenshot({animations:'disabled',path:`artifacts/missed-turn/${name}-${test.info().project.name}.png`});
+ await card.scrollIntoViewIfNeeded();await shot('staff-missed');await move.click();
+ await expect.poll(()=>state.workspace.guests.find(g=>g.id==='guest-called')?.status).toBe('waiting');
+ if(!await boardIsWide(page))await stageTab(page,t,'waiting').click();
+ await expect(card).toContainText(t('Missed one call','فاته نداء'));await noOverflow(page);await card.scrollIntoViewIfNeeded();await shot('staff-moved');
+});
+test('the guest ticket says the turn was missed and moved to the end of the line',async({page,t,state})=>{
+ seed(state);Object.assign(state.workspace.guests[0],{status:'waiting',queueOrder:3,missedCount:1,missedAt:Date.now()-60000,calledAt:undefined,deadlineAt:undefined});
+ await page.route('**/api/ticket?*',route=>route.fulfill({json:{version:1,role:'customer',workspace:customerWorkspace(state.workspace,{workspace:'synthetic',id:'guest-called',kind:'guest',exp:Date.now()+60000}),tokens:{}}}));
+ await page.goto('/?view=guest&id=guest-called&access=synthetic-capability');
+ if(test.info().project.name==='chromium-en-desktop')await page.setViewportSize({width:1440,height:900});
+ await expect(page.getByRole('heading',{name:t('You missed your turn','فاتك الدور')})).toBeVisible();
+ await expect(page.locator('.guest-hero-copy')).toContainText(t('now at the end of the line','رجّعناك لآخر الدور'));
+ await noOverflow(page);await page.screenshot({animations:'disabled',path:`artifacts/missed-turn/guest-ticket-${test.info().project.name}.png`});
 });

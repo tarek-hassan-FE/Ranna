@@ -13,7 +13,7 @@ import { setupAnswers, setupPickupInstruction, setupPreferences, setupQuestion, 
 
 export type TicketStatus = "preparing" | "ready" | "collected" | "cancelled";
 export type Ticket = PolicyVisit & { sectionId?:string; stationId?:string; stations?:StationSpan[]; receivedBy?:string; handedOverBy?:string; washPassId?:string; services?:ServiceSelection; guestName?:string; detailsConfirmedAt?:number; intakePending?:boolean; id: string; number: number; reference: string; name: string; note: string; status: TicketStatus; createdAt: number; readyAt?: number; acknowledgedAt?: number; collectedAt?: number; memberId?: string; phone?: string; carModel?: string; plate?: string; guestId?: string; employeeId?: string; assignments?: {employeeId:string;at:number;reason:string;prevOrder?:number;movedTo?:number}[]; loyaltyAward?:{memberId:string;programVersion:number;visit:number;note:string;at:number;by?:string;voidedAt?:number;voidedBy?:string;voidReason?:string}; loyaltyRedeem?:{memberId:string;programVersion:number;at:number;by?:string} };
-export type Guest = PolicyVisit & { sectionId?:string; washPassId?:string; services?:ServiceSelection; keysHandedOver?:boolean; keysUpdatedAt?:number; keysReceivedBy?:string; source?:"qr"; note?:string; reference?:string; id: string; number: number; name: string; size: number; status: "waiting" | "called" | "seated" | "no_show" | "cancelled" | "in_service" | "ready" | "completed"; createdAt: number; calledAt?: number; acknowledgedAt?: number; phone?:string; carModel?:string; plate?:string; queueOrder?:number; nextAt?:number; deadlineAt?:number; skipMode?:"manual"|"auto"; readyAt?:number; completedAt?:number; ticketId?:string; memberId?:string; employeeId?:string; assignments?:{employeeId:string;at:number;reason:string}[] };
+export type Guest = PolicyVisit & { sectionId?:string; washPassId?:string; services?:ServiceSelection; keysHandedOver?:boolean; keysUpdatedAt?:number; keysReceivedBy?:string; source?:"qr"; note?:string; reference?:string; id: string; number: number; name: string; size: number; status: "waiting" | "called" | "seated" | "no_show" | "cancelled" | "in_service" | "ready" | "completed"; createdAt: number; calledAt?: number; acknowledgedAt?: number; phone?:string; carModel?:string; plate?:string; queueOrder?:number; nextAt?:number; deadlineAt?:number; skipMode?:"manual"|"auto"; missedCount?:number; missedAt?:number; readyAt?:number; completedAt?:number; ticketId?:string; memberId?:string; employeeId?:string; assignments?:{employeeId:string;at:number;reason:string}[] };
 export type Member = { lastEarnedDay?:string;customerId?:string;linkRequestId?:string;consentAt?:number; id: string; name: string; stamps: number; redeemed: number; phone?:string; program?:Program; cycleStartedAt?:number; expiresAt?:number; history?:{stamps:number;program:Program;endedAt:number;reason:string}[] };
 export type Activity = { id: string; text: string; textAr: string; time: number; actor?:string };
 const setupName = z.string().trim().min(1).max(60);
@@ -166,7 +166,25 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     const last = entry.assignments?.at(-1), employee = s.employees?.find(e => e.id === entry.employeeId);
     if (employee && last?.employeeId === employee.id && last.prevOrder !== undefined && employee.order === last.movedTo) employee.order = last.prevOrder;
   };
-  for (const g of s.guests) if ((cmd.action!=="guest.keys"||g.id===cmd.id) && g.status === "called" && g.skipMode === "auto" && g.deadlineAt !== undefined && g.deadlineAt <= now) { g.status = "no_show"; record(`${waitCode(g.number)} skipped after arrival deadline`, `اتخطى ${waitCode(g.number)} بعد انتهاء المهلة`); }
+  // A called guest who never came: the first miss sends them to the end of the line, the second drops them.
+  const missTurn = (g: Guest) => {
+    restoreTurn(g);
+    g.missedCount = (g.missedCount ?? 0) + 1;
+    if (g.missedCount > 1) {
+      g.status = "no_show";
+      record(`${waitCode(g.number)} skipped after a second missed call`, `اتخطى ${waitCode(g.number)} بعد ما فاته النداء تاني مرة`);
+      return;
+    }
+    backToLine(g); g.missedAt = now;
+    record(`${waitCode(g.number)} missed the call and moved to the end of the line`, `${waitCode(g.number)} فاته النداء ورجع لآخر الدور`);
+  };
+  const backToLine = (g: Guest) => {
+    g.status = "waiting"; g.calledAt = undefined; g.acknowledgedAt = undefined; g.deadlineAt = undefined; g.employeeId = undefined;
+    g.queueOrder = Math.max(0, ...s.guests.map(guestPosition)) + 1;
+  };
+  // Saving keys or a new order may not change any other visit, so an overdue turn waits for the next update.
+  if (!["guest.keys", "guest.keysReceived", "guest.reorder"].includes(cmd.action))
+    for (const g of s.guests) if (g.status === "called" && g.skipMode === "auto" && g.deadlineAt !== undefined && g.deadlineAt <= now) missTurn(g);
   if (cmd.action === "alert.acknowledge") {
     if(cmd.kind==="guest"&&s.guests.some(g=>g.id===cmd.id&&g.status==="called"&&g.keysHandedOver===true))throw new Error("Keys already handed over; no return acknowledgement needed.");
     const entry = cmd.kind === "ticket" ? s.tickets.find(t => t.id === cmd.id) : s.guests.find(g => g.id === cmd.id);
@@ -327,11 +345,16 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if (cmd.status === "no_show" && guest.deadlineAt && now < guest.deadlineAt) throw new Error("The arrival allowance has not expired. Extend or cancel the turn instead.");
     if (cmd.status === "waiting" && guest.phone && (s.guests.some(g=>g.id!==guest.id && g.phone===guest.phone && activeGuest(g.status)) || s.tickets.some(t=>t.phone===guest.phone && ["preparing","ready"].includes(t.status)))) throw new Error("An active visit already uses this phone. Open it instead.");
     if(isVehicleBusiness(s)&&cmd.status==="called"&&serviceQueue(s).find(g=>g.status==="waiting")?.id!==guest.id)throw new Error("Change queue position with a reason before calling ahead. غيّر الترتيب بالسبب الأول.");
-    if (guest.employeeId && ["cancelled","no_show","waiting"].includes(cmd.status)) restoreTurn(guest);
-    guest.status = cmd.status;
-    if (cmd.status === "called") { if(guest.employeeId && !employeeUsable(s,guest.employeeId,guest.id)) guest.employeeId = undefined; guest.calledAt = now; guest.acknowledgedAt = undefined; guest.deadlineAt = isVehicleBusiness(s) ? now + (s.business.waitPolicy?.graceMinutes ?? waitingDefaults.graceMinutes) * 60000 : undefined; guest.skipMode = isVehicleBusiness(s) ? s.business.waitPolicy?.mode ?? waitingDefaults.mode : undefined; }
-    if (cmd.status === "waiting") { guest.calledAt = undefined; guest.acknowledgedAt = undefined; guest.deadlineAt = undefined; guest.employeeId = undefined; guest.queueOrder = Math.max(0,...s.guests.map(guestPosition)) + 1; }
-    record(`${guest.name}: ${cmd.status.replaceAll("_", " ")}`, `${guest.name}: ${{ waiting: "مستني دوره", called: "الدور جاهز", seated: "تم الدخول", no_show: "مجاش", cancelled: "تم الإلغاء" }[cmd.status]}`);
+    if (cmd.status === "no_show" && isVehicleBusiness(s)) missTurn(guest);
+    else {
+      if (guest.employeeId && ["cancelled","no_show","waiting"].includes(cmd.status)) restoreTurn(guest);
+      // Staff bringing back a dropped guest gives them a fresh start.
+      if (guest.status === "no_show") { guest.missedCount = undefined; guest.missedAt = undefined; }
+      guest.status = cmd.status;
+      if (cmd.status === "called") { guest.missedAt = undefined; if(guest.employeeId && !employeeUsable(s,guest.employeeId,guest.id)) guest.employeeId = undefined; guest.calledAt = now; guest.acknowledgedAt = undefined; guest.deadlineAt = isVehicleBusiness(s) ? now + (s.business.waitPolicy?.graceMinutes ?? waitingDefaults.graceMinutes) * 60000 : undefined; guest.skipMode = isVehicleBusiness(s) ? s.business.waitPolicy?.mode ?? waitingDefaults.mode : undefined; }
+      if (cmd.status === "waiting") backToLine(guest);
+      record(`${guest.name}: ${cmd.status.replaceAll("_", " ")}`, `${guest.name}: ${{ waiting: "مستني دوره", called: "الدور جاهز", seated: "تم الدخول", no_show: "مجاش", cancelled: "تم الإلغاء" }[cmd.status]}`);
+    }
   }
   if(cmd.action==="operations.configure"){s.business.operations=cmd.policy;record("Operational timing updated","اتحدّث مدد الخدمة والتنبيه");}
   if(cmd.action==="member.link"){

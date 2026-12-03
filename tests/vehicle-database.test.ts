@@ -47,6 +47,17 @@ test("vehicle SQL transactions protect join limits, rotation races, expiry and l
   await save({action:"guest.status",id,status:"called"},owner,Date.now()-120000);
   assert.equal((await db.query<{id:string}>("select * from public.ranna_due_queues()")).rows[0].id,owner);
   await save({action:"queue.expire"},"system:queue");
+  const missed=()=>current.guests.find(g=>g.id===id)!;
+  // The first miss is saved as a move to the end of the line; the second drops the visit.
+  assert.equal(missed().status,"waiting");assert.equal(serviceQueue(current).at(-1)!.id,id);
+  assert.equal((await db.query("select 1 from public.ranna_due_queues()")).rows.length,0);
+  assert.equal((await db.query("select 1 from public.ranna_ticket_archive where id=$1",[id])).rows.length,0);
+  const recall=async()=>{await save({action:"guest.reorder",id,position:1,reason:"Came back",expectedOrder:serviceQueue(current).filter(g=>g.status==="waiting").map(g=>g.id)});await save({action:"guest.status",id,status:"called"},owner,Date.now()-120000);};
+  await recall();await save({action:"queue.expire"},"system:queue");assert.equal(missed().status,"no_show");
+  // Staff bring the guest back, and their manual miss follows the same two steps.
+  await save({action:"guest.status",id,status:"waiting"});await save({action:"waiting.configure",policy:{mode:"manual",graceMinutes:1},joinEnabled:true});
+  await recall();await save({action:"guest.status",id,status:"no_show"});assert.equal(missed().status,"waiting");
+  await recall();await save({action:"guest.status",id,status:"no_show"});assert.equal(missed().status,"no_show");
   const archived=await db.query<{data:{status:string}}>("select data from public.ranna_ticket_archive where id=$1",[id]);assert.equal(archived.rows[0].data.status,"no_show");
   await db.exec("set role anon");await assert.rejects(db.query("select * from public.ranna_due_queues()"),/permission denied/);await db.exec("reset role");
  });
