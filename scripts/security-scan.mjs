@@ -24,7 +24,7 @@ for(const file of execFileSync('git',['ls-files','--others','--exclude-standard'
 if(process.argv.includes('--history')){
  const objects=execFileSync('git',['rev-list','--objects','--all'],{maxBuffer:32*1024*1024}).toString().trim().split('\n').filter(Boolean);
  const names=new Map(objects.map(row=>{const [id,...path]=row.split(' ');return [id,path.join(' ')];}));
- const batch=execFileSync('git',['cat-file','--batch'],{input:[...names.keys()].join('\n')+'\n',maxBuffer:64*1024*1024});
+ const batch=execFileSync('git',['cat-file','--batch'],{input:[...names.keys()].join('\n')+'\n',maxBuffer:512*1024*1024});
  let offset=0;
  while(offset<batch.length){const end=batch.indexOf(10,offset);const [id,type,size]=batch.subarray(offset,end).toString().split(' ');const length=Number(size);if(end<0||!Number.isSafeInteger(length))throw new Error('Incomplete Git object scan');offset=end+1;if(type==='blob'){blobs++;scan('git:'+id+':'+names.get(id),batch.subarray(offset,offset+length));}offset+=length+1;}
 }
