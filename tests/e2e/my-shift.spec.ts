@@ -81,7 +81,7 @@ test('queue managers bulk-cancel recent unstarted QR check-ins; others never see
  await panel.locator('summary').click();await expect(panel.getByRole('checkbox')).toHaveCount(2);
  const cancel=panel.getByRole('button',{name:new RegExp(t('Cancel selected','الغي المختار'))});await expect(cancel).toBeDisabled();
  await panel.getByRole('button',{name:t('Select all','اختار الكل')}).click();
- page.once('dialog',d=>d.accept());await cancel.click();
+ await cancel.click();await page.getByRole('alertdialog').getByRole('button',{name:t('Cancel check-ins','إلغاء التسجيلات')}).click();
  await expect.poll(()=>state.workspace.guests.map(g=>g.status)).toEqual(['cancelled','cancelled','waiting','in_service']);
  await expect(panel).toHaveCount(0);await noOverflow(page);
  state.role='cashier';state.workspace.guests[0].status='waiting';await page.goto('/?view=reception');

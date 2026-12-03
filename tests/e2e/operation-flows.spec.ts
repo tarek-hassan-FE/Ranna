@@ -7,8 +7,14 @@ test('staff receives keys from a returning guest without needing the guest phone
  await page.goto('/?view=shift');await openStage(page,t,'called');
  const card=page.locator('#shift-visit-'+id),received=card.getByRole('button',{name:t('Keys received','استلمنا المفتاح'),exact:true});
  await expect(card).toContainText(t('Waiting for guest’s keys','مستني العميل يسلّم المفتاح'));
- page.once('dialog',dialog=>dialog.dismiss());await received.click();expect(state.posts).toHaveLength(0);
- page.once('dialog',dialog=>dialog.accept());await received.click();
+ const question=page.getByRole('alertdialog');
+ // Escape, the backdrop and "Go back" all mean no.
+ for(const dismiss of [()=>page.keyboard.press('Escape'),()=>page.mouse.click(4,4),()=>question.getByRole('button',{name:t('Go back','رجوع')}).click()]){
+  await received.click();await expect(question).toBeVisible();await expect(question).toHaveCSS('direction',t('ltr','rtl'));
+  await dismiss();await expect(question).toHaveCount(0);
+ }
+ expect(state.posts).toHaveLength(0);
+ await received.click();await question.getByRole('button',{name:t('Yes, received','أيوه، استلمته')}).click();
  await expect.poll(()=>state.workspace.guests[0].keysHandedOver).toBe(true);
  expect(state.workspace.guests[0].queueOrder).toBe(1);expect(state.workspace.guests[0].deadlineAt).toBeUndefined();
  await expect(received).toHaveCount(0);

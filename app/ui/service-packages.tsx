@@ -1,4 +1,5 @@
 "use client";
+import { useDialogs } from "./confirm-dialog";
 import { currentBranch, withBranch } from "./branch-navigation";
 import { Fragment, useEffect, useRef, useState, type ComponentType, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, CarFront, Droplets, Armchair, Wind, Sparkles, ShieldCheck, CircleDot, Cog, PanelsTopLeft, Waves, Check, ChevronDown, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
@@ -121,6 +122,7 @@ type MenuEditor =
 export function ServicePackageSettings({state, busy, run, t}: {
   state: Workspace; busy: boolean; run: (command: Command, message?: string) => Promise<Workspace | null>; t: T;
 }) {
+  const { ask } = useDialogs();
   const returnBranch = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("returnBranch");
   const {items = [], categories = []} = state.business.services ?? {};
   const [editor, setEditor] = useState<MenuEditor>();
@@ -218,8 +220,8 @@ export function ServicePackageSettings({state, busy, run, t}: {
       <div className="service-menu-actions">
         <button className="btn primary">{service ? t("Save service", "احفظ الخدمة") : t("Create service", "أنشئ الخدمة")}</button>
         <button type="button" className="btn secondary" onClick={() => showEditor()}>{t("Cancel", "إلغاء")}</button>
-        {service && <button type="button" className="text-link" onClick={() => {
-          if (confirm(t("Remove this service from the menu?", "تحذف الخدمة دي من القائمة؟"))) void save(items.filter(item => item.id !== service.id), categories);
+        {service && <button type="button" className="text-link" onClick={async () => {
+          if (await ask({ t, title: t("Remove this service from the menu?", "تحذف الخدمة دي من القائمة؟"), action: t("Remove service", "احذف الخدمة"), danger: true })) void save(items.filter(item => item.id !== service.id), categories);
         }}><Trash2 size={15} aria-hidden/>{t("Remove service", "احذف الخدمة")}</button>}
       </div>
     </fieldset>
@@ -251,8 +253,8 @@ export function ServicePackageSettings({state, busy, run, t}: {
           <div className="service-menu-actions">
             <button type="button" className="btn secondary" disabled={busy || index === 0} onClick={() => moveCategory(index, -1)}>{t("Move up", "طلّع فوق")}</button>
             <button type="button" className="btn secondary" disabled={busy || index === categories.length - 1} onClick={() => moveCategory(index, 1)}>{t("Move down", "نزّل تحت")}</button>
-            <button type="button" className="text-link" disabled={busy} onClick={() => {
-              if (confirm(t("Remove this category? Its services will move to Uncategorized.", "تحذف التصنيف؟ خدماته هتتنقل لقسم من غير تصنيف."))) {
+            <button type="button" className="text-link" disabled={busy} onClick={async () => {
+              if (await ask({ t, title: t("Remove this category?", "تحذف التصنيف؟"), text: t("Its services will move to Uncategorized.", "خدماته هتتنقل لقسم من غير تصنيف."), action: t("Remove category", "احذف التصنيف"), danger: true })) {
                 void save(items.map(item => item.categoryId === id ? {...item, categoryId: undefined} : item), categories.filter(item => item.id !== id));
               }
             }}><Trash2 size={15} aria-hidden/>{t("Remove category", "احذف التصنيف")}</button>
