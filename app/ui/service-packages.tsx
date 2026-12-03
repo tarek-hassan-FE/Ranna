@@ -153,8 +153,14 @@ export function ServicePackageSettings({state, busy, run, t}: {
         "اكتب اسم الخدمة وسعر من 0 لـ 100,000 جنيه بحد أقصى رقمين بعد العلامة."));
       return;
     }
+    const costText = String(data.get("cost")).trim();
+    const cost = costText ? parseServicePrice(costText) : undefined;
+    if (cost !== undefined && (!Number.isSafeInteger(cost) || cost > 10000000)) {
+      setError(t("Enter a cost from 0 to 100,000 EGP, or leave it empty.", "اكتب تكلفة من 0 لـ 100,000 جنيه، أو سيبها فاضية."));
+      return;
+    }
     const next: ServicePackage = {
-      id: service?.id ?? crypto.randomUUID(), title, price,
+      id: service?.id ?? crypto.randomUUID(), title, price, ...(cost === undefined ? {} : { cost }),
       categoryId: String(data.get("category") ?? "") || undefined,
       icon: data.get("icon") as ServicePackage["icon"], active: data.has("active"), passEligible: data.has("passEligible"),
     };
@@ -202,6 +208,8 @@ export function ServicePackageSettings({state, busy, run, t}: {
             <option value="">{t("Uncategorized", "من غير تصنيف")}</option>
             {categories.map(category => <option key={category.id} value={category.id}>{categoryName(category)}</option>)}
           </select></label>}
+          <label>{t("Cost to you (EGP, optional)", "تكلفتها عليك (جنيه، اختياري)")}<input name="cost" inputMode="decimal" dir="ltr" aria-describedby="service-cost-note" defaultValue={service?.cost === undefined ? undefined : service.cost / 100}/>
+            <small id="service-cost-note">{t("Only you see it, in your reports.", "بتظهر ليك إنت بس، في التقارير.")}</small></label>
         </div>
         <label className="policy-assisted"><input type="checkbox" name="active" defaultChecked={service?.active ?? true}/>{t("Available to guests", "متاحة للعملاء")}</label>
         <label className="policy-assisted"><input type="checkbox" name="passEligible" defaultChecked={service?.passEligible === true}/>{t("Can be sold on a wash pass", "تتباع في اشتراك غسيل")}</label>

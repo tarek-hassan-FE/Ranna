@@ -15,7 +15,7 @@ const visitSchema = z.object({
   status:z.enum(['preparing','waiting','called','in_service','ready','collected','completed','seated','cancelled','no_show','unknown']),
   business:z.object({name:z.string().max(200),nameAr:z.string().max(200).optional(),branch:z.string().max(200),pickup:z.string().max(500)}).optional(),
   carModel:z.string().max(100).optional(),plate:z.string().max(100).optional(),
-  services:z.object({items:z.array(servicePackageSchema.omit({active:true})).max(30),total:z.number().int().nonnegative().max(300000000),currency:z.literal('EGP'),note:z.string().max(500)}).optional(),
+  services:z.object({items:z.array(servicePackageSchema.omit({active:true,cost:true})).max(30),total:z.number().int().nonnegative().max(300000000),currency:z.literal('EGP'),note:z.string().max(500)}).optional(),
   payment:paymentSchema.optional(),
   link:z.object({access:z.string().min(1).max(1024),expiresAt:stamp}).optional(),
 });

@@ -35,11 +35,16 @@ test('owner creates a category and adds services in it; the menu is locked on St
  await expect(icons.getByRole('radio',{name:t('Steam','بخار')})).toBeChecked();
  await noOverflow(page);
  await page.screenshot({path:`artifacts/service-icons/create-${test.info().project.name}.png`,fullPage:false});
+ // The owner's own cost is optional and sits under the extra options.
+ await category.getByText(t('Service options','خيارات الخدمة'),{exact:true}).click();
+ await category.getByLabel(t('Cost to you (EGP, optional)','تكلفتها عليك (جنيه، اختياري)')).fill('60.5');
+ await noOverflow(page);
+ await category.locator('.service-editor').screenshot({path:`artifacts/figma-reports/service-cost-${test.info().project.name}.png`});
  await category.getByRole('button',{name:t('Create service','أنشئ الخدمة'),exact:true}).click();
  await expect(category).toContainText('Steam wash');
  const saved=state.workspace.business.services!;
  expect(saved.items.find(item=>item.title==='Steam wash')).toMatchObject({
-  categoryId:saved.categories![0].id, price:18050, icon:'steam',
+  categoryId:saved.categories![0].id, price:18050, cost:6050, icon:'steam',
  });
  await category.getByRole('button',{name:t('Edit service: Steam wash','عدّل خدمة: Steam wash')}).click();
  await category.getByLabel(t('Price (EGP)','السعر (جنيه)')).fill('200');

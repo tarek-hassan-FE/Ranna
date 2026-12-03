@@ -7,7 +7,7 @@ import {emptyWorkspace,customerWorkspace} from '../../lib/access.ts';
 import {applyCommand,type Workspace} from '../../lib/model.ts';
 import {liveDevice,phoneCommand,phoneWorkers,phoneWorkspace} from '../../lib/station-phone.ts';
 const withPins=(s:Workspace):Workspace=>({...s,employees:s.employees?.map(e=>e.pinHash?{...e,hasPin:true}:e)});
-import {reportMonth,summarize,performanceCsv} from '../../lib/reports.ts';
+import {periodRange,periodTotals,reportMonth,summarize,performanceCsv} from '../../lib/reports.ts';
 import {weekWindow,weeklyInsights,type InsightVisit} from '../../lib/insights.ts';
 type State={logoUrl?:string;phone?:{device:string;worker?:string};lookup?:{name:string;visits:number;cars:{carModel:string;plate:string}[]}|null;branches?:{id:string;name:string}[];coverage?:Record<string,import("../../lib/wash-passes").VisitCoverage>;workspace:Workspace;role:string;permissions?:string[];selectedPlan:PlanId;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null;branchIds?:string[];signedIn?:boolean}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string;insightsEmpty?:boolean;self?:{memberId:string;employeeId?:string}};
 export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>string;healthy:void}>({
@@ -124,11 +124,12 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
     return json({...weeklyInsights(visits,w),partial:false,generatedAt:new Date().toISOString()});
    }
    if(url.pathname==='/api/reports'){
-    const month=url.searchParams.get('month')||reportMonth(),page=Number(url.searchParams.get('page')||1);
-    const visits=Array.from({length:25},(_,i)=>({visitId:'visit-'+i,kind:'ticket' as const,number:i+1,createdAt:Date.parse(month+'-01T09:00:00Z'),phone:'+201012345678',carModel:'Toyota',plate:'ABC'+i,status:'collected',employeeName:'أحمد',employeeId:'worker-one',returning:i>10}));
-    const summary=summarize(visits,month);
+    const period=url.searchParams.get('period')||reportMonth(),page=Number(url.searchParams.get('page')||1);
+    const start=Date.parse(periodRange(period).first+'T09:00:00Z'),wash={id:'svc-wash',title:'غسيل خارجي',price:15000,cost:4000},wax={id:'svc-wax',title:'تلميع',price:20050,cost:9000};
+    const visits=Array.from({length:25},(_,i)=>({visitId:'visit-'+i,kind:'ticket' as const,number:i+1,createdAt:start+i*1800000,serviceStartedAt:start+i*1800000,readyAt:start+i*1800000+(25+i)*60000,phone:'+201012345678',carModel:'Toyota',plate:'ABC'+i,status:i===24?'preparing':'collected',employeeName:'أحمد',employeeId:'worker-one',returning:i>10,services:{total:i%3?15000:35050,items:i%3?[wash]:[wash,wax]},charged:i%3?15000:35050}));
+    const summary=summarize(visits,period);
     if(url.searchParams.has('format'))return route.fulfill({status:200,headers:{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="performance.csv"'},body:performanceCsv(summary)});
-    return json({summary,previous:summarize([],month),generatedAt:new Date().toISOString(),snapshot:false,partial:false,settings:{captured_since:new Date().toISOString(),email_enabled:false},emailConfigured:false,delivery:null,visits:visits.slice((page-1)*20,page*20),page,pages:2,count:25});
+    return json({summary,totals:periodTotals(visits,period),previousCars:20,generatedAt:new Date().toISOString(),snapshot:false,partial:false,settings:{captured_since:new Date().toISOString(),email_enabled:false},emailConfigured:false,delivery:null,visits:visits.slice((page-1)*20,page*20),page,pages:2,count:25});
    }
    state.unexpected.push(req.method()+' '+url.pathname);return json({error:'Unmocked API is blocked'},501);
   });

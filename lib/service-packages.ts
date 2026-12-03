@@ -11,6 +11,8 @@ export const serviceIcons = ["wash", "interior", "vacuum", "polish", "ceramic", 
 export const servicePackageSchema = z.strictObject({
   id:z.string().uuid(), title:z.string().trim().min(1).max(80),
   categoryId:z.string().uuid().optional(), icon:z.enum(serviceIcons), price:z.number().int().min(0).max(10000000), active:z.boolean(), passEligible:z.boolean().optional(),
+  // What the service costs the center, in piastres. Owner only: never in a visit, guest page, staff view or station phone.
+  cost:z.number().int().min(0).max(10000000).optional(),
 });
 export const serviceCatalogSchema = z.array(servicePackageSchema).max(30).refine(items=>new Set(items.map(i=>i.id)).size===items.length,"Duplicate service IDs");
 export type ServicePackage = z.infer<typeof servicePackageSchema>;
@@ -48,7 +50,7 @@ export const serviceRequestSchema = z.strictObject({
   note:z.string().trim().max(500),
 });
 export type ServiceRequest = z.infer<typeof serviceRequestSchema>;
-export type ServiceSelection = { items:Omit<ServicePackage,"active">[]; total:number; currency:"EGP"; note:string };
+export type ServiceSelection = { items:Omit<ServicePackage,"active"|"cost">[]; total:number; currency:"EGP"; note:string };
 export function selectServices(business:{servicesEnabled?:boolean;services?:ServiceCatalog},request?:ServiceRequest):ServiceSelection|undefined {
   if(!request)return undefined;
   if(!business.servicesEnabled)throw new Error("Service packages are unavailable. Refresh and try again. باقات الخدمات متوقفة؛ حدّث الصفحة وحاول تاني.");

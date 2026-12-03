@@ -11,7 +11,7 @@ test('Starter and Growth unlock only their package capabilities',async({page,sta
  await page.goto('/?view=settings-loyalty');await expect(page.getByRole('button',{name:t('Save loyalty program','احفظ برنامج الولاء'),exact:true})).toBeVisible();
  await page.goto('/?view=reports');await expect(page.getByRole('heading',{name:t('Monthly records on Business','سجل شهري مع باقة الأعمال')})).toBeVisible();
  expect(state.posts.filter(p=>p.path==='/api/reports')).toHaveLength(0);await noOverflow(page);
- state.selectedPlan='business';await page.reload();await expect(page.getByRole('heading',{name:t('Download your records','نزّل سجلاتك')})).toBeVisible();await noOverflow(page);
+ state.selectedPlan='business';await page.reload();await expect(page.getByRole('heading',{name:t('Summary','الملخص')})).toBeVisible();await noOverflow(page);
 });
 
 test('package cards describe implemented features and setup requirements without support promises',async({page,t})=>{
