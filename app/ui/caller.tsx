@@ -57,7 +57,7 @@ import { isVehicleBusiness } from "../../lib/vehicle";
 import type { Branch } from "../../lib/branches";
 import { branchFetch, currentBranch, withBranch } from "./branch-navigation";
 import { WashPassDesk, WashPassStatus } from "./wash-passes";
-import type { VisitCoverage, WashPassSummary } from "../../lib/wash-passes";
+import { amountDue, type VisitCoverage, type WashPassSummary } from "../../lib/wash-passes";
 import { PolicyPrompt, PolicySettings } from "./place-policy";
 import { BelongingsCard, ReminderSettings, markReminderSeen, reminderSeen } from "./belongings-reminder";
 import { LocationPhotos } from "./location-photos";
@@ -266,7 +266,7 @@ export default function Ranna() {
         branchSetup={role==="owner" && branchId ? <BranchReadiness key={`branch-setup:${branchId}`} state={workspace} branch={branchId} primary={primaryBranchId} t={t}/> : undefined}
         weeklySummary={role==="owner" ? <WeeklyInsights key={`weekly:${branchId ?? "primary"}`} t={t}/> : undefined}
         dailyStats={vehicle && branchId && manager ? <DailyStats key={`daily-stats:${branchId}`} branch={branchId} t={t}/> : undefined}/>}
-      {view === "stations" && vehicle && <StationMode state={workspace} t={t} run={run} busy={busy} role={role} go={go} registration={{link:id=>ticketUrl(id,"guest")}}/>}
+      {view === "stations" && vehicle && <StationMode state={workspace} amounts={Object.fromEntries(workspace.tickets.flatMap(x=>{const due=amountDue(x,coverage[x.id]);return due===undefined?[]:[[x.id,due]];}))} t={t} run={run} busy={busy} role={role} go={go} registration={{link:id=>ticketUrl(id,"guest")}}/>}
       {view === "shift" && vehicle && <MyShift key={selected} filter={selected} coverage={coverage} state={workspace} t={t} run={run} busy={busy} role={role} permissions={permissions} selfEmployeeId={selfEmployeeId} link={ticketUrl}/>}
       {view === "shift" && vehicle && <VisitActivity key={branchId} branch={manager ? branchId : undefined} state={workspace} role={role} t={t} run={run} busy={busy}/>}
       {view === "reception" && <div className="reception-tools">

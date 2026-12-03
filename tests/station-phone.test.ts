@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { emptyWorkspace, staffWorkspace, canCommand } from "../lib/access.ts";
 import { applyCommand, type Command, type Workspace } from "../lib/model.ts";
 import { defaultStationConfig, setMvpStations, RECEPTION, PICKUP, WASH } from "../lib/stations.ts";
-import { liveDevice, pairingEnd, phoneCommand, phoneWorkspace, shiftEnd } from "../lib/station-phone.ts";
+import { amountDue } from "../lib/wash-passes.ts";
+import { liveDevice, pairingEnd, phoneAmounts, phoneCommand, phoneWorkspace, shiftEnd } from "../lib/station-phone.ts";
 
 // Most tests here cover the middle-station flow, which MVP_STATIONS hides (not deletes).
 // The MVP tests at the end of the file switch it back on.
@@ -156,4 +157,27 @@ mvp("a phone paired to a hidden middle station stops working and none can be cre
   assert.throws(() => run(s, { action: "device.create", id: crypto.randomUUID(), station: "interior", label: "x", kind: "phone", expiresAt: now + 1000, codeHash: hash }), /pick a station/);
   s = run(s, { action: "device.create", id: crypto.randomUUID(), station: PICKUP, label: "Pickup", kind: "phone", expiresAt: now + 3600000, codeHash: hash });
   assert.ok(liveDevice(s, s.stationDevices!.at(-1)!.id, now));
+});
+
+test("amount due is the quote minus pass coverage, and never the full price when coverage is unknown", () => {
+  const services = { items: [{}], total: 35000 };
+  assert.equal(amountDue({ services }), 35000);
+  assert.equal(amountDue({ services, washPassId: "p" }), null);
+  assert.equal(amountDue({ services, loyaltyRedeem: { at: 1 } }), null, "a reward was used: never ask for the full price");
+  assert.equal(amountDue({ services, washPassId: "p" }, { coveredPrice: 20000, state: "reserved" }), 15000);
+  assert.equal(amountDue({ services, washPassId: "p" }, { coveredPrice: 20000, state: "released" }), 35000);
+  assert.equal(amountDue({ services, washPassId: "p" }, { coveredPrice: 35000, state: "redeemed" }), undefined, "fully covered");
+  assert.equal(amountDue({}), undefined);
+  assert.equal(amountDue({ services: { items: [], total: 0 } }), undefined);
+});
+
+mvp("only the pickup phone gets the amount to collect, and never the price list", () => {
+  const { s, reception, pickup, ready, washing } = mvpSetup();
+  const id = crypto.randomUUID();
+  ready.services = { items: [{ id, title: "Full wash", icon: "wash", price: 22222 }, { id: crypto.randomUUID(), title: "Wax", icon: "polish", price: 11111 }], total: 33333, currency: "EGP", note: "" };
+  assert.deepEqual(phoneAmounts(s, pickup), { [ready.id]: 33333 });
+  assert.equal(washing.services, undefined);
+  assert.deepEqual(phoneAmounts(s, reception), {});
+  const text = JSON.stringify(phoneWorkspace(s, pickup));
+  for (const price of ["22222", "11111", "33333"]) assert.ok(!text.includes(price), price);
 });

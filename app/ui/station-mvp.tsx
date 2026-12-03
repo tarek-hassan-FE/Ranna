@@ -13,18 +13,21 @@ import { serviceSince } from "../../lib/operations";
 import { shiftVisits, type Visit } from "../../lib/shift-board";
 import { vehicleName } from "../../lib/vehicle-catalog";
 import { canStartVisit } from "../../lib/vehicle";
+import { servicePrice } from "../../lib/service-packages";
 import { allStations, stationOf, stationSince, PICKUP, RECEPTION, WASH } from "../../lib/stations";
 
 type T = (en: string, ar: string) => string;
 type Run = (cmd: Command, success?: string) => Promise<Workspace | null>;
 type Car = Visit & { at: string };
 type Undo = { label: string; command: Command };
-type Props = { state: Workspace; t: T; run: Run; busy: boolean; role?: string; phone?: { station: string; top?: ReactNode };
+type Props = { state: Workspace;
+  /** Piastres to collect at handover, by ticket id; null = check with reception (pass coverage unknown). */
+  amounts?: Record<string, number | null>; t: T; run: Run; busy: boolean; role?: string; phone?: { station: string; top?: ReactNode };
   registration?: { link: (guestId: string) => string | undefined; lookup?: GuestLookup } };
 
 const masked = (phone?: string) => phone ? "•••" + phone.slice(-3) : "";
 
-export default function MvpStations({ state, t, run, busy, role, phone, registration }: Props) {
+export default function MvpStations({ state, t, run, busy, role, phone, registration, amounts }: Props) {
   const [chosen, setChosen] = useState(RECEPTION);
   const station = phone?.station ?? chosen;
   const [issued, setIssued] = useState<string>();
@@ -67,6 +70,7 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
         { action: "station.advance", kind: "guest", id: g.id, from: RECEPTION }, t(`${c.number} is in the wash`, `${c.number} دخلت الغسيل`)) };
     } else return null;
     const status = ready ? t("Ready", "جاهزة") : washing ? t("In the wash", "في الغسيل") : t("Waiting to start", "مستنية تبدأ");
+    const due = ticket && (ready || washing) ? amounts?.[ticket.id] : undefined;
     return <li key={c.id} className={`mvp-car is-${ready ? "ready" : washing ? "wash" : "waiting"}`}>
       <div className="mvp-car-head">
         <span className="station-car-id" dir="ltr">{c.number}</span>
@@ -77,6 +81,11 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
         {c.carModel && <span>{vehicleName(c.carModel, t("en", "ar") === "ar")}</span>}
         {c.phone && <bdi className="mvp-phone" dir="ltr">{masked(c.phone)}</bdi>}
       </div>
+      {due !== undefined && <div className="mvp-due">
+        <span>{t("To collect", "المطلوب تحصيله")}</span>
+        {due === null ? <b className="mvp-due-check">{t("Check the amount with reception", "أكّد المبلغ مع الاستقبال")}</b>
+          : <strong><bdi>{servicePrice(due)}</bdi> {t("EGP", "ج.م")}</strong>}
+      </div>}
       {washing && ticket && (ticket.phone || ticket.guestId) && <p className="mvp-elapsed"><Clock3 size={16} aria-hidden /> <Elapsed since={serviceSince(ticket)} t={t} /></p>}
       {ready && ticket?.acknowledgedAt && <p className="mvp-ack"><CheckCircle2 size={16} aria-hidden /> {t("Customer saw the alert", "العميل شاف التنبيه")}</p>}
       {button.hint && <p className="station-hint">{button.hint}</p>}

@@ -135,6 +135,35 @@ test('the pickup phone marks a car ready, then handed off, in two taps with undo
  await expect(cards).toHaveCount(1);
 });
 
+test('pickup cards show the amount to collect, on the paired phone and the staff screen',async({page,context,t,state})=>{
+ seed(state);readyCar(state);
+ const services=(total:number)=>({items:[{id:crypto.randomUUID(),title:'غسيل كامل',icon:'wash' as const,price:total}],total,currency:'EGP' as const,note:''});
+ state.workspace.tickets.find(x=>x.id==='ticket-ready')!.services=services(35050);
+ Object.assign(state.workspace.tickets.find(x=>x.id==='ticket-one')!,{services:services(120000),washPassId:'synthetic-pass'});
+ const currency=t('EGP','ج.م');
+ const check=async(p:import('@playwright/test').Page,name:string)=>{
+  await expect(p.locator('.mvp-car',{hasText:'A-002'}).locator('.mvp-due strong')).toHaveText(`350.5 ${currency}`);
+  // A wash pass whose coverage is unknown never shows the full price.
+  await expect(p.locator('.mvp-car',{hasText:'A-001'}).locator('.mvp-due')).toContainText(t('Check the amount with reception','أكّد المبلغ مع الاستقبال'));
+  await expect(p.locator('.mvp-car',{hasText:'A-001'})).not.toContainText('1,200');
+  state.coverage={'ticket-one':{coveredPrice:20000,state:'reserved'}};
+  await p.reload();
+  await expect(p.locator('.mvp-car',{hasText:'A-001'}).locator('.mvp-due strong')).toHaveText(`1,000 ${currency}`);
+  if(test.info().project.name==='chromium-en-desktop')await p.setViewportSize({width:1440,height:900});
+  await p.screenshot({animations:'disabled',path:`artifacts/pickup-amount/${name}-${test.info().project.name}.png`,fullPage:true});
+  await noOverflow(p);
+  state.coverage=undefined;
+ };
+ await check(await pair(context,t,state,'pickup'),'pickup-phone');
+ await page.addInitScript(()=>localStorage.setItem('ranna:station','pickup'));
+ await page.goto('/?view=stations');
+ await check(page,'pickup-staff');
+ state.workspace.tickets.find(x=>x.id==='ticket-ready')!.services=undefined;
+ await page.reload();
+ await expect(page.locator('.mvp-car',{hasText:'A-002'})).toBeVisible();
+ await expect(page.locator('.mvp-car',{hasText:'A-002'}).locator('.mvp-due')).toHaveCount(0);
+});
+
 test('the guest sees three plain states: being washed, ready, collected',async({page,t,state})=>{
  seed(state);
  const check=async(title:string,name:string)=>{
