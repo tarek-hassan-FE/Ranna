@@ -1,7 +1,7 @@
 "use client";
 import { useDialogs } from "./confirm-dialog";
 import Elapsed from "./elapsed";
-import { vehicleName } from "../../lib/vehicle-catalog";
+import CarIdentity, { CarName } from "./car-identity";
 import MoreInfo from "./more-info";
 import { DropdownMenu } from "radix-ui";
 import { withBranch } from "./branch-navigation";
@@ -10,7 +10,7 @@ import { StaffPolicy } from "./place-policy";
 import { planAllows } from "../../lib/entitlements";
 import { passSaleServices } from "../../lib/service-packages";
 import {useContext,useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore} from "react";
-import {CarFront,CheckCircle2,ChevronDown,Clock3,Copy,Hourglass,Loader2,MoreHorizontal,Phone,Plus,QrCode,Search,TriangleAlert,UserCheck,WalletCards,X} from "lucide-react";
+import {CheckCircle2,ChevronDown,Clock3,Copy,Hourglass,Loader2,MoreHorizontal,Plus,QrCode,Search,TriangleAlert,UserCheck,WalletCards,X} from "lucide-react";
 import type {Command,Workspace} from "../../lib/model";
 import {code} from "../../lib/model";
 import {activeEmployees,queueInfo,serviceQueue,suggestedEmployee} from "../../lib/vehicle";
@@ -107,7 +107,7 @@ export default function MyShift({state:s,t,run,busy,role,permissions,selfEmploye
   {s.business.assignmentEnabled!==false&&selfEmployeeId&&!filter&&<label className="my-cars-toggle"><input type="checkbox" checked={mine} onChange={e=>{setMine(e.target.checked);try{sessionStorage.setItem(mineKey,e.target.checked?"1":"0");}catch{}}}/>{t("Only my cars","عربياتي بس")}</label>}
 
   <label className="my-shift-search"><span className="sr-only">{t("Find a visit","دوّر على زيارة")}</span><Search size={18} aria-hidden/><input type="search" inputMode="search" enterKeyHint="search" autoComplete="off" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t("Ticket number, phone or plate","رقم التذكرة أو الموبايل أو اللوحة")} aria-label={t("Find a visit","دوّر على زيارة")}/>{query&&<button type="button" className="icon-button" aria-label={t("Clear search","امسح البحث")} onClick={()=>setQuery("")}><X size={16}/></button>}</label>
-  {attention.length>0&&<details className="attention-strip" role="region" aria-label={t("Needs attention","محتاج متابعة")}><summary><TriangleAlert size={17} aria-hidden/>{t("Needs attention","محتاج متابعة")} <span>{attention.length}</span></summary><ul>{attention.map(({visit:v,kind})=><li key={v.id+kind}><button type="button" className={`attention-chip ${kind}`} onClick={()=>jump(v)}><b dir="ltr">{v.number}</b><span>{attentionText(t,kind)}</span></button></li>)}</ul></details>}
+  {attention.length>0&&<details className="attention-strip" role="region" aria-label={t("Needs attention","محتاج متابعة")}><summary><TriangleAlert size={17} aria-hidden/>{t("Needs attention","محتاج متابعة")} <span>{attention.length}</span></summary><ul>{attention.map(({visit:v,kind})=><li key={v.id+kind}><button type="button" className={`attention-chip ${kind}`} onClick={()=>jump(v)}><b><CarName t={t} carModel={v.carModel} plate={v.plate}/></b><span>{attentionText(t,kind)}</span><small><bdi dir="ltr">{v.number}</bdi></small></button></li>)}</ul></details>}
   {selectedVisit&&!query.trim()?<div className="shift-filter"><b>{t("Selected visit","الزيارة المختارة")}</b><button type="button" className="btn secondary" onClick={()=>setSelectedVisit(undefined)}>{t("Show all stages","اعرض كل المراحل")}</button></div>
    :attentionFilter&&!query.trim()?<div className="shift-filter"><b>{attentionText(t,attentionFilter)}</b><button type="button" className="btn secondary" onClick={()=>setAttentionFilter(undefined)}>{t("Show all stages","اعرض كل المراحل")}</button></div>:query.trim()?<p className="my-shift-results" role="status">{t(`${shown.length} matching active visit${shown.length===1?"":"s"}`,`${shown.length} زيارة حالية مطابقة`)}</p>:columnsView?null:
    <div className="shift-tabs" role="tablist" aria-label={t("Visit status","حالة الزيارة")} onKeyDown={event=>{
@@ -140,7 +140,8 @@ export function TrackingCard({visit:v,url,t,done}:{visit:Visit;url:string;t:T;do
  const heading=useRef<HTMLHeadingElement>(null);const [copied,setCopied]=useState(false);
  useEffect(()=>{heading.current?.focus({preventScroll:true});heading.current?.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});},[v.id]);
  return <section className="panel shift-tracking" aria-labelledby="shift-tracking-title">
-  <h2 id="shift-tracking-title" ref={heading} tabIndex={-1}>{t("Checked in · ticket ","اتسجّل · تذكرة ")}<bdi dir="ltr">{v.number}</bdi></h2>
+  <h2 id="shift-tracking-title" ref={heading} tabIndex={-1}>{t("Checked in","اتسجّل")}</h2>
+  <CarIdentity t={t} carModel={v.carModel} plate={v.plate} phone={v.phone} number={v.number}/>
   <p>{t("Guest scans to follow live","العميل يمسح ويتابع لايف")}<MoreInfo t={t} detail={t("Ask the guest to scan this with their phone camera. They first see the belongings reminder and center policy, then follow their car live and get alerts. The link is private to this visit.","خلّي العميل يمسح الكود بكاميرا موبايله. هيشوف الأول تذكير المتعلقات وسياسة المركز، وبعدها يتابع عربيته لايف وتوصله التنبيهات. الرابط خاص بالزيارة دي بس.")}/></p>
   <TrackingQR url={url} t={t}/>
   <div className="shift-tracking-actions">
@@ -170,11 +171,10 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
  const cancel=async()=>{if(await ask({ t, title: t("Cancel this vehicle?","إلغاء العربية دي؟"), action: t("Cancel visit","إلغاء الزيارة"), danger: true }))void act(v,ticket?{action:"ticket.status",id:ticket.id,status:"cancelled"}:{action:"guest.status",id:g!.id,status:"cancelled"},t("Visit cancelled","اتلغت الزيارة"));};
  const primary=(text:string,command:Command,message:string)=><button type="button" className="btn primary shift-primary" disabled={busy||(command.action==="ticket.status"&&command.status==="ready"&&ticket?.policyRequired&&!ticket.policyReceipt)} onClick={()=>void act(v,command,message)}>{working?<><Loader2 className="spin" size={17} aria-hidden/>{t("Saving…","بنحفظ…")}</>:text}</button>;
  const policyBlocks=pendingPolicy&&["start","ready"].includes(action);
- return <article id={"shift-visit-"+v.id} tabIndex={-1} className={`shift-card stage-${v.stage}${flags.length?" has-attention":""}`} aria-labelledby={"shift-number-"+v.id}>
+ return <article id={"shift-visit-"+v.id} tabIndex={-1} className={`shift-card stage-${v.stage}${flags.length?" has-attention":""}`} aria-labelledby={"shift-car-"+v.id}>
   {/* Status band: colour plus one word, readable at a distance. The stage name is the label, never colour alone. */}
   <header className="shift-band"><span className="shift-status">{flags.length?<TriangleAlert size={18} aria-hidden/>:null}{label}</span><span className="shift-time"><Clock3 size={16} aria-hidden/>{v.stage==="waiting"?t(`#${position} · ${minutes(v.since)} min`,`#${position} · ${minutes(v.since)} د`):v.stage==="in_service"&&(v.phone||v.guest)?<Elapsed since={v.since} t={t}/>:t(`${minutes(v.since)} min`,`${minutes(v.since)} د`)}</span></header>
-  <h3 className="shift-id" id={"shift-number-"+v.id} dir="ltr">{v.number}{g&&ticket&&<small> · {code(ticket.number)}</small>}</h3>
-  <p className="shift-vehicle"><CarFront size={20} aria-hidden/>{v.carModel&&<b dir="auto">{vehicleName(v.carModel,t("en","ar")==="ar")}</b>}<span className="shift-plate" dir="auto">{v.plate||t("No plate","بدون لوحة")}</span></p>
+  <CarIdentity t={t} carModel={v.carModel} plate={v.plate} phone={v.phone} number={v.number} also={g&&ticket?code(ticket.number):undefined} titleId={"shift-car-"+v.id}/>
   <ServiceSummary services={g?.services??ticket?.services} t={t} collect={v.stage==="ready"} showUnquoted
     coveredPrice={coverage?.state === "released" ? undefined : coverage?.coveredPrice}
     coveragePending={Boolean(ticket?.washPassId && !coverage)}/>
@@ -204,7 +204,6 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
   {result===true&&!working&&<p className="shift-saved" role="status"><CheckCircle2 size={15} aria-hidden/>{t("Saved","اتحفظ")}</p>}
   {result===false&&!working&&<p className="shift-failed" role="alert">{t("Not saved · check and retry","ماتحفظش · راجع وجرّب تاني")}</p>}
   <details className="shift-details"><summary><span><MoreHorizontal size={18} aria-hidden/>{t("More","المزيد")}</span><ChevronDown size={16} aria-hidden/></summary><div>
-   {v.phone&&<p className="shift-phone"><Phone size={15} aria-hidden/><bdi dir="ltr">{v.phone}</bdi></p>}
    {!policyBlocks&&(g||ticket)&&<StaffPolicy entry={(g||ticket)!} kind={linkKind} policy={s.business.placePolicy} link={link(linkId,linkKind)} run={run} busy={busy} t={t}/>}
    {v.name&&v.name!=="Customer"&&<p>{t("Name: ","الاسم: ")}{v.name}</p>}
    {(g?.note||ticket?.note)&&<p>{t("Staff notes: ","ملاحظات الفريق: ")}{g?.note||ticket?.note}</p>}
