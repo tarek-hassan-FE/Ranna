@@ -167,6 +167,6 @@ test('the guest ticket says the turn was missed and moved to the end of the line
  await page.goto('/?view=guest&id=guest-called&access=synthetic-capability');
  if(test.info().project.name==='chromium-en-desktop')await page.setViewportSize({width:1440,height:900});
  await expect(page.getByRole('heading',{name:t('You missed your turn','فاتك الدور')})).toBeVisible();
- await expect(page.locator('.guest-hero-copy')).toContainText(t('now at the end of the line','رجّعناك لآخر الدور'));
+ await expect(page.locator('.guest-hero-copy')).toContainText(t('moved you to the end of the line','رجّعناك لآخر الدور'));
  await noOverflow(page);await page.screenshot({animations:'disabled',path:`artifacts/missed-turn/guest-ticket-${test.info().project.name}.png`});
 });

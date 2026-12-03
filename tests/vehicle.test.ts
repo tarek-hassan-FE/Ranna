@@ -58,6 +58,16 @@ test("a missed call moves the guest to the end of the line once, then drops them
  s=run(s,{action:"guest.start",id:other});s=run(s,{action:"guest.status",id,status:"called"},now+400000);assert.equal(customerWorkspace(s,claims).guests[0].missedAt,undefined);
  s=run(s,{action:"queue.expire"},now+700000);assert.equal(me().status,"no_show");assert.ok(s.activities[0].text.includes("second missed call"));
 });
+test("an overdue turn cannot be saved by handing over keys late, and other saves never move it",()=>{
+ let s=joined();const id=s.guests[0].id;s=run(s,{action:"waiting.configure",policy:{graceMinutes:5,mode:"auto"},joinEnabled:true});s=run(s,{action:"guest.status",id,status:"called"});
+ assert.throws(()=>run(s,{action:"guest.keys",id,handedOver:true},now+310000),/allowance ended/);
+ assert.doesNotThrow(()=>run(s,{action:"guest.keys",id,handedOver:true},now+200000));
+ // A policy or settings save must leave the overdue visit alone: the database allows only its own change.
+ assert.equal(run(s,{action:"employee.create",name:"Ali"},now+310000).guests[0].status,"called");
+ // Nobody else is waiting, so the guest is next again, but the news is the miss.
+ const after=run(s,{action:"queue.expire"},now+310000);
+ assert.deepEqual(statusChanges(s,after,"system:queue",now+310000).events.map(e=>e.type),["missed"]);
+});
 test("automatic expiry prevents late service start and does not call another customer",()=>{
  let s=joined();const id=s.guests[0].id;s=run(s,{action:"waiting.configure",policy:{graceMinutes:1,mode:"auto"},joinEnabled:true});s=run(s,{action:"guest.status",id,status:"called"});
  s=run(s,{action:"guest.create",size:1,note:"",reference:"",...details,phone:"01012345679"});

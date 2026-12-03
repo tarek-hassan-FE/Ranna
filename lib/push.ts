@@ -48,9 +48,11 @@ export function statusEvent(workspace: Workspace, kind: AlertKind, id: string): 
     const started = guest.ticketId && workspace.tickets.find(t => t.id === guest.ticketId)?.createdAt;
     return started ? { kind, id, readyAt: started, number, type: "started" } : null;
   }
+  // A guest who is alone in line is also "next" right after a miss; the miss is the news.
+  const missed = guest.status === "waiting" && guest.missedAt ? { kind, id, readyAt: guest.missedAt, number, type: "missed" as const } : null;
+  if (missed && guest.missedAt! >= (guest.nextAt ?? 0)) return missed;
   if (guest.status === "waiting" && guest.nextAt && serviceQueue(workspace).find(g => g.status === "waiting")?.id === id) return { kind, id, readyAt: guest.nextAt, number, type: "next" };
-  if (guest.status === "waiting" && guest.missedAt) return { kind, id, readyAt: guest.missedAt, number, type: "missed" };
-  return null;
+  return missed;
 }
 export type ClosedEntry = { kind: AlertKind; id: string; number: number; type: "cancelled" | "no_show" };
 /** Updates guests should hear about after a command; marks who just moved to the front of the line. */

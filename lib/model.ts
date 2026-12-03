@@ -182,8 +182,8 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     g.status = "waiting"; g.calledAt = undefined; g.acknowledgedAt = undefined; g.deadlineAt = undefined; g.employeeId = undefined;
     g.queueOrder = Math.max(0, ...s.guests.map(guestPosition)) + 1;
   };
-  // Saving keys or a new order may not change any other visit, so an overdue turn waits for the next update.
-  if (!["guest.keys", "guest.keysReceived", "guest.reorder"].includes(cmd.action))
+  // Only queue actions move overdue turns. Other saves (keys, policy, handover…) may not change another visit.
+  if (["queue.expire", "guest.status", "guest.start", "guest.extend"].includes(cmd.action))
     for (const g of s.guests) if (g.status === "called" && g.skipMode === "auto" && g.deadlineAt !== undefined && g.deadlineAt <= now) missTurn(g);
   if (cmd.action === "alert.acknowledge") {
     if(cmd.kind==="guest"&&s.guests.some(g=>g.id===cmd.id&&g.status==="called"&&g.keysHandedOver===true))throw new Error("Keys already handed over; no return acknowledgement needed.");
@@ -284,6 +284,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     const handedOver=cmd.action==="guest.keysReceived" || cmd.handedOver;
     const g=s.guests.find(g=>g.id===cmd.id);
     if(!isVehicleBusiness(s)||!g||!["waiting","called"].includes(g.status))throw new Error("This visit can no longer change its keys status. الزيارة اتغيّرت؛ حدّث الصفحة.");
+    if(cmd.action==="guest.keys"&&g.status==="called"&&g.skipMode==="auto"&&g.deadlineAt!==undefined&&g.deadlineAt<=now)throw new Error("Your arrival allowance ended. Please check with reception. مهلة الوصول خلصت؛ راجع الاستقبال.");
     if(g.keysHandedOver===true || (!handedOver && g.keysHandedOver!==undefined))throw new Error("Keys status already recorded. حالة المفتاح اتسجلت بالفعل.");
     if(!handedOver && s.business.returnEnabled===false)throw new Error("Hand over your keys before joining. سلّم المفتاح للفريق.");
     g.keysHandedOver=handedOver;g.keysUpdatedAt=now;
