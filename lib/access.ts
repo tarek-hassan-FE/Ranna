@@ -93,7 +93,7 @@ export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { q
     tickets: ticket ? [{ id: ticket.id, number: ticket.number, status: ticket.status, createdAt: ticket.createdAt, readyAt: ticket.readyAt, acknowledgedAt: ticket.acknowledgedAt, collectedAt: ticket.collectedAt, intakePending: isVehicleBusinessForProjection(s) && !ticket.phone && ticket.status === "preparing", services:ticket.services, policyRequired:ticket.policyRequired&&!ticket.policyReceipt, carModel:ticket.carModel,plate:ticket.plate, name: "", note: "", reference: "" }] : [],
     guests: guest ? [{ id: guest.id, number: guest.number, size: guest.size, name: "", status: guest.status, keysHandedOver:guest.keysHandedOver, createdAt: guest.createdAt, calledAt: guest.calledAt, acknowledgedAt: guest.acknowledgedAt, deadlineAt:guest.deadlineAt, readyAt:guest.readyAt, completedAt:guest.completedAt, services:guest.services, policyRequired:guest.policyRequired&&!guest.policyReceipt, carModel:guest.carModel, plate:guest.plate }] : [],
     ...(stationMode ? { stationMode: true } : {}),
-    ...(serviceTicket?.status === "preparing" ? { serviceSince: serviceSince(serviceTicket) } : {}),
+    ...(serviceTicket?.status === "preparing" && (serviceTicket.phone || serviceTicket.guestId) ? { serviceSince: serviceSince(serviceTicket) } : {}),
     estimatedWait:guest&&!stationMode?estimatedWait(s,guest.id):undefined,
     queueEstimate:guest&&!stationMode&&isVehicleBusinessForProjection(s)&&["waiting","called"].includes(guest.status)?centerWait(s,Date.now(),guest.id):undefined,
     queue:guest&&!stationMode&&isVehicleBusinessForProjection(s)?queueInfo(s,guest.id):undefined,

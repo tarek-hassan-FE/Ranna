@@ -11,5 +11,9 @@ const commit=(actor:string)=>db.query<{ranna_commit:boolean}>('select public.ran
 test('elapsed service time is plain words with Latin digits',()=>{
  const at=(min:number,ar=true)=>elapsedLabel(0,ar,min*60000+59000);
  assert.deepEqual([0,1,2,5,12].map(m=>at(m)),['لسه بادئة','بقالها دقيقة','بقالها دقيقتين','بقالها 5 دقايق','بقالها 12 دقيقة']);
+ assert.deepEqual([60,105,125,1500].map(m=>at(m)),['بقالها ساعة','بقالها ساعة و45 دقيقة','بقالها ساعتين و5 دقايق','بقالها 25 ساعة']);
+ assert.deepEqual([at(60,false),at(105,false)],['Started 1 h ago','Started 1 h 45 min ago']);
+ // A phone clock behind the server never shows a negative time.
+ assert.equal(elapsedLabel(60000,false,0),'Just started');
  assert.deepEqual([at(0,false),at(12,false)],['Just started','Started 12 min ago']);
 });
