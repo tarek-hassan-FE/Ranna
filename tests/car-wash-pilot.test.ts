@@ -144,10 +144,16 @@ test("branch readiness defaults, pass sale receipts, handover and daily close wo
     const current=await commit(owner,{action:"guest.create",name:"Waiting",size:1,phone:"01012345679",plate:"WAIT234",carModel:""});
     const waiting=current.guests.find(item=>item.plate==="WAIT234")!, missed=current.guests.find(item=>item.plate==="LATE345")!;
     await commit(owner,{action:"guest.status",id:missed.id,status:"called"});
-    const snapshot=await get(owner);
-    const missedRequest=crypto.randomUUID();
-    const noShow=applyCommand(snapshot.data,{action:"guest.status",id:missed.id,status:"no_show"},missedRequest,Date.now()+13*60000);
-    await db.query(save,[owner,snapshot.version,JSON.stringify(noShow),missedRequest,manager,"guest.status"]);
+    const miss=async()=>{
+      const snapshot=await get(owner), request=crypto.randomUUID();
+      const next=applyCommand(snapshot.data,{action:"guest.status",id:missed.id,status:"no_show"},request,Date.now()+13*60000);
+      await db.query(save,[owner,snapshot.version,JSON.stringify(next),request,manager,"guest.status"]);
+    };
+    // The first miss only moves the guest to the end of the line; the second drops them.
+    await miss();
+    await commit(owner,{action:"guest.reorder",id:missed.id,position:1,reason:"Came back",expectedOrder:[waiting.id,missed.id]});
+    await commit(owner,{action:"guest.status",id:missed.id,status:"called"});
+    await miss();
     const another=await commit(owner,{action:"guest.create",name:"Cancelled",size:1,phone:"01012345681",plate:"CAN345",carModel:""});
     await commit(owner,{action:"guest.status",id:another.guests.find(item=>item.plate==="CAN345")!.id,status:"cancelled"});
     const today=cairoDate(Date.now());
