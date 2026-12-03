@@ -105,6 +105,8 @@ export function staffWorkspace(s: Workspace, role: Role): Workspace {
   const manager = role === "owner" || role === "admin";
   return {
     ...out,
+    // What a service costs the center is for the owner only.
+    ...(role !== "owner" && out.business.services ? { business: { ...out.business, services: { ...out.business.services, items: out.business.services.items.map(({ cost: _cost, ...item }) => item) } } } : {}),
     ...(out.employees ? { employees: out.employees.map(({ pinHash, ...e }) => ({ ...e, ...(pinHash ? { hasPin: true } : {}) })) } : {}),
     stationDevices: manager ? out.stationDevices?.map(({ codeHash: _code, ...d }) => d) : undefined,
   };

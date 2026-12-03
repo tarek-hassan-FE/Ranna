@@ -229,6 +229,14 @@
 .app-shell .report-toolbar { display: flex; flex-wrap: wrap; align-items: end; }
 .app-shell .report-toolbar label { display: grid; gap: var(--rn-space-2); flex: 1; }
 .app-shell .report-toolbar input { width: 100%; min-height: var(--rn-control-height); }
+.app-shell .report-toolbar select { width: 100%; min-height: var(--rn-control-height); }
+.app-shell .report-kinds { display: flex; flex: 1 1 100%; gap: var(--rn-space-1); padding: var(--rn-space-1); border-radius: var(--rn-radius-card); background: var(--rn-soft); }
+.app-shell .report-kinds button { flex: 1; min-height: var(--rn-target-min); border: 0; border-radius: var(--rn-radius-control); background: none; color: var(--rn-ink); font-weight: 700; }
+.app-shell .report-kinds button[aria-pressed=true] { background: var(--rn-ink); color: #fff; }
+.app-shell .report-services { display: grid; gap: var(--rn-space-3); margin: 0; padding: 0; list-style: none; }
+.app-shell .report-services li { display: grid; grid-template-columns: 1fr auto; gap: var(--rn-space-1) var(--rn-space-3); }
+.app-shell .report-services i { grid-column: 1 / -1; block-size: 6px; border-radius: 3px; background: var(--rn-ink); }
+.app-shell .report-table-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rn-space-2); }
 .app-shell .report-downloads { display: flex; flex-wrap: wrap; gap: var(--rn-space-2); }
 .app-shell .report-email-heading { display: flex; align-items: start; justify-content: space-between; gap: var(--rn-space-4); }
 .app-shell .report-email-heading>div { display: grid; gap: var(--rn-space-2); }
@@ -244,7 +252,18 @@
 /* 31 day labels can't fit a phone: label day 1 and every fifth day at a readable size. Exact counts stay in the bar title and CSV. */
 .app-shell .report-bars small { position: absolute; top: 100%; inset-inline-start: 50%; translate: -50% 0; padding-block-start: 4px; font-size: var(--rn-type-caption); color: var(--rn-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
 [dir=rtl] .app-shell .report-bars small { translate: 50% 0; }
-.app-shell .report-bars>div:not(:first-child):not(:nth-child(5n)) small { visibility: hidden; }
+.app-shell .report-bars:not(.is-quarter)>div:not(:first-child):not(:nth-child(5n)) small { visibility: hidden; }
+.app-shell .report-section .subtle-note { margin: 0; }
+/* Phones: each visit is a small card, so no detail hides behind sideways scrolling. */
+@media(max-width:767px) {
+  .app-shell .report-table table { min-width: 0; display: block; }
+  .app-shell .report-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .app-shell .report-table tbody { display: block; }
+  .app-shell .report-table tbody tr { display: grid; grid-template-columns: 1fr auto; gap: var(--rn-space-1) var(--rn-space-3); padding-block: var(--rn-space-3); border-block-end: 1px solid var(--rn-line); }
+  .app-shell .report-table tbody td { padding: 0; border: 0; }
+  .app-shell .report-table tbody td:nth-child(even) { text-align: end; }
+  .app-shell .report-table tbody td.report-cell-services { text-align: start; }
+}
 @media(max-width:767px) { .app-shell .report-downloads { display: grid; } .app-shell .report-email-heading h2 { font-size: 16px; } }
 .auth-page .auth-preferences { border: 1px solid var(--rn-line); border-radius: var(--rn-radius-control); padding: var(--rn-space-3); }
 .auth-page .auth-preferences summary { cursor: pointer; min-height: 24px; }

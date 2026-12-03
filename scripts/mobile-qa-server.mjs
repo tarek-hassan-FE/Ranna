@@ -3,7 +3,7 @@
 import http from 'node:http';
 import {emptyWorkspace,staffWorkspace,customerWorkspace} from '../lib/access.ts';
 import {applyCommand} from '../lib/model.ts';
-import {summarize,reportMonth,previousMonth,performanceCsv,visitsCsv,employeesCsv} from '../lib/reports.ts';
+import {periodRange,periodTotals,summarize,reportMonth,performanceCsv,visitsCsv,employeesCsv} from '../lib/reports.ts';
 import {plans} from '../lib/plans.ts';
 if(process.env.NODE_ENV==='production')throw new Error('Local synthetic QA only.');
 let state=emptyWorkspace('car_wash');Object.assign(state.business,{name:'Demo car centre',nameAr:'مركز تجريبي',branch:'القاهرة',pickup:'الاستلام من المدخل',configured:true,loyalty:true,joinEnabled:true});
@@ -21,11 +21,11 @@ const server=http.createServer(async(req,res)=>{try{
  const input=body?JSON.parse(body):{};
  if(url.pathname==='/api/reports'){
   if(role!=='owner'||planId!=='business')return json({error:'Business owner access required'},403);
-  const month=url.searchParams.get('month')||reportMonth();const page=Number(url.searchParams.get('page')||1);
+  const period=url.searchParams.get('period')||reportMonth(),month=periodRange(period).first.slice(0,7);const page=Number(url.searchParams.get('page')||1);
   const visits=Array.from({length:26},(_,i)=>({visitId:'fixture-visit-'+i,kind:'ticket',number:i+1,createdAt:Date.parse(month+'-'+String(i%26+1).padStart(2,'0')+'T08:00:00Z'),phone:'+120255501'+String(i).padStart(2,'0'),carModel:'Toyota Corolla',plate:'ABC '+i,status:i<20?'collected':'ready',serviceStartedAt:Date.parse(month+'-'+String(i%26+1).padStart(2,'0')+'T08:05:00Z'),readyAt:Date.parse(month+'-'+String(i%26+1).padStart(2,'0')+'T08:25:00Z'),employeeId:state.employees?.[0]?.id||'fixture-worker',employeeName:'أحمد',returning:i>14}));
-  const summary=summarize(visits,month);const format=url.searchParams.get('format');
+  const summary=summarize(visits,period);const format=url.searchParams.get('format');
   if(format){res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="fixture-'+format+'.csv"'});return res.end(format==='visits'?visitsCsv(visits):format==='employees'?employeesCsv(summary):performanceCsv(summary));}
-  return json({summary,previous:summarize(visits.slice(0,15),previousMonth(month)),generatedAt:new Date().toISOString(),snapshot:month<reportMonth(),partial:true,settings:{captured_since:new Date().toISOString(),email_enabled:false},emailConfigured:false,delivery:null,visits:visits.slice((page-1)*20,page*20),page,pages:2,count:26});
+  return json({summary,totals:periodTotals(visits,period),previousCars:15,generatedAt:new Date().toISOString(),snapshot:month<reportMonth(),partial:true,settings:{captured_since:new Date().toISOString(),email_enabled:false},emailConfigured:false,delivery:null,visits:visits.slice((page-1)*20,page*20),page,pages:2,count:26});
  }
  if(url.pathname==='/api/alerts')return json({enabled:false,publicKey:null,event:null});
  if(url.pathname==='/api/manifest')return json({name:'Ranna UI fixture',start_url:'/',display:'standalone'});
