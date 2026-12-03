@@ -1,6 +1,15 @@
 import {test,expect,noOverflow,openStage} from './fixtures';
 import {customerWorkspace} from '../../lib/access.ts';
 
+test('the guest ticket counts up from the start of the service, without an estimate',async({page,t,state},info)=>{
+ await page.clock.install();Object.assign(state.workspace.tickets[0],{createdAt:Date.now()-12*60000,detailsConfirmedAt:undefined,phone:'+201012345678'});
+ await page.goto('/?view=ticket&id=ticket-one&access=synthetic-capability');
+ if(info.project.name==='chromium-en-desktop')await page.setViewportSize({width:1440,height:900});
+ const elapsed=page.locator('.guest-elapsed');await expect(elapsed).toHaveText(t('Started 12 min ago','بقالها 12 دقيقة'));
+ await expect(page.locator('.wait-estimate')).toHaveCount(0);await noOverflow(page);
+ await page.screenshot({animations:'disabled',path:`artifacts/elapsed-time/guest-${info.project.name}.png`});
+ await page.clock.runFor(60000);await expect(elapsed).toHaveText(t('Started 13 min ago','بقالها 13 دقيقة'));
+});
 test('staff service timer excludes time spent waiting for pickup QR intake',async({page,t,state})=>{
  state.role='operator';state.workspace.guests=[];
  Object.assign(state.workspace.tickets[0],{createdAt:Date.now()-90*60000,detailsConfirmedAt:Date.now()-2*60000});
@@ -8,7 +17,8 @@ test('staff service timer excludes time spent waiting for pickup QR intake',asyn
  const card=page.locator('#shift-visit-ticket-one');
  // The redesigned card shows the stage and its minutes in the status band.
  await expect(card.locator('.shift-status')).toHaveText(t('In service','في الخدمة'));
- await expect(card.locator('.shift-time')).toHaveText(t('2 min','2 د'));
+ await expect(card.locator('.shift-time')).toHaveText(t('Started 2 min ago','بقالها دقيقتين'));
+ await page.screenshot({animations:'disabled',path:`artifacts/elapsed-time/staff-${test.info().project.name}.png`});
  await expect(card).not.toContainText(t('Service running long','الخدمة طوّلت'));
  await noOverflow(page);
 });

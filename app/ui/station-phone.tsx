@@ -11,7 +11,7 @@ import type { Command, Workspace } from "../../lib/model";
 import { stationName } from "../../lib/stations";
 
 type Worker = { id: string; name: string };
-type View = { device: { station: string; label: string; kind: "phone" | "wall"; expiresAt: number }; worker?: Worker; needsWorker: boolean; workspace: Workspace };
+type View = { device: { station: string; label: string; kind: "phone" | "wall"; expiresAt: number }; worker?: Worker; needsWorker: boolean; workspace: Workspace; amounts?: Record<string, number | null> };
 type Screen = { kind: "loading" } | { kind: "pair"; pair: string } | { kind: "pin"; pair: string; workers: Worker[] } | { kind: "unpaired"; message: string } | { kind: "ready"; view: View };
 
 const post = async (body: unknown) => {
@@ -106,7 +106,7 @@ export default function StationPhone() {
     const { status, data } = await post({ action: "lookup", phone });
     return status === 200 ? data as unknown as Awaited<ReturnType<GuestLookup>> : null;
   };
-  return frame(<StationMode state={state} t={t} run={run} busy={busy} phone={{ station: view.device.station, top }}
+  return frame(<StationMode state={state} amounts={view.amounts} t={t} run={run} busy={busy} phone={{ station: view.device.station, top }}
     registration={view.device.station === "reception" ? { link: id => links[id], lookup } : undefined} />);
 }
 

@@ -14,7 +14,7 @@ import { allStations, defaultStationConfig, nextStation, previousStation, sectio
 type T = (en: string, ar: string) => string;
 type Run = (cmd: Command, success?: string) => Promise<Workspace | null>;
 // `phone`: a paired station phone. It is locked to one station and the server records the worker.
-type Props = { state: Workspace; t: T; run: Run; busy: boolean; role?: string; go?: (view: "settings-stations") => void; phone?: { station: string; top?: ReactNode };
+type Props = { state: Workspace; amounts?: Record<string, number | null>; t: T; run: Run; busy: boolean; role?: string; go?: (view: "settings-stations") => void; phone?: { station: string; top?: ReactNode };
   /** Reception registers new cars here with the same flow as My shift. `link` is the guest's tracking link. */
   registration?: { link: (guestId: string) => string | undefined; lookup?: GuestLookup } };
 type Undo = { label: string; command: Command };
@@ -27,7 +27,7 @@ const minutes = (since: number) => Math.max(0, Math.floor((Date.now() - since) /
 
 type Car = Visit & { station: string; section?: string };
 
-export default function StationMode({ state, t, run, busy, role, go, phone, registration }: Props) {
+export default function StationMode({ state, t, run, busy, role, go, phone, registration, amounts }: Props) {
   const manager = role === "owner" || role === "admin";
   const [chosenStation, setStation] = useState(RECEPTION);
   const station = phone?.station ?? chosenStation;
@@ -63,7 +63,7 @@ export default function StationMode({ state, t, run, busy, role, go, phone, regi
   </section>;
 
   // MVP: Reception and Pickup only, each a simple list of big cards with one button.
-  if (MVP_STATIONS) return <MvpStations state={state} t={t} run={run} busy={busy} role={role} phone={phone} registration={registration} />;
+  if (MVP_STATIONS) return <MvpStations state={state} t={t} run={run} busy={busy} role={role} phone={phone} registration={registration} amounts={amounts} />;
   // A remembered filter for a section that is gone or hidden (an old VIP one) shows every car.
   const inSection = (c: Car) => sections.length < 2 || !sections.some(x => x.id === section) || c.section === section;
   // Reception only registers cars. A registered car waits on the first station of its route,

@@ -126,6 +126,13 @@ test("branch readiness defaults, pass sale receipts, handover and daily close wo
     await assign(handOnly,"handover@example.test",[role],[second]);
     await assert.rejects(commit(owner,collection,handOnly),/insufficient role/);
     await assign(handOnly,"handover@example.test",[role],[owner]);
+    // A paired Pickup phone commits as device:<id>; it can hand off a pass car too.
+    const collected=applyCommand(ready,collection,crypto.randomUUID());
+    await db.exec("begin");
+    await db.query("select public.ranna_apply_wash_pass($1,$2,$3,'ticket.status',$4)",[owner,JSON.stringify(ready),JSON.stringify(collected),"device:"+crypto.randomUUID()]);
+    const phoneUse=(await db.query<{state:string;closed_by:string|null}>("select state,closed_by from public.ranna_wash_uses where ticket_id=$1",[ticket.id])).rows[0];
+    assert.deepEqual(phoneUse,{state:"redeemed",closed_by:null});
+    await db.exec("rollback");
     const rid=crypto.randomUUID();
     const completed=await commit(owner,collection,handOnly,rid);
     const {version}=await get(owner);

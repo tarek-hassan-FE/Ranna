@@ -3,6 +3,7 @@
 import type { Command, Guest, Ticket, Workspace } from "./model.ts";
 import { activeEmployees, employeeOnShift } from "./vehicle.ts";
 import { publicCatalog } from "./service-packages.ts";
+import { amountDue, type VisitCoverage } from "./wash-passes.ts";
 import { cairoBoundary, cairoDate, cairoMinutes } from "./cairo-time.ts";
 import { allStations, deviceLive, nextStation, previousStation, stationOf, stationsServedBy, MVP_STATIONS, PICKUP, RECEPTION, WASH, type StationDevice } from "./stations.ts";
 
@@ -48,7 +49,7 @@ export function phoneWorkspace(s: Workspace, device: StationDevice): Workspace {
       phone: masked(g.phone), services: services(g.services), readyAt: g.readyAt, ...policy(g),
     });
     if (t && !tickets.some(x => x.id === t.id)) tickets.push({
-      id: t.id, number: t.number, name: "", reference: "", note: "", status: t.status, createdAt: t.createdAt, readyAt: t.readyAt, guestId: t.guestId,
+      id: t.id, number: t.number, name: "", reference: "", note: "", status: t.status, createdAt: t.createdAt, detailsConfirmedAt: t.detailsConfirmedAt, readyAt: t.readyAt, guestId: t.guestId,
       sectionId: t.sectionId, stationId: t.stationId, stations: t.stations?.map(({ by: _by, ...x }) => x), carModel: t.carModel, plate: t.plate,
       phone: masked(t.phone), services: services(t.services), acknowledgedAt: t.acknowledgedAt, ...policy(t),
     });
@@ -74,6 +75,16 @@ export function phoneWorkspace(s: Workspace, device: StationDevice): Workspace {
     employees: phoneWorkers(s).map(e => ({ id: e.id, name: e.name, order: e.order, availability: "available" as const, ...(e.pinHash ? { hasPin: true } : {}) })),
     tickets, guests, members: [], activities: [], requests: [], nextTicket: 0, nextGuest: 0,
   };
+}
+
+/** Pickup phones collect payment, so they get one amount per car (piastres). Prices and totals stay hidden. */
+export function phoneAmounts(s: Workspace, device: StationDevice, coverage: Record<string, VisitCoverage> = {}): Record<string, number | null> {
+  if (device.station !== PICKUP) return {};
+  const seen = new Set(phoneWorkspace(s, device).tickets.map(t => t.id));
+  return Object.fromEntries(s.tickets.flatMap(t => {
+    const due = seen.has(t.id) ? amountDue(t, coverage[t.id]) : undefined;
+    return due === undefined ? [] : [[t.id, due]];
+  }));
 }
 
 /**

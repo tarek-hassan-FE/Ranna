@@ -1,6 +1,6 @@
 import type { GuestLoyaltyCard } from "./guest-loyalty.ts";
 import {centerWait} from "./center-discovery.ts";
-import {estimatedWait} from "./operations.ts";
+import {estimatedWait,serviceSince} from "./operations.ts";
 import { cairoDate } from "./cairo-time.ts";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "./validation.ts";
@@ -71,7 +71,7 @@ export function verifyTicket(token: string, secret: string, now = Date.now()): C
   } catch { return null; }
 }
 const isVehicleBusinessForProjection = (s:Workspace)=>s.business.type === "car_wash" || s.business.type === "car_detailing";
-export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { queueEstimate?:ReturnType<typeof centerWait>; queue?:ReturnType<typeof queueInfo>; estimatedWait?:{min:number;max:number}|null; ahead: number; customerCard?: GuestLoyaltyCard; stationMode?: boolean } {
+export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { queueEstimate?:ReturnType<typeof centerWait>; queue?:ReturnType<typeof queueInfo>; estimatedWait?:{min:number;max:number}|null; ahead: number; customerCard?: GuestLoyaltyCard; stationMode?: boolean; serviceSince?: number } {
   const ticket = claims.kind === "ticket" ? s.tickets.find(t => t.id === claims.id) : undefined;
   const guest = claims.kind === "guest" ? s.guests.find(g => g.id === claims.id) : undefined;
   if (!ticket && !guest) throw new Error("Ticket not found.");
@@ -93,6 +93,7 @@ export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { q
     tickets: ticket ? [{ id: ticket.id, number: ticket.number, status: ticket.status, createdAt: ticket.createdAt, readyAt: ticket.readyAt, acknowledgedAt: ticket.acknowledgedAt, collectedAt: ticket.collectedAt, intakePending: isVehicleBusinessForProjection(s) && !ticket.phone && ticket.status === "preparing", services:ticket.services, policyRequired:ticket.policyRequired&&!ticket.policyReceipt, carModel:ticket.carModel,plate:ticket.plate, name: "", note: "", reference: "" }] : [],
     guests: guest ? [{ id: guest.id, number: guest.number, size: guest.size, name: "", status: guest.status, keysHandedOver:guest.keysHandedOver, createdAt: guest.createdAt, calledAt: guest.calledAt, acknowledgedAt: guest.acknowledgedAt, deadlineAt:guest.deadlineAt, missedAt:guest.missedAt, readyAt:guest.readyAt, completedAt:guest.completedAt, services:guest.services, policyRequired:guest.policyRequired&&!guest.policyReceipt, carModel:guest.carModel, plate:guest.plate }] : [],
     ...(stationMode ? { stationMode: true } : {}),
+    ...(serviceTicket?.status === "preparing" && (serviceTicket.phone || serviceTicket.guestId) ? { serviceSince: serviceSince(serviceTicket) } : {}),
     estimatedWait:guest&&!stationMode?estimatedWait(s,guest.id):undefined,
     queueEstimate:guest&&!stationMode&&isVehicleBusinessForProjection(s)&&["waiting","called"].includes(guest.status)?centerWait(s,Date.now(),guest.id):undefined,
     queue:guest&&!stationMode&&isVehicleBusinessForProjection(s)?queueInfo(s,guest.id):undefined,
@@ -105,6 +106,8 @@ export function staffWorkspace(s: Workspace, role: Role): Workspace {
   const manager = role === "owner" || role === "admin";
   return {
     ...out,
+    // What a service costs the center is for the owner only.
+    ...(role !== "owner" && out.business.services ? { business: { ...out.business, services: { ...out.business.services, items: out.business.services.items.map(({ cost: _cost, ...item }) => item) } } } : {}),
     ...(out.employees ? { employees: out.employees.map(({ pinHash, ...e }) => ({ ...e, ...(pinHash ? { hasPin: true } : {}) })) } : {}),
     stationDevices: manager ? out.stationDevices?.map(({ codeHash: _code, ...d }) => d) : undefined,
   };

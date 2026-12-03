@@ -6,6 +6,7 @@ import { applyCommand, commandSchema, type Command, type Workspace } from "../li
 import { emptyWorkspace, canCommand, customerWorkspace, staffWorkspace } from "../lib/access.ts";
 import { workspaceForPlan, preservePlanData, commandFeature } from "../lib/entitlements.ts";
 import { hasPlanFeature } from "../lib/plans.ts";
+import { phoneWorkspace } from "../lib/station-phone.ts";
 import { serviceRequestSchema, selectServices } from "../lib/service-packages.ts";
 const wash={id:crypto.randomUUID(),title:"Exterior wash",icon:"wash" as const,price:15025,active:true};
 const polish={id:crypto.randomUUID(),title:"Polish",icon:"polish" as const,price:20000,active:true};
@@ -76,7 +77,8 @@ test("SQL locks owner catalog access, validates prices and freezes accepted serv
  await db.query("select public.ranna_provision_owner($1,$2,$3)",[owner,"services@example.test",JSON.stringify(s)]);let version=0;
  const commit=async(next:Workspace,action:string,actor=owner,rid=crypto.randomUUID())=>db.query("select public.ranna_commit($1,$2,$3,$4,$5,$6,null)",[owner,version,JSON.stringify(next),rid,actor,action]);
  const save=async(c:Command,actor=owner,rid=crypto.randomUUID())=>{const next=applyCommand(s,c,rid);await commit(next,c.action,actor,rid);s=next;version++;};
- await save({action:"services.configure",items:[wash,polish]});await save({action:"feature.toggle",feature:"services",enabled:true});
+ // A saved cost stays in the owner's menu: choosing the service still passes the database checks.
+ await save({action:"services.configure",items:[{...wash,cost:4000},polish]});await save({action:"feature.toggle",feature:"services",enabled:true});
  const manager=crypto.randomUUID();await db.query("insert into auth.users values ($1)",[manager]);await db.query("insert into public.ranna_members(workspace_id,user_id,email,role) values ($1,$2,'manager@example.test','admin')",[owner,manager]);
  const edited=run(s,{action:"services.configure",items:[wash]});await assert.rejects(commit(edited,"services.configure",manager),/owner/i);
  const id=crypto.randomUUID();await save(join(id),`join:${owner}:0`,id);
@@ -86,4 +88,18 @@ test("SQL locks owner catalog access, validates prices and freezes accepted serv
  const source=workspaceForPlan(s,"starter");const cmd:Command={action:"guest.start",id};const next=preservePlanData(run(source,cmd),s,"starter",cmd);await commit(next,cmd.action);s=next;version++;
  assert.equal(s.tickets[0].services!.total,35025);
  }finally{await db.close();}
+});
+
+test("a service cost is optional, whole piastres, and only the owner sees it",()=>{
+ const configure=(cost:unknown)=>commandSchema.safeParse({action:"services.configure",items:[{...wash,cost}]}).success;
+ assert.ok(configure(4000)&&configure(undefined));assert.ok(!configure(-1)&&!configure(1.5));
+ let s=run(setup(),{action:"services.configure",items:[{...wash,cost:43210},polish]});
+ s=run(s,{...join(),services:{...request,revision:2}} as Command);
+ assert.equal(staffWorkspace(s,"owner").business.services!.items[0].cost,43210);
+ for(const role of ["admin","cashier","counter","operator","handover","display"] as const)assert.ok(!JSON.stringify(staffWorkspace(s,role)).includes("43210"),role);
+ const claims={workspace:crypto.randomUUID(),id:s.guests[0].id,kind:"guest" as const,exp:Date.now()+10000};
+ assert.ok(!JSON.stringify(customerWorkspace(s,claims)).includes("43210"));
+ assert.ok(!JSON.stringify(s.guests).includes("43210"));
+ const device={id:crypto.randomUUID(),station:"reception",label:"Reception",kind:"phone" as const,createdAt:0,expiresAt:Date.now()+1000};
+ assert.ok(!JSON.stringify(phoneWorkspace(s,device)).includes("43210"));
 });

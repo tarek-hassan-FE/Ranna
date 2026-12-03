@@ -3,10 +3,11 @@ import {hasPlanFeature} from './plans';
 import {businessWorkspace,workspaceEnabled} from './workspace-access';
 import {admin} from './supabase';
 import {HttpError} from './server';
-import {reportMonth,previousMonth,summarize,type Visit,type ReportSummary} from './reports';
-export async function reportVisits(workspaceId:string,month:string){
+import {reportMonth,previousMonth,summarize,periodKind,periodRange,type Visit,type ReportSummary} from './reports';
+export async function reportVisits(workspaceId:string,period:string){
+ const {first,until}=periodRange(period);
  const rows:Visit[]=[];
- for(let offset=0;offset<=25000;offset+=1000){const {data,error}=await admin().rpc('ranna_report_visits',{wid:workspaceId,period:month}).range(offset,offset+999);if(error)throw error;rows.push(...(data||[]).map((r:{data:Visit})=>r.data));if(rows.length>25000)throw new HttpError(422,'Report exceeds the export limit. Contact support. التقرير أكبر من حد التصدير؛ تواصل مع الدعم.');if(!data||data.length<1000)break;}
+ for(let offset=0;offset<=25000;offset+=1000){const {data,error}=await (periodKind(period)==='month'?admin().rpc('ranna_report_visits',{wid:workspaceId,period}):admin().rpc('ranna_report_range',{wid:workspaceId,first_day:first,until_day:until})).range(offset,offset+999);if(error)throw error;rows.push(...(data||[]).map((r:{data:Visit})=>r.data));if(rows.length>25000)throw new HttpError(422,'Report exceeds the export limit. Contact support. التقرير أكبر من حد التصدير؛ تواصل مع الدعم.');if(!data||data.length<1000)break;}
  return rows;
 }
 export async function reportSettings(workspaceId:string){const {data,error}=await admin().from('ranna_report_settings').select('captured_since,email_enabled').eq('workspace_id',workspaceId).single();if(error)throw error;return data as {captured_since:string;email_enabled:boolean};}
