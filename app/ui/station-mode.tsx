@@ -1,6 +1,5 @@
 "use client";
 import { useDialogs } from "./confirm-dialog";
-import { vehicleName } from "../../lib/vehicle-catalog";
 import "./station-mode.css";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CarFront, Clock3, Loader2, Search, Undo2, UserRound } from "lucide-react";
