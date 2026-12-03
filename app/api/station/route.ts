@@ -36,7 +36,7 @@ function view(s: Workspace, session: PhoneSession) {
 }
 async function viewWithAmounts(s: Workspace, session: PhoneSession) {
   const current = view(s, session), device = liveDevice(s, session.device);
-  return device?.station === PICKUP ? { ...current, amounts: phoneAmounts(s, device, await visitCoverage(session.workspace, s)) } : current;
+  return device?.station === PICKUP && !current.needsWorker ? { ...current, amounts: phoneAmounts(s, device, await visitCoverage(session.workspace, s)) } : current;
 }
 async function signIn(request: Request, s: Workspace, session: PhoneSession, workerId: string, entered?: string, wall = false) {
   const employee = phoneWorkers(s).find(e => e.id === workerId);

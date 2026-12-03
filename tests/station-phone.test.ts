@@ -163,6 +163,7 @@ test("amount due is the quote minus pass coverage, and never the full price when
   const services = { items: [{}], total: 35000 };
   assert.equal(amountDue({ services }), 35000);
   assert.equal(amountDue({ services, washPassId: "p" }), null);
+  assert.equal(amountDue({ services, loyaltyRedeem: { at: 1 } }), null, "a reward was used: never ask for the full price");
   assert.equal(amountDue({ services, washPassId: "p" }, { coveredPrice: 20000, state: "reserved" }), 15000);
   assert.equal(amountDue({ services, washPassId: "p" }, { coveredPrice: 20000, state: "released" }), 35000);
   assert.equal(amountDue({ services, washPassId: "p" }, { coveredPrice: 35000, state: "redeemed" }), undefined, "fully covered");
