@@ -70,12 +70,17 @@ test('reporting SQL: deduplication, retention, privacy, tenant isolation and del
   await db.query('insert into public.ranna_wash_uses(workspace_id,ticket_id,guest_id,visit_number,period_id,covered_piasters,state,staff_actor) values($1,$2,$3,1,$4,15000,$5,$1)',[other,pass.k,pass.g,period,'redeemed']);
   await db.exec('set session_replication_role=origin');
   assert.equal((await range('2026-12-04','2026-12-05'))[0].charged,20000);
+  // A redeemed loyalty reward has no known amount, the same as on the Pickup card.
+  const reward=visit('2026-12-08');s.tickets.find((x:any)=>x.id===reward.k).loyaltyRedeem={memberId:'m',programVersion:1,at:1};
+  await db.query('update public.ranna_workspaces set data=$2 where id=$1',[other,JSON.stringify(s)]);
+  assert.equal((await range('2026-12-08','2026-12-09'))[0].charged,null);
+  s.guests.pop();s.tickets.pop();
   // Changing the menu later never rewrites the cost of past visits.
   s.business.services.items[0].cost=9999;s.tickets[0].handedOverBy='w';
   await db.query('update public.ranna_workspaces set data=$2 where id=$1',[other,JSON.stringify(s)]);
   const [again]=await range('2026-12-03','2026-12-04');
   assert.equal(again.services!.items![0].cost,4000);
-  assert.equal((await range('2026-10-01','2027-01-01')).length,2);assert.equal((await range('2026-12-05','2026-12-06')).length,0);
+  assert.equal((await range('2026-10-01','2027-01-01')).length,3);assert.equal((await range('2026-12-05','2026-12-06')).length,0);
   assert.ok(!JSON.stringify(again).includes('SECRET'));
   // The cost is the one saved at check-in, even if the menu changes before service starts.
   const early={id:randomUUID(),number:9,name:'',size:1,status:'waiting',createdAt:Date.parse('2026-12-06T10:00Z'),services:{items:menu.map(line).slice(0,1),total:15000,currency:'EGP',note:''}};
