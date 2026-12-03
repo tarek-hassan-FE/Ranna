@@ -12,8 +12,8 @@ test('staff redeem a reward only inside the account owner’s visit before hando
  await expect(page.getByText(t('Confirm customer’s loyalty card','أكّد كارت ولاء العميل'))).toHaveCount(0);
  const reward=page.getByRole('group',{name:t('Loyalty reward','مكافأة الولاء')});
  await expect(reward).toContainText('8/8');
- page.once('dialog',dialog=>dialog.accept());
  await reward.getByRole('button',{name:t('Redeem with this visit','استبدل مع الزيارة دي')}).click();
+ await page.getByRole('alertdialog').getByRole('button',{name:t('Yes, redeem','أيوه، استبدل')}).click();
  await expect(page.getByText(t('Loyalty reward used on this visit','مكافأة الولاء اتصرفت في الزيارة دي'))).toBeVisible();
  expect(state.posts.at(-1)?.body.command).toEqual({action:'visit.redeem',id:'ticket-one'});
  expect(state.workspace.members[0].stamps).toBe(0);
@@ -28,8 +28,10 @@ test('owner sees counted visits and can cancel one with a reason',async({page,t,
  await expect(activity.getByRole('definition').first()).toHaveText('1');
  await expect(activity).toContainText('A-001');
  await expect(page.getByRole('region',{name:t('Members','الأعضاء')})).toContainText(t('Loyalty account','حساب ولاء'));
- page.once('dialog',dialog=>dialog.accept('Duplicate test visit'));
  await activity.getByRole('button',{name:t('Cancel visit','إلغاء الزيارة')}).click();
+ const question=page.getByRole('alertdialog'),submit=question.getByRole('button',{name:t('Cancel visit','إلغاء الزيارة')});
+ await question.getByRole('textbox').fill(' x ');await expect(submit).toBeDisabled();
+ await question.getByRole('textbox').fill('Duplicate test visit');await submit.click();
  await expect(activity).toContainText('Duplicate test visit');
  expect(state.posts.at(-1)?.body.command).toEqual({action:'loyalty.void',id:'ticket-one',reason:'Duplicate test visit'});
  expect(state.workspace.members[0].stamps).toBe(2);

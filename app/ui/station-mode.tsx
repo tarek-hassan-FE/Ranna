@@ -1,4 +1,5 @@
 "use client";
+import { useDialogs } from "./confirm-dialog";
 import "./station-mode.css";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CarFront, Clock3, Loader2, Search, Undo2, UserRound } from "lucide-react";
@@ -28,6 +29,7 @@ const minutes = (since: number) => Math.max(0, Math.floor((Date.now() - since) /
 type Car = Visit & { station: string; section?: string };
 
 export default function StationMode({ state, t, run, busy, role, go, phone, registration, amounts }: Props) {
+  const { ask } = useDialogs();
   const manager = role === "owner" || role === "admin";
   const [chosenStation, setStation] = useState(RECEPTION);
   const station = phone?.station ?? chosenStation;
@@ -101,7 +103,7 @@ export default function StationMode({ state, t, run, busy, role, go, phone, regi
   const action = current ? plan(current) : undefined;
   const move = async () => {
     if (!current || !action?.command) return;
-    if (action.command.action === "guest.keysReceived" && !confirm(t("Confirm you physically received this car and its keys.", "أكّد إنك استلمت العربية والمفتاح فعلاً."))) return;
+    if (action.command.action === "guest.keysReceived" && !await ask({ t, title: t("Confirm you physically received this car and its keys.", "أكّد إنك استلمت العربية والمفتاح فعلاً."), action: t("Yes, received", "أيوه، استلمتها") })) return;
     const next = await run(action.command, action.done);
     if (next) { setUndo(action.undo?.(next)); setSelected(""); }
   };

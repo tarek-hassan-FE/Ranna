@@ -1,5 +1,6 @@
 "use client";
 
+import { useDialogs } from "./confirm-dialog";
 import { useRef, useState, type FormEvent } from "react";
 import type { PlacePolicy, PolicyAcceptance, PolicyVisit } from "../../lib/place-policy";
 import type { PickupPolicy } from "../../lib/pickup-policy";
@@ -113,6 +114,7 @@ export function StaffPolicy({ entry, kind, policy, link, run, busy, t }: {
   entry: PolicyVisit & { id:string }; kind: "guest"|"ticket"; policy?: PlacePolicy;
   link:string; run:Run; busy:boolean; t:Translate;
 }) {
+  const { ask } = useDialogs();
   if (!entry.policyRequired || entry.policyReceipt || !policy) return null;
   const language = policy.en && t("en", "ar") === "en" ? "en" : "ar";
   return <details className="policy-reception">
@@ -121,8 +123,8 @@ export function StaffPolicy({ entry, kind, policy, link, run, busy, t }: {
     <BrandedQR value={link} caption="CHECK IN" label={t("Customer policy QR","كود سياسة المركز للعميل")} loading={t("Preparing QR…","بنجهّز الكود…")} error={t("Open the customer ticket","افتح تذكرة العميل")}/>
     <a className="btn secondary" href={link} target="_blank" rel="noreferrer">{t("Open customer ticket", "افتح تذكرة العميل")}</a>
     {policy.assisted && <button type="button" className="btn secondary" disabled={busy}
-      onClick={() => {
-        if (confirm(t("Has the guest read and acknowledged this policy?", "العميل قرأ السياسة وأكّد اطلاعه عليها؟")))
+      onClick={async () => {
+        if (await ask({ t, title: t("Has the guest read and acknowledged this policy?", "العميل قرأ السياسة وأكّد اطلاعه عليها؟"), action: t("Yes, record it", "أيوه، سجّل") }))
           void run({action:"policy.acknowledge",kind,id:entry.id,source:"staff",acceptance:{version:policy.version,language}});
       }}>{t("Record guest acknowledgement", "سجّل تأكيد العميل")}</button>}
   </details>;

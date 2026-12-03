@@ -1,5 +1,6 @@
 import { readPlanPricing } from "../lib/plan-pricing-server";
 import { PlanPricingProvider } from "./ui/plan-pricing-context";
+import { DialogProvider } from "./ui/confirm-dialog";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import "./globals.css";
@@ -35,7 +36,7 @@ export default async function RootLayout({
   const pricing = await readPlanPricing();
   return (
     <html lang="ar" dir="rtl">
-      <body className="antialiased"><PlanPricingProvider value={pricing}>{children}</PlanPricingProvider></body>
+      <body className="antialiased"><PlanPricingProvider value={pricing}><DialogProvider>{children}</DialogProvider></PlanPricingProvider></body>
     </html>
   );
 }
