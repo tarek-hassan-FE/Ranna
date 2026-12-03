@@ -1,4 +1,5 @@
 "use client";
+import { useDialogs } from "./confirm-dialog";
 import Elapsed from "./elapsed";
 import { vehicleName } from "../../lib/vehicle-catalog";
 import MoreInfo from "./more-info";
@@ -157,6 +158,7 @@ export function attentionText(t:T,kind:Attention){
 }
 
 function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,label,working,result,coverage}:{visit:Visit;state:Workspace;t:T;run:Run;act:Act;busy:boolean;can:Abilities;role?:string;permissions?:string[];link:(id:string,kind?:string)=>string;label:string;working:boolean;result?:boolean;coverage?:VisitCoverage}){
+ const { ask } = useDialogs();
  const g=v.guest,ticket=v.ticket,flags=visitAttention(s,v);
  const action=nextAction(s,v,can),assignment=assignmentLabel(s,v);
  const priority=canManageQueue(role,permissions);
@@ -165,7 +167,7 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
  const position=g&&(v.stage==="waiting"||v.stage==="called")?queueInfo(s,g.id).position:0;
  const linkId=g?g.id:v.id,linkKind=g?"guest":"ticket";
  const nextFree=g&&!assignment?.assigned&&activeEmployees(s).length?suggestedEmployee(s,g.id)?.name:undefined;
- const cancel=()=>{if(confirm(t("Cancel this vehicle?","إلغاء العربية دي؟")))void act(v,ticket?{action:"ticket.status",id:ticket.id,status:"cancelled"}:{action:"guest.status",id:g!.id,status:"cancelled"},t("Visit cancelled","اتلغت الزيارة"));};
+ const cancel=async()=>{if(await ask({ t, title: t("Cancel this vehicle?","إلغاء العربية دي؟"), action: t("Cancel visit","إلغاء الزيارة"), danger: true }))void act(v,ticket?{action:"ticket.status",id:ticket.id,status:"cancelled"}:{action:"guest.status",id:g!.id,status:"cancelled"},t("Visit cancelled","اتلغت الزيارة"));};
  const primary=(text:string,command:Command,message:string)=><button type="button" className="btn primary shift-primary" disabled={busy||(command.action==="ticket.status"&&command.status==="ready"&&ticket?.policyRequired&&!ticket.policyReceipt)} onClick={()=>void act(v,command,message)}>{working?<><Loader2 className="spin" size={17} aria-hidden/>{t("Saving…","بنحفظ…")}</>:text}</button>;
  const policyBlocks=pendingPolicy&&["start","ready"].includes(action);
  return <article id={"shift-visit-"+v.id} tabIndex={-1} className={`shift-card stage-${v.stage}${flags.length?" has-attention":""}`} aria-labelledby={"shift-number-"+v.id}>
@@ -180,7 +182,7 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
   {g&&(g.keysHandedOver!==true||g.keysReceivedBy)&&<p className="shift-hint">{g.keysHandedOver===true?t("Keys with team","المفتاح مع الفريق"):g.keysHandedOver===false?t("Keys with guest · must return","المفتاح مع العميل · لازم يرجع"):t("Keys: guest hasn’t confirmed","المفتاح: العميل لسه ماأكّدش")}</p>}
   {v.stage==="waiting"&&g?.missedAt&&g.keysHandedOver!==true&&<p className="shift-hint">{t("Missed one call · removed if they miss again","فاته نداء · لو فاته تاني يخرج من الدور")}</p>}
   {assignment&&<p className={`shift-assignment ${assignment.assigned?"is-assigned":"is-awaiting"}`}>{assignment.assigned?<><UserCheck size={16} aria-hidden/>{t("Assigned: ","الموظف: ")}<b>{assignment.name}</b></>:<><Hourglass size={16} aria-hidden/>{nextFree?<>{t(`Next free: ${nextFree}`,`عليه الدور: ${nextFree}`)}<MoreInfo t={t} detail={t("The worker is assigned when service starts.","الموظف بيتحدد مع بداية الخدمة.")}/></>:t("No free worker on shift","مفيش موظف فاضي في الوردية")}</>}</p>}
-  {g&&["waiting","called"].includes(v.stage)&&g.keysHandedOver!==true&&["owner","admin","cashier","counter","operator"].includes(role||"")&&<button type="button" className="btn secondary" disabled={busy} onClick={()=>{if(confirm(t("Confirm you physically received this vehicle’s keys?","تأكّد إنك استلمت مفتاح العربية دي فعليًا؟")))void act(v,{action:"guest.keysReceived",id:g.id},t("Keys received","الفريق استلم المفتاح"));}}>{t("Keys received","استلمنا المفتاح")}</button>}
+  {g&&["waiting","called"].includes(v.stage)&&g.keysHandedOver!==true&&["owner","admin","cashier","counter","operator"].includes(role||"")&&<button type="button" className="btn secondary" disabled={busy} onClick={async()=>{if(await ask({ t, title: t("Confirm you physically received this vehicle’s keys?","تأكّد إنك استلمت مفتاح العربية دي فعليًا؟"), action: t("Yes, received","أيوه، استلمته") }))void act(v,{action:"guest.keysReceived",id:g.id},t("Keys received","الفريق استلم المفتاح"));}}>{t("Keys received","استلمنا المفتاح")}</button>}
   {flags.length>0&&<ul className="shift-flags">{flags.map(f=><li key={f} className={f}><TriangleAlert size={14} aria-hidden/>{attentionText(t,f)}</li>)}</ul>}
   {v.stage==="called"&&g?.deadlineAt&&!expired&&<p className="shift-hint">{t("Arrive before ","الوصول قبل ")}<bdi dir="ltr">{clock(t,g.deadlineAt)}</bdi></p>}
   {((v.stage==="called"&&g?.keysHandedOver!==true)||v.stage==="ready")&&<p className="shift-hint">{(g?.acknowledgedAt??ticket?.acknowledgedAt)?t("Guest saw alert · arrival not confirmed","العميل شاف التنبيه · الوصول مش مؤكد"):t("Guest hasn’t acknowledged alert","العميل لسه ماأكّدش التنبيه")}</p>}

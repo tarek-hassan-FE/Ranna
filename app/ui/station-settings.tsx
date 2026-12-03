@@ -1,6 +1,7 @@
 "use client";
 // Settings → Stations. One switch with good defaults; everything a manager rarely changes
 // sits in the page's collapsed "Advanced" sections, which open by themselves when changed.
+import { useDialogs } from "./confirm-dialog";
 import "./station-settings.css";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowUp, Loader2, QrCode, Trash2, X } from "lucide-react";
@@ -136,6 +137,7 @@ const dateLabel = (time: number, ar: boolean) => new Intl.DateTimeFormat(ar ? "a
 
 /** Pair a worker's phone with one tap per station. Printed QRs, pairing length and PINs are advanced. */
 function StationPhones({ state, t, run, busy, reload }: Props) {
+  const { ask } = useDialogs();
   const ar = t("en", "ar") === "ar";
   const [qr, setQr] = useState<{ url: string; station: string; kind: "phone" | "wall" }>();
   const [until, setUntil] = useState<Until>("shift");
@@ -192,7 +194,7 @@ function StationPhones({ state, t, run, busy, reload }: Props) {
       <h3 className="station-subhead">{t("Paired now", "متوصّل دلوقتي")}</h3>
       <ul className="station-list-rows" role="list">{live.map(d => <li key={d.id}>
         <div><b>{d.label}</b><small>{d.kind === "wall" ? t("Printed QR", "كود مطبوع") : d.pairedAt ? t("Paired", "متوصّل") : t("Waiting for scan", "مستني المسح")} · {t("until", "لحد")} {dateLabel(d.expiresAt, ar)}</small></div>
-        <button type="button" className="btn secondary" disabled={busy} onClick={() => { if (confirm(t(`Unpair ${d.label}? It stops working at once.`, `تفصل ${d.label}؟ هيقف فوراً.`))) void run({ action: "device.revoke", id: d.id }, t("Phone unpaired", "الموبايل اتفصل")); }}>{t("Unpair", "افصل")}</button>
+        <button type="button" className="btn secondary" disabled={busy} onClick={async () => { if (await ask({ t, title: t(`Unpair ${d.label}?`, `تفصل ${d.label}؟`), text: t("It stops working at once.", "هيقف فوراً."), action: t("Unpair", "افصل"), danger: true })) void run({ action: "device.revoke", id: d.id }, t("Phone unpaired", "الموبايل اتفصل")); }}>{t("Unpair", "افصل")}</button>
       </li>)}</ul>
     </>}
     <AdvancedSettings changed={advancedChanged} t={t}>

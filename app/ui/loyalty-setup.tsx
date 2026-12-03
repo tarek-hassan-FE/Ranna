@@ -1,4 +1,5 @@
 "use client";
+import { useDialogs } from "./confirm-dialog";
 import { vehicleName } from "../../lib/vehicle-catalog";
 
 import { useState, type FormEvent } from "react";
@@ -13,6 +14,7 @@ type Car = { carModel: string; plate: string };
 export default function LoyaltySetup({ member, garage, visitCar, t }: {
   member: { stamps: number; target: number }; garage: GarageVehicle[]; visitCar: Car | null; t: T;
 }) {
+  const { ask } = useDialogs();
   const [cars, setCars] = useState(garage);
   const [draft, setDraft] = useState<Car>(() => garage.length || !visitCar ? { carModel: "", plate: "" } : visitCar);
   const [busy, setBusy] = useState(false);
@@ -57,7 +59,7 @@ export default function LoyaltySetup({ member, garage, visitCar, t }: {
       {cars.length ? <ul>{cars.map(car => <li key={car.id}>
         <span><b>{vehicleName(car.carModel, t("en", "ar") === "ar")}</b> · <bdi dir="ltr">{car.plate}</bdi></span>
         <button type="button" className="icon-button" disabled={busy} aria-label={t(`Remove ${car.plate}`, `امسح ${car.plate}`)}
-          onClick={() => { if (confirm(t("Remove this car from your garage?", "تمسح العربية دي من جراجك؟"))) void send({ action: "remove", id: car.id }); }}><Trash2 size={18}/></button>
+          onClick={async () => { if (await ask({ t, title: t("Remove this car from your garage?", "تمسح العربية دي من جراجك؟"), action: t("Remove car", "امسح العربية"), danger: true })) void send({ action: "remove", id: car.id }); }}><Trash2 size={18}/></button>
       </li>)}</ul> : <p>{t("Add the cars you bring so reception finds you faster.", "ضيف العربيات اللي بتجيبها علشان الاستقبال يلاقيك أسرع.")}</p>}
       {cars.length < garageLimit && <form onSubmit={add}>
         <label>{t("Car type", "نوع العربية")}<input name="carModel" required maxLength={60} placeholder={t("e.g. Toyota Corolla", "مثلًا تويوتا كورولا")} value={draft.carModel} disabled={busy} onChange={e => setDraft({ ...draft, carModel: e.target.value })}/></label>

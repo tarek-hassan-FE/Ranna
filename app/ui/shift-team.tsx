@@ -1,4 +1,5 @@
 "use client";
+import { useDialogs } from "./confirm-dialog";
 import MoreInfo from "./more-info";
 import { WashPassChoice } from "./wash-passes";
 import {useState} from "react";
@@ -42,12 +43,13 @@ export function StartService({state:s,t,guest:g,can,busy,working,act}:{state:Wor
 
 // Today's team: who is free, busy or on break on the active shift. One tap toggles a break.
 export function TeamStrip({state:s,t,run,busy,canStatus,selfEmployeeId}:{state:Workspace;t:T;run:(command:Command,message?:string)=>Promise<Workspace|null>;busy:boolean;canStatus:boolean;selfEmployeeId?:string}){
+ const { ask } = useDialogs();
  const team=teamToday(s);
  if(s.business.assignmentEnabled===false||!activeEmployees(s).length)return null;
  const text={free:t("Free","فاضي"),busy:t("On ","ماسك "),break:t("Break","استراحة"),off:t("Off","خارج الشغل"),other_shift:t("Outside active shift","خارج الوردية النشطة")};
  async function toggle(id:string,name:string,availability:"available"|"break"|"off_duty",holding?:string){
   const next=availability==="available"?"break":"available";
-  if(next==="break"&&holding&&!confirm(t(`${name} is on ${holding}. The car continues; ${name} just won't get new cars. Continue?`,`${name} ماسك ${holding}. العربية هتكمل؛ بس مش هياخد عربيات جديدة. نكمّل؟`)))return;
+  if(next==="break"&&holding&&!await ask({ t, title: t(`${name} is on ${holding}`,`${name} ماسك ${holding}`), text: t(`The car continues; ${name} just won't get new cars. Continue?`,"العربية هتكمل؛ بس مش هياخد عربيات جديدة. نكمّل؟"), action: t("Start break","ابدأ الاستراحة") }))return;
   await run({action:"employee.status",id,availability:next},next==="break"?t(`${name} is on break`,`${name} في استراحة`):t(`${name} is available`,`${name} متاح`));
  }
  return <section className="team-strip" aria-label={t("Today's team","فريق النهارده")}>

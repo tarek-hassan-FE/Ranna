@@ -1,4 +1,5 @@
 "use client";
+import { useDialogs } from './confirm-dialog';
 import { vehicleName } from "../../lib/vehicle-catalog";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, Ticket, Compass, ArrowUpRight } from 'lucide-react';
@@ -62,6 +63,7 @@ function VisitCard({visit,initialOpen,rateable,t,onUpdate,onRemove}:{visit:Guest
   </details>;
 }
 export default function GuestHome(){
+  const { ask } = useDialogs();
   const [visits,setVisits]=useState<GuestVisit[]>([]);
   const [language,setLanguage]=useState('ar');
   const [selected,setSelected]=useState('');
@@ -86,7 +88,7 @@ export default function GuestHome(){
     {tab==='visits'&&<section className="visit-history"><h1>{t('My visits','زياراتي')}</h1><p className="visit-home-intro">{t('Visits opened on this device, kept for 90 days. Clearing browser data removes them.','زيارات فتحتها على الجهاز ده، بتتحفظ لمدة 90 يوم. مسح بيانات المتصفح بيمسحها.')}</p>
     {ready&&visits.length===0&&<section className="visit-empty"><Ticket size={28}/><h2>{t('No saved visits yet','مفيش زيارات محفوظة لسه')}</h2><p>{t('Explore a Ranna center or scan its QR code to start a visit.','اكتشف مركز مع رنّة أو امسح كوده علشان تبدأ زيارة.')}</p><button className="btn primary" onClick={()=>changeTab('centers')}>{t('Explore centers','اكتشف المراكز')}</button></section>}
     {visits.map(v=><VisitCard key={visitKey(v)} visit={v} initialOpen={selected===visitKey(v)} rateable={finishedVisit(v.status)&&Boolean(v.workspaceId)&&v.workspaceId===lastFinished?.workspaceId} t={t} onUpdate={reload} onRemove={()=>{removeGuestVisit(visitKey(v));reload();}}/>)}
-    {visits.length>0&&<button className="text-link visit-clear" onClick={()=>{if(confirm(t('Clear all visits saved on this device?','تمسح كل الزيارات المحفوظة على الجهاز؟'))){removeGuestVisit();reload();}}}>{t('Clear visit history','امسح سجل الزيارات')}</button>}
+    {visits.length>0&&<button className="text-link visit-clear" onClick={async()=>{if(await ask({t,title:t('Clear all visits saved on this device?','تمسح كل الزيارات المحفوظة على الجهاز؟'),action:t('Clear visits','امسح الزيارات'),danger:true})){removeGuestVisit();reload();}}}>{t('Clear visit history','امسح سجل الزيارات')}</button>}
     </section>}
   </main><GuestPrivacyFooter t={t} discovery/></div>;
 }
