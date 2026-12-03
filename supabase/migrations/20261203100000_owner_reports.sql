@@ -114,7 +114,9 @@ create function public.ranna_report_range(wid uuid,first_day date,until_day date
 language sql stable set search_path='' as $$
  with visits as (
  select g.created_at,g.phone,u.state as pass_state,u.covered_piasters as covered,
- g.data || coalesce(t.data,'{}') || jsonb_build_object('visitId',g.id,'createdAt',g.data->'createdAt','calledAt',g.data->'calledAt','serviceStartedAt',t.data->'createdAt','kind','guest','queueNumber',g.data->'number','name',coalesce(t.data->'guestName',g.data->'name')) as d
+ g.data || coalesce(t.data,'{}') || jsonb_build_object('visitId',g.id,'createdAt',g.data->'createdAt','calledAt',g.data->'calledAt','serviceStartedAt',t.data->'createdAt','kind','guest','queueNumber',g.data->'number','name',coalesce(t.data->'guestName',g.data->'name'))
+  -- The cost saved at check-in wins over the one read again when service started.
+  || case when g.data#>'{services,total}' is not null then jsonb_build_object('services',g.data->'services') else '{}' end as d
  from public.ranna_report_sources g
  left join public.ranna_report_sources t on t.workspace_id=g.workspace_id and t.kind='ticket' and t.data->>'guestId'=g.id
  left join public.ranna_wash_uses u on u.workspace_id=g.workspace_id and u.guest_id::text=g.id
