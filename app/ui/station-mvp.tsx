@@ -4,10 +4,12 @@
 // "Ready" and "handed off" are two taps on purpose: ready, acknowledged and collected stay separate.
 import "./station-mode.css";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { CarFront, CheckCircle2, Undo2 } from "lucide-react";
+import { CarFront, CheckCircle2, Clock3, Undo2 } from "lucide-react";
 import QuickRegister, { type GuestLookup } from "./quick-register";
 import { TrackingCard } from "./my-shift";
 import type { Command, Workspace } from "../../lib/model";
+import Elapsed from "./elapsed";
+import { serviceSince } from "../../lib/operations";
 import { shiftVisits, type Visit } from "../../lib/shift-board";
 import { vehicleName } from "../../lib/vehicle-catalog";
 import { canStartVisit } from "../../lib/vehicle";
@@ -75,6 +77,7 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
         {c.carModel && <span>{vehicleName(c.carModel, t("en", "ar") === "ar")}</span>}
         {c.phone && <bdi className="mvp-phone" dir="ltr">{masked(c.phone)}</bdi>}
       </div>
+      {washing && ticket && (ticket.phone || ticket.guestId) && <p className="mvp-elapsed"><Clock3 size={16} aria-hidden /> <Elapsed since={serviceSince(ticket)} t={t} /></p>}
       {ready && ticket?.acknowledgedAt && <p className="mvp-ack"><CheckCircle2 size={16} aria-hidden /> {t("Customer saw the alert", "العميل شاف التنبيه")}</p>}
       {button.hint && <p className="station-hint">{button.hint}</p>}
       <button type="button" className={`btn ${button.tone} station-go`} disabled={busy || !button.onClick} onClick={button.onClick}

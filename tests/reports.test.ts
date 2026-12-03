@@ -4,7 +4,12 @@ import {readFile,readdir} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {PGlite} from '@electric-sql/pglite';
 import {emptyWorkspace} from '../lib/access.ts';
-import {periodOf,periodRange,periodTotals,previousPeriod,validPeriod,canReadReports,summarize,csv,performanceCsv,visitsCsv,previousMonth,reportMonth,type Visit} from '../lib/reports.ts';
+import {serviceMedians,serviceMinutes,periodOf,periodRange,periodTotals,previousPeriod,validPeriod,canReadReports,summarize,csv,performanceCsv,visitsCsv,previousMonth,reportMonth,type Visit} from '../lib/reports.ts';
+test('service medians use only handed-over visits with exactly one service',()=>{
+ const start=Date.parse('2026-12-01T08:00Z'),v=(min:number,ids:string[],extra:Partial<Visit>={})=>fixture({serviceStartedAt:start,readyAt:start+min*60000,services:{items:ids.map(id=>({id,title:id}))},...extra});
+ const medians=serviceMedians([v(10,['wash']),v(20,['wash']),v(40,['wash']),v(90,['wash','wax']),v(500,['wash'],{status:'cancelled'}),v(15,['wax'],{readyAt:undefined}),fixture()]);
+ assert.deepEqual([...medians],[['wash',{minutes:20,visits:3}]]);
+});
 const fixture=(overrides:Partial<Visit>={}):Visit=>({visitId:'v1',kind:'guest',number:1,createdAt:Date.parse('2026-10-01T06:00Z'),phone:'+12025550100',status:'collected',serviceStartedAt:Date.parse('2026-10-01T06:10Z'),readyAt:Date.parse('2026-10-01T06:30Z'),employeeId:'e1',employeeName:'أحمد',...overrides});
 test('monthly metrics distinguish pending registrations, sample sizes and unique/returning guests',()=>{const s=summarize([fixture(),fixture({visitId:'v2',status:'no_show',returning:true,serviceStartedAt:undefined,readyAt:undefined}),fixture({visitId:'pending',phone:undefined})],'2026-10');assert.equal(s.visits,2);assert.equal(s.pending,1);assert.equal(s.completed,1);assert.equal(s.uniqueGuests,1);assert.equal(s.returningVisits,1);assert.equal(s.noShows,1);assert.equal(s.medianWait,10);assert.equal(s.medianService,20);assert.equal(s.serviceSamples,1);assert.equal(s.employees[0].completed,1);assert.equal(s.daily[0].visits,2);});
 test('Cairo month boundaries, year rollover and CSV formula/quote safety',()=>{assert.equal(reportMonth(Date.parse('2026-09-30T22:30Z')),'2026-10');assert.equal(previousMonth('2026-01'),'2025-12');assert.equal(csv([['=HYPERLINK("bad")','\t+cmd','normal,comma','line\nbreak']]),'\uFEFF"\'=HYPERLINK(""bad"")","\'\t+cmd","normal,comma","line\nbreak"\r\n');assert.ok(visitsCsv([fixture()]).startsWith('\uFEFF'));assert.ok(performanceCsv(summarize([],'2026-02')).includes('2026-02-28'));assert.equal(canReadReports('owner','business'),true);for(const role of ['admin','cashier','operator','counter'])assert.equal(canReadReports(role,'business'),false);assert.equal(canReadReports('owner','growth'),false);});
@@ -56,6 +61,8 @@ test('reporting SQL: deduplication, retention, privacy, tenant isolation and del
   const range=async(a:string,b:string)=>(await db.query<{data:Visit}>('select * from public.ranna_report_range($1,$2,$3)',[other,a,b])).rows.map(r=>r.data);
   const [first]=await range('2026-12-03','2026-12-04');
   assert.equal(first.charged,35000);assert.equal(first.queueNumber,7);assert.deepEqual(first.services,{total:35000,items:[{id:menu[0].id,title:'Wash',price:15000,cost:4000},{id:menu[1].id,title:'Wax',price:20000}]});
+  // Each finished visit keeps its service duration next to the services it was for.
+  assert.equal(serviceMinutes(first),30);
   // A pass with unknown coverage is never counted at full price.
   assert.equal((await range('2026-12-04','2026-12-05'))[0].charged,null);
   const period=randomUUID();

@@ -3,6 +3,14 @@ import {serviceQueue,employeeOnShift} from "./vehicle.ts";
 export const operationDefaults={serviceMinutes:20,stalledMinutes:45,pickupMinutes:15};
 // A reserved pickup ticket is not being serviced until the guest submits its details.
 export const serviceSince=(t:Ticket)=>t.detailsConfirmedAt??t.createdAt;
+export function elapsedLabel(since:number,ar:boolean,now=Date.now()){
+ const m=Math.max(0,Math.floor((now-since)/60000));
+ if(!m)return ar?"لسه بادئة":"Just started";
+ const h=Math.floor(m/60),rest=m%60;
+ if(!ar)return `Started ${[h&&`${h} h`,rest&&`${rest} min`].filter(Boolean).join(" ")} ago`;
+ const count=(n:number,one:string,two:string,few:string)=>n===1?one:n===2?two:n<=10?`${n} ${few}`:`${n} ${one}`;
+ return "بقالها "+[h&&count(h,"ساعة","ساعتين","ساعات"),rest&&count(rest,"دقيقة","دقيقتين","دقايق")].filter(Boolean).join(" و");
+}
 export function ticketAttention(s:Workspace,t:Ticket,now=Date.now()){
  const p=s.business.operations??operationDefaults;
  if(t.status==="preparing"&&t.phone&&now-serviceSince(t)>=p.stalledMinutes*60000)return "service";

@@ -52,6 +52,12 @@ const minutes=(a?:number,b?:number)=>typeof a==='number'&&typeof b==='number'&&b
 export const waitMinutes=(v:Visit)=>v.kind==='guest'?minutes(v.createdAt,v.serviceStartedAt):null;
 export const serviceMinutes=(v:Visit)=>minutes(v.serviceStartedAt,v.readyAt);
 const median=(values:(number|null)[])=>{const a=values.filter((n):n is number=>n!==null).sort((a,b)=>a-b);return a.length?Math.round((a[Math.floor((a.length-1)/2)]+a[Math.floor(a.length/2)])/2):null;};
+/** Median service minutes per service, from handed-over visits with exactly that one service. For future estimates. */
+export function serviceMedians(visits:Visit[]){
+ const times=new Map<string,number[]>();
+ for(const v of visits){const items=v.services?.items??[],m=serviceMinutes(v);if(visitDone(v)&&items.length===1&&m!==null)times.set(items[0].id,[...(times.get(items[0].id)??[]),m]);}
+ return new Map([...times].map(([id,list])=>[id,{minutes:median(list)!,visits:list.length}]));
+}
 export function summarize(visits:Visit[],month:string){
  const confirmed=visits.filter(v=>v.phone);const done=visitDone;
  const employees=new Map<string,{id:string;name:string;assigned:number;completed:number;durations:(number|null)[]}>();
