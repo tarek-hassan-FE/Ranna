@@ -66,6 +66,7 @@ import { BranchSelect, BranchSettings } from "./branch-settings";
 import BranchReadiness from "./branch-readiness";
 import { DailyStats, VisitActivity } from "./daily-close";
 import { code, waitCode, type Command, type Guest, type Ticket, type Workspace } from "../../lib/model";
+import { pickupPolicyText, type PickupPolicy } from "../../lib/pickup-policy";
 
 type View = SettingsView | "home" | "overview" | "shift" | "stations" | "reception" | "cashier" | "counter" | "waitlist" | "loyalty" | "settings" | "setup" | "ticket" | "guests" | "reports" | "services" | "guest";
 type T = (en: string, ar: string) => string;
@@ -457,7 +458,8 @@ function CustomerView({ state: s, washPass, id, kind, t, online, run, busy }: { 
   return <><GuestCenterCard business={s.business} logoUrl={logoUrl} online={online} t={t}/><section className={`customer-ticket ${ready ? "is-ready" : ""}`}>
     <CustomerReward state={s} t={t}/>
     {ready && !complete && <Doodle name="bell" size={88} className="customer-ready-doodle"/>}
-    <TicketSummary queueEstimate={(s as Workspace & {queueEstimate?:{min:number|null;max:number|null;averageMinutes:number}}).queueEstimate} business={s.business} entry={entry} kind={kind} ahead={ahead} t={t} estimate={(s as Workspace & {estimatedWait?:{min:number;max:number}|null}).estimatedWait} queue={(s as Workspace & {queue?:{position:number;ahead:number;reason:"queue"|"confirmation"|"busy"|"unavailable"}}).queue}/>
+    <TicketSummary queueEstimate={(s as Workspace & {queueEstimate?:{min:number|null;max:number|null;averageMinutes:number}}).queueEstimate} business={s.business} entry={entry} kind={kind} ahead={ahead} t={t} estimate={(s as Workspace & {estimatedWait?:{min:number;max:number}|null}).estimatedWait} queue={(s as Workspace & {queue?:{position:number;ahead:number;reason:"queue"|"confirmation"|"busy"|"unavailable"}}).queue} stationMode={(s as Workspace & {stationMode?:boolean}).stationMode}/>
+    {isVehicleBusiness(s) && ["preparing","in_service","ready"].includes(status) && <GuestPickupPolicy policy={s.business.pickupPolicy} ready={status==="ready"} t={t}/>}
     {complete && isVehicleBusiness(s) && <GuestReviewCard key={`review:${kind}:${id}`} t={t} kind={kind} id={id} state={s}/>}
     {isVehicleBusiness(s) && guest && ["waiting","called"].includes(status) && <section className={`guest-keys ${guest.keysHandedOver===true?"guest-keys-saved":"panel"}`}>{guest.keysHandedOver===true?<p role="status"><Check size={16} aria-hidden="true"/>{t("Keys handed to the team","المفتاح متسلّم للفريق")}</p>:<><h2><KeyRound size={18} aria-hidden="true"/>{t("Handed over your keys?","سلّمت المفتاح للفريق؟")}</h2><p>{t("Confirm only after you hand them over.","أكّد بعد التسليم الفعلي بس.")}</p><div className="guest-keys-actions"><button className="btn primary" disabled={busy||!online} onClick={()=>run({action:"guest.keys",id:guest.id,handedOver:true},t("Keys handover recorded","اتسجّل تسليم المفتاح"))}>{t("Yes, handed over","أيوه، سلّمته")}</button>{guest.keysHandedOver===undefined&&s.business.returnEnabled!==false&&<button className="btn secondary" disabled={busy||!online} onClick={()=>run({action:"guest.keys",id:guest.id,handedOver:false})}>{t("Still with me","لسه معايا")}</button>}</div></>}</section>}
     {ready && readyAt && <div className="customer-acknowledgement" aria-live="polite">{entry.acknowledgedAt ? <div className="acknowledgement-saved"><CheckCircle2 size={24}/><b>{t("Noted. See you at the counter!", "تمام. مستنيينك!")}</b><p>{guest && status === "called" ? (isVehicleBusiness(s)?t("Reception knows you saw the alert. Please arrive before your deadline.","الاستقبال عرف إنك شفت التنبيه. اتوجّه قبل انتهاء المهلة."):t("The team knows you saw the alert. Please go to the service desk.","الفريق عرف إنك شفت التنبيه. اتوجّه لمكتب الخدمة.")) : t("The team knows you saw the alert. Collect your order when you arrive.", "الفريق عرف إنك شفت التنبيه. استلم طلبك لما توصل.")}</p></div> : <><button className="btn primary full large" disabled={busy || !online} onClick={() => run({ action: "alert.acknowledge", kind, id, readyAt }, t("The team knows you’re on your way.", "الفريق عرف إنك جاي."))}>{busy ? <Loader2 size={18} className="spin"/> : <CheckCircle2 size={18}/>} {t("Noted, on my way", "تمام، جاي")}</button><small>{guest && status === "called" ? t("This doesn’t confirm arrival.","ده مش تأكيد وصول.") : t("Lets the team know you saw the alert.", "بيعرّف الفريق إنك شفت التنبيه.")}</small></>}</div>}
@@ -477,6 +479,16 @@ function CustomerView({ state: s, washPass, id, kind, t, online, run, busy }: { 
     {guest && ["waiting","called"].includes(status) && <Button className="text" disabled={busy} onClick={() => { if (confirm(t("Leave the waiting list?", "الخروج من قائمة الانتظار؟"))) run({ action:"guest.status", id:guest.id,status:"cancelled" }); }}>{t("Leave the list", "اخرج من القائمة")}</Button>}
     {s.business.promotions && s.business.promotions.length>0 && <aside className="customer-offer"><span className="eyebrow">{t("OFFERS FROM YOUR SERVICE CENTRE","عروض من مركز الخدمة")}</span>{s.business.promotions.map(offer=><div className="customer-offer-row" key={offer.id}><h2>{offer.title}</h2><p>{offer.description}</p>{offer.url ? <a className="btn secondary" href={offer.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{t("Explore this offer","شوف العرض")}</a> : <p>{t("Ask reception about this offer.","اسأل الاستقبال عن العرض.")}</p>}</div>)}</aside>}
   </section></>;
+}
+/** The center's pickup policy: open when the car is ready, folded while it is being washed. */
+function GuestPickupPolicy({policy,ready,t}:{policy?:PickupPolicy;ready:boolean;t:T}) {
+  const ar=t("en","ar")==="ar",text=pickupPolicyText(policy,ar);
+  if(!text)return null;
+  const english=!ar&&Boolean(policy?.en);
+  const body=<p lang={english?"en":"ar"} dir={english?"ltr":"rtl"}>{text}</p>;
+  return ready
+    ? <section className="guest-pickup-policy" aria-labelledby="pickup-policy-title"><h2 id="pickup-policy-title">{t("Pickup policy","سياسة الاستلام")}</h2>{body}</section>
+    : <details className="guest-pickup-policy"><summary>{t("Pickup policy","سياسة الاستلام")}<ChevronDown size={16} aria-hidden="true"/></summary>{body}</details>;
 }
 /** Services fold into one summary row; the guest opens it for the itemised list. */
 function GuestServices({services,t,children}:{services?:ServiceSelection;t:T;children:ReactNode}) {

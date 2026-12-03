@@ -10,6 +10,7 @@ import { genericPickupInstruction, vehiclePickupInstruction, initialBusinessType
 import { publicCatalog } from "./service-packages.ts";
 import { activePayment } from "./payment.ts";
 import { effectiveReminder } from "./belongings-reminder.ts";
+import { stationsOn, MVP_STATIONS } from "./stations.ts";
 
 import { canHandOverVehicles } from "./role-presets.ts";
 
@@ -70,7 +71,7 @@ export function verifyTicket(token: string, secret: string, now = Date.now()): C
   } catch { return null; }
 }
 const isVehicleBusinessForProjection = (s:Workspace)=>s.business.type === "car_wash" || s.business.type === "car_detailing";
-export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { queueEstimate?:ReturnType<typeof centerWait>; queue?:ReturnType<typeof queueInfo>; estimatedWait?:{min:number;max:number}|null; ahead: number; customerCard?: GuestLoyaltyCard } {
+export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { queueEstimate?:ReturnType<typeof centerWait>; queue?:ReturnType<typeof queueInfo>; estimatedWait?:{min:number;max:number}|null; ahead: number; customerCard?: GuestLoyaltyCard; stationMode?: boolean } {
   const ticket = claims.kind === "ticket" ? s.tickets.find(t => t.id === claims.id) : undefined;
   const guest = claims.kind === "guest" ? s.guests.find(g => g.id === claims.id) : undefined;
   if (!ticket && !guest) throw new Error("Ticket not found.");
@@ -80,16 +81,22 @@ export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { q
   const award = serviceTicket?.loyaltyAward;
   const earned = award && !award.voidedAt ? award : undefined;
   const activeVisit = ["waiting", "called", "in_service", "preparing", "ready"].includes((ticket ?? guest)!.status);
+  // MVP station mode: the guest sees three plain states (in the wash, ready, collected), with no
+  // queue position, line or estimate.
+  const stationMode = MVP_STATIONS && stationsOn(s);
   const benefitVisit = member && program ? member.stamps >= program.target ? program.target : activeVisit && member.lastEarnedDay !== cairoDate(Date.now()) ? member.stamps + 1 : earned?.visit : undefined;
   return {
-    ...emptyWorkspace(), business: {...publicBusiness(s), payment: activePayment(s.business.payment, (ticket ?? guest)!.status)},
+    ...emptyWorkspace(), business: {...publicBusiness(s), payment: activePayment(s.business.payment, (ticket ?? guest)!.status),
+      // Only the pickup policy text: shown to the guest while the car is washed (folded) and when it is ready.
+      ...(s.business.pickupPolicy ? { pickupPolicy: { ar: s.business.pickupPolicy.ar, en: s.business.pickupPolicy.en } } : {})},
     customerCard: member && program ? {stamps:member.stamps,target:program.target,expiresAt:member.expiresAt !== undefined || program.endAt !== null ? Math.min(member.expiresAt ?? Infinity,program.endAt ?? Infinity) : undefined,expired:cardExpired(member,Date.now()) || !programOpen(program,Date.now()),rewardReady:member.stamps>=program.target && !cardExpired(member,Date.now()) && programOpen(program,Date.now()),countedToday:member.lastEarnedDay===cairoDate(Date.now()),redeemed:Boolean(serviceTicket?.loyaltyRedeem),benefitNote:program.milestones.find(m => m.visit === benefitVisit)?.note,benefitOnThisVisit:activeVisit || Boolean(earned),earnedAt:earned?.at,cycle:`${program.version}:${member.cycleStartedAt ?? 0}`} : undefined,
     tickets: ticket ? [{ id: ticket.id, number: ticket.number, status: ticket.status, createdAt: ticket.createdAt, readyAt: ticket.readyAt, acknowledgedAt: ticket.acknowledgedAt, collectedAt: ticket.collectedAt, intakePending: isVehicleBusinessForProjection(s) && !ticket.phone && ticket.status === "preparing", services:ticket.services, policyRequired:ticket.policyRequired&&!ticket.policyReceipt, carModel:ticket.carModel,plate:ticket.plate, name: "", note: "", reference: "" }] : [],
     guests: guest ? [{ id: guest.id, number: guest.number, size: guest.size, name: "", status: guest.status, keysHandedOver:guest.keysHandedOver, createdAt: guest.createdAt, calledAt: guest.calledAt, acknowledgedAt: guest.acknowledgedAt, deadlineAt:guest.deadlineAt, readyAt:guest.readyAt, completedAt:guest.completedAt, services:guest.services, policyRequired:guest.policyRequired&&!guest.policyReceipt, carModel:guest.carModel, plate:guest.plate }] : [],
-    estimatedWait:guest?estimatedWait(s,guest.id):undefined,
-    queueEstimate:guest&&isVehicleBusinessForProjection(s)&&["waiting","called"].includes(guest.status)?centerWait(s,Date.now(),guest.id):undefined,
-    queue:guest&&isVehicleBusinessForProjection(s)?queueInfo(s,guest.id):undefined,
-    ahead: guest ? (isVehicleBusinessForProjection(s)?queueInfo(s,guest.id).ahead:s.guests.filter(g=>g.status==="waiting"&&(g.queueOrder??g.number)<(guest.queueOrder??guest.number)).length) : 0,
+    ...(stationMode ? { stationMode: true } : {}),
+    estimatedWait:guest&&!stationMode?estimatedWait(s,guest.id):undefined,
+    queueEstimate:guest&&!stationMode&&isVehicleBusinessForProjection(s)&&["waiting","called"].includes(guest.status)?centerWait(s,Date.now(),guest.id):undefined,
+    queue:guest&&!stationMode&&isVehicleBusinessForProjection(s)?queueInfo(s,guest.id):undefined,
+    ahead: guest && !stationMode ? (isVehicleBusinessForProjection(s)?queueInfo(s,guest.id).ahead:s.guests.filter(g=>g.status==="waiting"&&(g.queueOrder??g.number)<(guest.queueOrder??guest.number)).length) : 0,
   };
 }
 // Worker PIN hashes and pairing-code hashes never leave the server.

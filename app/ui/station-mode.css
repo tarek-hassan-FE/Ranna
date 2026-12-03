@@ -78,3 +78,19 @@
 .app-shell .station-mode.is-reception :is(.station-filters, .station-list, .station-empty, .station-dock) { display: none; }
 .app-shell .station-waiting { padding: 0 var(--rn-space-2); border-radius: 999px; background: var(--rn-ready, #D8EE83); color: var(--rn-ink); }
 .app-shell .station-mode .quick-register, .app-shell .station-mode .shift-tracking { margin: 0; }
+
+/* MVP stations (Reception + Pickup): big cards, each with exactly one button. Status words sit
+   next to the colour: blue = in the wash, yellow = ready, neutral = waiting to start. */
+.app-shell .station-mode.is-mvp { padding-bottom: var(--rn-space-5); }
+.app-shell .mvp-list { display: grid; gap: var(--rn-space-3); list-style: none; padding: 0; margin: 0; }
+.app-shell .mvp-car { display: grid; gap: var(--rn-space-2); padding: var(--rn-space-4); background: #fff; border: 2px solid var(--rn-line); border-radius: var(--rn-radius-card); color: var(--rn-ink); }
+.app-shell .mvp-car.is-ready { border-color: var(--rn-ink); }
+.app-shell .mvp-car-head { display: flex; align-items: center; justify-content: space-between; gap: var(--rn-space-2); }
+.app-shell .mvp-car .station-car-id { grid-row: auto; }
+.app-shell .mvp-status { padding: 2px var(--rn-space-3); border-radius: 999px; font-size: var(--rn-type-small); font-weight: 800; background: var(--rn-soft); color: var(--rn-ink); white-space: nowrap; }
+.app-shell .mvp-car.is-wash .mvp-status { background: var(--rn-status-service-bg, var(--rn-blue-soft)); color: var(--rn-status-service-text, var(--rn-blue)); }
+.app-shell .mvp-car.is-ready .mvp-status { background: var(--rn-status-ready-bg, var(--rn-ready)); color: var(--rn-status-ready-text, var(--rn-ink)); }
+.app-shell .mvp-phone { color: var(--rn-secondary); font-weight: 700; font-variant-numeric: tabular-nums; }
+.app-shell .mvp-ack { display: inline-flex; align-items: center; gap: var(--rn-space-1); margin: 0; font-size: var(--rn-type-small); font-weight: 700; color: var(--rn-success); }
+.app-shell .mvp-car .station-go { margin-top: var(--rn-space-1); }
+.app-shell .station-mode.is-mvp > .station-undo { position: sticky; top: var(--rn-space-2); z-index: 6; box-shadow: 0 2px 8px #0001; }

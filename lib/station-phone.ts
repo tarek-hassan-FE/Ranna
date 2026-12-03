@@ -4,7 +4,7 @@ import type { Command, Guest, Ticket, Workspace } from "./model.ts";
 import { activeEmployees, employeeOnShift } from "./vehicle.ts";
 import { publicCatalog } from "./service-packages.ts";
 import { cairoBoundary, cairoDate, cairoMinutes } from "./cairo-time.ts";
-import { deviceLive, nextStation, previousStation, stationOf, PICKUP, RECEPTION, type StationDevice } from "./stations.ts";
+import { allStations, deviceLive, nextStation, previousStation, stationOf, stationsServedBy, MVP_STATIONS, PICKUP, RECEPTION, WASH, type StationDevice } from "./stations.ts";
 
 export type PhoneSession = { workspace: string; device: string; exp: number; worker?: string; workerExp?: number };
 export const PAIR_MINUTES = 10;
@@ -24,7 +24,8 @@ export const pairingEnd = (s: Workspace, choice: "shift" | "7" | "30", now = Dat
 
 export function liveDevice(s: Workspace, id: string, now = Date.now()) {
   const device = s.stationDevices?.find(d => d.id === id);
-  return deviceLive(device, now) && s.business.stations?.enabled ? device : undefined;
+  // A phone paired to a station that is hidden now (a middle station under MVP_STATIONS) stops working.
+  return deviceLive(device, now) && s.business.stations?.enabled && allStations(s).some(x => x.id === device.station) ? device : undefined;
 }
 /** Workers a phone can sign in as: on the active shift, not archived. */
 export const phoneWorkers = (s: Workspace) => activeEmployees(s).filter(e => employeeOnShift(s, e));
@@ -49,18 +50,26 @@ export function phoneWorkspace(s: Workspace, device: StationDevice): Workspace {
     if (t && !tickets.some(x => x.id === t.id)) tickets.push({
       id: t.id, number: t.number, name: "", reference: "", note: "", status: t.status, createdAt: t.createdAt, readyAt: t.readyAt, guestId: t.guestId,
       sectionId: t.sectionId, stationId: t.stationId, stations: t.stations?.map(({ by: _by, ...x }) => x), carModel: t.carModel, plate: t.plate,
-      phone: masked(t.phone), services: services(t.services), ...policy(t),
+      phone: masked(t.phone), services: services(t.services), acknowledgedAt: t.acknowledgedAt, ...policy(t),
     });
   };
   // Registered cars wait at reception; service stations see that line because the first
   // station of a car's route starts it (and needs the line order to follow the queue).
-  for (const g of s.guests) { const { ticket } = linked(s, g), at = stationOf(s, g, ticket); if (at === device.station || (at === RECEPTION && device.station !== PICKUP)) add(g, ticket); }
-  for (const t of s.tickets) if (!t.guestId && stationOf(s, undefined, t) === device.station) add(undefined, t);
+  const served = stationsServedBy(device.station);
+  // MVP: the reception phone also gets the cars in the wash, read only, so it can still show the
+  // tracking QR of a car it just registered (registering starts the wash at once).
+  const sees = (at?: string) => Boolean(at && (served.includes(at)
+    || (!MVP_STATIONS && at === RECEPTION && device.station !== PICKUP)
+    || (MVP_STATIONS && at === WASH && device.station === RECEPTION)));
+  for (const g of s.guests) { const { ticket } = linked(s, g); if (sees(stationOf(s, g, ticket))) add(g, ticket); }
+  for (const t of s.tickets) if (!t.guestId && sees(stationOf(s, undefined, t))) add(undefined, t);
   return {
     business: {
       type: s.business.type, name: s.business.name, nameAr: s.business.nameAr, branch: s.business.branch, pickup: "", waitlist: true, loyalty: false, target: 0, configured: true, stations: s.business.stations,
       // Reception phones register cars, so they get the public menu guests already see at check-in.
       ...(device.station === RECEPTION && s.business.servicesEnabled ? { servicesEnabled: true, services: publicCatalog(s.business.services) } : {}),
+      // The guest confirms a center policy before the wash can start; reception only needs to know there is one.
+      ...(device.station === RECEPTION && s.business.placePolicy ? { placePolicy: s.business.placePolicy } : {}),
     },
     employees: phoneWorkers(s).map(e => ({ id: e.id, name: e.name, order: e.order, availability: "available" as const, ...(e.pinHash ? { hasPin: true } : {}) })),
     tickets, guests, members: [], activities: [], requests: [], nextTicket: 0, nextGuest: 0,
@@ -79,7 +88,7 @@ export function phoneCommand(s: Workspace, device: StationDevice, command: Comma
       const g0 = command.kind === "guest" ? s.guests.find(x => x.id === command.id) : undefined;
       // The first station of a car's route starts it from the reception line.
       const starts = command.from === RECEPTION && g0 && nextStation(s, g0, RECEPTION) === device.station;
-      if (command.from !== device.station && !starts) deny();
+      if (!stationsServedBy(device.station).includes(command.from) && !starts) deny();
       const g = command.kind === "guest" ? s.guests.find(x => x.id === command.id) : undefined;
       const t = command.kind === "ticket" ? s.tickets.find(x => x.id === command.id) : undefined;
       if (at(g, t) !== command.from) deny();
@@ -93,8 +102,9 @@ export function phoneCommand(s: Workspace, device: StationDevice, command: Comma
     }
     case "ticket.status": {
       // Undo of "ready" from the last service station returns the car to this station.
+      // MVP: the pickup phone undoes its own "ready" tap, wherever the car was washed.
       const t = s.tickets.find(x => x.id === command.id);
-      if (command.status !== "preparing" || t?.status !== "ready" || t.stationId !== device.station) deny();
+      if (command.status !== "preparing" || t?.status !== "ready" || !(MVP_STATIONS ? device.station === PICKUP : t.stationId === device.station)) deny();
       return command;
     }
     case "guest.create": {

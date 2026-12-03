@@ -7,14 +7,25 @@ import type { Guest, Ticket, Workspace } from "./model.ts";
 // Without a saved, enabled config the workspace behaves exactly as before.
 export const RECEPTION = "reception";
 export const PICKUP = "pickup";
-const stationId = z.string().regex(/^[a-z0-9-]{1,40}$/).refine(id => id !== RECEPTION && id !== PICKUP, "Reserved station id");
+/** The one implicit step between reception and pickup while MVP_STATIONS is on: the car is in the wash. */
+export const WASH = "wash";
+/**
+ * MVP: only Reception and Pickup are offered. Reception registers a car and its wash starts at once;
+ * the Pickup phone marks it ready, then handed off. Middle (service) stations and per-service routes
+ * are hidden, not deleted: saved configs keep them and they come back when this is set to false.
+ */
+export let MVP_STATIONS = true;
+/** Tests only: exercises the hidden middle-station flow. */
+export function setMvpStations(on: boolean) { MVP_STATIONS = on; }
+const stationId = z.string().regex(/^[a-z0-9-]{1,40}$/).refine(id => id !== RECEPTION && id !== PICKUP && id !== WASH, "Reserved station id");
 const label = { ar: z.string().trim().min(1).max(30), en: z.string().trim().max(30) };
 const unique = (items: { id: string }[]) => new Set(items.map(i => i.id)).size === items.length;
 
 export const stationConfigSchema = z.strictObject({
   enabled: z.boolean(),
   sections: z.array(z.strictObject({ id: stationId, ...label })).min(1).max(6).refine(unique, "Duplicate section"),
-  stations: z.array(z.strictObject({ id: stationId, ...label })).min(1).max(6).refine(unique, "Duplicate station"),
+  // May be empty: with MVP_STATIONS only the fixed ends are used.
+  stations: z.array(z.strictObject({ id: stationId, ...label })).min(0).max(6).refine(unique, "Duplicate station"),
   // Service id -> the service stations it needs. Services not listed use every station.
   routes: z.record(z.string().uuid(), z.array(stationId).min(1).max(6)).default({}),
 }).refine(c => Object.values(c.routes).every(r => r.every(id => c.stations.some(x => x.id === id))), "A route uses a station that does not exist");
@@ -25,7 +36,7 @@ export type StationLabel = { id: string; ar: string; en: string };
 // rewrite history. `by` is the worker who finished the station, when the phone recorded one.
 export type StationSpan = { id: string; name: string; startedAt: number; endedAt?: number; by?: string };
 export function enterStation(s: Workspace, ticket: Ticket, id: string, now: number) {
-  const name = s.business.stations?.stations.find(x => x.id === id)?.ar ?? id;
+  const name = id === WASH ? fixedStations.wash.ar : s.business.stations?.stations.find(x => x.id === id)?.ar ?? id;
   ticket.stationId = id;
   ticket.stations = [...(ticket.stations ?? []), { id, name, startedAt: now }].slice(-30);
 }
@@ -51,12 +62,17 @@ export const defaultStationConfig = (): StationConfig => ({
 
 export const stationsOn = (s: Workspace) => Boolean(s.business.stations?.enabled && isVehicle(s));
 const isVehicle = (s: Workspace) => s.business.type === "car_wash" || s.business.type === "car_detailing";
-export const fixedStations = { reception: { id: RECEPTION, ar: "الاستقبال", en: "Reception" }, pickup: { id: PICKUP, ar: "التسليم", en: "Pickup" } };
+export const fixedStations = { reception: { id: RECEPTION, ar: "الاستقبال", en: "Reception" }, wash: { id: WASH, ar: "في الغسيل", en: "In the wash" }, pickup: { id: PICKUP, ar: "التسليم", en: "Pickup" } };
 
-/** Every station in walking order, including the fixed ends. */
+/** Every station a phone can be set to, in walking order, including the fixed ends. With MVP_STATIONS, only the ends. */
 export function allStations(s: Workspace): StationLabel[] {
-  return [fixedStations.reception, ...(s.business.stations?.stations ?? []), fixedStations.pickup];
+  return [fixedStations.reception, ...(MVP_STATIONS ? [] : s.business.stations?.stations ?? []), fixedStations.pickup];
 }
+/**
+ * Where a phone set to `station` works. With MVP_STATIONS the Pickup phone also has the cars in
+ * the wash (it marks them ready); every other phone works only its own station.
+ */
+export const stationsServedBy = (station: string) => MVP_STATIONS && station === PICKUP ? [WASH, PICKUP] : [station];
 // VIP is run as its own branch, so a VIP section (the old default) is never offered or shown.
 // Saved configs and visits keep it; visits in it simply count as the first section.
 const vipSection = (x: StationLabel) => x.id === "vip" || /\bvip\b/i.test(`${x.ar} ${x.en}`);
@@ -70,6 +86,8 @@ export function sectionOf(s: Workspace, entry: { sectionId?: string }) {
 }
 /** Service stations this visit passes through, in configured order. */
 export function routeOf(s: Workspace, entry: Pick<Ticket, "services"> | Pick<Guest, "services">): string[] {
+  // MVP: no configured service stations; a started car is simply in the wash until pickup.
+  if (MVP_STATIONS) return [WASH];
   const config = s.business.stations;
   if (!config) return [];
   const all = config.stations.map(x => x.id);
@@ -99,7 +117,7 @@ export function previousStation(s: Workspace, ticket: Pick<Ticket, "services">, 
   return at > 0 ? route[at - 1] : undefined;
 }
 export const stationName = (s: Workspace, id: string | undefined, language: string) => {
-  const found = allStations(s).find(x => x.id === id);
+  const found = [...allStations(s), fixedStations.wash].find(x => x.id === id);
   return found ? (language === "ar" ? found.ar : found.en || found.ar) : "";
 };
 export const sectionName = (s: Workspace, id: string | undefined, language: string) => {
