@@ -10,6 +10,11 @@ export function normalizePhone(value: string) {
   if (/^201[0125]\d{8}$/.test(phone)) phone = "+" + phone;
   return phone;
 }
+/** A dialable tel: link, or undefined for a missing, masked or malformed number. */
+export function telHref(phone?: string | null) {
+  const number = normalizePhone(phone ?? "");
+  return /^\+?\d{7,15}$/.test(number) ? "tel:" + number : undefined;
+}
 export const phoneSchema = z.string().trim().max(40).transform(normalizePhone).refine(v =>
   v.startsWith("+20") ? /^\+201[0125]\d{8}$/.test(v) : /^\+[1-9]\d{7,14}$/.test(v),
   "Enter an 11-digit Egyptian mobile (010, 011, 012 or 015), or an international number with +country code.");

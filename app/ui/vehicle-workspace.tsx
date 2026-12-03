@@ -13,6 +13,7 @@ import PromotionSettings from "./promotion-settings";
 import BrandedQR from "./branded-qr";
 import PositiveInput from "./positive-input";
 import {VehicleFields} from "./guest-fields";
+import {CallCustomer, CarName, carRef} from "./car-identity";
 import {ServiceChoices, ServiceSummary} from "./service-packages";
 import {publicCatalog, type ServiceRequest} from "../../lib/service-packages";
 import type { Command, Guest, Member, Workspace } from "../../lib/model";
@@ -61,7 +62,7 @@ export function QrCheckinReview({state:s,t,run,busy,role}:Props&{role?:string}){
  return <details className="panel qr-review"><summary><ShieldAlert size={18} aria-hidden="true"/><span>{t("Recent QR check-ins not started","تسجيلات الكود اللي لسه ما بدأتش")} <b>{recent.length}</b></span></summary>
   <p>{t("Select suspicious check-ins to cancel. Only visits that haven’t started appear here.","اختار التسجيلات اللي شكلها مش حقيقي والغيها. هنا بتظهر بس الزيارات اللي لسه ما بدأتش.")}</p>
   <button type="button" className="text-link small" onClick={()=>setPicked(selected.length===recent.length?[]:recent.map(g=>g.id))}>{selected.length===recent.length?t("Clear selection","الغي الاختيار"):t("Select all","اختار الكل")}</button>
-  <ul>{recent.map(g=><li key={g.id}><label><input type="checkbox" checked={selected.includes(g.id)} onChange={e=>setPicked(e.target.checked?[...selected,g.id]:selected.filter(id=>id!==g.id))}/><b dir="ltr">{waitCode(g.number)}</b><span>{new Date(g.createdAt).toLocaleTimeString(t("en-GB","ar-EG-u-nu-latn"),{hour:"2-digit",minute:"2-digit",timeZone:"Africa/Cairo"})}</span><span dir="auto">{[g.name,g.carModel,g.plate].filter(Boolean).join(" · ")||"—"}</span>{g.phone&&<bdi dir="ltr">…{g.phone.slice(-4)}</bdi>}</label></li>)}</ul>
+  <ul>{recent.map(g=><li key={g.id}><label><input type="checkbox" checked={selected.includes(g.id)} onChange={e=>setPicked(e.target.checked?[...selected,g.id]:selected.filter(id=>id!==g.id))}/><b><CarName t={t} carModel={g.carModel} plate={g.plate}/></b>{g.phone&&<bdi dir="ltr">{g.phone}</bdi>}{g.name&&<span dir="auto">{g.name}</span>}<span>{new Date(g.createdAt).toLocaleTimeString(t("en-GB","ar-EG-u-nu-latn"),{hour:"2-digit",minute:"2-digit",timeZone:"Africa/Cairo"})}</span><small><bdi dir="ltr">{waitCode(g.number)}</bdi></small></label><CallCustomer t={t} phone={g.phone} car={carRef(t,{...g,number:waitCode(g.number)})}/></li>)}</ul>
   <button type="button" className="btn secondary full" disabled={busy||!selected.length} onClick={()=>void cancel()}>{t(`Cancel selected (${selected.length})`,`الغي المختار (${selected.length})`)}</button>
   {["owner","admin"].includes(role||"")&&<small>{t("Still getting spam? Replace the entrance QR in ","لسه فيه سبام؟ غيّر كود المدخل من ")}<a href={withBranch("/?view=settings-waiting")}>{t("waiting list settings","إعدادات الانتظار")}</a>{t(". Printed copies of the old code stop working.",". النسخ المطبوعة من الكود القديم هتبطل تشتغل.")}</small>}
  </details>;

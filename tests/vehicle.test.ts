@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { emptyWorkspace, customerWorkspace, staffWorkspace, signJoin, verifyJoin, signTicket, verifyTicket, canCommand } from "../lib/access.ts";
 import { applyCommand, type Command, type Workspace } from "../lib/model.ts";
-import { canStartVisit, serviceQueue, joinSchema, employeeAssignment, employeeQueue, cardExpired, activePromotions } from "../lib/vehicle.ts";
+import { canStartVisit, serviceQueue, joinSchema, employeeAssignment, employeeQueue, cardExpired, activePromotions, telHref } from "../lib/vehicle.ts";
 import { cairoBoundary, cairoDate } from "../lib/cairo-time.ts";
 import { readyEvent, statusChanges } from "../lib/push.ts";
 const now=1_800_000_000_000;
@@ -148,4 +148,10 @@ test("offer dates hide inactive offers and Cairo dates respect seasonal offsets"
 test("an expired automatic call cannot emit an alert while waiting for scheduler cleanup",()=>{
  const s=joined();s.guests[0].status="called";s.guests[0].calledAt=Date.now()-120000;s.guests[0].deadlineAt=Date.now()-60000;s.guests[0].skipMode="auto";
  assert.equal(readyEvent(s,"guest",s.guests[0].id),null);
+});
+
+test("the staff call link only exists for a dialable number",()=>{
+ assert.equal(telHref("01012345678"),"tel:+201012345678");
+ assert.equal(telHref("٠١٠١٢٣٤٥٦٧٨"),"tel:+201012345678");
+ for(const phone of [undefined,null,"","•••678","—"])assert.equal(telHref(phone),undefined);
 });

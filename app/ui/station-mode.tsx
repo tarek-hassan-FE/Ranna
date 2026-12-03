@@ -1,11 +1,11 @@
 "use client";
-import { vehicleName } from "../../lib/vehicle-catalog";
 import "./station-mode.css";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CarFront, Clock3, Loader2, Search, Undo2, UserRound } from "lucide-react";
 import QuickRegister, { type GuestLookup } from "./quick-register";
 import MvpStations from "./station-mvp";
 import { TrackingCard } from "./my-shift";
+import { CallCustomer, CarName, carRef } from "./car-identity";
 import type { Command, Workspace } from "../../lib/model";
 import { shiftVisits, searchVisits, type Visit } from "../../lib/shift-board";
 import { activeEmployees, canStartVisit, employeeOnShift } from "../../lib/vehicle";
@@ -76,12 +76,12 @@ export default function StationMode({ state, t, run, busy, role, go, phone, regi
   const by = team.some(e => e.id === worker) ? worker : undefined;
 
   const plan = (c: Car): { text: string; command?: Command; done?: string; hint?: string; undo?: (next: Workspace) => Undo | undefined } => {
-    const g = c.guest, ticket = c.ticket;
+    const g = c.guest, ticket = c.ticket, car = carRef(t, c);
     if (c.station === RECEPTION && g) {
       if (g.keysHandedOver !== true) return { text: t("Car received", "استلمت العربية"), command: { action: "guest.keysReceived", id: g.id }, done: t("Car received", "اتسجّل استلام العربية") };
       if (g.policyRequired && !g.policyReceipt) return { text: t("Waiting for policy", "مستني تأكيد السياسة"), hint: t("Confirm the center policy from My shift first.", "أكّد سياسة المركز من ورديتي الأول.") };
       if (!canStartVisit(state, g.id)) return { text: t("Waiting for turn", "مستني دوره"), hint: t("Start the car ahead in this section first.", "ابدأ العربية اللي قبلها في القسم ده الأول.") };
-      return { text: t("Start here", "ابدأ هنا"), command: { action: "station.advance", kind: "guest", id: g.id, from: RECEPTION, ...(by ? { by } : {}) }, done: t(`${c.number} started`, `${c.number} بدأت`) };
+      return { text: t("Start here", "ابدأ هنا"), command: { action: "station.advance", kind: "guest", id: g.id, from: RECEPTION, ...(by ? { by } : {}) }, done: t(`${car} started`, `${car} بدأت`) };
     }
     if (!ticket) return { text: "" };
     const kind = { kind: "ticket" as const, id: ticket.id };
@@ -92,10 +92,10 @@ export default function StationMode({ state, t, run, busy, role, go, phone, regi
     return {
       text: to === PICKUP ? t("Done → Ready for pickup", "خلصت ← جاهزة للتسليم") : t(`Done → ${label(to)}`, `خلصت ← ${label(to)}`),
       command: { action: "station.advance", ...kind, from: c.station, ...(by ? { by } : {}) },
-      done: t(`${c.number} moved to ${label(to)}`, `${c.number} راحت ${label(to)}`),
+      done: t(`${car} moved to ${label(to)}`, `${car} راحت ${label(to)}`),
       undo: () => to === PICKUP
-        ? { label: t(`Return ${c.number} to ${label(c.station)}`, `رجّع ${c.number} ${label(c.station)}`), command: { action: "ticket.status", id: ticket.id, status: "preparing" } }
-        : previousStation(state, ticket, to!) === c.station ? { label: t(`Return ${c.number} to ${label(c.station)}`, `رجّع ${c.number} ${label(c.station)}`), command: { action: "station.back", id: ticket.id, from: to! } } : undefined,
+        ? { label: t(`Return ${car} to ${label(c.station)}`, `رجّع ${car} ${label(c.station)}`), command: { action: "ticket.status", id: ticket.id, status: "preparing" } }
+        : previousStation(state, ticket, to!) === c.station ? { label: t(`Return ${car} to ${label(c.station)}`, `رجّع ${car} ${label(c.station)}`), command: { action: "station.back", id: ticket.id, from: to! } } : undefined,
     };
   };
   const action = current ? plan(current) : undefined;
@@ -158,9 +158,10 @@ export default function StationMode({ state, t, run, busy, role, go, phone, regi
           const waiting = waitingFor(c) === station;
           const next = c.station === PICKUP || waiting ? undefined : nextStation(state, c.ticket ?? c.guest ?? {}, c.station);
           return <li key={c.id}>
-            <button type="button" className="station-car" aria-pressed={chosen} onClick={() => setSelected(c.id)}>
-              <span className="station-car-id" dir="ltr">{c.number}</span>
-              <span className="station-car-vehicle">{c.plate && <b className="station-plate" dir="auto">{c.plate}</b>}{c.carModel && <span>{vehicleName(c.carModel, t("en", "ar") === "ar")}</span>}</span>
+            <div className="station-car-row"><button type="button" className="station-car" aria-pressed={chosen} onClick={() => setSelected(c.id)}>
+              <b className="car-title"><CarName t={t} carModel={c.carModel} plate={c.plate} /></b>
+              {c.phone && <bdi className="car-phone" dir="ltr">{c.phone}</bdi>}
+              <small className="car-number">{t("Ticket", "تذكرة")} <bdi dir="ltr">{c.number}</bdi></small>
               <span className="station-car-meta">
                 <span><Clock3 size={14} aria-hidden /> {t(`${mins} min here`, `${mins} د هنا`)}</span>
                 {sections.length > 1 && c.section && <span className={`station-section is-${c.section}`}>{name(sections.find(x => x.id === c.section))}</span>}
@@ -168,7 +169,7 @@ export default function StationMode({ state, t, run, busy, role, go, phone, regi
                 {next && <span>{t(`Next: ${label(next)}`, `بعدها: ${label(next)}`)}</span>}
               </span>
               {c.ticket?.services?.items.length || c.guest?.services?.items.length ? <span className="station-services">{(c.ticket?.services ?? c.guest?.services)!.items.map(i => i.title).join(" · ")}</span> : null}
-            </button>
+            </button><CallCustomer t={t} phone={c.phone} car={carRef(t, c)} /></div>
             {!phone && chosen && c.section && sections.length > 1 && (manager || role === "cashier" || role === "counter" || role === "operator") && c.station !== PICKUP &&
         <div className="station-section-switch" role="group" aria-label={t("Section for this car", "قسم العربية دي")}>
           {sections.map(x => <button key={x.id} type="button" aria-pressed={c.section === x.id} disabled={busy || c.section === x.id}
@@ -183,7 +184,7 @@ export default function StationMode({ state, t, run, busy, role, go, phone, regi
       {action.hint && <p className="station-hint">{action.hint}</p>}
       <button type="button" className="btn primary station-go" disabled={busy || !action.command} onClick={() => void move()}>
         {busy ? <Loader2 className="spin" size={22} aria-hidden /> : null}
-        <span className="station-go-id" dir="ltr">{current.number}</span>
+        <span className="station-go-id" dir="auto">{carRef(t, current)}</span>
         <span>{action.text}</span>
       </button>
     </div>}
