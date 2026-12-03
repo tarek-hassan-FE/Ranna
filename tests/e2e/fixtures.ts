@@ -5,7 +5,7 @@ import {rolePresets} from '../../lib/role-presets.ts';
 import {test as base,expect,type Page} from '@playwright/test';
 import {emptyWorkspace,customerWorkspace} from '../../lib/access.ts';
 import {applyCommand,type Workspace} from '../../lib/model.ts';
-import {liveDevice,phoneCommand,phoneWorkers,phoneWorkspace} from '../../lib/station-phone.ts';
+import {liveDevice,phoneAmounts,phoneCommand,phoneWorkers,phoneWorkspace} from '../../lib/station-phone.ts';
 const withPins=(s:Workspace):Workspace=>({...s,employees:s.employees?.map(e=>e.pinHash?{...e,hasPin:true}:e)});
 import {reportMonth,summarize,performanceCsv} from '../../lib/reports.ts';
 import {weekWindow,weeklyInsights,type InsightVisit} from '../../lib/insights.ts';
@@ -58,7 +58,7 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
    if(url.pathname==='/api/station'){
     const view=()=>{const device=liveDevice(state.workspace,state.phone!.device);if(!device)return json({error:'This phone is no longer paired.'},401);
      const worker=state.workspace.employees?.find(e=>e.id===state.phone!.worker);
-     return json({device:{station:device.station,label:device.label,kind:device.kind,expiresAt:device.expiresAt},worker:worker&&{id:worker.id,name:worker.name},needsWorker:!worker&&(device.kind==='wall'||phoneWorkers(state.workspace).length>0),workspace:phoneWorkspace(state.workspace,device)});};
+     return json({device:{station:device.station,label:device.label,kind:device.kind,expiresAt:device.expiresAt},worker:worker&&{id:worker.id,name:worker.name},needsWorker:!worker&&(device.kind==='wall'||phoneWorkers(state.workspace).length>0),workspace:phoneWorkspace(state.workspace,device),amounts:phoneAmounts(state.workspace,device,state.coverage)});};
     const pinOk=(worker:string,pin?:string)=>{const e=state.workspace.employees?.find(x=>x.id===worker);return !e?.pinHash||pin==='1234';};
     if(input?.action==='pair'){const device=input.pair.split('.')[1];const d=liveDevice(state.workspace,device);if(!d?.codeHash)return json({error:'This QR has expired or was already used.'},410);
      if(d.kind==='wall'&&!input.worker)return json({needsPin:true,workers:phoneWorkers(state.workspace).filter(e=>e.pinHash).map(e=>({id:e.id,name:e.name}))},428);

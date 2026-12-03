@@ -1,15 +1,15 @@
 // Paired station phones: no account. A signed httpOnly cookie names the workspace and the
 // pairing; every request re-reads the pairing so an unpaired phone stops at once.
 import { z } from "../../../lib/validation.ts";
-import { body, failure, json, readWorkspace, HttpError, ticketSecret } from "../../../lib/server";
+import { body, failure, json, readWorkspace, HttpError, ticketSecret, visitCoverage } from "../../../lib/server";
 import { rateLimit } from "../../../lib/rate-limit";
 import { mutate } from "../../../lib/mutations";
 import { guestLookup } from "../../../lib/guest-lookup";
 import { phoneSchema, activeGuest } from "../../../lib/vehicle";
 import { signTicket } from "../../../lib/access";
-import { RECEPTION } from "../../../lib/stations";
+import { PICKUP, RECEPTION } from "../../../lib/stations";
 import { commandSchema, type Workspace } from "../../../lib/model";
-import { liveDevice, phoneCommand, phoneWorkers, phoneWorkspace, shiftEnd, type PhoneSession } from "../../../lib/station-phone";
+import { liveDevice, phoneAmounts, phoneCommand, phoneWorkers, phoneWorkspace, shiftEnd, type PhoneSession } from "../../../lib/station-phone";
 import { codeHash, pinHash, readSession, sameHash, splitPair, writeSession } from "../../../lib/station-phone-server";
 export const dynamic = "force-dynamic";
 
@@ -34,6 +34,10 @@ function view(s: Workspace, session: PhoneSession) {
     workspace: phoneWorkspace(s, device),
   };
 }
+async function viewWithAmounts(s: Workspace, session: PhoneSession) {
+  const current = view(s, session), device = liveDevice(s, session.device);
+  return device?.station === PICKUP ? { ...current, amounts: phoneAmounts(s, device, await visitCoverage(session.workspace, s)) } : current;
+}
 async function signIn(request: Request, s: Workspace, session: PhoneSession, workerId: string, entered?: string, wall = false) {
   const employee = phoneWorkers(s).find(e => e.id === workerId);
   if (!employee) throw new HttpError(404, "Pick your name from the list. اختار اسمك من القائمة.");
@@ -50,7 +54,7 @@ export async function GET() {
     const session = await readSession();
     if (!session) throw new HttpError(401, "Scan the station QR to pair this phone. امسح كود المحطة علشان توصّل الموبايل.");
     monitoringWorkspace = session.workspace;
-    return json(view((await readWorkspace(session.workspace)).workspace, session));
+    return json(await viewWithAmounts((await readWorkspace(session.workspace)).workspace, session));
   } catch (e) { return failure(e, { workspaceId: monitoringWorkspace, route: "/api/station" }); }
 }
 
@@ -73,7 +77,7 @@ export async function POST(request: Request) {
       }
       const saved = await mutate(workspace, { action: "device.pair", id }, crypto.randomUUID(), "device:" + id);
       await writeSession(session);
-      return json(view(saved.workspace, session));
+      return json(await viewWithAmounts(saved.workspace, session));
     }
     const session = await readSession();
     if (!session) throw new HttpError(401, "Scan the station QR to pair this phone. امسح كود المحطة علشان توصّل الموبايل.");
@@ -83,8 +87,8 @@ export async function POST(request: Request) {
     const s = (await readWorkspace(session.workspace)).workspace;
     const device = liveDevice(s, session.device);
     if (!device) { await writeSession(null); throw new HttpError(401, "This phone is no longer paired. Ask the manager for a new QR. الموبايل اتفصل؛ اطلب كود جديد من المدير."); }
-    if (data.action === "signout") { const next = { ...session, worker: undefined, workerExp: undefined }; await writeSession(next); return json(view(s, next)); }
-    if (data.action === "worker") { const next = await signIn(request, s, session, data.worker, data.pin, device.kind === "wall"); await writeSession(next); return json(view(s, next)); }
+    if (data.action === "signout") { const next = { ...session, worker: undefined, workerExp: undefined }; await writeSession(next); return json(await viewWithAmounts(s, next)); }
+    if (data.action === "worker") { const next = await signIn(request, s, session, data.worker, data.pin, device.kind === "wall"); await writeSession(next); return json(await viewWithAmounts(s, next)); }
     if (view(s, session).needsWorker) throw new HttpError(403, "Tap your name first. اضغط على اسمك الأول.");
     if (data.action === "lookup") {
       // Same exact-number lookup reception staff get, only on a reception phone.
@@ -108,6 +112,6 @@ export async function POST(request: Request) {
         issued = { id: guest.id, url: `${origin}/?view=guest&id=${encodeURIComponent(guest.id)}&access=${encodeURIComponent(access)}` };
       }
     }
-    return json({ ...view(saved.workspace, session), issued });
+    return json({ ...await viewWithAmounts(saved.workspace, session), issued });
   } catch (e) { return failure(e, { workspaceId: monitoringWorkspace, route: "/api/station" }); }
 }

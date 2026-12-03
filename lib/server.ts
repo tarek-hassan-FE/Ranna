@@ -7,6 +7,7 @@ import { emptyWorkspace, signTicket, verifyTicket, type Role } from "./access";
 import type { Workspace } from "./model";
 import { branchHeader, branchId, memberBranches, type Branch } from "./branches";
 import { validPlan } from "./plans";
+import type { VisitCoverage } from "./wash-passes";
 import { HttpError, validateMutationHeaders, query, accessQuery, securityEvent, emptyQuery } from "./http-security";
 export { HttpError } from "./http-security";
 
@@ -115,6 +116,21 @@ export async function readWorkspace(workspaceId: string) {
   const { data, error } = await admin().from("ranna_workspaces").select("data,version").eq("id", workspaceId).single();
   if (error || !data) throw new HttpError(404, "Workspace not found.");
   return { workspace: data.data as Workspace, version: data.version as number };
+}
+/** Wash-pass coverage of the active visits, by ticket id. */
+export async function visitCoverage(workspaceId: string, workspace: Workspace): Promise<Record<string, VisitCoverage>> {
+  const covered = workspace.tickets
+    .filter(ticket => ticket.washPassId && (ticket.status === "preparing" || ticket.status === "ready"))
+    .map(ticket => ticket.id);
+  if (!covered.length) return {};
+  const { data, error } = await admin().from("ranna_wash_uses")
+    .select("ticket_id,covered_piasters,state")
+    .eq("workspace_id", workspaceId)
+    .in("ticket_id", covered);
+  // Keep successful writes usable if the read fails. The staff view treats missing
+  // coverage as unknown and never presents the full price as payable.
+  if (error) return {};
+  return Object.fromEntries(data.map(row => [row.ticket_id, { coveredPrice: row.covered_piasters, state: row.state }]));
 }
 export async function readCustomerSnapshot(claims: {workspace:string;kind:"ticket"|"guest";id:string}) {
   const snapshot=await readWorkspace(claims.workspace);

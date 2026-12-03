@@ -32,3 +32,15 @@ export type WashPeriod = {
 export type WashPassReceipt = Pick<WashPeriod,"id"|"plate"|"service_title"|"quantity"|"price_piasters"|"starts_at"|"expires_at">;
 
 export type VisitCoverage = Pick<WashPassSummary, "coveredPrice" | "state">;
+
+/**
+ * What the customer pays at handover, in piastres: the quoted services minus what a wash pass covers.
+ * undefined = nothing to collect (no quote, or fully covered). null = a pass is used but its coverage
+ * could not be read, so staff must check before collecting.
+ */
+export function amountDue(visit: { washPassId?: string; services?: { items: unknown[]; total: number } }, coverage?: VisitCoverage): number | null | undefined {
+  if (!visit.services?.items.length || visit.services.total <= 0) return undefined;
+  if (visit.washPassId && !coverage) return null;
+  return Math.max(0, visit.services.total - (coverage && coverage.state !== "released" ? coverage.coveredPrice : 0)) || undefined;
+}
+

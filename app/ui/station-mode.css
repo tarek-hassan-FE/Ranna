@@ -91,6 +91,10 @@
 .app-shell .mvp-car.is-wash .mvp-status { background: var(--rn-status-service-bg, var(--rn-blue-soft)); color: var(--rn-status-service-text, var(--rn-blue)); }
 .app-shell .mvp-car.is-ready .mvp-status { background: var(--rn-status-ready-bg, var(--rn-ready)); color: var(--rn-status-ready-text, var(--rn-ink)); }
 .app-shell .mvp-phone { color: var(--rn-secondary); font-weight: 700; font-variant-numeric: tabular-nums; }
+.app-shell .mvp-due { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--rn-space-1) var(--rn-space-3); padding-top: var(--rn-space-2); border-top: 1px solid var(--rn-line); }
+.app-shell .mvp-due > span { font-size: var(--rn-type-small); font-weight: 700; color: var(--rn-secondary); }
+.app-shell .mvp-due strong { font-size: 28px; font-weight: 800; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.app-shell .mvp-due-check { font-size: var(--rn-type-body); }
 .app-shell .mvp-ack { display: inline-flex; align-items: center; gap: var(--rn-space-1); margin: 0; font-size: var(--rn-type-small); font-weight: 700; color: var(--rn-success); }
 .app-shell .mvp-car .station-go { margin-top: var(--rn-space-1); }
 .app-shell .station-mode.is-mvp > .station-undo { position: sticky; top: var(--rn-space-2); z-index: 6; box-shadow: 0 2px 8px #0001; }
