@@ -70,6 +70,12 @@ test('reporting SQL: deduplication, retention, privacy, tenant isolation and del
   assert.equal(again.services!.items![0].cost,4000);
   assert.equal((await range('2026-10-01','2027-01-01')).length,2);assert.equal((await range('2026-12-05','2026-12-06')).length,0);
   assert.ok(!JSON.stringify(again).includes('SECRET'));
+  // The cost is the one saved at check-in, even if the menu changes before service starts.
+  const early={id:randomUUID(),number:9,name:'',size:1,status:'waiting',createdAt:Date.parse('2026-12-06T10:00Z'),services:{items:menu.map(line).slice(0,1),total:15000,currency:'EGP',note:''}};
+  s.business.services.items[0].cost=4000;s.guests.push(early);await db.query('update public.ranna_workspaces set data=$2 where id=$1',[other,JSON.stringify(s)]);
+  s.business.services.items[0].cost=9900;early.status='completed';(early as any).ticketId='late';s.tickets.push({id:'late',number:8,name:'',reference:'',note:'',status:'collected',guestId:early.id,createdAt:early.createdAt+60000,readyAt:early.createdAt+900000,services:early.services});
+  await db.query('update public.ranna_workspaces set data=$2 where id=$1',[other,JSON.stringify(s)]);
+  assert.equal((await range('2026-12-06','2026-12-07'))[0].services!.items![0].cost,4000);
   for(const role of ['anon','authenticated']){await db.exec('set role '+role);await assert.rejects(range('2026-12-01','2026-12-02'),/permission denied/);await db.exec('reset role');}
  });
  await db.close();

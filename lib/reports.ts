@@ -1,5 +1,6 @@
 import { cairoDate } from './cairo-time.ts';
 import { hasPlanFeature } from './plans.ts';
+import { code, waitCode } from './model.ts';
 export const canReadReports=(role:string,plan:string)=>role==='owner'&&hasPlanFeature(plan,'reports');
 export type Visit = {visitId:string;kind:'ticket'|'guest';number:number;createdAt:number;phone?:string;name?:string;carModel?:string;plate?:string;status:string;calledAt?:number;serviceStartedAt?:number;readyAt?:number;collectedAt?:number;completedAt?:number;employeeId?:string;employeeName?:string;returning?:boolean;queueNumber?:number;washPassId?:string;charged?:number|null;services?:{total?:number;items?:{id:string;title:string;price?:number;cost?:number}[]}|null};
 export const reportMonth=(now=Date.now())=>cairoDate(now).slice(0,7);
@@ -28,6 +29,7 @@ export const visitCharged=(v:Visit)=>visitDone(v)?v.charged??null:null;
 /** What the visit's services cost the center; null unless every service had a saved cost. */
 export const visitCost=(v:Visit)=>{const items=v.services?.items??[];return items.length&&items.every(i=>typeof i.cost==='number')?items.reduce((sum,i)=>sum+i.cost!,0):null;};
 const hourOf=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',hourCycle:'h23'});
+function peakHour(visits:Visit[]){const n=new Map<string,number>();for(const v of visits){const h=hourOf.format(v.createdAt);n.set(h,(n.get(h)??0)+1);}return [...n].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))[0]?.[0]??null;}
 export function periodTotals(visits:Visit[],period:string){
  const done=visits.filter(visitDone),services=new Map<string,{id:string;title:string;cars:number}>();
  for(const v of done)for(const i of v.services?.items??[]){const row=services.get(i.id)??{id:i.id,title:i.title,cars:0};row.cars++;row.title=i.title;services.set(i.id,row);}
@@ -39,6 +41,9 @@ export function periodTotals(visits:Visit[],period:string){
  const counts=new Map<string,number>();for(const v of done)counts.set(slot(v),(counts.get(slot(v))??0)+1);
  return {period,registered:visits.length,cars:done.length,revenue:done.reduce((sum,v)=>sum+(visitCharged(v)??0),0),unpriced:done.filter(v=>visitCharged(v)===null).length,
   services:[...services.values()].sort((a,b)=>b.cars-a.cars||a.title.localeCompare(b.title)),
+  // Only a missing menu cost can be fixed in the service menu; a wash paid with a pass cannot.
+  missingCost:done.filter(v=>visitCharged(v)!==null&&!v.washPassId&&visitCost(v)===null).length,
+  peakHour:peakHour(visits),
   costed:costed.length,cost:costed.length?cost:null,margin:costed.length?costed.reduce((sum,v)=>sum+v.charged,0)-cost:null,
   trend:slots.map(label=>({label,cars:counts.get(label)??0}))};
 }
@@ -63,4 +68,4 @@ export function performanceCsv(s:ReportSummary){return csv([['Date (Africa/Cairo
 export function employeesCsv(s:ReportSummary){return csv([['Employee','Employee ID','Assigned visits','Completed visits','Median service (min)'],...s.employees.map(e=>[e.name,e.id,e.assigned,e.completed,e.medianService])]);}
 const localTime=(n?:number)=>typeof n==='number'?new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',dateStyle:'short',timeStyle:'short',hour12:false}).format(n):'';
 const egp=(piastres:number|null)=>piastres===null?'':(piastres/100).toFixed(2);
-export function visitsCsv(visits:Visit[]){return csv([['Visit ID','Created (Africa/Cairo)','Ticket number','Guest name','Phone','Car model','Plate','Status','Employee','Service started (Africa/Cairo)','Ready (Africa/Cairo)','Completed (Africa/Cairo)','Wait (min)','Service (min)','Returning visit','Services','Charged (EGP)','Cost (EGP)'],...visits.map(v=>[v.visitId,localTime(v.createdAt),v.number,v.name,v.phone,v.carModel,v.plate,v.status,v.employeeName,localTime(v.serviceStartedAt),localTime(v.readyAt),localTime(v.collectedAt??v.completedAt),waitMinutes(v),serviceMinutes(v),v.returning?'yes':'no',v.services?.items?.map(i=>i.title).join(' + '),egp(visitCharged(v)),egp(visitCost(v))])]);}
+export function visitsCsv(visits:Visit[]){return csv([['Visit ID','Created (Africa/Cairo)','Ticket number','Guest name','Phone','Car model','Plate','Status','Employee','Service started (Africa/Cairo)','Ready (Africa/Cairo)','Completed (Africa/Cairo)','Wait (min)','Service (min)','Returning visit','Services','Charged (EGP)','Cost (EGP)'],...visits.map(v=>[v.visitId,localTime(v.createdAt),v.kind==='guest'?waitCode(v.queueNumber??v.number):code(v.number),v.name,v.phone,v.carModel,v.plate,v.status,v.employeeName,localTime(v.serviceStartedAt),localTime(v.readyAt),localTime(v.collectedAt??v.completedAt),waitMinutes(v),serviceMinutes(v),v.returning?'yes':'no',v.services?.items?.map(i=>i.title).join(' + '),egp(visitCharged(v)),egp(visitCost(v))])]);}
