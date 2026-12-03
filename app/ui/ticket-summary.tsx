@@ -2,6 +2,7 @@ import { vehicleName } from "../../lib/vehicle-catalog";
 import {Car,Check,Clock3,Bell,ShieldCheck,X,ReceiptText,MapPin,Users} from "lucide-react";
 import type {Workspace,Ticket,Guest} from "../../lib/model";
 import {code,waitCode} from "../../lib/model";
+import Elapsed from "./elapsed";
 import GuestCenterLogo from "./guest-center-logo";
 type Queue={position:number;ahead:number;reason:"queue"|"confirmation"|"busy"|"unavailable"};
 type T=(en:string,ar:string)=>string;
@@ -16,7 +17,7 @@ export function GuestCenterCard({business,logoUrl,online,t}:{business:Workspace[
  </header>;
 }
 
-export default function TicketSummary({business,entry,kind,ahead,t,estimate,queue,queueEstimate,stationMode}:{business:Workspace["business"];entry:Ticket|Guest;kind:"ticket"|"guest";ahead:number;estimate?:{min:number;max:number}|null;queue?:Queue;queueEstimate?:{min:number|null;max:number|null;averageMinutes:number};stationMode?:boolean;t:T}) {
+export default function TicketSummary({business,entry,kind,ahead,t,estimate,queue,queueEstimate,stationMode,serviceSince}:{business:Workspace["business"];entry:Ticket|Guest;kind:"ticket"|"guest";ahead:number;estimate?:{min:number;max:number}|null;queue?:Queue;queueEstimate?:{min:number|null;max:number|null;averageMinutes:number};stationMode?:boolean;serviceSince?:number;t:T}) {
  const vehicle=business.type==="car_wash"||business.type==="car_detailing";
  const ar=t("en","ar")==="ar";
  const n=(value:number)=>value.toLocaleString("en-US");
@@ -44,6 +45,7 @@ export default function TicketSummary({business,entry,kind,ahead,t,estimate,queu
     <p className="guest-ticket-code" dir="ltr">{kind==="ticket"?code(entry.number):waitCode(entry.number)}</p>
    </div>
    <div className="guest-hero-copy" aria-live="polite" aria-atomic="true"><h1>{shownTitle}</h1><p>{shownDescription}</p></div>
+   {service&&vehicle&&serviceSince!==undefined&&<p className="guest-car guest-elapsed"><Clock3 size={16} aria-hidden="true"/><Elapsed since={serviceSince} t={t}/></p>}
    {car&&<p className="guest-car"><Car size={16} aria-hidden="true"/><bdi>{car}</bdi></p>}
   </div>
   {waiting&&!stationMode&&<dl className="guest-stats">
