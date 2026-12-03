@@ -23,27 +23,25 @@ export default function BranchReadiness({state, branch, primary, t}: {
     try { return localStorage.getItem(storageKey) === "1"; } catch { return false; }
   });
   const [staff, setStaff] = useState<Staff[]>();
+  // Team access is the one step that needs a request, so the card (and its "Show" link) waits for it:
+  // otherwise a finished branch would flash the card before we know there is nothing left to do.
+  const [staffChecked, setStaffChecked] = useState(false);
   useEffect(() => {
-    if (hidden) return;
     const controller = new AbortController();
     branchFetch("/api/staff", {cache: "no-store", signal: controller.signal}, branch)
       .then(async response => {
         if (!response.ok) throw new Error();
         const {members}: {members: Staff[]} = await response.json();
-        if (!controller.signal.aborted) setStaff(members);
+        if (!controller.signal.aborted) { setStaff(members); setStaffChecked(true); }
       })
-      .catch(() => { if (!controller.signal.aborted) setStaff(undefined); });
+      .catch(() => { if (!controller.signal.aborted) { setStaff(undefined); setStaffChecked(true); } });
     return () => controller.abort();
-  }, [branch, hidden]);
+  }, [branch]);
 
   function setDismissed(value: boolean) {
     setHidden(value);
     try { localStorage.setItem(storageKey, value ? "1" : "0"); } catch {}
   }
-
-  if (hidden) return <button type="button" className="text-link branch-readiness-show" onClick={() => setDismissed(false)}>
-    {t("Show branch setup", "اعرض إعداد الفرع")}
-  </button>;
 
   const {business} = state;
   const vehicle = isVehicleBusiness(state);
@@ -92,6 +90,13 @@ export default function BranchReadiness({state, branch, primary, t}: {
   const current = steps.find(step => step.available && step.action);
   const action = current?.action;
 
+  // Once every step the plan offers is done there is nothing left to set up: show neither the card nor its "Show" link.
+  if (!staffChecked || !action) return null;
+
+  if (hidden) return <button type="button" className="text-link branch-readiness-show" onClick={() => setDismissed(false)}>
+    {t("Show branch setup", "اعرض إعداد الفرع")}
+  </button>;
+
   return <section className="branch-readiness" aria-labelledby={headingId}>
     <div className="branch-readiness-header">
       <h2 id={headingId}>{t("Optional branch setup", "إعدادات إضافية للفرع")}</h2>
@@ -100,10 +105,10 @@ export default function BranchReadiness({state, branch, primary, t}: {
     <div className="branch-readiness-action">
       <ClipboardList size={24} aria-hidden="true" />
       <div>
-        <h3>{action?.title ?? t("Your branch setup is complete", "إعداد الفرع خلص")}</h3>
-        {action && <p>{action.detail}</p>}
+        <h3>{action.title}</h3>
+        <p>{action.detail}</p>
       </div>
-      {action && <a className="btn secondary small" href={action.href} aria-label={action.title}>{t("Open", "افتح")}</a>}
+      <a className="btn secondary small" href={action.href} aria-label={action.title}>{t("Open", "افتح")}</a>
     </div>
     <ol className="branch-readiness-steps" aria-label={t("Branch setup progress", "تقدّم إعداد الفرع")}>
       {steps.map((step, index) => {
