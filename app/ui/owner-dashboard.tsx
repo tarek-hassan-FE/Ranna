@@ -1,4 +1,5 @@
 "use client";
+import { CarName } from "./car-identity";
 import {withBranch} from "./branch-navigation";
 import {type ReactNode} from "react";
 import OperationalAlerts from "./operational-alerts";
@@ -45,7 +46,7 @@ export default function OwnerDashboard({state:s,t,go,branchSetup,dailyStats,week
     {vehicle ? <section className="panel overview-attention" aria-labelledby="overview-attention">
       <h2 id="overview-attention">{t("Needs attention","محتاج متابعة")} {attention.length > 0 && <span>{format(attention.length)}</span>}</h2>
       {attention.length ? <ul>{attention.map(({visit:v,kind}) => <li key={v.id+kind}>
-        <button type="button" className={`overview-attention-item ${kind}`} onClick={()=>go("shift","visit:"+v.id)}><b dir="ltr">{v.number}</b><span>{attentionText(t,kind)}</span></button>
+        <button type="button" className={`overview-attention-item ${kind}`} onClick={()=>go("shift","visit:"+v.id)}><b><CarName t={t} carModel={v.carModel} plate={v.plate}/></b><span>{attentionText(t,kind)}</span><small><bdi dir="ltr">{v.number}</bdi></small></button>
       </li>)}</ul> : <p className="subtle-note">{t("Nothing needs attention","مفيش حاجة محتاجة متابعة")}</p>}
     </section> : (d.pending > 0 || d.overdue > 0) && <section className="panel owner-actions"><h2>{t("Needs attention","محتاج متابعة")}</h2><div>{d.pending > 0 && <button className="btn secondary" onClick={()=>go("cashier")}>{t("Awaiting customer details","مستنيين بيانات العميل")}: {format(d.pending)}</button>}{d.overdue > 0 && <button className="btn secondary" onClick={()=>go("waitlist")}>{t("Overdue arrivals","تأخروا عن مهلة الوصول")}: {format(d.overdue)}</button>}</div></section>}
     {branchSetup}

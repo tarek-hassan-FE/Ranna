@@ -1,0 +1,45 @@
+"use client";
+// How staff recognise a car, in one fixed order on every staff ticket: the car (make, model, plate),
+// then the customer's mobile with a call button, then the ticket number, small.
+// Customer tickets and the public display lead with the number and do not use this.
+import { CarFront, Phone } from "lucide-react";
+import { telHref } from "../../lib/vehicle";
+import { vehicleName } from "../../lib/vehicle-catalog";
+
+type T = (en: string, ar: string) => string;
+type Car = { carModel?: string; plate?: string | null };
+
+/** Plain words for a car in toasts and labels: the plate, or the model, or the ticket number. */
+export const carRef = (t: T, car: Car & { number: string }) => car.plate || vehicleName(car.carModel, t("en", "ar") === "ar") || car.number;
+
+export function CarName({ t, carModel, plate }: Car & { t: T }) {
+  return <span className="car-name">
+    {carModel && <span dir="auto">{vehicleName(carModel, t("en", "ar") === "ar")}</span>}
+    {plate && <bdi className="car-plate" dir="auto">{plate}</bdi>}
+    {!carModel && !plate && <span>{t("No car details", "من غير بيانات عربية")}</span>}
+  </span>;
+}
+
+/** Nothing when the number is missing or masked (paired station phones), so there is never a dead link. */
+export function CallCustomer({ t, phone, car }: { t: T; phone?: string; car: string }) {
+  const href = telHref(phone);
+  return href ? <a className="car-call" href={href} aria-label={`${t("Call customer", "اتصل بالعميل")} · ${car}`}><Phone size={20} aria-hidden /></a> : null;
+}
+
+export default function CarIdentity({ t, carModel, plate, phone, number, also, titleId }: Car & {
+  t: T; phone?: string; number: string;
+  /** A second number for the same visit. */
+  also?: string;
+  /** Makes the car the card's heading. */
+  titleId?: string;
+}) {
+  const Title = titleId ? "h3" : "p";
+  return <div className="car-identity">
+    <Title className="car-title" id={titleId}><CarFront size={22} aria-hidden /><CarName t={t} carModel={carModel} plate={plate} /></Title>
+    <div className="car-phone">
+      {phone ? <bdi dir="ltr">{phone}</bdi> : <span>{t("No mobile", "من غير موبايل")}</span>}
+      <CallCustomer t={t} phone={phone} car={carRef(t, { carModel, plate, number })} />
+    </div>
+    <p className="car-number">{t("Ticket", "تذكرة")} <bdi dir="ltr">{number}{also && ` · ${also}`}</bdi></p>
+  </div>;
+}

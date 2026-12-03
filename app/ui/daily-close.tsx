@@ -1,5 +1,6 @@
 "use client";
 
+import {CallCustomer, CarName, carRef} from "./car-identity";
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { cairoDate } from "../../lib/cairo-time";
@@ -123,13 +124,18 @@ function ActivityRows({rows, branch, state, role, t, run, busy}: ActivityProps &
     const number = visit.kind === "guest" ? waitCode(visit.number) : code(visit.number);
     const live = visit.disposition === "outstanding";
     const skipped = canRestore && visit.disposition === "skipped" && state.guests.some(guest => guest.id === visit.id && guest.status === "no_show");
+    // Recent visits are still in the workspace, so they also have the model and mobile; older ones have the plate.
+    const entry = visit.kind === "guest" ? state.guests.find(guest => guest.id === visit.id) : state.tickets.find(ticket => ticket.id === visit.id);
+    const car = {carModel: entry?.carModel, plate: visit.plate, number};
     return <li key={visit.kind + visit.id + visit.disposition}>
       <div className="visit-activity-identity">
-        <bdi><b>{number}</b></bdi>{visit.plate && <bdi>{visit.plate}</bdi>}
+        <b><CarName t={t} carModel={car.carModel} plate={car.plate}/></b>
+        {entry?.phone && <span className="car-phone"><bdi dir="ltr">{entry.phone}</bdi><CallCustomer t={t} phone={entry.phone} car={carRef(t, car)}/></span>}
         <span className={`status ${visit.status}`}>{live ? stages[visit.status] : labels[visit.disposition]}</span>
         <time dateTime={visit.at}>{new Date(visit.at).toLocaleString(t("en-GB", "ar-EG"), {
           ...(branch ? {} : {month: "short", day: "numeric"}), hour: "2-digit", minute: "2-digit", timeZone: "Africa/Cairo",
         })}</time>
+        <small><bdi dir="ltr">{number}</bdi></small>
       </div>
       {branch && <div className="visit-activity-amounts">
         {visit.quoted != null && <span>{t("Quoted", "السعر المسجّل")} · {money(visit.quoted, t)}</span>}
