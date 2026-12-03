@@ -78,5 +78,5 @@ test('reporting ledger keeps requested services, and only on the visit',async()=
  state.tickets=[{id:ticketId,number:1,name:'Guest',reference:'',note:'PRIVATE NOTE',status:'preparing',guestId,phone:'+201001234567',services,createdAt:at('2026-11-23T08:10Z')} as never];
  await db.query('update public.ranna_workspaces set data=$2 where id=$1',[wid,JSON.stringify(state)]);
  const rows=(await db.query<{data:InsightVisit&Visit}>('select * from public.ranna_report_visits($1,$2)',[wid,'2026-11'])).rows;
- assert.equal(rows.length,1);assert.equal(rows[0].data.services?.items?.[0].title,'Outside wash');assert.equal('note' in rows[0].data,false);assert.deepEqual(Object.keys(rows[0].data.services!),['items']);assert.deepEqual(Object.keys(rows[0].data.services!.items![0]).sort(),['id','title']);
+ assert.equal(rows.length,1);assert.equal(rows[0].data.services?.items?.[0].title,'Outside wash');assert.equal('note' in rows[0].data,false);assert.deepEqual(Object.keys(rows[0].data.services!).sort(),['items','total']);assert.deepEqual(Object.keys(rows[0].data.services!.items![0]).sort(),['id','price','title']);
 });

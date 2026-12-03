@@ -103,6 +103,7 @@ test('reception registers a car and its wash starts at once, on staff screens an
 
 test('the pickup phone marks a car ready, then handed off, in two taps with undo',async({context,t,state})=>{
  seed(state);readyCar(state);
+ state.workspace.tickets.find(x=>x.id==='ticket-one')!.detailsConfirmedAt=Date.now()-12*60000;
  const phone=await pair(context,t,state,'pickup');
  await expect(phone.getByRole('heading',{level:1})).toHaveText(t('Pickup','التسليم'));
  const cards=phone.locator('.mvp-car');
@@ -112,10 +113,12 @@ test('the pickup phone marks a car ready, then handed off, in two taps with undo
  await expect(cards.nth(0)).toContainText(t('Customer saw the alert','العميل شاف التنبيه'));
  await expect(cards.nth(1)).toContainText('A-001');
  await expect(cards.nth(1)).toContainText(t('In the wash','في الغسيل'));
+ await expect(cards.nth(1).locator('.mvp-elapsed')).toHaveText(t('Started 12 min ago','بقالها 12 دقيقة'));
  for(const i of [0,1])await expect(cards.nth(i).getByRole('button')).toHaveCount(1);
  await expect(phone.locator('.mvp-list')).not.toContainText('+20');
  await expect(phone.locator('.station-filters, .station-search, select')).toHaveCount(0);
  await phone.screenshot({path:shot('pickup-phone')});
+ await phone.screenshot({path:`artifacts/elapsed-time/pickup-phone-${test.info().project.name}.png`});
  await noOverflow(phone);
  const washing=phone.locator('.mvp-car',{hasText:'A-001'});
  await washing.getByRole('button',{name:new RegExp(t('Ready for pickup','جاهزة للاستلام'))}).click();

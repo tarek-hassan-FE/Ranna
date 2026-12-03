@@ -49,7 +49,7 @@ export function phoneWorkspace(s: Workspace, device: StationDevice): Workspace {
       phone: masked(g.phone), services: services(g.services), readyAt: g.readyAt, ...policy(g),
     });
     if (t && !tickets.some(x => x.id === t.id)) tickets.push({
-      id: t.id, number: t.number, name: "", reference: "", note: "", status: t.status, createdAt: t.createdAt, readyAt: t.readyAt, guestId: t.guestId,
+      id: t.id, number: t.number, name: "", reference: "", note: "", status: t.status, createdAt: t.createdAt, detailsConfirmedAt: t.detailsConfirmedAt, readyAt: t.readyAt, guestId: t.guestId,
       sectionId: t.sectionId, stationId: t.stationId, stations: t.stations?.map(({ by: _by, ...x }) => x), carModel: t.carModel, plate: t.plate,
       phone: masked(t.phone), services: services(t.services), acknowledgedAt: t.acknowledgedAt, ...policy(t),
     });

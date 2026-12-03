@@ -27,11 +27,25 @@ test('guest confirmation requires every field and never exposes staff-only notes
  for(const name of ['name','carModel','plate'])await expect(form.locator(`input[name="${name}"]`)).not.toHaveAttribute('required','');
  await expect(page.getByText('Staff-only note',{exact:true})).toHaveCount(0);await noOverflow(page);
 });
-test('monthly reports paginate visit rows and download CSV with email disabled until configured',async({page,t})=>{
+test('reports by day, month and quarter show cars, charges, services and margin, and download CSV',async({page,t})=>{
  await page.goto('/?view=reports');await expect(page.getByRole('heading',{name:t('Visit records','سجل الزيارات')+' · 25'})).toBeVisible();
- const next=page.getByRole('button',{name:t('Next','اللي جاي'),exact:true});await next.click();await expect(page.getByRole('cell',{name:'025',exact:true})).toBeVisible();
+ const metrics=page.locator('.report-metrics');
+ await expect(metrics).toContainText(t('Cars handed over','عربيات اتسلّمت')+'24');
+ await expect(metrics).toContainText('5,204 '+t('EGP','ج.م'));
+ await expect(page.locator('.report-services li').first()).toContainText('غسيل خارجي');
+ const row=page.locator('.report-table tbody tr').first();
+ await expect(row).toContainText('A-001');await expect(row).toContainText('350.5 '+t('EGP','ج.م'));await expect(row).toContainText(t('25 min','25 دقيقة'));
+ if(test.info().project.name==='chromium-en-desktop')await page.setViewportSize({width:1440,height:900});
+ const shot=(name:string)=>page.screenshot({animations:'disabled',fullPage:true,path:`artifacts/figma-reports/${name}-${test.info().project.name}.png`});
+ await shot('reports-month');await noOverflow(page);
+ await page.getByRole('button',{name:t('Quarter','ربع سنة'),exact:true}).click();
+ await expect(page.getByLabel(t('Report quarter','ربع السنة'),{exact:true})).toBeVisible();await expect(page.locator('.report-bars>div')).toHaveCount(3);await shot('reports-quarter');await noOverflow(page);
+ await page.getByRole('button',{name:t('Day','يوم'),exact:true}).click();
+ await expect(page.getByLabel(t('Report day','يوم التقرير'),{exact:true})).toBeVisible();await expect(page.locator('.report-bars>div')).toHaveCount(24);await noOverflow(page);
+ const next=page.getByRole('button',{name:t('Next','اللي جاي'),exact:true});await next.click();await expect(page.getByRole('cell',{name:'A-025'})).toBeVisible();
+ await expect(page.getByRole('link',{name:t('Download CSV','نزّل CSV'),exact:true})).toHaveAttribute('href',/format=visits/);
  const toggle=page.getByRole('switch',{name:t('Monthly report emails','إيميل التقرير الشهري'),exact:true});await expect(toggle).toBeDisabled();
- const download=page.waitForEvent('download');await page.getByRole('link',{name:t('Monthly performance','أداء الشهر'),exact:true}).click();const file=await download;expect(file.suggestedFilename()).toBe('performance.csv');const content=await readFile((await file.path())!,'utf8');expect(content).toContain('Date (Africa/Cairo)');expect(content).toContain('Confirmed visits');expect(content).not.toContain('Service unavailable');await noOverflow(page);
+ const download=page.waitForEvent('download');await page.getByRole('link',{name:t('Performance','الأداء'),exact:true}).click();const file=await download;expect(file.suggestedFilename()).toBe('performance.csv');const content=await readFile((await file.path())!,'utf8');expect(content).toContain('Date (Africa/Cairo)');expect(content).toContain('Confirmed visits');expect(content).not.toContain('Service unavailable');await noOverflow(page);
 });
 test('combined staff land on My shift instead of separate vehicle screens and cannot open owner team settings',async({page,t,state})=>{
  state.role='operator';

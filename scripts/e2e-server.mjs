@@ -27,7 +27,7 @@ const server=https.createServer({key:readFileSync(join(dir,'key.pem')),cert:read
  // request synthetic here too; it must never reach the real report API/database.
  if(url.pathname==='/api/reports'&&url.searchParams.get('format')==='performance'){
   res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="performance.csv"'});
-  res.end(performanceCsv(summarize([],url.searchParams.get('month')||reportMonth())));return;
+  res.end(performanceCsv(summarize([],url.searchParams.get('period')||reportMonth())));return;
  }
  const upstream=http.request({hostname:'127.0.0.1',port:3010,path:req.url,method:req.method,headers:{...req.headers,'x-forwarded-proto':'https'}},reply=>{res.writeHead(reply.statusCode||502,reply.headers);reply.pipe(res);});
  upstream.on('error',()=>{res.writeHead(503);res.end('E2E server starting');});req.pipe(upstream);
