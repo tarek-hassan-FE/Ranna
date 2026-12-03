@@ -1,6 +1,6 @@
 export const settingsPages = [
   {view:"settings-home",en:"Settings",ar:"الإعدادات",help:"business"},
-  {view:"settings-policy",en:"Center policy",ar:"سياسة المركز",help:"waiting",ownerOnly:true},
+  {view:"settings-policy",en:"Center policy",ar:"سياسة المركز",help:"waiting"},
   {view:"settings",en:"Center profile",ar:"بيانات المركز",help:"business"},
   {view:"settings-waiting",en:"Waiting & check-in",ar:"الانتظار وتسجيل العملاء",help:"waiting"},
   {view:"settings-loyalty",en:"Loyalty program",ar:"برنامج الولاء",help:"loyalty"},

@@ -7,7 +7,9 @@ test("settings navigation reserves team/package pages for owners",()=>{
  assert.ok(permittedSettings('owner').some(p => p.view === 'settings-policy'));
  assert.ok(permittedSettings('admin').some(p => p.view === 'settings-home'));
  for(const role of ['cashier','counter','operator','display',undefined])assert.deepEqual(permittedSettings(role),[]);
- assert.equal(permittedSettings('admin').some(p=>p.view==='settings-team'||p.view==='settings-plan'||p.view==='settings-roles'||p.view==='settings-policy'),false);
+ assert.equal(permittedSettings('admin').some(p=>p.view==='settings-team'||p.view==='settings-plan'||p.view==='settings-roles'),false);
+ // Managers open the policy page for the pickup policy; publishing the center policy stays owner-only (api/place-policy).
+ assert.ok(permittedSettings('admin').some(p=>p.view==='settings-policy'));
 });
 test("saving basic details cannot overwrite live module/program/rotation settings",()=>{
  const s=emptyWorkspace('car_wash');s.business.loyalty=true;s.business.waitlist=false;s.business.joinEnabled=true;

@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import type { PlacePolicy, PolicyAcceptance, PolicyVisit } from "../../lib/place-policy";
+import type { PickupPolicy } from "../../lib/pickup-policy";
 import type { Command, Workspace } from "../../lib/model";
 import BrandedQR from "./branded-qr";
 import { branchFetch } from "./branch-navigation";
@@ -81,6 +82,30 @@ export function PolicySettings({ policy, t, refresh }: { policy?: PlacePolicy; t
     </form>
     {saved && <p role="status">{t("Policy published.", "اتنشرت السياسة.")}</p>}
     {error && <p role="alert">{error}</p>}
+  </section>;
+}
+
+/** Optional text guests read before collecting their car. Saved per branch, unlike the center policy
+ *  above it, and there is nothing to accept. Owner and managers; empty shows nothing. */
+export function PickupPolicySettings({ business, t, run, busy }: { business: Workspace["business"]; t: Translate; run: Run; busy: boolean }) {
+  const [draft, setDraft] = useState<PickupPolicy>(() => business.pickupPolicy ?? { ar: "", en: "" });
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    const policy = { ar: draft.ar.trim(), en: draft.en.trim() };
+    await run({ action: "pickupPolicy.configure", policy }, policy.ar || policy.en ? t("Pickup policy saved", "اتحفظت سياسة الاستلام") : t("Pickup policy removed", "اتشالت سياسة الاستلام"));
+  }
+  return <section className="panel form-panel pickup-policy-settings" aria-labelledby="pickup-policy-heading">
+    <h2 id="pickup-policy-heading">{t("Pickup policy", "سياسة الاستلام")}</h2>
+    <p>{t("Optional. Guests read it on their ticket during the service and when the car is ready. Leave it empty to show nothing.",
+      "اختياري. العميل بيقراها في تذكرته أثناء الخدمة ولما العربية تجهز. سيبها فاضية لو مش عايز يظهر حاجة.")}</p>
+    {business.branch && <p>{t("For this branch only:", "للفرع ده بس:")} <b><bdi>{business.branch}</bdi></b></p>}
+    <form onSubmit={save}>
+      <label>{t("Pickup policy in Arabic", "سياسة الاستلام بالعربي")}
+        <textarea rows={4} maxLength={500} dir="rtl" disabled={busy} value={draft.ar} onChange={e => setDraft({ ...draft, ar: e.target.value })}/></label>
+      <label>{t("Pickup policy in English (optional)", "سياسة الاستلام بالإنجليزي (اختياري)")}
+        <textarea rows={3} maxLength={500} dir="ltr" disabled={busy} value={draft.en} onChange={e => setDraft({ ...draft, en: e.target.value })}/></label>
+      <button className="btn primary" disabled={busy}>{t("Save pickup policy", "احفظ سياسة الاستلام")}</button>
+    </form>
   </section>;
 }
 
