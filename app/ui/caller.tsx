@@ -58,7 +58,7 @@ import type { Branch } from "../../lib/branches";
 import { branchFetch, currentBranch, withBranch } from "./branch-navigation";
 import { WashPassDesk, WashPassStatus } from "./wash-passes";
 import { amountDue, type VisitCoverage, type WashPassSummary } from "../../lib/wash-passes";
-import { PolicyPrompt, PolicySettings } from "./place-policy";
+import { PickupPolicySettings, PolicyPrompt, PolicySettings } from "./place-policy";
 import { BelongingsCard, ReminderSettings, markReminderSeen, reminderSeen } from "./belongings-reminder";
 import { LocationPhotos } from "./location-photos";
 import { CenterProfile } from "./center-profile";
@@ -309,7 +309,7 @@ export default function Ranna() {
         <header className="settings-page-heading">
           <a className="text-link settings-back" href={withBranch("/?view=settings-home")}><ChevronRight size={16} aria-hidden/>{t("All settings","كل الإعدادات")}</a>
         <h1>{t(settingPage.en,settingPage.ar)}</h1>
-        <p className="workspace-scope">{["settings-team","settings-roles","settings-policy","settings-plan"].includes(view)
+        <p className="workspace-scope">{["settings-team","settings-roles","settings-plan"].includes(view) || view==="settings-policy"&&role==="owner"
           ? t("All branches","كل الفروع") : <bdi>{workspace.business.branch}</bdi>}</p>
         </header>
         {view.startsWith("settings") && ({
@@ -328,6 +328,8 @@ export default function Ranna() {
           })()}
           <PolicySettings policy={workspace.business.placePolicy} t={t} refresh={load}/>
         </>}
+        {/* Managers edit the pickup policy here too; publishing the center policy stays with the owner. */}
+        {view==="settings-policy"&&vehicle&&<PickupPolicySettings key={branchId} business={workspace.business} t={t} run={run} busy={busy}/>}
         {teamSetup && <TeamSetupGuide view={view} t={t}/>}
         {view==="settings-roles"&&role==="owner"&&<RoleSettings t={t} vehicle={vehicle}/>}
         {view==="settings-team"&&role==="owner"&&<StaffSettings t={t} state={workspace} run={run} roster={vehicle&&planAllows(planAccess,"assignment")} staffLimit={planAccess?.staffLimit} branches={branches} activeBranch={branchId}/>}

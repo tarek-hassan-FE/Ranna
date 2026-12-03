@@ -183,16 +183,22 @@ test('the guest sees three plain states: being washed, ready, collected',async({
  await expect(page.locator('.guest-hero-copy p')).toHaveText(t('Thanks for visiting.','شكراً لزيارتك.'));
 });
 
-test('the owner sets a pickup policy and the guest reads it, folded in the wash and open when ready',async({page,t,state})=>{
- seed(state);
- await page.goto('/?view=settings-stations');
+test('the owner sets a pickup policy on the center policy page and the guest reads it, without station mode',async({page,t,state})=>{
+ // Stations are off here: the policy does not depend on them.
+ expect(state.workspace.business.stations).toBeUndefined();
+ await page.goto('/?view=settings-policy');
  const panel=page.locator('.pickup-policy-settings');
+ // Its own field under the center policy, saved for this branch.
+ await expect(page.getByRole('heading',{level:2})).toHaveText([t('Policy text','نص السياسة'),t('Pickup policy','سياسة الاستلام')]);
+ await expect(panel).toContainText('Cairo');
  await panel.getByLabel(t('Pickup policy in Arabic','سياسة الاستلام بالعربي')).fill('العربيات اللي متستلمش لحد 11 بالليل بتفضل في المغسلة لتاني يوم. هات التذكرة معاك.');
  await panel.getByLabel(t('Pickup policy in English (optional)','سياسة الاستلام بالإنجليزي (اختياري)')).fill('Cars not collected by 11 pm stay at the center until the next morning. Bring your ticket.');
  await panel.getByRole('button',{name:t('Save pickup policy','احفظ سياسة الاستلام')}).click();
  await expect.poll(()=>state.workspace.business.pickupPolicy?.ar).toContain('11 بالليل');
- await panel.scrollIntoViewIfNeeded();
- await panel.screenshot({path:shot('settings-pickup-policy')});
+ expect(state.workspace.business.placePolicy).toBeUndefined();
+ await expect(page.locator('.toast')).toHaveCount(0);
+ await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
+ await page.screenshot({path:shot('settings-pickup-policy'),fullPage:true});
  await noOverflow(page);
  const policy=t('Cars not collected by 11 pm','العربيات اللي متستلمش لحد 11 بالليل');
  await page.goto('/?view=ticket&id=ticket-one&access=synthetic');
@@ -208,6 +214,18 @@ test('the owner sets a pickup policy and the guest reads it, folded in the wash 
  await expect(open).toContainText(policy);
  await page.screenshot({path:shot('guest-ready-pickup-policy'),fullPage:true});
  await noOverflow(page);
+});
+
+test('a manager edits only the pickup policy there, and the Stations page has no policy field',async({page,t,state})=>{
+ seed(state);state.role='admin';
+ await page.goto('/?view=settings-stations');
+ await expect(page.getByRole('switch',{name:t('Use station mode','شغّل وضع المحطات')})).toBeVisible();
+ await expect(page.locator('.pickup-policy-settings')).toHaveCount(0);
+ await page.goto('/?view=settings-policy');
+ await expect(page.getByRole('heading',{level:2})).toHaveText([t('Pickup policy','سياسة الاستلام')]);
+ await page.getByLabel(t('Pickup policy in Arabic','سياسة الاستلام بالعربي')).fill('هات التذكرة معاك.');
+ await page.getByRole('button',{name:t('Save pickup policy','احفظ سياسة الاستلام')}).click();
+ await expect.poll(()=>state.workspace.business.pickupPolicy?.ar).toBe('هات التذكرة معاك.');
 });
 
 test('a printed QR pairs only with a worker PIN',async({page,context,t,state})=>{

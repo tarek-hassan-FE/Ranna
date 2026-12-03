@@ -2,13 +2,12 @@
 // Settings → Stations. One switch with good defaults; everything a manager rarely changes
 // sits in the page's collapsed "Advanced" sections, which open by themselves when changed.
 import "./station-settings.css";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Loader2, QrCode, Trash2, X } from "lucide-react";
 import type { Command, Workspace } from "../../lib/model";
 import { activeEmployees } from "../../lib/vehicle";
 import { allStations, defaultStationConfig, deviceLive, stationName, visibleSections, MVP_STATIONS, type StationConfig, type StationLabel } from "../../lib/stations";
 import AdvancedSettings from "./advanced-settings";
-import type { PickupPolicy } from "../../lib/pickup-policy";
 import BrandedQR from "./branded-qr";
 import { SettingsTitle } from "./settings-help";
 import { branchFetch } from "./branch-navigation";
@@ -60,31 +59,8 @@ export default function StationSettings(props: Props) {
         </AdvancedSettings>}
       </>}
     </section>
-    <PickupPolicySettings {...props} />
     {on && <StationPhones {...props} />}
   </div>;
-}
-
-/** Optional text guests read before collecting their car. Empty shows nothing. Owner and managers only. */
-function PickupPolicySettings({ state, t, run, busy }: Props) {
-  const [draft, setDraft] = useState<PickupPolicy>(() => state.business.pickupPolicy ?? { ar: "", en: "" });
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    const policy = { ar: draft.ar.trim(), en: draft.en.trim() };
-    await run({ action: "pickupPolicy.configure", policy }, policy.ar || policy.en ? t("Pickup policy saved", "اتحفظت سياسة الاستلام") : t("Pickup policy removed", "اتشالت سياسة الاستلام"));
-  };
-  return <section className="panel form-panel pickup-policy-settings" aria-labelledby="pickup-policy-heading">
-    <h2 id="pickup-policy-heading">{t("Pickup policy", "سياسة الاستلام")}</h2>
-    <p>{t("Optional. Guests read it on their ticket while the car is washed and when it is ready, for example opening hours for collection. Leave it empty to show nothing.",
-      "اختياري. العميل بيقراها في تذكرته وعربيته بتتغسل ولما تجهز، زي مواعيد الاستلام. سيبها فاضية لو مش عايز يظهر حاجة.")}</p>
-    <form onSubmit={save}>
-      <label>{t("Pickup policy in Arabic", "سياسة الاستلام بالعربي")}
-        <textarea name="pickup-policy-ar" rows={4} maxLength={500} dir="rtl" disabled={busy} value={draft.ar} onChange={e => setDraft({ ...draft, ar: e.target.value })} /></label>
-      <label>{t("Pickup policy in English (optional)", "سياسة الاستلام بالإنجليزي (اختياري)")}
-        <textarea name="pickup-policy-en" rows={3} maxLength={500} dir="ltr" disabled={busy} value={draft.en} onChange={e => setDraft({ ...draft, en: e.target.value })} /></label>
-      <button type="submit" className="btn primary" disabled={busy}>{t("Save pickup policy", "احفظ سياسة الاستلام")}</button>
-    </form>
-  </section>;
 }
 
 function StationEditor({ state, t, run, busy, config }: Props & { config: StationConfig }) {
