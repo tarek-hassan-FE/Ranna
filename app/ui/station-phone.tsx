@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { CheckCircle2, Loader2, LogOut, QrCode, TriangleAlert, UserRound } from "lucide-react";
 import Brand from "./ranna-brand";
 import StationMode from "./station-mode";
-import type { GuestLookup } from "./quick-register";
+import type { CarLookup, GuestLookup } from "./quick-register";
 import type { Command, Workspace } from "../../lib/model";
 import { stationName } from "../../lib/stations";
 
@@ -106,8 +106,12 @@ export default function StationPhone() {
     const { status, data } = await post({ action: "lookup", phone });
     return status === 200 ? data as unknown as Awaited<ReturnType<GuestLookup>> : null;
   };
+  const findCar = async (plate: string) => {
+    const { status, data } = await post({ action: "plate", plate });
+    return status === 200 ? (data as unknown as { car: Awaited<ReturnType<CarLookup>> }).car : null;
+  };
   return frame(<StationMode state={state} amounts={view.amounts} t={t} run={run} busy={busy} phone={{ station: view.device.station, top }}
-    registration={view.device.station === "reception" ? { link: id => links[id], lookup } : undefined} />);
+    registration={view.device.station === "reception" ? { link: id => links[id], lookup, findCar } : undefined} />);
 }
 
 function WorkerPicker({ t, busy, workers, title, note, empty, choose }: {

@@ -1,6 +1,7 @@
 import "server-only";
 import { admin } from "./supabase";
 import { readGarage } from "./garage";
+import { samePlate } from "./plate";
 
 /**
  * One returning guest at this branch by exact mobile (name, last car, garage cars) so reception
@@ -19,6 +20,14 @@ export async function guestLookup(workspaceId: string, phone: string) {
     cars = readGarage(account?.vehicles).map(({ carModel, plate }) => ({ carModel, plate }));
   }
   const last = { carModel: data.car_model || "", plate: data.plate || "" };
-  if ((last.carModel || last.plate) && !cars.some(c => c.plate && c.plate === last.plate)) cars = [last, ...cars];
+  if ((last.carModel || last.plate) && !cars.some(c => c.plate && samePlate(c.plate, last.plate))) cars = [last, ...cars];
   return { guest: { name: data.name || "", visits: data.visits as number, cars: cars.slice(0, 6) } };
+}
+
+export type KnownCar = { plate: string; carModel: string; name: string; phone?: string };
+/** The car with exactly this plate at this branch, and who brought it last. Like the mobile lookup, never a list. */
+export async function plateLookup(workspaceId: string, plate: string): Promise<KnownCar | null> {
+  const { data, error } = await admin().rpc("ranna_find_plate", { wid: workspaceId, searched: plate });
+  if (error) throw error;
+  return data as KnownCar | null;
 }

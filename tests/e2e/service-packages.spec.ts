@@ -1,4 +1,4 @@
-import {test,expect,noOverflow,confirmEntranceKeys,openStage} from './fixtures';
+import {test,expect,noOverflow,confirmEntranceKeys,openStage,fillPlate} from './fixtures';
 import {applyCommand} from '../../lib/model';
 import {customerWorkspace} from '../../lib/access';
 import {selectServices} from '../../lib/service-packages';
@@ -100,8 +100,8 @@ test('reception reviews an updated branch quote before checking in a walk-in',as
  const intake=page.locator('#shift-intake');
  const submit=intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true});
  const phone=intake.locator('[name=phone]');
- await phone.fill('01012345678');await expect(intake.locator('[name=plate]')).toBeVisible();
- await intake.locator('[name=plate]').fill('QA123');await intake.getByRole('button',{name:t('Next','التالي')}).click();
+ await phone.fill('01012345678');await expect(intake.locator('[name=plateLetters]')).toBeVisible();
+ await fillPlate(intake,'QA123');await intake.getByRole('button',{name:t('Next','التالي')}).click();
  await expect(intake.locator('.service-total')).toContainText(t('No service quote yet','لسه مفيش سعر متسجّل للخدمات'));
  await intake.getByRole('checkbox',{name:/Exterior wash/}).check();
  await intake.getByRole('checkbox',{name:/Interior detail/}).check();

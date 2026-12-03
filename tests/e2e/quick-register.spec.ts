@@ -1,4 +1,4 @@
-import {test,expect,noOverflow} from './fixtures';
+import {test,expect,noOverflow,fillPlate} from './fixtures';
 import {selectServices} from '../../lib/service-packages';
 const items=[{id:'00000000-0000-4000-8000-000000000011',title:'Exterior wash',icon:'wash' as const,price:15025,active:true},{id:'00000000-0000-4000-8000-000000000012',title:'Interior detail',icon:'interior' as const,price:25000,active:true}];
 const created=(state:any)=>state.posts.map((p:any)=>p.body.command).filter((c:any)=>c?.action==='guest.create');
@@ -27,10 +27,10 @@ test('one screen per question that moves on by itself: mobile, car, section, the
  await expect(intake.getByText(t('New guest','عميل جديد'))).toBeVisible();
  await expect(heading(intake,t,'Which car?','أنهي عربية؟')).toBeVisible();
  await expect(page.getByRole('dialog')).toHaveCount(0);
- await expect(intake.locator('[name=plate]')).toBeFocused();
+ await expect(intake.locator('[name=plateLetters]')).toBeFocused();
  await next.click();await expect(intake.getByRole('alert')).toBeVisible();
  await intake.getByLabel(t('Name (optional)','الاسم (اختياري)')).fill('Sara');
- await intake.locator('[name=plate]').fill('QA123');
+ await fillPlate(intake,'QA123');
  // A catalog model with the plate already in moves on to the section screen.
  await intake.locator('[name=carModel]').fill('corolla');
  await page.screenshot({path:shot('2-car'),fullPage:false});
@@ -61,7 +61,7 @@ test('a plate typed after the model moves on when the field is left; a free-text
  const intake=await open(page,t),next=intake.getByRole('button',{name:t('Next','التالي')});
  await intake.getByRole('button',{name:t('Skip, no mobile','تخطّي من غير موبايل')}).click();
  await intake.locator('[name=carModel]').fill('Handmade Racer');
- await intake.locator('[name=plate]').fill('FREE1');
+ await fillPlate(intake,'FREE1');
  await intake.locator('[name=plate]').blur();
  await expect(heading(intake,t,'Which car?','أنهي عربية؟')).toBeVisible();
  await next.click();
@@ -73,11 +73,11 @@ test('a plate typed after the model moves on when the field is left; a free-text
  await intake.getByRole('option').first().click();
  await expect(heading(intake,t,'Services','الخدمات')).toBeVisible();
  await intake.locator('.qr-card').click();
- await intake.locator('[name=plate]').fill('FREE2');
+ await fillPlate(intake,'FREE2');
  await intake.locator('[name=plate]').press('Tab');
  // Tabbing to the next field stays; leaving the form moves on.
  await expect(heading(intake,t,'Which car?','أنهي عربية؟')).toBeVisible();
- await intake.locator('[name=plate]').fill('FREE3');
+ await fillPlate(intake,'FREE3');
  // Taps inside the form just before the blur count as moving within it, so wait past that window.
  await page.waitForTimeout(700);
  await intake.locator('[name=plate]').evaluate((el:HTMLElement)=>el.blur());
@@ -97,7 +97,7 @@ test('going back never bounces forward, and the step dots and the car line jump 
  await expect(heading(intake,t,'Guest mobile (optional)','موبايل العميل (اختياري)')).toBeVisible();
  await expect(intake.locator('[name=phone]')).toHaveValue('01033334444');
  await next.click();
- await intake.locator('[name=plate]').fill('DOT12');
+ await fillPlate(intake,'DOT12');
  await next.click();
  await intake.getByRole('button',{name:t('Trucks','نقل'),exact:true}).click();
  await expect(heading(intake,t,'Services','الخدمات')).toBeVisible();
@@ -108,7 +108,7 @@ test('going back never bounces forward, and the step dots and the car line jump 
  await dot.click();
  await expect(heading(intake,t,'Which car?','أنهي عربية؟')).toBeVisible();
  await expect(intake.locator('[name=plate]')).toHaveValue('DOT12');
- await intake.locator('[name=plate]').fill('DOT34');
+ await fillPlate(intake,'DOT34');
  await next.click();
  // The section answer is kept and the flow continues forward.
  await expect(intake.getByRole('button',{name:t('Trucks','نقل'),exact:true})).toHaveAttribute('aria-pressed','true');
@@ -196,7 +196,7 @@ test('declining the confirmation (or Escape) collects the details as for a new g
  await expect(heading(intake,t,'Which car?','أنهي عربية؟')).toBeVisible();
  await expect(intake.getByRole('button',{name:/ABC123/})).toHaveAttribute('aria-pressed','false');
  await intake.getByRole('button',{name:t('Another car','عربية تانية')}).click();
- await intake.locator('[name=plate]').fill('NEW77');
+ await fillPlate(intake,'NEW77');
  await intake.getByLabel(t('Name (optional)','الاسم (اختياري)')).fill('Omar');
  await next.click();
  await intake.getByRole('button',{name:t('Normal','عادي'),exact:true}).click();
@@ -235,7 +235,7 @@ test('services start from category tiles; the worker picks from two categories a
  state.workspace.tickets=[];state.workspace.guests=[];
  const intake=await open(page,t),next=intake.getByRole('button',{name:t('Next','التالي')});
  await intake.getByRole('button',{name:t('Skip, no mobile','تخطّي من غير موبايل')}).click();
- await intake.locator('[name=plate]').fill('CAT12');await next.click();
+ await fillPlate(intake,'CAT12');await next.click();
  const tiles=intake.getByRole('list',{name:t('Service categories','أقسام الخدمات')});
  await expect(tiles.getByRole('button')).toHaveCount(2);
  await expect(intake.getByRole('checkbox')).toHaveCount(0);
@@ -272,7 +272,7 @@ test('the mobile is optional: reception can skip it and still give the guest a t
  await intake.getByRole('button',{name:t('Next','التالي')}).click();
  await expect(intake.getByRole('alert')).toContainText(t('Skip','تخطّي'));
  await intake.getByRole('button',{name:t('Skip, no mobile','تخطّي من غير موبايل')}).click();
- await intake.locator('[name=plate]').fill('NOPH1');
+ await fillPlate(intake,'NOPH1');
  await intake.getByRole('button',{name:t('Next','التالي')}).click();
  await expect(intake.locator('.qr-card')).toContainText(t('No mobile','من غير موبايل'));
  await expect(intake.locator('.qr-no-menu')).toBeVisible();
@@ -289,7 +289,7 @@ test('a tapped service or category tile shows its selected state but no focus ri
  state.workspace.tickets=[];state.workspace.guests=[];
  const intake=await open(page,t),next=intake.getByRole('button',{name:t('Next','التالي')});
  await intake.getByRole('button',{name:t('Skip, no mobile','تخطّي من غير موبايل')}).click();
- await intake.locator('[name=plate]').fill('RING1');await next.click();
+ await fillPlate(intake,'RING1');await next.click();
  const ring=(el:Element)=>{const s=getComputedStyle(el);return s.outlineStyle!=='none'&&parseFloat(s.outlineWidth)>0;};
  const wash=intake.locator('.service-category-card').first();
  await wash.click();

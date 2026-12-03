@@ -7,6 +7,8 @@ import { passSaleServices, servicePrice, type ServiceCatalog } from "../../lib/s
 import { digits } from "../../lib/vehicle";
 import type { WashPassReceipt, WashPassSummary, WashPeriod } from "../../lib/wash-passes";
 import { branchFetch, withBranch } from "./branch-navigation";
+import { PlateField } from "./plate-field";
+import { PlateNumber } from "./plate-number";
 import { PlanContext } from "./plan-access";
 
 type Translate = (en: string, ar: string) => string;
@@ -72,6 +74,7 @@ export function WashPassDesk({ catalog, owner, t, startSale = false }: { startSa
   const [phone,setPhone]=useState("");
   const [passes,setPasses]=useState<WashPeriod[]>();
   const [sale,setSale]=useState(startSale && canSell);
+  const [plate,setPlate]=useState("");
   const [renew,setRenew]=useState<WashPeriod>();
   const [adjust,setAdjust]=useState<string>();
   const [start,setStart]=useState(()=>cairoDate(Date.now()));
@@ -120,7 +123,7 @@ export function WashPassDesk({ catalog, owner, t, startSale = false }: { startSa
   }
   function newSale(pass?:WashPeriod) {
     const firstDay=pass ? [today, day(pass.expires_at)].sort()[1] : today;
-    setStart(firstDay);setThrough(monthThrough(firstDay));setRenew(pass);setSale(true);setError("");setSaved("");setReceipt(undefined);setLookupWarning(false);
+    setStart(firstDay);setThrough(monthThrough(firstDay));setRenew(pass);setPlate("");setSale(true);setError("");setSaved("");setReceipt(undefined);setLookupWarning(false);
   }
   function sell(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -155,7 +158,7 @@ export function WashPassDesk({ catalog, owner, t, startSale = false }: { startSa
     </p>}
     {receipt && <section className="service-summary" aria-label={t("Saved wash pass","اشتراك الغسيل المحفوظ")}>
       <h3>{t("Sale receipt","إيصال البيع")}</h3>
-      <p>{receipt.service_title} · <bdi>{receipt.plate}</bdi></p>
+      <p>{receipt.service_title} · <PlateNumber plate={receipt.plate}/></p>
       <p>{t(`${receipt.quantity} washes`,`${receipt.quantity} غسلات`)} · <bdi>{day(receipt.starts_at)} – {day(receipt.expires_at,true)}</bdi></p>
       <p>{t("Amount received","المبلغ المستلم")} · <bdi>{servicePrice(receipt.price_piasters)} {t("EGP","ج.م")}</bdi></p>
     </section>}
@@ -172,7 +175,7 @@ export function WashPassDesk({ catalog, owner, t, startSale = false }: { startSa
     {!sale&&passes&&<>
       {!passes.length&&<p>{t("No passes found for this number.","مفيش اشتراكات للرقم ده.")}</p>}
       {passes.map(pass=><article key={pass.id} className="service-summary">
-        <h3>{pass.service_title} · <bdi>{pass.plate}</bdi></h3>
+        <h3>{pass.service_title} · <PlateNumber plate={pass.plate}/></h3>
         <p>{t(`${pass.remaining} washes available`,`الغسلات المتاحة: ${pass.remaining}`)} · <bdi>{day(pass.starts_at)} – {day(pass.expires_at,true)}</bdi></p>
         {canSell && items.some(item=>item.id===pass.service_id)
           ? <button type="button" className="btn secondary" disabled={busy} onClick={()=>newSale(pass)}>{t("Renew pass","جدّد الاشتراك")}</button>
@@ -200,7 +203,8 @@ export function WashPassDesk({ catalog, owner, t, startSale = false }: { startSa
       <label>{t("Customer mobile","موبايل العميل")}
         <input name="phone" type="tel" required dir="ltr" maxLength={40} defaultValue={renew?.phone??phone} readOnly={Boolean(renew)} autoFocus={!renew}/>
       </label>
-      <label>{t("Vehicle plate","لوحة العربية")}<input name="plate" dir="auto" maxLength={24} defaultValue={renew?.plate} readOnly={Boolean(renew)} required autoFocus={Boolean(renew)}/></label>
+      {renew?<label>{t("Vehicle plate","لوحة العربية")}<input name="plate" dir="auto" maxLength={24} defaultValue={renew.plate} readOnly required autoFocus/></label>
+        :<div className="wash-pass-plate"><span id="wash-pass-plate-label">{t("Vehicle plate","لوحة العربية")}</span><PlateField id="wash-pass-plate" t={t} value={plate} onChange={setPlate} disabled={busy} required/></div>}
       <label>{t("Covered wash","الغسلة المشمولة")}{renew ?
         <><input type="hidden" name="service" value={renew.service_id}/><input readOnly value={items.find(item=>item.id===renew.service_id)?.title ?? renew.service_title}/></>
         : <select name="service" defaultValue="" required>

@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, type KeyboardEvent, type RefObject } from "react";
 import { CarFront, Check, Crown, PenLine, UserCheck } from "lucide-react";
+import { PlateNumber } from "./plate-number";
 import { cycleDialogFocus } from "./dialog-focus";
 
 type T = (en: string, ar: string) => string;
@@ -39,7 +40,7 @@ export function ConfirmGuestDialog({ t, name, visits, car, plate, section, onCon
       <ul id={`${id}-who`} className="qr-confirm-who">
         <li className="qr-confirm-name"><b>{name || t("Returning guest", "عميل راجع")}</b>
           {visits ? <span>{t(`${visits} visits`, `${visits} زيارات`)}</span> : null}</li>
-        <li><CarFront size={18} aria-hidden/><span>{car || t("Car", "عربية")}</span>{plate && <bdi dir="ltr">{plate}</bdi>}</li>
+        <li><CarFront size={18} aria-hidden/><span>{car || t("Car", "عربية")}</span><PlateNumber plate={plate}/></li>
         {section && <li><Crown size={18} aria-hidden/><span>{section}</span></li>}
       </ul>
       <button ref={confirm} type="button" className="btn primary full large" onClick={onConfirm}><Check size={20} aria-hidden/>{t("Yes, that's them", "أيوه، هو ده")}</button>

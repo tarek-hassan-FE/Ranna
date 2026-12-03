@@ -3,6 +3,7 @@ import {code,waitCode} from "./model.ts";
 import {ticketAttention,serviceSince} from "./operations.ts";
 import {activeEmployees,canStartVisit,digits,employeeAssignment,employeeOnShift,employeeQueue,serviceQueue,type Employee} from "./vehicle.ts";
 
+import {plateKey} from "./plate.ts";
 import {canHandOverVehicles} from "./role-presets.ts";
 
 // One active vehicle visit as the combined operator sees it. Linked guest/ticket
@@ -39,6 +40,8 @@ export function searchVisits(visits:Visit[],query:string){
   if(n&&v.ticket&&v.guest&&v.ticket.number===Number(n[1])&&(!/^[a-z]/.test(q)||q[0]==="a"))return true;
   const phone=fold(v.phone??"");
   if(q.length>=3&&/^\d+$/.test(q)&&(phone.includes(q)||phone.includes(q.replace(/^0/,""))))return true;
+  const plate=plateKey(query);
+  if(plate.length>=2&&plateKey(v.plate).includes(plate))return true;
   return q.length>=2&&[v.plate,v.carModel,v.name].some(x=>x&&fold(x).includes(q));
  });
 }

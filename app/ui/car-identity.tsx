@@ -3,6 +3,7 @@
 // then the customer's mobile with a call button, then the ticket number, small.
 // Customer tickets and the public display lead with the number and do not use this.
 import { CarFront, Phone } from "lucide-react";
+import { PlateNumber } from "./plate-number";
 import { telHref } from "../../lib/vehicle";
 import { vehicleName } from "../../lib/vehicle-catalog";
 
@@ -15,7 +16,7 @@ export const carRef = (t: T, car: Car & { number: string }) => car.plate || vehi
 export function CarName({ t, carModel, plate }: Car & { t: T }) {
   return <span className="car-name">
     {carModel && <span dir="auto">{vehicleName(carModel, t("en", "ar") === "ar")}</span>}
-    {plate && <bdi className="car-plate" dir="auto">{plate}</bdi>}
+    <PlateNumber plate={plate} />
     {!carModel && !plate && <span>{t("No car details", "من غير بيانات عربية")}</span>}
   </span>;
 }

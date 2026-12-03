@@ -5,7 +5,7 @@
 import "./station-mode.css";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CarFront, CheckCircle2, Clock3, Undo2 } from "lucide-react";
-import QuickRegister, { type GuestLookup } from "./quick-register";
+import QuickRegister, { type CarLookup, type GuestLookup } from "./quick-register";
 import { TrackingCard } from "./my-shift";
 import CarIdentity, { carRef } from "./car-identity";
 import type { Command, Workspace } from "../../lib/model";
@@ -23,7 +23,7 @@ type Undo = { label: string; command: Command };
 type Props = { state: Workspace;
   /** Piastres to collect at handover, by ticket id; null = check with reception (pass coverage unknown). */
   amounts?: Record<string, number | null>; t: T; run: Run; busy: boolean; role?: string; phone?: { station: string; top?: ReactNode };
-  registration?: { link: (guestId: string) => string | undefined; lookup?: GuestLookup } };
+  registration?: { link: (guestId: string) => string | undefined; lookup?: GuestLookup; findCar?: CarLookup } };
 
 export default function MvpStations({ state, t, run, busy, role, phone, registration, amounts }: Props) {
   const [chosen, setChosen] = useState(RECEPTION);
@@ -104,7 +104,7 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
     {undo && <button type="button" className="station-undo" disabled={busy} onClick={async () => { if (await run(undo.command, t("Back in the wash", "رجعت للغسيل"))) setUndo(undefined); }}><Undo2 size={16} aria-hidden /> {undo.label}</button>}
     {station === RECEPTION && (issuedCar && issuedUrl
       ? <TrackingCard visit={issuedCar} url={issuedUrl} t={t} done={() => setIssued(undefined)} />
-      : canRegister ? <QuickRegister key={issued ?? "new"} state={state} t={t} run={run} busy={busy} lookup={registration?.lookup} onQueued={async id => {
+      : canRegister ? <QuickRegister key={issued ?? "new"} state={state} t={t} run={run} busy={busy} lookup={registration?.lookup} findCar={registration?.findCar} onQueued={async id => {
           // Registering at reception starts the wash. With a center policy the customer confirms it
           // on their phone first, so that car waits in the list below until then.
           if (!state.business.placePolicy) await run({ action: "station.advance", kind: "guest", id, from: RECEPTION }, t("Registered. The wash has started.", "اتسجّلت. الغسيل بدأ."));

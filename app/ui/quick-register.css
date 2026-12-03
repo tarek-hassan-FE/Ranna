@@ -26,7 +26,6 @@
   background: #fff; color: var(--rn-ink); font: inherit; font-size: 1.75rem; font-weight: 800; letter-spacing: 0.04em; text-align: center;
 }
 .app-shell .qr-big-input:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; border-color: var(--rn-ink); }
-.app-shell .qr-plate { text-transform: uppercase; }
 .app-shell .qr-who { display: flex; align-items: center; justify-content: center; gap: var(--rn-space-2); min-block-size: 28px; margin: 0; font-weight: 700; color: var(--rn-muted); }
 .app-shell .qr-who-returning { color: var(--rn-success); }
 .app-shell .qr-who-queued { color: var(--color-danger-800); }
@@ -43,6 +42,13 @@
 .app-shell .qr-tile-add { border-style: dashed; color: var(--rn-secondary); }
 .app-shell .qr-tile:focus-visible, .app-shell .qr-chip:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
 .app-shell .qr-car-fields { display: grid; gap: var(--rn-space-3); text-align: start; }
+
+/* A returning car found by its plate: offered, never filled in by itself. */
+.app-shell .qr-known { display: grid; gap: var(--rn-space-2); padding: var(--rn-space-3); border: 2px solid #153C32; border-radius: var(--rn-radius-card); background: #F7FBE6; text-align: start; }
+.app-shell .qr-known p { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rn-space-1) var(--rn-space-2); margin: 0; color: var(--rn-ink); font-size: 1rem; }
+.app-shell .qr-known-who bdi { font-weight: 700; overflow-wrap: anywhere; }
+.app-shell .qr-known > div { display: flex; flex-wrap: wrap; gap: var(--rn-space-2); }
+.app-shell .qr-known .btn { flex: 1 1 auto; }
 
 .app-shell .qr-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--rn-space-2); }
 .app-shell .qr-chip {

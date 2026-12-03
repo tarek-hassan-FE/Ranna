@@ -9,6 +9,7 @@ import { cairoDate } from "../../lib/cairo-time";
 import { code, waitCode } from "../../lib/model";
 import { servicePrice } from "../../lib/service-packages";
 import { periodKind, periodOf, previousPeriod, reportMonth, serviceMinutes, validPeriod, visitCharged, type PeriodKind, type PeriodTotals, type ReportSummary, type Visit } from "../../lib/reports";
+import { PlateNumber } from "./plate-number";
 import Pagination from "./pagination";
 
 type T = (en: string, ar: string) => string;
@@ -118,7 +119,7 @@ export default function MonthlyReports({ t, branch }: { branch?: string; t: T })
     {data.count > 0 ? <div className="report-table" tabIndex={0} role="region" aria-label={t("Visit records", "سجل الزيارات")}><table role="table">
       <thead><tr role="row">{[t("Car", "العربية"), t("Date", "التاريخ"), t("Services", "الخدمات"), t("Service time", "مدة الخدمة"), t("Charged", "المبلغ"), t("Status", "الحالة")].map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
       <tbody>{data.visits.map(v => { const minutes = serviceMinutes(v); return <tr role="row" key={v.kind + v.visitId}>
-        <td role="cell"><b><bdi dir="ltr">{v.kind === "guest" ? waitCode(v.queueNumber ?? v.number) : code(v.number)}</bdi></b> {v.plate && <bdi>{v.plate}</bdi>}{v.carModel && <><br/>{vehicleName(v.carModel, ar)}</>}</td>
+        <td role="cell"><b><bdi dir="ltr">{v.kind === "guest" ? waitCode(v.queueNumber ?? v.number) : code(v.number)}</bdi></b> <PlateNumber plate={v.plate}/>{v.carModel && <><br/>{vehicleName(v.carModel, ar)}</>}</td>
         <td role="cell"><bdi>{new Date(v.createdAt).toLocaleDateString("en-GB", { timeZone: "Africa/Cairo" })}</bdi></td>
         <td role="cell" className="report-cell-services"><bdi>{v.services?.items?.map(x => x.title).join(t(", ", "، ")) || "—"}</bdi></td>
         <td role="cell">{minutes === null ? "—" : t(`${minutes} min`, `${minutes} دقيقة`)}</td>

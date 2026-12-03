@@ -1,5 +1,6 @@
 import { z } from "./validation.ts";
 import { digits } from "./vehicle.ts";
+import { samePlate } from "./plate.ts";
 import { savedCatalogVehicle } from "./vehicle-catalog.ts";
 
 export const garageLimit = 5;
@@ -15,12 +16,10 @@ export const garageCommand = z.discriminatedUnion("action", [
 ]);
 export type GarageCommand = z.infer<typeof garageCommand>;
 
-const plateKey = (plate: string) => plate.replace(/[\s-]/g, "").toLowerCase();
-
 /** Pure garage update; the database check constraint is the final guard on size. */
 export function updateGarage(current: GarageVehicle[], command: GarageCommand, id = crypto.randomUUID()): GarageVehicle[] {
   if (command.action === "remove") return current.filter(car => car.id !== command.id);
-  if (current.some(car => plateKey(car.plate) === plateKey(command.plate)))
+  if (current.some(car => samePlate(car.plate, command.plate)))
     throw new Error("This plate is already in your garage. اللوحة دي موجودة في جراجك.");
   if (current.length >= garageLimit)
     throw new Error(`Your garage holds up to ${garageLimit} cars. جراجك بياخد ${garageLimit} عربيات بالكتير.`);

@@ -2,14 +2,15 @@ import {cairoDate} from "../../lib/cairo-time.ts";
 import {publicCenter} from '../../lib/center-discovery.ts';
 import {plans,type PlanId} from '../../lib/plans.ts';
 import {rolePresets} from '../../lib/role-presets.ts';
-import {test as base,expect,type Page} from '@playwright/test';
+import {test as base,expect,type Locator,type Page} from '@playwright/test';
 import {emptyWorkspace,customerWorkspace} from '../../lib/access.ts';
 import {applyCommand,type Workspace} from '../../lib/model.ts';
 import {liveDevice,phoneAmounts,phoneCommand,phoneWorkers,phoneWorkspace} from '../../lib/station-phone.ts';
 const withPins=(s:Workspace):Workspace=>({...s,employees:s.employees?.map(e=>e.pinHash?{...e,hasPin:true}:e)});
 import {periodRange,periodTotals,reportMonth,summarize,performanceCsv} from '../../lib/reports.ts';
 import {weekWindow,weeklyInsights,type InsightVisit} from '../../lib/insights.ts';
-type State={logoUrl?:string;phone?:{device:string;worker?:string};lookup?:{name:string;visits:number;cars:{carModel:string;plate:string}[]}|null;branches?:{id:string;name:string}[];coverage?:Record<string,import("../../lib/wash-passes").VisitCoverage>;workspace:Workspace;role:string;permissions?:string[];selectedPlan:PlanId;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null;branchIds?:string[];signedIn?:boolean}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string;insightsEmpty?:boolean;self?:{memberId:string;employeeId?:string}};
+import {samePlate} from '../../lib/plate.ts';
+type State={knownCar?:{plate:string;carModel:string;name:string;phone?:string};logoUrl?:string;phone?:{device:string;worker?:string};lookup?:{name:string;visits:number;cars:{carModel:string;plate:string}[]}|null;branches?:{id:string;name:string}[];coverage?:Record<string,import("../../lib/wash-passes").VisitCoverage>;workspace:Workspace;role:string;permissions?:string[];selectedPlan:PlanId;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null;branchIds?:string[];signedIn?:boolean}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string;insightsEmpty?:boolean;self?:{memberId:string;employeeId?:string}};
 export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>string;healthy:void}>({
  ar:async({},use,info)=>use(info.project.metadata.language==='ar'),
  t:async({ar},use)=>use((en,arabic)=>ar?arabic:en),
@@ -67,6 +68,7 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
     if(!state.phone)return json({error:'Scan the station QR to pair this phone.'},401);
     if(input?.action==='worker'){if(!pinOk(input.worker,input.pin))return json({error:'Wrong PIN.'},403);state.phone.worker=input.worker;}
     if(input?.action==='signout')state.phone.worker=undefined;
+    if(input?.action==='plate'){const known=state.knownCar&&samePlate(state.knownCar.plate,input.plate)?state.knownCar:null;return json({car:known&&{plate:known.plate,carModel:known.carModel,name:known.name}});}
     if(input?.action==='lookup')return json({guest:state.lookup??null});
     if(input?.action==='command'){const device=liveDevice(state.workspace,state.phone.device);if(!device)return view();
      try{state.workspace=applyCommand(state.workspace,phoneCommand(state.workspace,device,input.command,state.phone.worker),input.requestId);version++;}catch(e){return json({error:(e as Error).message},403);}
@@ -105,7 +107,7 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
    if(url.pathname==='/api/customer/profile')return json({profile:null});
    if(url.pathname==='/api/join'&&req.method()==='GET')return json({business:state.workspace.business,activeVisit:state.joinActiveVisit});
    // Reception's returning-guest lookup; specs set state.lookup to simulate a known number.
-   if(url.pathname==='/api/guests/lookup')return json({guest:state.lookup??null});
+   if(url.pathname==='/api/guests/lookup'){const plate=url.searchParams.get('plate');return plate===null?json({guest:state.lookup??null}):json({car:state.knownCar&&samePlate(state.knownCar.plate,plate)?state.knownCar:null});}
    if(url.pathname==='/api/guests'){
     const page=Number(url.searchParams.get('page')||1);const all=Array.from({length:25},(_,i)=>({name:'Guest '+i,phone:'+20101234'+String(i).padStart(4,'0'),car_model:'Toyota',plate:'ABC'+i,visits:i+1,last_seen:new Date().toISOString()}));
     const matched=all.filter(g=>g.name.includes(url.searchParams.get('name')||''));return json({guests:matched.slice((page-1)*20,page*20),total:Math.max(1,Math.ceil(matched.length/20)),count:matched.length});
@@ -223,4 +225,11 @@ export async function openStage(page: Page, t: T, stage: ShiftStage) {
   await stageTab(page, t, stage).click();
   await expect(stageTab(page, t, stage)).toHaveAttribute("aria-selected", "true");
   return page.locator("#shift-panel");
+}
+
+/** Reception's plate field opens as Egyptian letters and numbers; test plates like QA123 use its free-text option. */
+export async function fillPlate(form: Page | Locator, plate: string) {
+  const free = form.locator("input[name=plate]:not([type=hidden])");
+  if (!await free.count()) await form.getByRole("button", { name: /Other plate|لوحة تانية/ }).click();
+  await free.fill(plate);
 }

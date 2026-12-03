@@ -1,4 +1,4 @@
-import {test,expect,noOverflow,finishSetupAtCounter,boardIsWide,stageColumn,stageTab} from "./fixtures";
+import {test,expect,noOverflow,finishSetupAtCounter,boardIsWide,stageColumn,stageTab,fillPlate} from "./fixtures";
 
 const primary = "00000000-0000-4000-8000-000000000011";
 const secondary = "00000000-0000-4000-8000-000000000012";
@@ -104,7 +104,7 @@ test("a cashier can create a wash pass before looking up a customer", async ({ p
 
   await expect(page.getByRole("option",{name:"Wax add-on"})).toHaveCount(0);
   await mobile.fill(phone);
-  await page.getByLabel(t("Vehicle plate", "لوحة العربية")).fill("ABC123");
+  await fillPlate(page, "ABC123");
   await page.getByLabel(t("Covered wash", "الغسلة المشمولة")).selectOption(primary);
   await page.getByLabel(t("Number of washes", "عدد الغسلات")).fill("4");
   await page.getByLabel(t("Amount received (EGP)", "المبلغ المستلم (جنيه)")).fill("450");

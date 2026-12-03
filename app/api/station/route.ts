@@ -4,8 +4,9 @@ import { z } from "../../../lib/validation.ts";
 import { body, failure, json, readWorkspace, HttpError, ticketSecret, visitCoverage } from "../../../lib/server";
 import { rateLimit } from "../../../lib/rate-limit";
 import { mutate } from "../../../lib/mutations";
-import { guestLookup } from "../../../lib/guest-lookup";
+import { guestLookup, plateLookup } from "../../../lib/guest-lookup";
 import { phoneSchema, activeGuest } from "../../../lib/vehicle";
+import { plateSearchable } from "../../../lib/plate";
 import { signTicket } from "../../../lib/access";
 import { PICKUP, RECEPTION } from "../../../lib/stations";
 import { commandSchema, type Workspace } from "../../../lib/model";
@@ -19,6 +20,7 @@ const input = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("worker"), worker: z.string().max(80), pin: pin.optional() }),
   z.strictObject({ action: z.literal("signout") }),
   z.strictObject({ action: z.literal("lookup"), phone: z.string().max(40) }),
+  z.strictObject({ action: z.literal("plate"), plate: z.string().max(24) }),
   z.strictObject({ action: z.literal("unpair") }),
   z.strictObject({ action: z.literal("command"), command: commandSchema, requestId: z.string().uuid() }),
 ]);
@@ -97,6 +99,14 @@ export async function POST(request: Request) {
       if (!phone.success) throw new HttpError(400, "Enter a full mobile number. اكتب رقم الموبايل كامل.");
       await rateLimit(request, "guest-lookup", "device:" + device.id, 60);
       return json(await guestLookup(session.workspace, phone.data));
+    }
+    if (data.action === "plate") {
+      if (device.station !== RECEPTION) throw new HttpError(403, "Only the reception phone registers cars. موبايل الاستقبال بس بيسجّل العربيات.");
+      if (!plateSearchable(data.plate)) return json({ car: null });
+      await rateLimit(request, "plate-lookup", "device:" + device.id, 60);
+      // Paired phones never receive a customer's mobile.
+      const car = await plateLookup(session.workspace, data.plate);
+      return json({ car: car && { plate: car.plate, carModel: car.carModel, name: car.name } });
     }
     let command;
     try { command = phoneCommand(s, device, data.command, session.worker); }
