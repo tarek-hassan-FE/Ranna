@@ -4,7 +4,7 @@ import { vehicleName } from "../../lib/vehicle-catalog";
 import "./station-mode.css";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CarFront, Clock3, Loader2, Search, Undo2, UserRound } from "lucide-react";
-import QuickRegister, { type GuestLookup } from "./quick-register";
+import QuickRegister, { type CarLookup, type GuestLookup } from "./quick-register";
 import MvpStations from "./station-mvp";
 import { TrackingCard } from "./my-shift";
 import { CallCustomer, CarName, carRef } from "./car-identity";
@@ -18,7 +18,7 @@ type Run = (cmd: Command, success?: string) => Promise<Workspace | null>;
 // `phone`: a paired station phone. It is locked to one station and the server records the worker.
 type Props = { state: Workspace; amounts?: Record<string, number | null>; t: T; run: Run; busy: boolean; role?: string; go?: (view: "settings-stations") => void; phone?: { station: string; top?: ReactNode };
   /** Reception registers new cars here with the same flow as My shift. `link` is the guest's tracking link. */
-  registration?: { link: (guestId: string) => string | undefined; lookup?: GuestLookup } };
+  registration?: { link: (guestId: string) => string | undefined; lookup?: GuestLookup; findCar?: CarLookup } };
 type Undo = { label: string; command: Command };
 
 // Device preferences: a phone mounted at one station stays on it between visits.
@@ -122,7 +122,7 @@ export default function StationMode({ state, t, run, busy, role, go, phone, regi
     {phone?.top}
     {reception && (issuedCar && issuedUrl
       ? <TrackingCard visit={issuedCar} url={issuedUrl} t={t} done={() => setIssued(undefined)} />
-      : canRegister ? <QuickRegister key={issued ?? "new"} state={state} t={t} run={run} busy={busy} lookup={registration?.lookup} onQueued={async id => {
+      : canRegister ? <QuickRegister key={issued ?? "new"} state={state} t={t} run={run} busy={busy} lookup={registration?.lookup} findCar={registration?.findCar} onQueued={async id => {
           // Reception registers the car in person, so it has the car and keys: the first station can start it.
           await run({ action: "guest.keysReceived", id });
           setIssued(id);

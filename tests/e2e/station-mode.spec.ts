@@ -1,4 +1,4 @@
-import {test,expect,noOverflow} from './fixtures';
+import {test,expect,noOverflow,fillPlate} from './fixtures';
 import {defaultStationConfig} from '../../lib/stations.ts';
 import type {Guest,Ticket} from '../../lib/model.ts';
 
@@ -32,9 +32,9 @@ const pair=async(context:import('@playwright/test').BrowserContext,t:(en:string,
 };
 const register=async(p:import('@playwright/test').Page,t:(en:string,ar:string)=>string,phone:string,plate:string)=>{
  const form=p.locator('.quick-register'),next=form.getByRole('button',{name:t('Next','التالي')});
- if(phone){await form.locator('[name=phone]').fill(phone);await expect(form.locator('[name=plate]')).toBeVisible();}
+ if(phone){await form.locator('[name=phone]').fill(phone);await expect(form.locator('[name=plateLetters]')).toBeVisible();}
  else await form.getByRole('button',{name:t('Skip, no mobile','تخطّي من غير موبايل')}).click();
- await form.locator('[name=plate]').fill(plate);await next.click();
+ await fillPlate(form,plate);await next.click();
  const trucks=form.getByRole('button',{name:t('Trucks','نقل'),exact:true});
  if(await trucks.count())await trucks.click();
  await form.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true}).click();
@@ -262,7 +262,7 @@ test('VIP runs as its own branch: an old VIP section is never offered at registr
  await page.getByRole('button',{name:t('Check in a guest','سجّل عميل'),exact:true}).click();
  const intake=page.locator('#shift-intake');
  await intake.getByRole('button',{name:t('Skip, no mobile','تخطّي من غير موبايل')}).click();
- await intake.locator('[name=plate]').fill('VIP01');await intake.getByRole('button',{name:t('Next','التالي')}).click();
+ await fillPlate(intake,'VIP01');await intake.getByRole('button',{name:t('Next','التالي')}).click();
  // No section step: the car goes straight to services, and the car line has no section.
  await expect(intake.getByRole('heading',{name:t('Services','الخدمات'),exact:true})).toBeVisible();
  await expect(intake.locator('.qr-dots li')).toHaveCount(3);

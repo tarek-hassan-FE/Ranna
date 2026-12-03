@@ -564,10 +564,21 @@
 .app-shell .car-name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--rn-space-1) var(--rn-space-2); min-inline-size: 0; overflow-wrap: anywhere; }
 .app-shell .car-title { display: flex; align-items: center; gap: var(--rn-space-2); margin: 0; color: var(--rn-ink); font-size: clamp(20px, 6vw, 26px); font-weight: 800; line-height: 1.4; letter-spacing: 0; }
 .app-shell .car-title > svg { flex-shrink: 0; }
-.app-shell .car-plate { padding: 0 var(--rn-space-2); border: 2px solid currentColor; border-radius: 8px; letter-spacing: .04em; }
 .app-shell .car-phone { display: flex; align-items: center; gap: var(--rn-space-3); color: var(--rn-ink); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .app-shell .car-phone > span { color: var(--rn-secondary); font-size: var(--rn-type-small); font-weight: 400; }
 .app-shell .car-call { display: inline-grid; place-items: center; flex: none; inline-size: 48px; block-size: 48px; border-radius: var(--rn-radius-control); background: var(--rn-ink); color: #fff; }
 .app-shell .car-call:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
 .app-shell .car-number, .app-shell :is(.attention-chip,.overview-attention-item,.visit-activity-identity,.qr-review li) small { margin: 0; color: var(--rn-secondary); font-size: var(--rn-type-caption); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .app-shell .visit-activity-identity .car-phone { gap: var(--rn-space-2); font-size: inherit; }
+
+/* Licence plates wherever staff see a car. Egyptian plates show letters and numbers as on the car; others are plain text. */
+.app-shell .plate { display: inline-flex; align-items: stretch; flex: none; max-inline-size: 100%; border: 2px solid currentColor; border-radius: 8px; background: #fff; color: var(--rn-ink); font-family: var(--rn-font-ar); font-weight: 800; line-height: 1.5; letter-spacing: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.app-shell .plate > span { padding-inline: var(--rn-space-2); }
+.app-shell .plate > span + span { border-left: 0; border-right: 2px solid currentColor; }
+.app-shell .plate-text { font-weight: 800; letter-spacing: .04em; overflow-wrap: anywhere; }
+.app-shell .car-name .plate-text { padding: 0 var(--rn-space-2); border: 2px solid currentColor; border-radius: 8px; }
+.app-shell .plate-preview { display: grid; grid-template-columns: 1fr 1fr; justify-self: center; inline-size: min(100%, 260px); overflow: hidden; border: 3px solid var(--rn-ink); border-radius: 12px; background: #fff; color: var(--rn-ink); font-family: var(--rn-font-ar); font-size: 1.75rem; font-weight: 800; line-height: 1.7; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.app-shell .plate-preview-band { display: flex; justify-content: space-between; grid-column: 1 / -1; padding-inline: var(--rn-space-4); background: var(--rn-ink); color: #fff; font-size: .8125rem; line-height: 1.8; }
+.app-shell .plate-preview > span:last-child { border-right: 3px solid var(--rn-ink); }
+.app-shell .plate-preview > span[data-empty] { color: var(--rn-muted); }
+.app-shell .wash-pass-plate { display: grid; gap: var(--rn-space-2); color: var(--rn-secondary); }

@@ -8,9 +8,12 @@ import { activeGuest, joinSchema, noPhoneVisitSchema, phoneSchema } from "../../
 import { savedCatalogVehicle, vehicleName } from "../../lib/vehicle-catalog";
 import { publicCatalog, type ServiceRequest } from "../../lib/service-packages";
 import { sectionsOf, stationsOn } from "../../lib/stations";
+import { plateKey, plateSearchable, samePlate } from "../../lib/plate";
 import { lastVisit, popularBundles } from "../../lib/quick-register";
 import { GuestCarModel } from "./guest-car-model";
 import { ServiceChoices } from "./service-packages";
+import { PlateField } from "./plate-field";
+import { PlateNumber } from "./plate-number";
 import { ConfirmGuestDialog } from "./confirm-guest-dialog";
 import { branchFetch } from "./branch-navigation";
 import BrandedQR from "./branded-qr";
@@ -24,7 +27,7 @@ type Lookup = { state: "idle" | "loading" | "new" | "returning" | "error"; name?
 type Step = "phone" | "car" | "section" | "services";
 
 const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every(id => b.includes(id));
-const sameCar = (a: Car, b: Car) => a.plate === b.plate && a.carModel === b.carModel;
+const sameCar = (a: Car, b: Car) => samePlate(a.plate, b.plate) && a.carModel === b.carModel;
 
 /**
  * Reception registers every car, so registration is one big question per screen:
@@ -35,15 +38,23 @@ const sameCar = (a: Car, b: Car) => a.plate === b.plate && a.carModel === b.carM
  * arriving at a screen by going back never moves on, so editing an earlier answer stays on that screen.
  */
 export type GuestLookup = (phone: string) => Promise<{ guest: null | { name: string; visits: number; cars: Car[] } } | null>;
+export type KnownCar = Car & { name: string; phone?: string };
+/** The car with this exact plate at this branch. Paired phones get no mobile. */
+export type CarLookup = (plate: string) => Promise<KnownCar | null>;
+const staffCarLookup: CarLookup = async plate => {
+  const response = await branchFetch("/api/guests/lookup?plate=" + encodeURIComponent(plate), { cache: "no-store" });
+  return response.ok ? (await response.json()).car ?? null : null;
+};
 const staffLookup: GuestLookup = async phone => {
   const response = await branchFetch("/api/guests/lookup?phone=" + encodeURIComponent(phone), { cache: "no-store" });
   return response.ok ? await response.json() : null;
 };
 
-export default function QuickRegister({ state: s, t, run, busy, link, onQueued, lookup: find = staffLookup }: {
+export default function QuickRegister({ state: s, t, run, busy, link, onQueued, lookup: find = staffLookup, findCar = staffCarLookup }: {
   state: Workspace; t: T; run: Run; busy: boolean; link?: (id: string, kind?: string) => string; onQueued?: (id: string) => void;
   /** Paired reception phones look guests up through their own endpoint. */
   lookup?: GuestLookup;
+  findCar?: CarLookup;
 }) {
   const id = useId();
   const arabic = t("en", "ar") === "ar";
@@ -58,6 +69,9 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
   const [error, setError] = useState("");
   const [direct, setDirect] = useState("");
   const [confirming, setConfirming] = useState(false);
+  // A car already known by the plate being typed. It is only offered; staff use it or dismiss it.
+  const [knownCar, setKnownCar] = useState<KnownCar & { key: string }>();
+  const dismissed = useRef("");
   const edited = useRef({ name: false, car: false, section: false, services: false });
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
@@ -118,6 +132,23 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
     if (previous && (previous.carModel || previous.plate) && !list.some(c => sameCar(c, previous))) list.push({ carModel: previous.carModel, plate: previous.plate });
     return list.filter(c => c.carModel || c.plate).slice(0, 6);
   }, [lookup.cars, previous]);
+  const typing = step === "car" && (otherCar || !cars.length);
+  const typedPlate = typing && plateSearchable(car.plate) ? plateKey(car.plate) : "";
+  useEffect(() => {
+    setKnownCar(undefined);
+    if (!typedPlate || dismissed.current === typedPlate) return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const found = await findCar(typedPlate);
+        if (!cancelled && found) setKnownCar({ ...found, key: typedPlate });
+      } catch { /* Only a shortcut: registration continues without it. */ }
+    }, 350);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- look up once per plate.
+  }, [typedPlate]);
+  // Nothing to offer once the form already says the same.
+  const offer = knownCar && (knownCar.carModel && (savedCatalogVehicle(knownCar.carModel) || knownCar.carModel) !== car.carModel || knownCar.name && !name.trim() || knownCar.phone && !phone.trim()) ? knownCar : undefined;
   const knownName = lookup.name || previous?.name || "";
   const returning = lookup.state === "returning" || Boolean(previous);
   const lastSection = previous?.sectionId && sections.some(x => x.id === previous.sectionId) ? previous.sectionId : undefined;
@@ -180,6 +211,16 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
     const selected = savedCatalogVehicle(next.carModel) || "";
     setCar({ carModel: selected || next.carModel, plate: next.plate, selected });
   }
+  // "Use": the car's model, plus the name and mobile only where those are still empty.
+  function acceptCar(found: KnownCar & { key: string }) {
+    const selected = savedCatalogVehicle(found.carModel) || "";
+    const next = found.carModel ? { ...car, carModel: selected || found.carModel, selected } : car;
+    edited.current.car = true; dismissed.current = found.key;
+    setOtherCar(true); setCar(next); setKnownCar(undefined);
+    if (found.name && !name.trim()) { edited.current.name = true; setName(found.name); }
+    if (found.phone && !phone.trim()) setPhone(found.phone);
+    carDone(next);
+  }
   function chooseServices(ids: string[]) { edited.current.services = true; setSelection({ revision: menu.revision, ids, note: "" }); }
   function reviewMenu() {
     const ids = selection?.ids.filter(x => menu.items.some(item => item.id === x)) ?? [];
@@ -187,7 +228,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
   }
   function reset() {
     setPhone(""); setName(""); setCar({ carModel: "", plate: "", selected: "" }); setOtherCar(false); setSectionId(undefined); setSelection(undefined);
-    setError(""); setConfirming(false); edited.current = { name: false, car: false, section: false, services: false }; moved.current = false; armed.current = false; jumped.current = false; setStep("phone");
+    setError(""); setConfirming(false); setKnownCar(undefined); dismissed.current = ""; edited.current = { name: false, car: false, section: false, services: false }; moved.current = false; armed.current = false; jumped.current = false; setStep("phone");
   }
 
   async function register() {
@@ -251,20 +292,28 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
         {cars.length > 0 && <div className="qr-tiles" role="group" aria-label={t("Known cars", "عربيات العميل")}>
           {cars.map(c => <button key={c.plate + c.carModel} type="button" className="qr-tile" aria-pressed={!otherCar && sameCar(c, { carModel: car.selected || car.carModel, plate: car.plate })}
             disabled={busy} onClick={() => { pickCar(c); go(steps[at + 1]); }}>
-            <CarFront size={28} aria-hidden/><b>{carLabel(c) || t("Car", "عربية")}</b>{c.plate && <bdi dir="ltr">{c.plate}</bdi>}</button>)}
+            <CarFront size={28} aria-hidden/><b>{carLabel(c) || t("Car", "عربية")}</b><PlateNumber plate={c.plate}/></button>)}
           <button type="button" className="qr-tile qr-tile-add" aria-pressed={otherCar} disabled={busy}
             onClick={() => { edited.current.car = true; setOtherCar(true); setCar({ carModel: "", plate: "", selected: "" }); window.setTimeout(() => document.getElementById(`${id}-plate`)?.focus()); }}>
             <Plus size={28} aria-hidden/><b>{t("Another car", "عربية تانية")}</b></button>
         </div>}
         {(otherCar || !cars.length) && <div className="qr-car-fields">
-          <input id={`${id}-plate`} name="plate" className="qr-big-input qr-plate" dir="ltr" autoComplete="off" autoCapitalize="characters" maxLength={24}
-            aria-label={t("Plate number", "رقم اللوحة")} placeholder={t("Plate", "اللوحة")} value={car.plate} disabled={busy}
-            onChange={e => { edited.current.car = true; plateChanged.current = true; setCar({ ...car, plate: e.target.value }); setError(""); }}
-            onBlur={e => {
-              // Moving to another field (model, name, Next) stays here; leaving the form (keyboard closed) moves on.
-              if (!plateChanged.current || (e.relatedTarget instanceof Node && root.current?.contains(e.relatedTarget)) || Date.now() - pressedAt.current < 600) return;
-              plateChanged.current = false; carDone(car);
-            }}/>
+          <div onBlur={e => {
+            // Moving to another field (model, name, Next) stays here; leaving the form (keyboard closed) moves on.
+            if (!plateChanged.current || (e.relatedTarget instanceof Node && root.current?.contains(e.relatedTarget)) || Date.now() - pressedAt.current < 600) return;
+            plateChanged.current = false; carDone(car);
+          }}>
+            <PlateField id={`${id}-plate`} t={t} value={car.plate} disabled={busy}
+              onChange={plate => { edited.current.car = true; plateChanged.current = true; setCar({ ...car, plate }); setError(""); }}/>
+          </div>
+          <div role="status">{offer && <div className="qr-known">
+            <p><UserCheck size={20} aria-hidden/><b>{t("This car came before", "العربية دي جت قبل كده")}</b></p>
+            <p className="qr-known-who">{[carLabel(offer), offer.name, offer.phone].filter(Boolean).map((x, i) => <span key={i}>{i > 0 && <i aria-hidden>· </i>}<bdi dir={x === offer.phone ? "ltr" : "auto"}>{x}</bdi></span>)}</p>
+            <div>
+              <button type="button" className="btn primary" disabled={busy} onClick={() => acceptCar(offer)}><Check size={18} aria-hidden/>{t("Use these details", "استخدم البيانات")}</button>
+              <button type="button" className="btn secondary" disabled={busy} onClick={() => { dismissed.current = offer.key; setKnownCar(undefined); }}>{t("Ignore", "تجاهل")}</button>
+            </div>
+          </div>}</div>
           <GuestCarModel id={`${id}-model`} helpId={`${id}-title`} t={t} value={car.carModel} selected={car.selected} error=""
             onEdit={value => { edited.current.car = true; setCar({ ...car, carModel: value, selected: "" }); setError(""); }}
             onSelect={value => { edited.current.car = true; const next = { ...car, carModel: value, selected: value }; setCar(next); carDone(next); }}/>
@@ -300,7 +349,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
           `غيّر العربية: ${[carLabel(car), car.plate, sections.length > 1 ? sectionName(sectionId) : "", ...who].filter(Boolean).join("، ")}`)}>
         <CarFront size={20} aria-hidden/>
         <b>{carLabel(car) || t("Car", "عربية")}</b>
-        {car.plate && <bdi dir="ltr">{car.plate}</bdi>}
+        <PlateNumber plate={car.plate}/>
         {sections.length > 1 && <span className="qr-card-chip">{sectionName(sectionId)}</span>}
         <span className="qr-card-who">{who.length ? who.map((x, i) => <bdi key={i} dir={i === who.length - 1 && phone.trim() ? "ltr" : "auto"}>{x}</bdi>) : t("No mobile", "من غير موبايل")}</span>
         <PenLine size={18} aria-hidden className="qr-card-edit"/>

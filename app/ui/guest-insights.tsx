@@ -2,6 +2,7 @@
 import { branchFetch } from "./branch-navigation";
 import {useEffect,useState} from "react";
 import {Phone,UserRoundX,Repeat2} from "lucide-react";
+import { PlateNumber } from "./plate-number";
 import Pagination from "./pagination";
 import {frequencyBuckets,lapseOptions,activeWindowDays,daysSince,share,type LapseDays,type GuestInsights as Insights} from "../../lib/guest-insights";
 import "./guest-insights.css";
@@ -34,7 +35,7 @@ export default function GuestInsights({t}:{t:T}){
       <p role="status" className="lapsed-summary"><Repeat2 size={16} aria-hidden="true"/>{loading?t("Loading…","بنحمّل…"):t(`${format(data.lapsed)} regulars not seen for ${days}+ days · ${format(data.neverReturned)} one-time guests didn't return`,`${format(data.lapsed)} عميل متكرر مجاش من ${days} يوم أو أكتر · ${format(data.neverReturned)} عميل زار مرة واحدة ومرجعش`)}</p>
       {!data.guests.length&&!loading&&<p className="guest-insights-empty">{t("No regulars have been away this long. Nice work.","مفيش عملاء متكررين غايبين المدة دي. شغل حلو.")}</p>}
       <ul className="lapsed-list">{data.guests.map(g=>{const away=daysSince(g.last_seen);return <li key={g.phone}>
-        <div><b>{g.name||t("Guest","عميل")}</b><small>{[g.car_model,g.plate].filter(Boolean).join(" · ")||"—"}</small></div>
+        <div><b>{g.name||t("Guest","عميل")}</b><small>{g.car_model}{g.car_model&&g.plate&&" · "}<PlateNumber plate={g.plate}/>{!g.car_model&&!g.plate&&"—"}</small></div>
         <span className="lapsed-visits">{t(`${format(g.visits)} visits`,`زيارات: ${format(g.visits)}`)}</span>
         <span className="lapsed-away">{t(`${format(away)} days ago`,`من ${format(away)} يوم`)}</span>
         <a className="btn secondary small" href={`tel:${g.phone}`} dir="ltr" aria-label={t(`Call ${g.name||"guest"}`,`اتصل بـ ${g.name||"العميل"}`)}><Phone size={15} aria-hidden="true"/>{g.phone}</a>
