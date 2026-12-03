@@ -94,6 +94,29 @@ test("optional branch setup shows progress and scoped settings links after intak
   await noOverflow(page);
 });
 
+test("optional branch setup disappears once every step is complete",async({page,state,t})=>{
+  state.branches=[{id:main,name:"Maadi"},{id:branch,name:"New Cairo"}];
+  Object.assign(state.workspace.business,{
+    placePolicy:{ar:"يرجى تسليم المفتاح للاستقبال.",en:"",assisted:false,version:"00000000-0000-4000-8000-0000000000aa"},
+    servicesEnabled:true,
+    services:{revision:1,hiddenIds:[],items:[{id:main,title:"Exterior wash",price:15000,active:true,icon:"wash"}]},
+    assignmentEnabled:false,
+  });
+  state.members.push({id:visit,email:"desk@example.com",role:"cashier",role_ids:[],revoked_at:null,branchIds:[branch]});
+  const staff=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/staff");
+  await page.goto("/?view=overview&branch="+branch);
+  await staff;
+  await expect(page.getByRole("region",{name:t("Daily totals","إجماليات اليوم")})).toHaveCount(1);
+  await expect(page.getByRole("region",{name:t("Optional branch setup","إعدادات إضافية للفرع")})).toHaveCount(0);
+  // Hiding an unfinished card leaves a "Show" link; a finished branch has nothing to show, so the link goes too.
+  await page.evaluate(key=>localStorage.setItem(key,"1"),"ranna-branch-readiness:"+branch);
+  const reloadedStaff=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/staff");
+  await page.reload();
+  await reloadedStaff;
+  await expect(page.getByRole("region",{name:t("Daily totals","إجماليات اليوم")})).toHaveCount(1);
+  await expect(page.getByRole("button",{name:t("Show branch setup","اعرض إعداد الفرع")})).toHaveCount(0);
+});
+
 test("overview distinguishes employees outside the active shift",async({page,state,t})=>{
   state.role="admin";
   state.workspace.business.rotation={mode:"round_robin",shiftId:"evening"};
