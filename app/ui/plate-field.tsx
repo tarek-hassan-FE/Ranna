@@ -4,7 +4,6 @@ import { useId, useRef, useState, type FocusEvent } from "react";
 import { flushSync } from "react-dom";
 import { Delete } from "lucide-react";
 import { joinPlate, plateLetters, plateWarning, splitPlate, type PlateParts, type PlateWarning } from "../../lib/plate";
-import { PlatePreview } from "./plate-number";
 import "./plate-field.css";
 
 type T = (en: string, ar: string) => string;
@@ -16,7 +15,7 @@ const warningText = (t: T, warning: PlateWarning) => ({
 })[warning];
 
 /**
- * An Egyptian plate in two boxes, letters and numbers, or any other plate as free text.
+ * An Egyptian plate typed straight onto a plate, letters and numbers, or any other plate as free text.
  * `value` is the plain plate text that gets saved. Warnings are hints: nothing here blocks a form.
  */
 export function PlateField({ id, t, value, onChange, disabled, required, autoFocus }: {
@@ -64,6 +63,7 @@ export function PlateField({ id, t, value, onChange, disabled, required, autoFoc
         <input type="hidden" name="plate" value={value}/>
         {/* Letters sit on the right and numbers on the left in both languages, as on the car. */}
         <div className="plate-boxes" dir="rtl">
+          <span className="plate-band" aria-hidden><span>مصر</span><span dir="ltr">EGYPT</span></span>
           {/* Our own letter keys replace the phone keyboard, which may not be Arabic. A real keyboard still types here. */}
           <input ref={letters} id={id} name="plateLetters" className="plate-input" lang="ar" dir="rtl" inputMode="none" autoComplete="off" autoCorrect="off" spellCheck={false} autoFocus={autoFocus}
             aria-label={t("Plate letters", "حروف اللوحة")} aria-describedby={shown ? help : undefined} placeholder={t("Letters", "حروف")}
@@ -80,7 +80,6 @@ export function PlateField({ id, t, value, onChange, disabled, required, autoFoc
           <button type="button" tabIndex={-1} disabled={disabled || !parts.letters} aria-label={t("Delete letter", "امسح حرف")}
             onClick={() => put({ ...parts, letters: [...parts.letters].slice(0, -1).join("") })}><Delete size={20} aria-hidden/></button>
         </div>}
-        <PlatePreview {...parts}/>
         <p id={help} className="plate-warning" role="status">{shown && warningText(t, shown)}</p>
       </>}
     <button type="button" className="plate-other" aria-pressed={other} disabled={disabled} onClick={toggle}>

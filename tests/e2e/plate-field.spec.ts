@@ -6,7 +6,7 @@ const openCar=async(page:any,t:any)=>{
  const intake=page.locator('#shift-intake');await intake.getByRole('button',{name:t('Skip, no mobile','تخطّي من غير موبايل')}).click();return intake;
 };
 
-test('letters and numbers build the plate, with keys, a preview and soft warnings only',async({page,t,state})=>{
+test('letters and numbers build the plate, with keys and soft warnings only',async({page,t,state})=>{
  state.workspace.tickets=[];state.workspace.guests=[];
  const intake=await openCar(page,t),letters=intake.locator('[name=plateLetters]'),numbers=intake.locator('[name=plateDigits]');
  await expect(letters).toBeFocused();
@@ -17,7 +17,8 @@ test('letters and numbers build the plate, with keys, a preview and soft warning
  await expect(numbers).toBeFocused();await expect(keys).toHaveCount(0);
  await numbers.fill('١٢٣٤');
  await expect(letters).toHaveValue('ص ن ب');await expect(numbers).toHaveValue('1234');
- await expect(intake.locator('.plate-preview')).toContainText('1234');
+ // The boxes are the plate: what staff type is the preview.
+ await expect(intake.locator('.plate-boxes .plate-band')).toBeVisible();await expect(intake.locator('.plate-preview')).toHaveCount(0);
  await expect(intake.locator('.plate-warning')).toBeEmpty();
  expect((await intake.locator('.plate-other').boundingBox())!.height).toBeGreaterThanOrEqual(44);
  await noOverflow(page);await intake.locator('.plate-field').scrollIntoViewIfNeeded();await page.screenshot({path:shot('1-field')});

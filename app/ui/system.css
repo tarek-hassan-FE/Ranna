@@ -577,8 +577,4 @@
 .app-shell .plate > span + span { border-left: 0; border-right: 2px solid currentColor; }
 .app-shell .plate-text { font-weight: 800; letter-spacing: .04em; overflow-wrap: anywhere; }
 .app-shell .car-name .plate-text { padding: 0 var(--rn-space-2); border: 2px solid currentColor; border-radius: 8px; }
-.app-shell .plate-preview { display: grid; grid-template-columns: 1fr 1fr; justify-self: center; inline-size: min(100%, 260px); overflow: hidden; border: 3px solid var(--rn-ink); border-radius: 12px; background: #fff; color: var(--rn-ink); font-family: var(--rn-font-ar); font-size: 1.75rem; font-weight: 800; line-height: 1.7; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.app-shell .plate-preview-band { display: flex; justify-content: space-between; grid-column: 1 / -1; padding-inline: var(--rn-space-4); background: var(--rn-ink); color: #fff; font-size: .8125rem; line-height: 1.8; }
-.app-shell .plate-preview > span:last-child { border-right: 3px solid var(--rn-ink); }
-.app-shell .plate-preview > span[data-empty] { color: var(--rn-muted); }
 .app-shell .wash-pass-plate { display: grid; gap: var(--rn-space-2); color: var(--rn-secondary); }
