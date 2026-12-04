@@ -32,11 +32,16 @@ const pair=async(context:import('@playwright/test').BrowserContext,t:(en:string,
 };
 const register=async(p:import('@playwright/test').Page,t:(en:string,ar:string)=>string,phone:string,plate:string)=>{
  const form=p.locator('.quick-register'),next=form.getByRole('button',{name:t('Next','التالي')});
- if(phone){await form.locator('[name=phone]').fill(phone);await expect(form.locator('[name=plateLetters]')).toBeVisible();}
- else await form.getByRole('button',{name:t('Skip, no mobile','تخطّي من غير موبايل')}).click();
- await fillPlate(form,plate);await next.click();
+ // Car first, then services, then the optional mobile and name.
+ await fillPlate(form,plate);
+ await form.locator('[name=carModel]').fill('Corolla');
+ await form.getByRole('option').first().click();
  const trucks=form.getByRole('button',{name:t('Trucks','نقل'),exact:true});
  if(await trucks.count())await trucks.click();
+ const service=form.getByRole('checkbox').first();
+ if(await service.count())await service.check();
+ await next.click();
+ if(phone)await form.locator('[name=phone]').fill(phone);
  await form.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true}).click();
 };
 
@@ -261,14 +266,16 @@ test('VIP runs as its own branch: an old VIP section is never offered at registr
  await page.goto('/?view=shift');
  await page.getByRole('button',{name:t('Check in a guest','سجّل عميل'),exact:true}).click();
  const intake=page.locator('#shift-intake');
- await intake.getByRole('button',{name:t('Skip, no mobile','تخطّي من غير موبايل')}).click();
- await fillPlate(intake,'VIP01');await intake.getByRole('button',{name:t('Next','التالي')}).click();
+ await fillPlate(intake,'VIP01');
+ await intake.locator('[name=carModel]').fill('Corolla');
+ await intake.getByRole('option').first().click();
  // No section step: the car goes straight to services, and the car line has no section.
  await expect(intake.getByRole('heading',{name:t('Services','الخدمات'),exact:true})).toBeVisible();
  await expect(intake.locator('.qr-dots li')).toHaveCount(3);
  await expect(intake.locator('.qr-card-chip')).toHaveCount(0);
  await noOverflow(page);
  await page.screenshot({path:`artifacts/vip-branch/registration-services-${test.info().project.name}.png`,fullPage:false});
+ await intake.getByRole('button',{name:t('Next','التالي')}).click();
  await intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true}).click();
  await expect(page.locator('.shift-tracking')).toBeVisible();
  expect(state.workspace.guests.at(-1)!.sectionId).toBeUndefined();

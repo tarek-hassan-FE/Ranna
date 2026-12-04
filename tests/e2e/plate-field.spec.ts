@@ -3,7 +3,13 @@ const shot=(name:string)=>`artifacts/structured-plate/${name}-${test.info().proj
 const created=(state:any)=>state.posts.map((p:any)=>p.body.command).filter((c:any)=>c?.action==='guest.create');
 const openCar=async(page:any,t:any)=>{
  await page.goto('/?view=shift');await page.getByRole('button',{name:t('Check in a guest','سجّل عميل'),exact:true}).click();
- const intake=page.locator('#shift-intake');await intake.getByRole('button',{name:t('Skip, no mobile','تخطّي من غير موبايل')}).click();return intake;
+ return page.locator('#shift-intake');
+};
+const continueToContact=async(intake:any,t:any)=>{
+ await intake.locator('[name=carModel]').fill('Test Car');
+ await intake.getByRole('button',{name:t('Next','التالي')}).click();
+ await expect(intake.getByRole('heading',{name:t('Services','الخدمات'),exact:true})).toBeVisible();
+ await intake.getByRole('button',{name:t('Next','التالي')}).click();
 };
 
 test('letters and numbers build the plate, with keys and soft warnings only',async({page,t,state})=>{
@@ -28,7 +34,7 @@ test('letters and numbers build the plate, with keys and soft warnings only',asy
  await letters.fill('');await numbers.fill('1234');
  await expect(intake.locator('.plate-warning')).toContainText(t('Letters are missing','الحروف ناقصة'));
  await page.screenshot({path:shot('2-warning')});
- await intake.getByRole('button',{name:t('Next','التالي')}).click();
+ await continueToContact(intake,t);
  await intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true}).click();
  await expect(page.locator('.shift-tracking')).toBeVisible();
  expect(created(state)[0].plate).toBe('1234');
@@ -36,11 +42,13 @@ test('letters and numbers build the plate, with keys and soft warnings only',asy
 
 test('a whole plate typed in one box is shared out, and staff screens show it as a plate',async({page,t,state})=>{
  state.workspace.tickets=[];state.workspace.guests=[];
- const intake=await openCar(page,t);
+ const intake=await openCar(page,t),next=intake.getByRole('button',{name:t('Next','التالي')});
  await intake.locator('[name=plateLetters]').fill('ط-ع-ر ٩٠١');
  await expect(intake.locator('[name=plateDigits]')).toHaveValue('901');
- await intake.getByRole('button',{name:t('Next','التالي')}).click();
+ await intake.locator('[name=carModel]').fill('Test Car');
+ await next.click();
  await expect(intake.locator('.qr-card .plate')).toHaveText('ط ع ر 901');
+ await next.click();
  await intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true}).click();
  await expect.poll(()=>created(state)[0]?.plate).toBe('ط ع ر 901');
  await page.locator('.shift-tracking').getByRole('button',{name:t('Done','تمام')}).click();
@@ -51,12 +59,13 @@ test('a whole plate typed in one box is shared out, and staff screens show it as
 
 test('any other plate is free text',async({page,t,state})=>{
  state.workspace.tickets=[];state.workspace.guests=[];
- const intake=await openCar(page,t),other=intake.getByRole('button',{name:t('Other plate','لوحة تانية')});
+ const intake=await openCar(page,t),other=intake.getByRole('button',{name:t('Other plate','لوحة تانية')}),next=intake.getByRole('button',{name:t('Next','التالي')});
  await other.click();await expect(other).toHaveAttribute('aria-pressed','true');
  const free=intake.locator('input[name=plate]');await expect(free).toBeFocused();
  await free.fill('CD 12/34');await expect(intake.locator('.plate-warning')).toHaveCount(0);
  await noOverflow(page);await page.screenshot({path:shot('3-other')});
- await intake.getByRole('button',{name:t('Next','التالي')}).click();
+ await intake.locator('[name=carModel]').fill('Test Car');
+ await next.click();
  await expect(intake.locator('.qr-card .plate-text')).toHaveText('CD 12/34');
  // Coming back keeps the free text.
  await intake.locator('.qr-card').click();await expect(free).toHaveValue('CD 12/34');
@@ -65,19 +74,25 @@ test('any other plate is free text',async({page,t,state})=>{
 test('a returning car is offered by its plate and never fills anything by itself',async({page,t,state})=>{
  state.workspace.tickets=[];state.workspace.guests=[];
  state.knownCar={plate:'أ ن ب 1234',carModel:'Toyota Corolla',name:'Mona',phone:'+201012345678'};
- const intake=await openCar(page,t),model=intake.locator('[name=carModel]'),name=intake.getByLabel(t('Name (optional)','الاسم (اختياري)'));
+ const intake=await openCar(page,t),model=intake.locator('[name=carModel]');
  const offer=intake.locator('.qr-known'),letters=intake.locator('[name=plateLetters]'),numbers=intake.locator('[name=plateDigits]');
  await letters.fill('انب');await numbers.fill('1234');
- await expect(offer).toContainText('Mona');await expect(model).toHaveValue('');await expect(name).toHaveValue('');
+ await expect(offer).toContainText('Mona');await expect(model).toHaveValue('');
  await noOverflow(page);await offer.scrollIntoViewIfNeeded();await page.screenshot({path:shot('4-returning')});
  // Dismissed for this plate, it stays away.
  await offer.getByRole('button',{name:t('Ignore','تجاهل')}).click();await expect(offer).toHaveCount(0);
  await numbers.fill('123');await numbers.fill('1234');await page.waitForTimeout(600);await expect(offer).toHaveCount(0);
- // Another car: a typed name is kept when the offer is used.
+ // Use: the model and the customer's mobile and name are offered, and the car moves on.
  state.knownCar={plate:'س ط 77',carModel:'Toyota Corolla',name:'Mona',phone:'+201012345678'};
- await name.fill('Omar');await letters.fill('سط');await numbers.fill('77');
+ await letters.fill('سط');await numbers.fill('77');
  await offer.getByRole('button',{name:t('Use these details','استخدم البيانات')}).click();
- await expect(intake.locator('.qr-card')).toContainText('Omar');
+ await expect(intake.getByRole('heading',{name:t('Services','الخدمات'),exact:true})).toBeVisible();
+ await intake.getByRole('button',{name:t('Next','التالي')}).click();
+ const name=intake.locator('.qr-name input[name=name]');
+ await expect(intake.locator('[name=phone]')).toHaveValue('+201012345678');
+ await expect(name).toHaveValue('Mona');
+ await name.fill('Omar');
+ await noOverflow(page);await page.screenshot({path:shot('6-contact'),fullPage:false});
  await intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true}).click();
  await expect.poll(()=>created(state)[0]).toMatchObject({name:'Omar',phone:'+201012345678',carModel:'Toyota Corolla',plate:'س ط 77'});
 });
