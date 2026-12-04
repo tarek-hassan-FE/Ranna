@@ -1,7 +1,7 @@
 import type {Guest,Ticket,Workspace} from "./model.ts";
 import {code,waitCode} from "./model.ts";
 import {ticketAttention,serviceSince} from "./operations.ts";
-import {activeEmployees,canStartVisit,digits,employeeAssignment,employeeOnShift,employeeQueue,serviceQueue,type Employee} from "./vehicle.ts";
+import {activeEmployees,canStartVisit,digits,employeeAssignment,employeeOnShift,employeeQueue,guestPosition,serviceQueue,type Employee} from "./vehicle.ts";
 
 import {plateKey} from "./plate.ts";
 import {canHandOverVehicles} from "./role-presets.ts";
@@ -25,7 +25,12 @@ export function shiftVisits(s:Workspace):Visit[]{
  }
  for(const t of s.tickets)if(!t.guestId&&(t.status==="preparing"||t.status==="ready"))
   visits.push({id:t.id,stage:t.status==="ready"?"ready":"in_service",ticket:t,number:code(t.number),phone:t.phone,plate:t.plate,carModel:t.carModel,name:t.guestName||t.name,since:t.status==="ready"?t.readyAt??t.createdAt:serviceSince(t),employeeId:t.employeeId});
- const rank=(v:Visit)=>v.guest&&order.has(v.guest.id)?order.get(v.guest.id)!:v.since;
+ // Waiting and called visits follow the editable queue so priority changes show.
+ // In service and ready keep registration order, so the first car checked in
+ // stays at the top instead of jumping when another car finishes first.
+ const rank=(v:Visit)=>v.stage==="waiting"||v.stage==="called"
+  ?(v.guest&&order.has(v.guest.id)?order.get(v.guest.id)!:v.since)
+  :v.guest?guestPosition(v.guest):v.ticket?.number??v.since;
  return visits.sort((a,b)=>stages.indexOf(a.stage)-stages.indexOf(b.stage)||rank(a)-rank(b)||a.id.localeCompare(b.id));
 }
 

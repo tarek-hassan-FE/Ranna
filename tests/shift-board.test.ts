@@ -20,6 +20,20 @@ test("visits are grouped by stage in queue order, linked rows count once",()=>{
  assert.equal(visits.length,2,"linked guest/ticket is one visit");
 });
 
+test("ready and in-service cards keep registration order, not completion order",()=>{
+ let s=join(join(workspace(),"01012345678","AAA1"),"01198765432","BBB2");
+ const [first,second]=s.guests;
+ s=run(s,{action:"guest.status",id:first.id,status:"called"});
+ s=run(s,{action:"guest.start",id:first.id});
+ s=run(s,{action:"guest.status",id:second.id,status:"called"});
+ s=run(s,{action:"guest.start",id:second.id});
+ // The second car registered finishes first; the first stays at the top.
+ s=run(s,{action:"ticket.status",id:s.guests.find(g=>g.id===second.id)!.ticketId!,status:"ready"});
+ s=run(s,{action:"ticket.status",id:s.guests.find(g=>g.id===first.id)!.ticketId!,status:"ready"});
+ const ready=shiftVisits(s).filter(v=>v.stage==="ready");
+ assert.deepEqual(ready.map(v=>v.id),[first.id,second.id]);
+});
+
 test("search finds active visits by ticket number, phone and plate across stages",()=>{
  let s=join(join(workspace(),"01012345678","ABC 123"),"01198765432","XYZ9");
  s=run(s,{action:"guest.status",id:s.guests[0].id,status:"called"});
