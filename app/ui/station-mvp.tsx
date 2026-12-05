@@ -75,7 +75,7 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
     const due = ticket && (ready || washing) ? amounts?.[ticket.id] : undefined;
     return <li key={c.id} className={`mvp-car is-${ready ? "ready" : washing ? "wash" : "waiting"}`}>
       <span className="mvp-status">{status}</span>
-      <CarIdentity t={t} carModel={c.carModel} plate={c.plate} phone={c.phone} number={number} />
+      <CarIdentity t={t} carModel={c.carModel} plate={c.plate} phone={c.phone} number={number} inlineCall={c.at === RECEPTION} />
       {due !== undefined && <div className="mvp-due">
         <span>{t("To collect", "المطلوب تحصيله")}</span>
         {due === null ? <b className="mvp-due-check">{t("Check the amount with reception", "أكّد المبلغ مع الاستقبال")}</b>

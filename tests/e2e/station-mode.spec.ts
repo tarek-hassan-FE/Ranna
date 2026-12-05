@@ -88,7 +88,10 @@ test('reception registers a car and its wash starts at once, on staff screens an
  seed(state);state.role='operator';
  await page.goto('/?view=stations');
  // The QR check-in that was not started waits here with one button.
- await expect(page.locator('.mvp-car',{hasText:'W-01'})).toContainText(t('Waiting to start','مستنية تبدأ'));
+ const waiting = page.locator('.mvp-car',{hasText:'W-01'});
+ await expect(waiting).toContainText(t('Waiting to start','مستنية تبدأ'));
+ await expect(waiting.getByRole('link',{name:'+201055500011'})).toHaveAttribute('href','tel:+201055500011');
+ await expect(waiting.locator('.car-call')).toHaveCount(0);
  await register(page,t,'01022223333','RNA12');
  await expect(page.locator('.shift-tracking')).toBeVisible();
  const guest=state.workspace.guests.find(g=>g.plate==='RNA12')!;
