@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { ArrowLeft, ArrowRight, CarFront, Check, Crown, Loader2, PenLine, Phone, Plus, Sparkles, UserCheck, UserPlus, } from "lucide-react";
 import type { Command, Workspace } from "../../lib/model";
 import { activeGuest, joinSchema, noPhoneVisitSchema, phoneSchema } from "../../lib/vehicle";
@@ -160,9 +161,16 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
   function carDone(next: Car & { selected: string }) {
     if (step === "car" && next.selected && next.plate.trim()) go(steps[at + 1]);
   }
+  const focusField = (field: "plate" | "model") => document.getElementById(`${id}-${field}`)?.focus();
+  // A finished plate moves on to the model while it is still empty; a filled one is never taken over.
+  function plateDone() {
+    if (car.carModel.trim()) return false;
+    focusField("model");
+    return true;
+  }
   function forward() {
-    if (step === "car" && !car.plate.trim()) { setError(t("Enter the plate number.", "اكتب رقم اللوحة.")); return; }
-    if (step === "car" && !car.carModel.trim()) { setError(t("Enter the car make and model.", "اكتب ماركة وموديل العربية.")); return; }
+    if (step === "car" && !car.plate.trim()) { setError(t("Enter the plate number.", "اكتب رقم اللوحة.")); focusField("plate"); return; }
+    if (step === "car" && !car.carModel.trim()) { setError(t("Enter the car make and model.", "اكتب ماركة وموديل العربية.")); focusField("model"); return; }
     if (step === "services" && needsReview) return;
     if (step === "services" && hasServices && !hasSelection) { setError(t("Choose at least one service.", "اختار خدمة واحدة على الأقل.")); return; }
     go(steps[Math.min(at + 1, steps.length - 1)]);
@@ -263,7 +271,8 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
             }}>
             <CarFront size={28} aria-hidden/><b>{carLabel(c) || t("Car", "عربية")}</b><PlateNumber plate={c.plate}/></button>)}
           <button type="button" className="qr-tile qr-tile-add" aria-pressed={otherCar} disabled={busy}
-            onClick={() => { edited.current.car = true; setOtherCar(true); setCar({ carModel: "", plate: "", selected: "" }); window.setTimeout(() => document.getElementById(`${id}-plate`)?.focus()); }}>
+            // Focus during the tap itself, or phones leave the keyboard closed.
+            onClick={() => { edited.current.car = true; flushSync(() => { setOtherCar(true); setCar({ carModel: "", plate: "", selected: "" }); }); focusField("plate"); }}>
             <Plus size={28} aria-hidden/><b>{t("Another car", "عربية تانية")}</b></button>
         </div>}
         {(otherCar || !cars.length) && <div className="qr-car-fields">
@@ -272,7 +281,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
             if (!plateChanged.current || (e.relatedTarget instanceof Node && root.current?.contains(e.relatedTarget)) || Date.now() - pressedAt.current < 600) return;
             plateChanged.current = false; carDone(car);
           }}>
-            <PlateField id={`${id}-plate`} t={t} value={car.plate} disabled={busy} autoFocus
+            <PlateField id={`${id}-plate`} t={t} value={car.plate} disabled={busy} autoFocus onComplete={plateDone}
               onChange={plate => { edited.current.car = true; plateChanged.current = true; setOtherCar(true); setCar({ ...car, plate }); setError(""); }}/>
           </div>
           <div role="status">{offer && <div className="qr-known">

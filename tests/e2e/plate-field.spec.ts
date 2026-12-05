@@ -12,16 +12,22 @@ const continueToContact=async(intake:any,t:any)=>{
  await intake.getByRole('button',{name:t('Next','التالي')}).click();
 };
 
-test('letters and numbers build the plate, with keys and soft warnings only',async({page,t,state})=>{
+test('letters and numbers build the plate from the device keyboard, with soft warnings only',async({page,t,state})=>{
  state.workspace.tickets=[];state.workspace.guests=[];
  const intake=await openCar(page,t),letters=intake.locator('[name=plateLetters]'),numbers=intake.locator('[name=plateDigits]');
  await expect(letters).toBeFocused();
- const keys=intake.getByRole('group',{name:t('Letter keys','مفاتيح الحروف')});
- await noOverflow(page);await page.screenshot({path:shot('0-keys')});
- for(const key of ['ص','ن','ب'])await keys.getByRole('button',{name:key,exact:true}).click();
- // The third letter moves on to the numbers, and the letter keys make room.
- await expect(numbers).toBeFocused();await expect(keys).toHaveCount(0);
- await numbers.fill('١٢٣٤');
+ // The phone's own keyboard opens: no on-screen letter keys, and nothing suppresses it.
+ await letters.click();
+ await expect(intake.getByRole('group',{name:t('Letter keys','مفاتيح الحروف')})).toHaveCount(0);
+ await expect(letters).not.toHaveAttribute('inputmode','none');
+ await expect(letters).toHaveAttribute('enterkeyhint','next');
+ await expect(numbers).toHaveAttribute('inputmode','numeric');
+ await noOverflow(page);await page.screenshot({path:shot('0-letters')});
+ await letters.pressSequentially('صنب');
+ // The third letter moves on to the numbers, and the fourth number on to the car model.
+ await expect(numbers).toBeFocused();
+ await numbers.pressSequentially('١٢٣٤');
+ await expect(intake.locator('[name=carModel]')).toBeFocused();
  await expect(letters).toHaveValue('ص ن ب');await expect(numbers).toHaveValue('1234');
  // The boxes are the plate: what staff type is the preview.
  await expect(intake.locator('.plate-boxes .plate-band')).toBeVisible();await expect(intake.locator('.plate-preview')).toHaveCount(0);
@@ -95,4 +101,28 @@ test('a returning car is offered by its plate and never fills anything by itself
  await noOverflow(page);await page.screenshot({path:shot('6-contact'),fullPage:false});
  await intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true}).click();
  await expect.poll(()=>created(state)[0]).toMatchObject({name:'Omar',phone:'+201012345678',carModel:'Toyota Corolla',plate:'س ط 77'});
+});
+
+test('keyboard keys move between the plate boxes and on to the car model',async({page,t,state})=>{
+ state.workspace.tickets=[];state.workspace.guests=[];
+ const intake=await openCar(page,t),letters=intake.locator('[name=plateLetters]'),numbers=intake.locator('[name=plateDigits]'),model=intake.locator('[name=carModel]');
+ // A two-letter plate: the keyboard's Next key goes to the numbers without submitting the form.
+ await letters.pressSequentially('سط');await letters.press('Enter');
+ await expect(numbers).toBeFocused();await expect(intake.getByRole('alert')).toHaveCount(0);
+ // Deleting past the start of the numbers goes back to the letters.
+ await numbers.press('Backspace');
+ await expect(letters).toBeFocused();
+ await letters.press('Backspace');await expect(letters).toHaveValue('س');
+ await letters.press('Enter');await numbers.pressSequentially('77');
+ await expect(numbers).toBeFocused();
+ await numbers.press('Enter');
+ await expect(model).toBeFocused();await expect(intake.getByRole('alert')).toHaveCount(0);
+ // Next with the model still empty says so and puts the caret there.
+ await letters.focus();
+ await intake.getByRole('button',{name:t('Next','التالي')}).click();
+ await expect(intake.getByRole('alert')).toContainText(t('Enter the car make and model.','اكتب ماركة وموديل العربية.'));
+ await expect(model).toBeFocused();
+ // A phone left on an English keyboard is told to switch, and nothing is blocked.
+ await letters.fill('');await letters.pressSequentially('ab');
+ await expect(intake.locator('.plate-warning')).toContainText(t('Switch the keyboard to Arabic','حوّل الكيبورد عربي'));
 });

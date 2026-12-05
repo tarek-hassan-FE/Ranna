@@ -1,9 +1,8 @@
 "use client";
 
-import { useId, useRef, useState, type FocusEvent } from "react";
+import { useId, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
-import { Delete } from "lucide-react";
-import { joinPlate, plateLetters, plateWarning, splitPlate, type PlateParts, type PlateWarning } from "../../lib/plate";
+import { joinPlate, plateWarning, splitPlate, type PlateParts, type PlateWarning } from "../../lib/plate";
 import "./plate-field.css";
 
 type T = (en: string, ar: string) => string;
@@ -16,17 +15,19 @@ const warningText = (t: T, warning: PlateWarning) => ({
 
 /**
  * An Egyptian plate typed straight onto a plate, letters and numbers, or any other plate as free text.
+ * Both boxes use the device keyboard: letters move on after the third, numbers after the fourth, the keyboard's
+ * Next/Enter key moves on sooner, and deleting past the start of the numbers goes back to the letters.
  * `value` is the plain plate text that gets saved. Warnings are hints: nothing here blocks a form.
  */
-export function PlateField({ id, t, value, onChange, disabled, required, autoFocus }: {
+export function PlateField({ id, t, value, onChange, disabled, required, autoFocus, onComplete }: {
   /** The first box's id, so a form can focus the field. */
   id: string; t: T; value: string; onChange: (value: string) => void; disabled?: boolean; required?: boolean; autoFocus?: boolean;
+  /** The plate looks finished. Move focus to the form's next field and return true, or return false to stay. */
+  onComplete?: () => boolean;
 }) {
   const help = useId();
   // A saved plate with other letters opens as free text; an unfinished one stays in its boxes.
   const [other, setOther] = useState(() => plateWarning(splitPlate(value)) === "letters");
-  // Open while typing letters. It closes on the numbers box, never on blur, so buttons below don't move under a tap.
-  const [keys, setKeys] = useState(false);
   const [left, setLeft] = useState(false);
   const letters = useRef<HTMLInputElement>(null), digits = useRef<HTMLInputElement>(null), free = useRef<HTMLInputElement>(null);
   const parts = splitPlate(value);
@@ -44,10 +45,31 @@ export function PlateField({ id, t, value, onChange, disabled, required, autoFoc
   function typeDigits(text: string) {
     const typed = splitPlate(text);
     put({ letters: parts.letters + typed.letters, digits: typed.digits });
+    // Four numbers is a full Egyptian plate; phone number pads often have no Next key.
+    if (parts.letters && parts.digits.length < 4 && typed.digits.length === 4) onComplete?.();
+  }
+  const entered = (event: KeyboardEvent) => event.key === "Enter" && !event.nativeEvent.isComposing;
+  function lettersKey(event: KeyboardEvent<HTMLInputElement>) {
+    if (!entered(event)) return;
+    event.preventDefault();
+    digits.current?.focus();
+  }
+  function digitsKey(event: KeyboardEvent<HTMLInputElement>) {
+    const box = event.currentTarget;
+    if (event.key === "Backspace" && box.selectionStart === 0 && box.selectionEnd === 0) {
+      event.preventDefault();
+      letters.current?.focus();
+      const end = letters.current?.value.length ?? 0;
+      letters.current?.setSelectionRange(end, end);
+    } else lastKey(event);
+  }
+  // Without a next field to go to, Enter submits the form as usual.
+  function lastKey(event: KeyboardEvent) {
+    if (entered(event) && value && onComplete?.()) event.preventDefault();
   }
   function toggle() {
     // Focus during the tap itself: phones open the keyboard only then, and a later focus could steal the next field's.
-    flushSync(() => { setOther(!other); setKeys(false); setLeft(false); });
+    flushSync(() => { setOther(!other); setLeft(false); });
     (other ? letters : free).current?.focus();
   }
   function leave(event: FocusEvent<HTMLElement>) {
@@ -57,6 +79,7 @@ export function PlateField({ id, t, value, onChange, disabled, required, autoFoc
   return <div className="plate-field" role="group" aria-label={t("Plate number", "رقم اللوحة")} onFocus={() => setLeft(false)} onBlur={leave}>
     {other
       ? <input ref={free} id={id} name="plate" className="plate-input" dir="auto" autoComplete="off" autoCapitalize="characters" maxLength={24} autoFocus={autoFocus}
+          enterKeyHint="next" onKeyDown={lastKey}
           aria-label={t("Other plate", "لوحة تانية")} placeholder={t("Any plate", "أي لوحة")} value={value} disabled={disabled} required={required}
           onChange={e => onChange(e.target.value)}/>
       : <>
@@ -64,23 +87,17 @@ export function PlateField({ id, t, value, onChange, disabled, required, autoFoc
         {/* Letters sit on the right and numbers on the left in both languages, as on the car. */}
         <div className="plate-boxes" dir="rtl">
           <span className="plate-band" aria-hidden><span>مصر</span><span dir="ltr">EGYPT</span></span>
-          {/* Our own letter keys replace the phone keyboard, which may not be Arabic. A real keyboard still types here. */}
-          <input ref={letters} id={id} name="plateLetters" className="plate-input" lang="ar" dir="rtl" inputMode="none" autoComplete="off" autoCorrect="off" spellCheck={false} autoFocus={autoFocus}
+          <input ref={letters} id={id} name="plateLetters" className="plate-input" lang="ar" dir="rtl" inputMode="text" enterKeyHint="next" onKeyDown={lettersKey} autoComplete="off" autoCorrect="off" spellCheck={false} autoFocus={autoFocus}
             aria-label={t("Plate letters", "حروف اللوحة")} aria-describedby={shown ? help : undefined} placeholder={t("Letters", "حروف")}
-            value={[...parts.letters].join(" ")} disabled={disabled} required={required && !value}
-            onFocus={() => setKeys(true)} onClick={() => setKeys(true)} onChange={e => typeLetters(e.target.value)}/>
-          <input ref={digits} name="plateDigits" className="plate-input" dir="ltr" inputMode="numeric" autoComplete="off"
+            value={[...parts.letters].join(" ")} disabled={disabled} required={required && !value} onChange={e => typeLetters(e.target.value)}/>
+          <input ref={digits} name="plateDigits" className="plate-input" dir="ltr" inputMode="numeric" enterKeyHint="next" autoComplete="off" onKeyDown={digitsKey}
             aria-label={t("Plate numbers", "أرقام اللوحة")} aria-describedby={shown ? help : undefined} placeholder={t("Numbers", "أرقام")}
-            value={parts.digits} disabled={disabled} onFocus={() => setKeys(false)} onChange={e => typeDigits(e.target.value)}/>
+            value={parts.digits} disabled={disabled} onChange={e => typeDigits(e.target.value)}/>
         </div>
-        {keys && <div className="plate-keys" dir="rtl" role="group" aria-label={t("Letter keys", "مفاتيح الحروف")}
-          // Keep the focus (and the caret) in the letters box.
-          onPointerDown={e => e.preventDefault()}>
-          {plateLetters.map(letter => <button key={letter} type="button" tabIndex={-1} disabled={disabled} onClick={() => typeLetters(parts.letters + letter)}>{letter}</button>)}
-          <button type="button" tabIndex={-1} disabled={disabled || !parts.letters} aria-label={t("Delete letter", "امسح حرف")}
-            onClick={() => put({ ...parts, letters: [...parts.letters].slice(0, -1).join("") })}><Delete size={20} aria-hidden/></button>
-        </div>}
-        <p id={help} className="plate-warning" role="status">{shown && warningText(t, shown)}</p>
+        <p id={help} className="plate-warning" role="status">{shown && (shown === "letters" && /[a-z]/i.test(parts.letters)
+          // The letters box follows the phone's keyboard, which may still be English.
+          ? t("Switch the keyboard to Arabic, or tap Other plate.", "حوّل الكيبورد عربي، أو اضغط لوحة تانية.")
+          : warningText(t, shown))}</p>
       </>}
     <button type="button" className="plate-other" aria-pressed={other} disabled={disabled} onClick={toggle}>
       <b>{t("Other plate", "لوحة تانية")}</b><span>{t("Foreign, police, motorcycle…", "أجنبية، شرطة، موتوسيكل…")}</span>

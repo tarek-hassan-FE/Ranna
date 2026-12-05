@@ -32,3 +32,6 @@ Branch `codex/plate-first-registration`, PR into `develop`.
 ## Follow-up, 5 December 2026
 
 - Removed the "One tap" service chips from the Services step. They were the center's most used combinations over 30 days, not one customer's history; the step now starts empty and suggests nothing from earlier visits. `popularBundles` and the unused `serviceIds` on `lastVisit` went with them.
+- Removed the on-screen Arabic letter keys from the plate field; both boxes now use the device keyboard (reception registration and wash-pass sale). Letters move on after the third, numbers move to an empty car model after the fourth, the keyboard's Next/Enter moves sooner, and Backspace at the start of the numbers returns to the letters. Latin letters show a "switch to Arabic" hint and nothing is blocked.
+- Needs a real-phone check: iOS/Android keyboard opening on focus, staff phones having an Arabic keyboard, and Android predictive keyboards with the letters box adding spaces while typing.
+

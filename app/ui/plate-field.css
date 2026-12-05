@@ -1,4 +1,4 @@
-/* Plate entry: a plate whose letters and numbers are the two boxes, letter keys, and the free-text option. */
+/* Plate entry: a plate whose letters and numbers are the two boxes, and the free-text option. */
 .app-shell .plate-field { display: grid; gap: var(--rn-space-3); min-inline-size: 0; }
 /* The ink behind the boxes is the plate's frame, band and divider. */
 .app-shell .plate-boxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 3px; inline-size: 100%; max-inline-size: 400px; justify-self: center; padding: 0 3px 3px; border-radius: var(--rn-radius-card); background: var(--rn-ink); }
@@ -14,13 +14,6 @@
 .app-shell .plate-boxes input.plate-input[name="plateDigits"] { border-bottom-left-radius: 13px; }
 /* The ring sits inside the box, so it never covers the other half of the plate. */
 .app-shell .plate-boxes input.plate-input[name]:focus-visible { outline-offset: -5px; box-shadow: none; background: #F7FBE6; }
-.app-shell .plate-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: var(--rn-space-1); }
-.app-shell .plate-keys button {
-  display: grid; place-items: center; min-block-size: 48px; padding: 0; border: 1px solid var(--rn-line-strong); border-radius: var(--rn-radius-control);
-  background: #fff; color: var(--rn-ink); font: inherit; font-size: 1.25rem; font-weight: 800; cursor: pointer; touch-action: manipulation;
-}
-.app-shell .plate-keys button:active { background: var(--rn-citron); }
-.app-shell .plate-keys button:disabled { color: var(--rn-muted); cursor: default; }
 .app-shell .plate-warning { margin: 0; padding: var(--rn-space-2) var(--rn-space-3); border-radius: var(--rn-radius-control); background: var(--rn-paper); color: var(--rn-ink); font-weight: 650; text-align: start; }
 .app-shell .plate-warning:empty { display: none; }
 .app-shell .plate-other {
