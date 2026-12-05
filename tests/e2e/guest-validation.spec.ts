@@ -137,6 +137,9 @@ test('car search starts at two characters, suggests models, and submits the cano
  await next(page,t).click();
  const car=page.getByRole('combobox');
  const list=page.getByRole('listbox');
+ // An empty dir=auto field resolves to left-to-right, so the placeholder has to follow the page.
+ await expect(car).toHaveCSS('direction',t('ltr','rtl'));
+ await car.fill('Corolla');await expect(car).toHaveCSS('direction','ltr');
  await car.fill(t('N','ن'));
  await expect(list).toBeHidden();
  await car.fill('zzzz');
