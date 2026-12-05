@@ -23,7 +23,7 @@ One file per calendar day; append to today's file if it exists.
 
 | Date | Contents |
 | --- | --- |
-| [5 December 2026](./2026-12-05-agents-compaction.md) | `AGENTS.md compaction` and archived project history |
+| [5 December 2026](./2026-12-05-agents-compaction.md) | `AGENTS.md compaction` and archived project history; reception registration three-step polish |
 | [29 November 2026](./2026-11-29.md) | Optional branch setup card duplication |
 | [27 November 2026](./2026-11-27.md) | Four-branch car wash pilot |
 | [26 November 2026](./2026-11-26.md) | `Remove monthly visit limits` |
