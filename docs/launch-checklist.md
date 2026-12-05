@@ -1,6 +1,6 @@
 # Release handoff — 30 October 2026
 
-The user authorized provider provisioning and deployment after the initial code handoff. The app is deployed for testing at https://ranna-ashy.vercel.app. See `../AGENTS.md` for the authoritative implementation map and continuation priorities.
+The user authorized provider provisioning and deployment after the initial code handoff. The app is deployed for testing at https://ranna-ashy.vercel.app. See `../AGENTS.md` for standing rules and provider identifiers, and `handoffs/` for history.
 
 ## Completed locally
 
