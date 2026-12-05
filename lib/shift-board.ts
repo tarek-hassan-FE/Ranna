@@ -25,8 +25,21 @@ export function shiftVisits(s:Workspace):Visit[]{
  }
  for(const t of s.tickets)if(!t.guestId&&(t.status==="preparing"||t.status==="ready"))
   visits.push({id:t.id,stage:t.status==="ready"?"ready":"in_service",ticket:t,number:code(t.number),phone:t.phone,plate:t.plate,carModel:t.carModel,name:t.guestName||t.name,since:t.status==="ready"?t.readyAt??t.createdAt:serviceSince(t),employeeId:t.employeeId});
- const rank=(v:Visit)=>v.guest&&order.has(v.guest.id)?order.get(v.guest.id)!:v.since;
- return visits.sort((a,b)=>stages.indexOf(a.stage)-stages.indexOf(b.stage)||rank(a)-rank(b)||a.id.localeCompare(b.id));
+ // Waiting and called visits follow the editable queue so priority changes show.
+ // In service and ready keep registration order (check-in timestamp, then sequence
+ // number per kind on same-millisecond ties), so the first car checked in stays
+ // at the top even if another car starts or finishes first, or if queues diverge.
+ const registrationAt=(v:Visit)=>v.guest?.createdAt??v.ticket?.createdAt??v.since;
+ const registrationKey=(v:Visit)=>v.guest?v.guest.number:v.ticket?.number??0;
+ return visits.sort((a,b)=>{
+  const stageDiff=stages.indexOf(a.stage)-stages.indexOf(b.stage);
+  if(stageDiff)return stageDiff;
+  if(a.stage==="waiting"||a.stage==="called"){
+   const rank=(v:Visit)=>v.guest&&order.has(v.guest.id)?order.get(v.guest.id)!:v.since;
+   return rank(a)-rank(b)||a.id.localeCompare(b.id);
+  }
+  return registrationAt(a)-registrationAt(b)||Number(!a.guest)-Number(!b.guest)||registrationKey(a)-registrationKey(b)||a.id.localeCompare(b.id);
+ });
 }
 
 // Ticket numbers match with or without the W-/A- prefix and padding; phone and
