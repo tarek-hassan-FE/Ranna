@@ -1,6 +1,6 @@
 # Pickup: find a car for the customer at the counter
 
-5 Dec 2026. Small change. Status: awaiting approval.
+5 Dec 2026. Small change. Status: approved 5 Dec 2026.
 
 ## Why
 
@@ -25,6 +25,10 @@ the customer's phone shows `A-003` for the same visit.
 4. **Order fix.** Ready cars stay in a group above cars in the wash. Both groups are
    ordered by the clock the card timer uses (`serviceSince`), oldest at the top.
    Undoing "Ready", or moving a car back from My Shift, no longer sends it to the bottom.
+
+5. **Arabic button wording on the Pickup cards** (added after approval, on request):
+   «جاهزة للتسليم» instead of «جاهزة للاستلام», and «تم التسليم» instead of «اتسلّمت».
+   English, toasts and customer screens are unchanged.
 
 ## Approaches
 
