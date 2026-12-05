@@ -40,7 +40,7 @@
 .app-shell .qr-tile bdi { font-weight: 800; letter-spacing: 0.04em; }
 .app-shell .qr-tile[aria-pressed="true"] { border-color: #153C32; background: #F7FBE6; box-shadow: inset 0 0 0 1px #153C32; }
 .app-shell .qr-tile-add { border-style: dashed; color: var(--rn-secondary); }
-.app-shell .qr-tile:focus-visible, .app-shell .qr-chip:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
+.app-shell .qr-tile:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
 .app-shell .qr-car-fields { display: grid; gap: var(--rn-space-3); text-align: start; }
 
 /* A returning car found by its plate: offered, never filled in by itself. */
@@ -50,14 +50,6 @@
 .app-shell .qr-known > div { display: flex; flex-wrap: wrap; gap: var(--rn-space-2); }
 .app-shell .qr-known .btn { flex: 1 1 auto; }
 
-.app-shell .qr-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--rn-space-2); }
-.app-shell .qr-chip {
-  display: inline-flex; align-items: center; gap: var(--rn-space-2); max-inline-size: 100%; min-block-size: var(--rn-target-min);
-  padding: var(--rn-space-2) var(--rn-space-4); border: 1px solid var(--rn-line-strong); border-radius: 999px; background: #fff;
-  color: var(--rn-ink); font: inherit; font-weight: 700; cursor: pointer;
-}
-.app-shell .qr-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.app-shell .qr-chip[aria-pressed="true"] { background: #153C32; border-color: #153C32; color: #fff; }
 .app-shell .qr-screen .service-choice { text-align: start; }
 /* Category and service tiles in the registration services screen. */
 .app-shell .service-choice-tiles { display: grid; gap: var(--rn-space-3); }

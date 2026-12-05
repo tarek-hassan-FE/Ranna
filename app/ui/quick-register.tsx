@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, CarFront, Check, Crown, Loader2, PenLine, Phone, Plus, Sparkles, UserCheck, UserPlus, Zap } from "lucide-react";
+import { ArrowLeft, ArrowRight, CarFront, Check, Crown, Loader2, PenLine, Phone, Plus, Sparkles, UserCheck, UserPlus, } from "lucide-react";
 import type { Command, Workspace } from "../../lib/model";
 import { activeGuest, joinSchema, noPhoneVisitSchema, phoneSchema } from "../../lib/vehicle";
 import { savedCatalogVehicle, vehicleName } from "../../lib/vehicle-catalog";
 import { publicCatalog, type ServiceRequest } from "../../lib/service-packages";
 import { sectionsOf, stationsOn } from "../../lib/stations";
 import { plateKey, plateSearchable, samePlate } from "../../lib/plate";
-import { lastVisit, popularBundles } from "../../lib/quick-register";
+import { lastVisit } from "../../lib/quick-register";
 import { GuestCarModel } from "./guest-car-model";
 import { ServiceChoices } from "./service-packages";
 import { PlateField } from "./plate-field";
@@ -24,14 +24,13 @@ type Car = { carModel: string; plate: string };
 type Lookup = { state: "idle" | "loading" | "new" | "returning" | "error"; name?: string; visits?: number; cars: Car[] };
 type Step = "car" | "section" | "services" | "contact";
 
-const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every(id => b.includes(id));
 const sameCar = (a: Car, b: Car) => samePlate(a.plate, b.plate) && a.carModel === b.carModel;
 
 /**
  * Reception registers every car, so registration is one big question per screen:
  * car (plate and make/model, both required) → section (station mode only) → services (required) → mobile and name
  * (both optional), where the car is registered. A returning car is offered by its plate on the first screen.
- * Services always start empty: each visit is chosen fresh.
+ * Services always start empty and nothing from earlier visits is suggested: each visit is chosen fresh.
  * Screens move on by themselves after a fresh answer (a catalog model with its plate, a section tile);
  * arriving at a screen by going back never moves on, so editing an earlier answer stays on that screen.
  */
@@ -84,7 +83,6 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
 
   const catalog = s.business.servicesEnabled ? s.business.services : undefined;
   const menu = publicCatalog(catalog);
-  const menuIds = useMemo(() => menu.items.map(item => item.id), [menu]);
   const hasServices = menu.items.length > 0;
   const hasSelection = Boolean(selection?.ids.length);
   const needsReview = Boolean(hasSelection && (!hasServices || selection?.revision !== menu.revision));
@@ -96,12 +94,10 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
   const fullPhone = parsedPhone.success ? parsedPhone.data : "";
   const previous = useMemo(() => fullPhone ? lastVisit(s, fullPhone) : undefined, [s, fullPhone]);
   const queued = fullPhone ? s.guests.some(g => g.phone === fullPhone && activeGuest(g.status)) : false;
-  const bundles = useMemo(() => popularBundles(s, menuIds), [s, menuIds]);
   // A returning guest's name is still on its way: checking in now would save them without it.
   const naming = Boolean(fullPhone) && lookup.state === "loading" && !name.trim();
   const sectionOf = (x?: string) => sections.find(v => v.id === (x ?? sections[0]?.id));
   const carLabel = (c: Car) => vehicleName(c.carModel, arabic);
-  const serviceTitles = (ids: string[]) => ids.map(x => menu.items.find(item => item.id === x)?.title).filter(Boolean).join(" + ");
   const sectionName = (x?: string) => { const v = sectionOf(x); return v ? t(v.en || v.ar, v.ar) : ""; };
 
   // A complete number is looked up once, on the last screen. It fills a returning guest's name
@@ -186,7 +182,6 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
     if (found.phone && !phone.trim()) setPhone(found.phone);
     carDone(next);
   }
-  function chooseServices(ids: string[]) { edited.current.services = true; setSelection({ revision: menu.revision, ids, note: "" }); }
   function reviewMenu() {
     const ids = selection?.ids.filter(x => menu.items.some(item => item.id === x)) ?? [];
     setSelection({ revision: menu.revision, ids, note: "" });
@@ -302,10 +297,6 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
 
       {step === "services" && screen(<Sparkles size={36}/>, t("Services", "الخدمات"), <>
         {hasServices ? <>
-          {bundles.length > 0 && <div className="qr-chips" role="group" aria-label={t("One tap", "بضغطة واحدة")}>
-            {bundles.map(ids => <button key={ids.join()} type="button" className="qr-chip" aria-pressed={sameIds(selection?.ids ?? [], ids)} disabled={busy || needsReview}
-              onClick={() => chooseServices(ids)}><Zap size={16} aria-hidden/><span>{serviceTitles(ids)}</span></button>)}
-          </div>}
           <ServiceChoices catalog={catalog} receptionBranch={s.business.branch} t={t} tiles
             selection={hasSelection && selection ? selection : { revision: menu.revision, ids: [], note: "" }}
             onChange={next => { edited.current.services = true; setSelection(next); }} disabled={busy || needsReview}/>

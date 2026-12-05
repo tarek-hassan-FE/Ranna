@@ -302,3 +302,17 @@ test('check-in waits for a returning name, and the direct pickup ticket is offer
  await expect(page.locator('.shift-tracking')).toBeVisible();
  expect(created(state)[0]).toMatchObject({name:'Mona'});
 });
+
+test('the services step offers nothing from earlier visits',async({page,t,state})=>{
+ Object.assign(state.workspace.business,{servicesEnabled:true,services:{revision:1,items},stations:oneSection});
+ // The same car was washed twice with the same service, enough to have been suggested before.
+ const past=(id:string,number:number)=>({id,number,size:1,name:'Mona',status:'completed' as const,createdAt:Date.now()-number*86_400_000,carModel:'Toyota Corolla',plate:'QA123',services:selectServices(state.workspace.business,{revision:1,ids:[items[1].id],note:''})});
+ state.workspace.tickets=[];state.workspace.guests=[past('00000000-0000-4000-8000-0000000000d1',1),past('00000000-0000-4000-8000-0000000000d2',2)];state.workspace.nextGuest=3;
+ const intake=await open(page,t);
+ await fillPlate(intake,'QA123');await selectModel(intake);
+ await expect(heading(intake,t,'Services','الخدمات')).toBeVisible();
+ await expect(intake.getByRole('group',{name:t('One tap','بضغطة واحدة')})).toHaveCount(0);
+ await expect(intake.getByRole('checkbox',{checked:true})).toHaveCount(0);
+ await expect(intake.locator('.service-total')).toContainText(t('No service quote yet','لسه مفيش سعر متسجّل للخدمات'));
+ await page.screenshot({path:shot('7-services-no-history'),fullPage:false});
+});

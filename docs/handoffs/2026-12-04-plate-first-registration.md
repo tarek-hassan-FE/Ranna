@@ -28,3 +28,7 @@ Branch `codex/plate-first-registration`, PR into `develop`.
 ## Before release
 
 - No migration or environment change.
+
+## Follow-up, 5 December 2026
+
+- Removed the "One tap" service chips from the Services step. They were the center's most used combinations over 30 days, not one customer's history; the step now starts empty and suggests nothing from earlier visits. `popularBundles` and the unused `serviceIds` on `lastVisit` went with them.
