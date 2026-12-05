@@ -1,12 +1,18 @@
 import {test,expect,noOverflow} from './fixtures';
 
-test('owners get a short weekly summary on the overview, with breakdowns one tap away',async({page,t})=>{
+// Both sides of the Saturday 00:00 Cairo week boundary.
+for(const [when,now,firstDay] of [
+ ['late on Friday','2026-12-04T21:50Z',28],
+ ['early on Saturday','2026-12-05T01:00Z',5],
+] as const)test(`owners get a short weekly summary on the overview ${when}, with breakdowns one tap away`,async({page,t,state})=>{
+ state.insightsNow=Date.parse(now);
  await page.goto('/?view=overview');
  const week=page.getByRole('region',{name:t('Weekly summary','ملخص الأسبوع')});
  await expect(week.locator('.weekly-headlines li').first()).toHaveText(t('3 cars, 3 handed over.','3 عربية، اتسلّم منهم 3.'));
  await expect(week).toContainText(t('Most requested service: ','أكتر خدمة اتطلبت: ')+'غسيل خارجي (3)');
  await expect(week).toContainText(t('1 of 2 customers came back.','1 من 2 عميل رجعوا تاني.'));
  // Sharing goes to WhatsApp as text only; no phone numbers leave the page.
+ await expect(week.locator('.weekly-heading bdi')).toHaveText(new RegExp(`^${firstDay}\\D`));
  const share=week.getByRole('link',{name:t('Send on WhatsApp','ابعته على واتساب')});
  const href=decodeURIComponent(await share.getAttribute('href')||'');
  expect(href.startsWith('https://wa.me/?text=')).toBe(true);
@@ -25,7 +31,7 @@ test('owners get a short weekly summary on the overview, with breakdowns one tap
  await expect(repeat.locator('bdi[dir=ltr]')).toHaveText('+201•••670');
  await week.locator('details summary').evaluateAll(list=>list.forEach(s=>(s.parentElement as HTMLDetailsElement).open=true));
  await noOverflow(page);
- await page.screenshot({path:`artifacts/weekly-insights/${test.info().project.name}.png`,fullPage:true});
+ await page.screenshot({path:`artifacts/weekly-insights/${test.info().project.name}-${firstDay}.png`,fullPage:true});
  await week.getByRole('button',{name:t('Last week','الأسبوع اللي فات')}).click();
  await expect(week.getByRole('button',{name:t('Last week','الأسبوع اللي فات')})).toHaveAttribute('aria-pressed','true');
  await expect(week).toContainText(t('Saturday to Friday','من السبت للجمعة'));
