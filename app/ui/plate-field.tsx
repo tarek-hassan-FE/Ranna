@@ -88,10 +88,10 @@ export function PlateField({ id, t, value, onChange, disabled, required, autoFoc
         <div className="plate-boxes" dir="rtl">
           <span className="plate-band" aria-hidden><span>مصر</span><span dir="ltr">EGYPT</span></span>
           <input ref={letters} id={id} name="plateLetters" className="plate-input" lang="ar" dir="rtl" inputMode="text" enterKeyHint="next" onKeyDown={lettersKey} autoComplete="off" autoCorrect="off" spellCheck={false} autoFocus={autoFocus}
-            aria-label={t("Plate letters", "حروف اللوحة")} aria-describedby={shown ? help : undefined} placeholder={t("Letters", "حروف")}
+            aria-label={t("Plate letters", "حروف اللوحة")} aria-describedby={shown ? help : undefined} placeholder="أ ب ج"
             value={[...parts.letters].join(" ")} disabled={disabled} required={required && !value} onChange={e => typeLetters(e.target.value)}/>
           <input ref={digits} name="plateDigits" className="plate-input" dir="ltr" inputMode="numeric" enterKeyHint="next" autoComplete="off" onKeyDown={digitsKey}
-            aria-label={t("Plate numbers", "أرقام اللوحة")} aria-describedby={shown ? help : undefined} placeholder={t("Numbers", "أرقام")}
+            aria-label={t("Plate numbers", "أرقام اللوحة")} aria-describedby={shown ? help : undefined} placeholder="1234"
             value={parts.digits} disabled={disabled} onChange={e => typeDigits(e.target.value)}/>
         </div>
         <p id={help} className="plate-warning" role="status">{shown && (shown === "letters" && /[a-z]/i.test(parts.letters)
