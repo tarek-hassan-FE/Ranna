@@ -20,7 +20,7 @@ export function plateKey(value: string | null | undefined): string {
 }
 export const samePlate = (a: string | null | undefined, b: string | null | undefined) => plateKey(a) === plateKey(b);
 
-/** The letters printed on Egyptian plates, in keyboard order. */
+/** The letters printed on Egyptian plates, in alphabetical order. */
 export const plateLetters = [..."أبجدرسصطعفقلمنهوى"] as const;
 const onPlates = new Set(plateLetters.map(letter => plateKey(letter)));
 

@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {applyCommand,type Workspace} from "../lib/model.ts";
 import {emptyWorkspace,canCommand} from "../lib/access.ts";
-import {lastVisit,popularBundles} from "../lib/quick-register.ts";
+import {lastVisit} from "../lib/quick-register.ts";
 
 const wash="00000000-0000-4000-8000-0000000000a1",inside="00000000-0000-4000-8000-0000000000a2",wax="00000000-0000-4000-8000-0000000000a3";
 const item=(id:string)=>({id,title:id,price:100,icon:"wash" as const});
@@ -20,18 +20,12 @@ function center():Workspace{
   return s;
 }
 
-test("the last visit for a number gives reception its name, car, services and section",()=>{
+test("the last visit for a number gives reception its name, car and section",()=>{
   const s=center();
-  assert.deepEqual(lastVisit(s,"+201012345678"),{name:"Mona",carModel:"Kia Cerato",plate:"ABC1",serviceIds:[wash,inside],sectionId:"vip",at:s.guests[0].createdAt});
+  assert.deepEqual(lastVisit(s,"+201012345678"),{name:"Mona",carModel:"Kia Cerato",plate:"ABC1",sectionId:"vip",at:s.guests[0].createdAt});
   assert.equal(lastVisit(s,"+201099999999")?.name,"","the placeholder name is not offered back");
   assert.equal(lastVisit(s,"+201000000000"),undefined);
   assert.equal(lastVisit(s,""),undefined);
-});
-
-test("one-tap bundles are recent combinations used twice, still on the menu",()=>{
-  const s=center();
-  assert.deepEqual(popularBundles(s,[wash,inside,wax]),[[wash,inside].sort()],"order of services does not matter; old visits are ignored");
-  assert.deepEqual(popularBundles(s,[wash]),[],"a combination with a removed service is not offered");
 });
 
 test("reception can set a configured section while checking a car in",()=>{

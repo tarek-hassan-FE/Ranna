@@ -40,7 +40,7 @@
 .app-shell .qr-tile bdi { font-weight: 800; letter-spacing: 0.04em; }
 .app-shell .qr-tile[aria-pressed="true"] { border-color: #153C32; background: #F7FBE6; box-shadow: inset 0 0 0 1px #153C32; }
 .app-shell .qr-tile-add { border-style: dashed; color: var(--rn-secondary); }
-.app-shell .qr-tile:focus-visible, .app-shell .qr-chip:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
+.app-shell .qr-tile:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
 .app-shell .qr-car-fields { display: grid; gap: var(--rn-space-3); text-align: start; }
 
 /* A returning car found by its plate: offered, never filled in by itself. */
@@ -50,14 +50,6 @@
 .app-shell .qr-known > div { display: flex; flex-wrap: wrap; gap: var(--rn-space-2); }
 .app-shell .qr-known .btn { flex: 1 1 auto; }
 
-.app-shell .qr-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--rn-space-2); }
-.app-shell .qr-chip {
-  display: inline-flex; align-items: center; gap: var(--rn-space-2); max-inline-size: 100%; min-block-size: var(--rn-target-min);
-  padding: var(--rn-space-2) var(--rn-space-4); border: 1px solid var(--rn-line-strong); border-radius: 999px; background: #fff;
-  color: var(--rn-ink); font: inherit; font-weight: 700; cursor: pointer;
-}
-.app-shell .qr-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.app-shell .qr-chip[aria-pressed="true"] { background: #153C32; border-color: #153C32; color: #fff; }
 .app-shell .qr-screen .service-choice { text-align: start; }
 /* Category and service tiles in the registration services screen. */
 .app-shell .service-choice-tiles { display: grid; gap: var(--rn-space-3); }
@@ -85,32 +77,6 @@
 .app-shell .qr-more > summary { min-block-size: var(--rn-target-min); align-content: center; cursor: pointer; font-weight: 650; }
 .app-shell .qr-more[open] { display: grid; gap: var(--rn-space-3); }
 .app-shell .qr-more form { display: grid; gap: var(--rn-space-3); }
-.app-shell .qr-skip { margin-top: var(--rn-space-2); }
 .app-shell .qr-no-menu { margin: 0; padding: var(--rn-space-3) var(--rn-space-4); border-radius: var(--rn-radius-control); background: #FAF7EF; color: var(--rn-secondary); font-weight: 650; }
 .app-shell .qr-more { text-align: start; }
 .app-shell .qr-more label { display: grid; gap: var(--rn-space-2); }
-
-/* Returning-guest confirmation: an in-app modal over the registration screen. */
-.app-shell .qr-confirm-backdrop {
-  position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: var(--rn-space-4);
-  background: rgb(21 60 50 / 0.55); animation: qr-fade 160ms ease-out;
-}
-.app-shell .qr-confirm {
-  display: grid; justify-items: center; gap: var(--rn-space-4); inline-size: min(100%, 420px); max-block-size: calc(100dvh - 2 * var(--rn-space-4)); overflow: auto;
-  padding: var(--rn-space-5); border-radius: var(--rn-radius-dialog); background: #fff; color: var(--rn-ink); text-align: center;
-  box-shadow: 0 24px 60px rgb(21 60 50 / 0.28); animation: qr-rise 180ms ease-out;
-}
-.app-shell .qr-confirm > * { inline-size: 100%; }
-.app-shell .qr-confirm h2 { margin: 0; font-size: 1.375rem; font-weight: 800; }
-.app-shell .qr-confirm-who { display: grid; gap: var(--rn-space-2); margin: 0; padding: 0; list-style: none; text-align: start; }
-.app-shell .qr-confirm-who li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rn-space-2); min-block-size: 48px; padding: var(--rn-space-2) var(--rn-space-3); border-radius: var(--rn-radius-control); background: #FAF7EF; font-weight: 700; }
-.app-shell .qr-confirm-who bdi { font-weight: 800; letter-spacing: 0.04em; }
-.app-shell .qr-confirm-name b { font-size: 1.125rem; overflow-wrap: anywhere; }
-.app-shell .qr-confirm-name span { margin-inline-start: auto; padding: 2px var(--rn-space-2); border-radius: 999px; background: #D8EE83; color: #153C32; font-size: 0.875rem; }
-.app-shell .qr-confirm .btn { min-block-size: 56px; gap: var(--rn-space-2); }
-.app-shell .qr-confirm .btn:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
-@keyframes qr-fade { from { opacity: 0; } }
-@keyframes qr-rise { from { opacity: 0; transform: translateY(12px); } }
-@media (prefers-reduced-motion: reduce) {
-  .app-shell .qr-confirm-backdrop, .app-shell .qr-confirm { animation: none; }
-}

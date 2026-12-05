@@ -99,15 +99,18 @@ test('reception reviews an updated branch quote before checking in a walk-in',as
  await page.getByRole('button',{name:t('Check in a guest','سجّل عميل'),exact:true}).click();
  const intake=page.locator('#shift-intake');
  const submit=intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true});
- const phone=intake.locator('[name=phone]');
- await phone.fill('01012345678');await expect(intake.locator('[name=plateLetters]')).toBeVisible();
- await fillPlate(intake,'QA123');await intake.getByRole('button',{name:t('Next','التالي')}).click();
+ // The car comes first, then the required services, then the optional mobile and name.
+ await fillPlate(intake,'QA123');
+ await intake.locator('[name=carModel]').fill('Corolla');
+ await intake.getByRole('option').first().click();
  await expect(intake.locator('.service-total')).toContainText(t('No service quote yet','لسه مفيش سعر متسجّل للخدمات'));
  await intake.getByRole('checkbox',{name:/Exterior wash/}).check();
  await intake.getByRole('checkbox',{name:/Interior detail/}).check();
  await expect(intake.locator('.service-total')).toContainText('400.25');
- // Services is the last screen: the guest is registered from here.
- await expect(intake.getByRole('button',{name:t('Next','التالي')})).toHaveCount(0);
+ await intake.getByRole('button',{name:t('Next','التالي')}).click();
+ const phone=intake.locator('[name=phone]');
+ await expect(phone).toBeFocused();
+ await phone.fill('01012345678');
 
  let changed=false;
  await page.route('**/api/workspace',async route=>{
@@ -121,10 +124,11 @@ test('reception reviews an updated branch quote before checking in a walk-in',as
  const review=intake.getByRole('button',{name:t('Review updated quote','راجع السعر الجديد'),exact:true});
  await expect(review).toBeVisible();
  await expect(submit).toBeDisabled();
- await expect(intake.locator('.qr-card')).toContainText('01012345678');
- await expect(intake.getByRole('checkbox',{name:/Interior detail/})).toHaveCount(0);
+ await expect(intake.locator('[name=phone]')).toHaveValue('01012345678');
  await review.click();
+ await expect(intake.getByRole('checkbox',{name:/Interior detail/})).toHaveCount(0);
  await expect(intake.locator('.service-total')).toContainText('175');
+ await intake.getByRole('button',{name:t('Next','التالي')}).click();
  await noOverflow(page);
  await submit.click();
  await expect(page.locator('.shift-tracking')).toBeVisible();
