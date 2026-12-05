@@ -76,14 +76,24 @@ function compact(value: string) {
   return value.replaceAll(" ", "");
 }
 
+// Logo files in public/car-logos (see NOTICE.md there). Speranza has none.
+const logoSlugs: Record<string, string> = { BAIC: "baic-motor", "DS Automobiles": "ds", GAC: "gac-group", Speranza: "" };
+
+export const vehicleMakes = makes.map(([make, makeArabic]) => ({
+  make,
+  makeArabic,
+  logo: logoSlugs[make] ?? make.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replaceAll(" ", "-"),
+}));
+
 const catalog = makes.flatMap(([make, makeAr, models, makeAliases = ""]) => models.split("|").map(entry => {
   const [model, modelAr, ...modelAliases] = entry.split(":");
   const label = `${make} ${model}`;
   const arabic = `${makeAr} ${modelAr || model}`;
   const modelTerms = [model, modelAr, ...modelAliases].filter(Boolean).map(vehicleQuery);
   const names = [label, arabic].map(vehicleQuery);
-  const terms = [...names, ...modelTerms, ...[make, makeAr, ...makeAliases.split("|")].filter(Boolean).map(vehicleQuery)];
-  return { label, arabic, names, modelTerms, terms, words: terms.join(" ").split(" ") };
+  const makeTerms = [make, makeAr, ...makeAliases.split("|")].filter(Boolean).map(vehicleQuery);
+  const terms = [...names, ...modelTerms, ...makeTerms];
+  return { label, arabic, make, model, modelArabic: modelAr || model, names, makeTerms, modelTerms, terms, words: terms.join(" ").split(" ") };
 }));
 
 const labels = new Set(catalog.map(option => option.label));
@@ -98,7 +108,7 @@ export function savedCatalogVehicle(value: string) {
   return matches.length === 1 ? matches[0].label : "";
 }
 
-export function searchVehicleCatalog(value: string) {
+function matchVehicles(value: string) {
   const query = vehicleQuery(value);
   const joined = compact(query);
   if (joined.length < MIN_VEHICLE_QUERY) return [];
@@ -111,7 +121,28 @@ export function searchVehicleCatalog(value: string) {
       : terms.some(term => term.includes(query)) ? 3
       : null;
     return rank === null ? [] : [{ option, rank }];
-  }).sort((a, b) => a.rank - b.rank).slice(0, 8).map(({ option: { label, arabic } }) => ({ label, arabic }));
+  }).sort((a, b) => a.rank - b.rank);
+}
+
+export function searchVehicleCatalog(value: string) {
+  return matchVehicles(value).slice(0, 8).map(({ option: { label, arabic } }) => ({ label, arabic }));
+}
+
+// Enough for the largest make; only very short queries reach it.
+const MAX_GROUPED_MODELS = 40;
+
+/** Matches for the picker: each make once, with the matching models under it. Makes named in the query come first. */
+export function groupVehicleSearch(value: string) {
+  const query = vehicleQuery(value);
+  const makeHit = ({ makeTerms }: (typeof catalog)[number]) => makeTerms.some(term => term.startsWith(query)) ? 0 : 1;
+  const matches = matchVehicles(value).sort((a, b) => makeHit(a.option) - makeHit(b.option)).slice(0, MAX_GROUPED_MODELS);
+  const groups = new Map<string, { make: string; makeArabic: string; logo: string; models: { label: string; arabic: string; model: string; modelArabic: string }[] }>();
+  for (const { option: { make, label, arabic, model, modelArabic } } of matches) {
+    const group = groups.get(make) ?? { ...vehicleMakes.find(entry => entry.make === make)!, models: [] };
+    group.models.push({ label, arabic, model, modelArabic });
+    groups.set(make, group);
+  }
+  return [...groups.values()];
 }
 
 const arabicNames = new Map(catalog.map(option => [option.label, option.arabic]));

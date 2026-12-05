@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { MIN_VEHICLE_QUERY, searchVehicleCatalog, vehicleName, vehicleQuery } from "../../lib/vehicle-catalog";
+import { groupVehicleSearch, MIN_VEHICLE_QUERY, vehicleName, vehicleQuery } from "../../lib/vehicle-catalog";
 
 type Props = {
   id: string;
@@ -17,22 +17,24 @@ type Props = {
 export function GuestCarModel({ id, value, selected, error, helpId, t, onEdit, onSelect }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
-  const list = useRef<HTMLUListElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const [results, setResults] = useState<{ value: string; options: ReturnType<typeof searchVehicleCatalog> }>();
+  const [results, setResults] = useState<{ value: string; groups: ReturnType<typeof groupVehicleSearch> }>();
   const query = vehicleQuery(value);
   const searchable = !selected && query.replaceAll(" ", "").length >= MIN_VEHICLE_QUERY;
   const canSearch = open && searchable;
   const current = canSearch && results?.value === value ? results : undefined;
-  const options = current?.options ?? [];
+  const groups = current?.groups ?? [];
+  // Arrow keys and ids run over the models only; make headings are not selectable.
+  const options = groups.flatMap(group => group.models);
   const expanded = options.length > 0;
   const listId = `${id}-options`;
   const arabic = t("en", "ar") === "ar";
 
   useEffect(() => {
     if (!canSearch) return;
-    const timeout = window.setTimeout(() => setResults({ value, options: searchVehicleCatalog(query) }), 200);
+    const timeout = window.setTimeout(() => setResults({ value, groups: groupVehicleSearch(query) }), 200);
     return () => window.clearTimeout(timeout);
   }, [canSearch, query, value]);
 
@@ -51,8 +53,8 @@ export function GuestCarModel({ id, value, selected, error, helpId, t, onEdit, o
   }, [open]);
 
   useEffect(() => {
-    if (expanded && active >= 0) list.current?.children[active]?.scrollIntoView({ block: "nearest" });
-  }, [expanded, active]);
+    if (expanded && active >= 0) list.current?.querySelector(`#${CSS.escape(`${listId}-${active}`)}`)?.scrollIntoView({ block: "nearest" });
+  }, [expanded, active, listId]);
 
   function choose(label: string) {
     setOpen(false);
@@ -95,15 +97,27 @@ export function GuestCarModel({ id, value, selected, error, helpId, t, onEdit, o
         onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
         onChange={event => { onEdit(event.target.value); setOpen(true); setActive(-1); }}
         onKeyDown={handleKey}/>
-      {expanded && <ul className="guest-car-options" id={listId} ref={list} role="listbox"
+      {expanded && <div className="guest-car-options" id={listId} ref={list} role="listbox"
         aria-label={t("Matching car models", "موديلات العربيات المطابقة")}>
-        {options.map(({ label, arabic: localLabel }, index) => <li key={label} id={`${listId}-${index}`}
-          role="option" aria-selected={index === active}
-          // No pointerdown preventDefault: WebKit then drops the tap's click event.
-          onClick={() => choose(label)}>
-          <span dir="auto">{t(label, localLabel)}</span>{arabic && <small dir="ltr">{label}</small>}
-        </li>)}
-      </ul>}
+        {groups.map(group => <div key={group.make} role="group" aria-labelledby={`${listId}-${group.logo || "other"}`}>
+          <div className="guest-car-make" id={`${listId}-${group.logo || "other"}`} role="presentation">
+            {group.logo
+              ? <img src={`/car-logos/${group.logo}.webp`} alt="" width={28} height={28} loading="lazy"/>
+              : <span className="guest-car-letter" aria-hidden>{group.make[0]}</span>}
+            <b dir="auto">{t(group.make, group.makeArabic)}</b>{arabic && <small dir="ltr">{group.make}</small>}
+          </div>
+          {group.models.map(model => {
+            const index = options.indexOf(model);
+            return <div key={model.label} id={`${listId}-${index}`} className="guest-car-option"
+              role="option" aria-selected={index === active}
+              aria-label={arabic ? `${model.arabic} ${model.label}` : model.label}
+              // No pointerdown preventDefault: WebKit then drops the tap's click event.
+              onClick={() => choose(model.label)}>
+              <span><bdi>{t(model.model, model.modelArabic)}</bdi></span>{arabic && model.modelArabic !== model.model && <small dir="ltr">{model.model}</small>}
+            </div>;
+          })}
+        </div>)}
+      </div>}
     </div>
     <span className="guest-car-search-status" role="status">
       {current && !expanded ? t("No suggestions. You can keep the model you typed.", "مفيش اقتراحات. تقدر تسيب الموديل زي ما كتبته.") : ""}

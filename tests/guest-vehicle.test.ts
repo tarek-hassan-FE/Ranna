@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { guestVehicleDetailsSchema } from "../lib/guest-vehicle.ts";
-import { savedCatalogVehicle, searchVehicleCatalog } from "../lib/vehicle-catalog.ts";
+import { existsSync } from "node:fs";
+import { groupVehicleSearch, savedCatalogVehicle, searchVehicleCatalog, vehicleMakes } from "../lib/vehicle-catalog.ts";
 
 test("catalog searches English and Arabic after two characters", () => {
   assert.deepEqual(searchVehicleCatalog("ن "), []);
@@ -28,4 +29,36 @@ test("guest vehicle payloads accept any typed model or a plate, and canonicalize
   assert.equal(guestVehicleDetailsSchema.parse({ ...details, carModel: "  Lada 2107 Classic " }).carModel, "Lada 2107 Classic");
   assert.equal(guestVehicleDetailsSchema.parse({ ...details, carModel: "", plate: "ABC" }).carModel, "");
   assert.equal(guestVehicleDetailsSchema.safeParse({ ...details, carModel: "x".repeat(61) }).success, false);
+});
+
+test("suggestions are grouped under their make", () => {
+  for (const query of ["toyota", "تويوتا"]) {
+    const groups = groupVehicleSearch(query);
+    assert.equal(groups.length, 1);
+    assert.equal(groups[0].make, "Toyota");
+    assert.equal(groups[0].makeArabic, "تويوتا");
+    assert.equal(groups[0].logo, "toyota");
+    assert.equal(groups[0].models.length, 17);
+  }
+});
+
+test("a model search keeps its make and drops the other models", () => {
+  for (const query of ["corolla", "toyota cor", "كورولا"]) {
+    assert.deepEqual(groupVehicleSearch(query).map(group => [group.make, group.models.map(model => model.model)]), [["Toyota", ["Corolla", "Corolla Cross"]]], query);
+  }
+  assert.deepEqual(groupVehicleSearch("lanos").map(group => group.make), ["Chevrolet", "Daewoo"]);
+  assert.deepEqual(groupVehicleSearch("corolla")[0].models[0], { label: "Toyota Corolla", arabic: "تويوتا كورولا", model: "Corolla", modelArabic: "كورولا" });
+});
+
+test("broad and short queries stay bounded", () => {
+  assert.deepEqual(groupVehicleSearch("t"), []);
+  const rows = (query: string) => groupVehicleSearch(query).reduce((sum, group) => sum + group.models.length, 0);
+  assert.equal(rows("an"), 40);
+  assert.equal(groupVehicleSearch("ma")[0].make, "Mazda");
+});
+
+test("every make has a logo file, except Speranza which shows its letter", () => {
+  const missing = vehicleMakes.filter(make => !make.logo || !existsSync(new URL(`../public/car-logos/${make.logo}.webp`, import.meta.url)));
+  assert.deepEqual(missing.map(make => make.make), ["Speranza"]);
+  assert.equal(vehicleMakes.length, 57);
 });
