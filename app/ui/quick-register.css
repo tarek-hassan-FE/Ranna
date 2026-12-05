@@ -69,15 +69,40 @@
 .app-shell .quick-register:has(.guest-car-options) { overflow: visible; }
 
 /* The Reception entry screen follows the Egyptian plate and compact card in the design. */
-.app-shell .quick-register[data-registration-step="plate"] { gap: var(--rn-space-3); }
-.app-shell .quick-register[data-registration-step="plate"] .qr-head { grid-template-columns: 1fr auto; }
-.app-shell .quick-register[data-registration-step="plate"] .qr-head h2 { font-size: var(--rn-type-small); }
-.app-shell .qr-plate-screen h3 { font-size: 1.125rem; font-weight: 600; }
-.app-shell .qr-plate-screen { gap: var(--rn-space-2); }
-.app-shell .qr-plate-screen .plate-boxes { max-inline-size: 254px; background: #858681; border-radius: var(--rn-radius-card); overflow: hidden; }
-.app-shell .qr-plate-screen .plate-band { margin-inline: -3px; background: #2454e6; border: 2px solid #38465c; border-radius: var(--rn-radius-card) var(--rn-radius-card) 0 0; font-weight: 650; line-height: 2.6; }
-.app-shell .qr-plate-screen .plate-boxes input.plate-input[name] { min-block-size: 82px; color: #161916; }
-.app-shell .quick-register[data-registration-step="plate"] .qr-go { min-block-size: 50px; font-size: 1rem; font-weight: 650; }
-.app-shell .station-mode:has(.qr-plate-screen) .station-head h1 { font-size: clamp(23px, 6.5vw, 28px); }
-.app-shell .station-mode:has(.qr-plate-screen) .station-tabs button[aria-pressed="true"] { background: var(--rn-line); color: var(--rn-ink); }
-.app-shell .station-mode:has(.qr-plate-screen) .station-tabs button[aria-pressed="true"] b { color: var(--rn-ink); }
+.app-shell .quick-register[data-station-vehicle] { gap: var(--rn-space-3); }
+.app-shell .quick-register[data-station-vehicle] .qr-head { grid-template-columns: 1fr auto; }
+.app-shell .quick-register[data-station-vehicle] .qr-head h2 { font-size: var(--rn-type-small); }
+.app-shell .quick-register[data-station-vehicle] .qr-screen h3 { font-size: 1.125rem; font-weight: 600; }
+.app-shell .quick-register[data-station-vehicle] .qr-screen { gap: var(--rn-space-2); }
+.app-shell .quick-register[data-station-vehicle] .qr-screen .plate-boxes { max-inline-size: 254px; background: #858681; border-radius: var(--rn-radius-card); overflow: hidden; }
+.app-shell .quick-register[data-station-vehicle] .qr-screen .plate-band { margin-inline: -3px; background: #2454e6; border: 2px solid #38465c; border-radius: var(--rn-radius-card) var(--rn-radius-card) 0 0; font-weight: 650; line-height: 2.6; }
+.app-shell .quick-register[data-station-vehicle] .qr-screen .plate-boxes input.plate-input[name] { min-block-size: 82px; color: #161916; }
+.app-shell .quick-register[data-station-vehicle] .qr-go { min-block-size: 50px; font-size: 1rem; font-weight: 650; }
+.app-shell .station-mode:has(.quick-register[data-station-vehicle] .qr-screen) .station-head h1 { font-size: clamp(23px, 6.5vw, 28px); }
+.app-shell .station-mode:has(.quick-register[data-station-vehicle] .qr-screen) .station-tabs button[aria-pressed="true"] { background: var(--rn-line); color: var(--rn-ink); }
+.app-shell .station-mode:has(.quick-register[data-station-vehicle] .qr-screen) .station-tabs button[aria-pressed="true"] b { color: var(--rn-ink); }
+
+.app-shell .quick-register[data-station-vehicle] .qr-car-fields { gap: var(--rn-space-4); }
+.app-shell .quick-register[data-station-vehicle] .guest-car-model input {
+  min-block-size: 44px;
+  padding-inline: 44px;
+}
+.app-shell .quick-register[data-station-vehicle] .guest-car-input-logo,
+.app-shell .quick-register[data-station-vehicle] .guest-car-toggle {
+  position: absolute;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+}
+.app-shell .quick-register[data-station-vehicle] .guest-car-input-logo {
+  inset-inline-start: 12px;
+  object-fit: contain;
+  pointer-events: none;
+}
+.app-shell .quick-register[data-station-vehicle] .guest-car-toggle {
+  display: grid;
+  place-items: center;
+  inset-inline-end: 0;
+  inline-size: 44px;
+  min-block-size: 44px;
+  color: var(--rn-secondary);
+}

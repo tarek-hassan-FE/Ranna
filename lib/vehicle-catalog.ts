@@ -145,6 +145,13 @@ export function groupVehicleSearch(value: string) {
   return [...groups.values()];
 }
 
+/** Give the unfiltered picker a short list under each make. Search opens the rest of its catalog. */
+export const vehicleBrowseGroups = vehicleMakes.map(make => ({
+  ...make,
+  models: catalog.filter(option => option.make === make.make).slice(0, 3)
+    .map(({ label, arabic, model, modelArabic }) => ({ label, arabic, model, modelArabic })),
+}));
+
 const arabicNames = new Map(catalog.map(option => [option.label, option.arabic]));
 /**
  * How a stored car model is shown. Catalog models are stored under their English label

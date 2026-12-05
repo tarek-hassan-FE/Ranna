@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { groupVehicleSearch, MIN_VEHICLE_QUERY, vehicleName, vehicleQuery } from "../../lib/vehicle-catalog";
+import { ChevronDown } from "lucide-react";
+import { groupVehicleSearch, MIN_VEHICLE_QUERY, vehicleBrowseGroups, vehicleMakes, vehicleName, vehicleQuery } from "../../lib/vehicle-catalog";
+
+const receptionLogos = new Set([
+  "alfa-romeo", "audi", "bmw", "byd", "chery", "chevrolet",
+  "citroen", "fiat", "hyundai", "jac", "jeep", "kia",
+  "mazda", "mercedes-benz", "mg", "mitsubishi", "nissan", "opel",
+  "proton", "renault", "seat", "skoda", "suzuki", "toyota",
+]);
 
 type Props = {
   id: string;
@@ -9,12 +17,13 @@ type Props = {
   selected: string;
   error: string;
   helpId: string;
+  stationLayout?: boolean;
   t: (en: string, ar: string) => string;
   onEdit: (value: string) => void;
   onSelect: (value: string, form: HTMLFormElement | null) => void;
 };
 
-export function GuestCarModel({ id, value, selected, error, helpId, t, onEdit, onSelect }: Props) {
+export function GuestCarModel({ id, value, selected, error, helpId, t, onEdit, onSelect, stationLayout = false }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -25,10 +34,15 @@ export function GuestCarModel({ id, value, selected, error, helpId, t, onEdit, o
   const searchable = !selected && query.replaceAll(" ", "").length >= MIN_VEHICLE_QUERY;
   const canSearch = open && searchable;
   const current = canSearch && results?.value === value ? results : undefined;
-  const groups = current?.groups ?? [];
+  const browse = stationLayout && open && (!query || Boolean(selected));
+  const groups = browse ? vehicleBrowseGroups : current?.groups ?? [];
+  const inputLogo = selected ? vehicleMakes.find(make => selected.startsWith(make.make + " "))?.logo : query ? groups[0]?.logo : "toyota";
   // Arrow keys and ids run over the models only; make headings are not selectable.
   const options = groups.flatMap(group => group.models);
   const expanded = options.length > 0;
+  const logoSource = (slug: string) => stationLayout && receptionLogos.has(slug)
+    ? `/car-logos/reception/${slug}.png`
+    : `/car-logos/${slug}.webp`;
   const listId = `${id}-options`;
   const arabic = t("en", "ar") === "ar";
 
@@ -69,7 +83,7 @@ export function GuestCarModel({ id, value, selected, error, helpId, t, onEdit, o
       setOpen(false);
       setActive(-1);
     } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      if (!searchable) return;
+      if (!searchable && !(stationLayout && (!query || selected))) return;
       event.preventDefault();
       setOpen(true);
       if (!expanded) return;
@@ -85,7 +99,7 @@ export function GuestCarModel({ id, value, selected, error, helpId, t, onEdit, o
   }
 
   return <div className="guest-field">
-    <label htmlFor={id}>{t("Car make and model", "ماركة وموديل العربية")}</label>
+    <label htmlFor={id}>{stationLayout ? t("Enter the model and make", "ادخل الموديل و الماركة") : t("Car make and model", "ماركة وموديل العربية")}</label>
     <div className="guest-car-model" ref={box}>
       <input ref={input} id={id} name="carModel" role="combobox" aria-autocomplete="list"
         aria-expanded={expanded} aria-controls={expanded ? listId : undefined}
@@ -93,16 +107,22 @@ export function GuestCarModel({ id, value, selected, error, helpId, t, onEdit, o
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error ${helpId}` : helpId} data-selected-model={selected}
         autoComplete="off" dir="auto" maxLength={60} value={selected ? vehicleName(selected, arabic) : value}
-        placeholder={t("e.g. Toyota Corolla", "مثلاً تويوتا كورولا")}
+        placeholder={stationLayout ? t("e.g. Toyota Corolla", "تويوتا كورولا مثلاً") : t("e.g. Toyota Corolla", "مثلاً تويوتا كورولا")}
         onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
         onChange={event => { onEdit(event.target.value); setOpen(true); setActive(-1); }}
         onKeyDown={handleKey}/>
+      {stationLayout && inputLogo && <img className="guest-car-input-logo" src={logoSource(inputLogo)} width={22} height={22} alt=""/>}
+      {stationLayout && <button className="guest-car-toggle" type="button" aria-expanded={expanded}
+        aria-label={t("Browse car makes and models", "اعرض ماركات وموديلات العربيات")}
+        onClick={() => { input.current?.focus(); setOpen(!open); setActive(-1); }}>
+        <ChevronDown size={16} aria-hidden/>
+      </button>}
       {expanded && <div className="guest-car-options" id={listId} ref={list} role="listbox"
         aria-label={t("Matching car models", "موديلات العربيات المطابقة")}>
         {groups.map(group => <div key={group.make} role="group" aria-labelledby={`${listId}-${group.logo || "other"}`}>
           <div className="guest-car-make" id={`${listId}-${group.logo || "other"}`} role="presentation">
             {group.logo
-              ? <img src={`/car-logos/${group.logo}.webp`} alt="" width={28} height={28} loading="lazy"/>
+              ? <img src={logoSource(group.logo)} alt="" width={28} height={28} loading="lazy"/>
               : <span className="guest-car-letter" aria-hidden>{group.make[0]}</span>}
             <b dir="auto">{t(group.make, group.makeArabic)}</b>{arabic && <small dir="ltr">{group.make}</small>}
           </div>

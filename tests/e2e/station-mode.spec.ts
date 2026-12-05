@@ -32,13 +32,13 @@ const pair=async(context:import('@playwright/test').BrowserContext,t:(en:string,
 };
 const register=async(p:import('@playwright/test').Page,t:(en:string,ar:string)=>string,phone:string,plate:string)=>{
  const form=p.locator('.quick-register'),next=form.getByRole('button',{name:t('Next','التالي')});
- // Station reception asks for the plate before showing the model picker.
+ // Station reception collects the plate and model on the same screen.
  await expect(form.getByRole("heading",{name:t("Enter the plate number","ادخل رقم العربية")})).toBeVisible();
- await expect(form.locator("[name=carModel]")).toHaveCount(0);
+ await expect(form.locator("[name=carModel]")).toBeVisible();
  await fillPlate(form,plate);
- await next.click();
  await form.locator('[name=carModel]').fill('Corolla');
  await form.getByRole('option').first().click();
+ await next.click();
  const trucks=form.getByRole('button',{name:t('Trucks','نقل'),exact:true});
  if(await trucks.count())await trucks.click();
  const service=form.getByRole('checkbox').first();
