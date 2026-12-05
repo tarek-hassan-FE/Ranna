@@ -95,6 +95,8 @@
 .app-shell .mvp-car .station-go { margin-top: var(--rn-space-1); }
 .app-shell .station-mode.is-mvp > .station-undo { position: sticky; top: var(--rn-space-2); z-index: 6; box-shadow: 0 2px 8px #0001; }
 
+.app-shell .station-mode[data-station="reception"] .mvp-car .car-title { color: #050505; }
+.app-shell .mvp-car .car-phone-link:dir(rtl) > svg { order: -1; }
 
 .app-shell .mvp-car .car-phone-link {
   display: inline-flex;

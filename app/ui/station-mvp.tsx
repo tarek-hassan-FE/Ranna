@@ -95,7 +95,7 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
   const list = station === RECEPTION ? atReception : searchPickup(atPickup, query);
   const noMatch = station === PICKUP && atPickup.length > 0 && list.length === 0;
   const clear = t("Clear search", "امسح البحث"), find = t("Find a car", "دوّر على عربية");
-  return <section className="station-mode is-mvp" aria-label={t("Station mode", "وضع المحطات")}>
+  return <section className="station-mode is-mvp" data-station={station} aria-label={t("Station mode", "وضع المحطات")}>
     <header className="station-head">
       <h1>{label(station)}</h1>
       {station === PICKUP && <p className="station-muted">{t(`${atPickup.filter(c => c.at === PICKUP).length} ready · ${atPickup.filter(c => c.at === WASH).length} in the wash`,
