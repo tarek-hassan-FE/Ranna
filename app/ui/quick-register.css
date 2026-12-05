@@ -21,12 +21,7 @@
 .app-shell .qr-art { display: grid; place-items: center; inline-size: 72px !important; block-size: 72px; border-radius: 999px; background: #D8EE83; color: #153C32; }
 .app-shell .qr-screen h3 { margin: 0; font-size: 1.5rem; font-weight: 800; }
 .app-shell .qr-screen h3:focus { outline: none; }
-.app-shell .qr-big-input {
-  min-block-size: 64px; padding: var(--rn-space-3) var(--rn-space-4); border: 2px solid var(--rn-line-strong); border-radius: var(--rn-radius-card);
-  background: #fff; color: var(--rn-ink); font: inherit; font-size: 1.75rem; font-weight: 800; letter-spacing: 0.04em; text-align: center;
-}
-.app-shell .qr-big-input:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; border-color: var(--rn-ink); }
-.app-shell .qr-who { display: flex; align-items: center; justify-content: center; gap: var(--rn-space-2); min-block-size: 28px; margin: 0; font-weight: 700; color: var(--rn-muted); }
+.app-shell .qr-who { display: flex; align-items: center; gap: var(--rn-space-2); min-block-size: 24px; margin: 0; font-weight: 700; color: var(--rn-muted); }
 .app-shell .qr-who-returning { color: var(--rn-success); }
 .app-shell .qr-who-queued { color: var(--color-danger-800); }
 
@@ -55,23 +50,12 @@
 .app-shell .service-choice-tiles { display: grid; gap: var(--rn-space-3); }
 .app-shell .service-choice-tiles .service-category-card, .app-shell .service-choice-tiles .service-choice-card { min-block-size: 120px; }
 
-/* Services screen: the car as one compact line at the top; tapping it goes back to the car screen. */
-.app-shell .qr-card {
-  display: flex; align-items: center; gap: var(--rn-space-2); min-block-size: var(--rn-target-min); padding: var(--rn-space-2) var(--rn-space-3);
-  border: 1px solid var(--rn-line); border-radius: var(--rn-radius-control); background: #FAF7EF; color: var(--rn-ink);
-  font: inherit; font-weight: 700; text-align: start; white-space: nowrap; overflow: hidden; cursor: pointer;
-}
-.app-shell .qr-card > * { flex: none; }
-.app-shell .qr-card b { flex: 0 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
-.app-shell .qr-card bdi { font-weight: 800; letter-spacing: 0.04em; }
-.app-shell .qr-card-chip { padding: 2px var(--rn-space-2); border-radius: 999px; background: #D8EE83; color: #153C32; font-size: 0.875rem; }
-.app-shell .qr-card-who { flex: 1 1 0; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; color: var(--rn-secondary); font-weight: 600; }
-.app-shell .qr-card-who bdi { font-weight: 600; letter-spacing: 0; }
-.app-shell .qr-card-who bdi + bdi::before { content: " · "; }
-.app-shell .qr-card-edit { margin-inline-start: auto; color: var(--rn-secondary); }
-.app-shell .qr-card:hover { border-color: var(--rn-line-strong); }
-.app-shell .qr-card:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
-.app-shell .qr-name { display: grid; gap: var(--rn-space-2); text-align: start; }
+/* Labelled fields share one weight: no entry on a screen looks more important than its neighbour. */
+.app-shell .qr-field { display: grid; gap: var(--rn-space-2); text-align: start; }
+.app-shell .qr-field label { display: grid; gap: var(--rn-space-2); }
+.app-shell .qr-field :is(input, textarea) { margin: 0; }
+/* A mobile number reads left to right but sits under its label in Arabic. */
+[dir=rtl] .app-shell .qr-field input[type=tel] { text-align: right; }
 .app-shell .qr-error { margin: 0; color: var(--color-danger-800); font-weight: 700; text-align: center; }
 .app-shell .qr-go { min-block-size: 56px; font-size: 1.125rem; gap: var(--rn-space-2); }
 .app-shell .qr-more > summary { min-block-size: var(--rn-target-min); align-content: center; cursor: pointer; font-weight: 650; }

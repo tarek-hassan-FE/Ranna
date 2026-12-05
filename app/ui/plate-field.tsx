@@ -9,8 +9,8 @@ type T = (en: string, ar: string) => string;
 const warningText = (t: T, warning: PlateWarning) => ({
   "letters-missing": t("Letters are missing. You can still continue.", "الحروف ناقصة. تقدر تكمّل عادي."),
   "digits-missing": t("Numbers are missing. You can still continue.", "الأرقام ناقصة. تقدر تكمّل عادي."),
-  letters: t("These letters don't look Egyptian. Keep them, or tap Other plate.", "الحروف دي مش شكل لوحة مصرية. سيبها، أو اضغط لوحة تانية."),
-  digits: t("More than 4 numbers. Keep them, or tap Other plate.", "أكتر من 4 أرقام. سيبها، أو اضغط لوحة تانية."),
+  letters: t("These letters don't look Egyptian. Keep them, or type a different plate.", "الحروف دي مش شكل لوحة مصرية. سيبها، أو اكتب لوحة مش مصرية."),
+  digits: t("More than 4 numbers. Keep them, or type a different plate.", "أكتر من 4 أرقام. سيبها، أو اكتب لوحة مش مصرية."),
 })[warning];
 
 /**
@@ -96,11 +96,12 @@ export function PlateField({ id, t, value, onChange, disabled, required, autoFoc
         </div>
         <p id={help} className="plate-warning" role="status">{shown && (shown === "letters" && /[a-z]/i.test(parts.letters)
           // The letters box follows the phone's keyboard, which may still be English.
-          ? t("Switch the keyboard to Arabic, or tap Other plate.", "حوّل الكيبورد عربي، أو اضغط لوحة تانية.")
+          ? t("Switch the keyboard to Arabic, or type a different plate.", "حوّل الكيبورد عربي، أو اكتب لوحة مش مصرية.")
           : warningText(t, shown))}</p>
       </>}
-    <button type="button" className="plate-other" aria-pressed={other} disabled={disabled} onClick={toggle}>
-      <b>{t("Other plate", "لوحة تانية")}</b><span>{t("Foreign, police, motorcycle…", "أجنبية، شرطة، موتوسيكل…")}</span>
+    {/* A quiet link, so the car model stays the next thing to fill. */}
+    <button type="button" className="plate-other" disabled={disabled} onClick={toggle}>
+      {other ? t("Use an Egyptian plate", "ارجع للوحة المصرية") : t("Type a different plate", "اكتب لوحة مش مصرية")}
     </button>
   </div>;
 }
