@@ -75,7 +75,7 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
     const due = ticket && (ready || washing) ? amounts?.[ticket.id] : undefined;
     return <li key={c.id} className={`mvp-car is-${ready ? "ready" : washing ? "wash" : "waiting"}`}>
       <span className="mvp-status">{status}</span>
-      <CarIdentity t={t} carModel={c.carModel} plate={c.plate} phone={c.phone} number={number} />
+      <CarIdentity t={t} carModel={c.carModel} plate={c.plate} phone={c.phone} number={number} inlineCall={c.at === RECEPTION} />
       {due !== undefined && <div className="mvp-due">
         <span>{t("To collect", "المطلوب تحصيله")}</span>
         {due === null ? <b className="mvp-due-check">{t("Check the amount with reception", "أكّد المبلغ مع الاستقبال")}</b>
@@ -110,7 +110,7 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
     {undo && <button type="button" className="station-undo" disabled={busy} onClick={async () => { if (await run(undo.command, t("Back in the wash", "رجعت للغسيل"))) setUndo(undefined); }}><Undo2 size={16} aria-hidden /> {undo.label}</button>}
     {station === RECEPTION && (issuedCar && issuedUrl
       ? <TrackingCard visit={issuedCar} url={issuedUrl} t={t} done={() => setIssued(undefined)} />
-      : canRegister ? <QuickRegister key={issued ?? "new"} state={state} t={t} run={run} busy={busy} lookup={registration?.lookup} findCar={registration?.findCar} onQueued={async id => {
+      : canRegister ? <QuickRegister stationLayout key={issued ?? "new"} state={state} t={t} run={run} busy={busy} lookup={registration?.lookup} findCar={registration?.findCar} onQueued={async id => {
           // Registering at reception starts the wash. With a center policy the customer confirms it
           // on their phone first, so that car waits in the list below until then.
           if (!state.business.placePolicy) await run({ action: "station.advance", kind: "guest", id, from: RECEPTION }, t("Registered. The wash has started.", "اتسجّلت. الغسيل بدأ."));

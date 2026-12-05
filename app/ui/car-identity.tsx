@@ -27,19 +27,24 @@ export function CallCustomer({ t, phone, car }: { t: T; phone?: string; car: str
   return href ? <a className="car-call" href={href} aria-label={`${t("Call customer", "اتصل بالعميل")} · ${car}`}><Phone size={20} aria-hidden /></a> : null;
 }
 
-export default function CarIdentity({ t, carModel, plate, phone, number, also, titleId }: Car & {
-  t: T; phone?: string; number: string;
+export default function CarIdentity({ t, carModel, plate, phone, number, also, titleId, inlineCall = false }: Car & {
+  t: T; phone?: string; number: string; inlineCall?: boolean;
   /** A second number for the same visit. */
   also?: string;
   /** Makes the car the card's heading. */
   titleId?: string;
 }) {
+  const phoneHref = inlineCall ? telHref(phone) : null;
   const Title = titleId ? "h3" : "p";
   return <div className="car-identity">
     <Title className="car-title" id={titleId}><CarFront size={22} aria-hidden /><CarName t={t} carModel={carModel} plate={plate} /></Title>
     <div className="car-phone">
-      {phone ? <bdi dir="ltr">{phone}</bdi> : <span>{t("No mobile", "من غير موبايل")}</span>}
-      <CallCustomer t={t} phone={phone} car={carRef(t, { carModel, plate, number })} />
+      {phoneHref
+        ? <a className="car-phone-link" href={phoneHref}>
+            <bdi dir="ltr">{phone}</bdi><Phone size="1em" aria-hidden />
+          </a>
+        : phone ? <bdi dir="ltr">{phone}</bdi> : <span>{t("No mobile", "من غير موبايل")}</span>}
+      {!inlineCall && <CallCustomer t={t} phone={phone} car={carRef(t, { carModel, plate, number })} />}
     </div>
     <p className="car-number">{t("Ticket", "تذكرة")} <bdi dir="ltr">{number}{also && ` · ${also}`}</bdi></p>
   </div>;

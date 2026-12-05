@@ -32,10 +32,16 @@ const pair=async(context:import('@playwright/test').BrowserContext,t:(en:string,
 };
 const register=async(p:import('@playwright/test').Page,t:(en:string,ar:string)=>string,phone:string,plate:string)=>{
  const form=p.locator('.quick-register'),next=form.getByRole('button',{name:t('Next','التالي')});
- // Car first, then services, then the optional mobile and name.
+ // Station reception collects the plate and model on the same screen.
+ await expect(form.getByRole("heading",{name:t("Enter the plate number","ادخل رقم العربية")})).toBeVisible();
+ await expect(form.locator("[name=carModel]")).toBeVisible();
  await fillPlate(form,plate);
  await form.locator('[name=carModel]').fill('Corolla');
- await form.getByRole('option').first().click();
+ const model = form.getByRole('option', {name: /Toyota Corolla/}).first();
+ await expect(model.locator('img')).toHaveAttribute('src', '/car-logos/reception/toyota.png');
+ await expect(form.locator('.guest-car-make')).toHaveCount(0);
+ await model.click();
+ await next.click();
  const trucks=form.getByRole('button',{name:t('Trucks','نقل'),exact:true});
  if(await trucks.count())await trucks.click();
  const service=form.getByRole('checkbox').first();
@@ -82,7 +88,10 @@ test('reception registers a car and its wash starts at once, on staff screens an
  seed(state);state.role='operator';
  await page.goto('/?view=stations');
  // The QR check-in that was not started waits here with one button.
- await expect(page.locator('.mvp-car',{hasText:'W-01'})).toContainText(t('Waiting to start','مستنية تبدأ'));
+ const waiting = page.locator('.mvp-car',{hasText:'W-01'});
+ await expect(waiting).toContainText(t('Waiting to start','مستنية تبدأ'));
+ await expect(waiting.getByRole('link',{name:'+201055500011'})).toHaveAttribute('href','tel:+201055500011');
+ await expect(waiting.locator('.car-call')).toHaveCount(0);
  await register(page,t,'01022223333','RNA12');
  await expect(page.locator('.shift-tracking')).toBeVisible();
  const guest=state.workspace.guests.find(g=>g.plate==='RNA12')!;

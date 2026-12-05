@@ -60,7 +60,7 @@
   padding: 8px;
   background: #fff;
 }
-.guest-car-make :is(img, .guest-car-letter) { flex: none; width: 28px; height: 28px; object-fit: contain; }
+:is(.guest-car-make, .guest-car-option.with-make-logo) :is(img, .guest-car-letter) { flex: none; width: 28px; height: 28px; object-fit: contain; }
 .guest-car-letter { display: grid; place-items: center; border-radius: 50%; background: #edf3ef; font-weight: 800; }
 /* The English name sits at the far end of the row. A logical margin on it would follow its own ltr direction. */
 .guest-car-make b, .guest-car-option > span { flex: 1; min-width: 0; text-align: start; }
@@ -76,6 +76,8 @@
   overflow-wrap: anywhere;
   scroll-margin-top: 44px;
 }
+.guest-car-option.with-make-logo { padding-inline: 8px 12px; scroll-margin-top: 0; }
+.guest-car-option.with-make-logo .guest-car-letter { font-style: normal; }
 .guest-car-option:is(:hover, [aria-selected=true]) { background: #edf3ef; }
 .guest-car-options small, .guest-car-search-status { color: #4f655c; font-size: 12px; }
 .guest-car-search-status:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

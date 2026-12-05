@@ -48,8 +48,8 @@ const staffLookup: GuestLookup = async phone => {
   return response.ok ? await response.json() : null;
 };
 
-export default function QuickRegister({ state: s, t, run, busy, link, onQueued, lookup: find = staffLookup, findCar = staffCarLookup }: {
-  state: Workspace; t: T; run: Run; busy: boolean; link?: (id: string, kind?: string) => string; onQueued?: (id: string) => void;
+export default function QuickRegister({ state: s, t, run, busy, link, onQueued, stationLayout = false, lookup: find = staffLookup, findCar = staffCarLookup }: {
+  state: Workspace; t: T; run: Run; busy: boolean; link?: (id: string, kind?: string) => string; stationLayout?: boolean; onQueued?: (id: string) => void;
   /** Paired reception phones look guests up through their own endpoint. */
   lookup?: GuestLookup;
   findCar?: CarLookup;
@@ -156,7 +156,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
   }
   // The car screen moves on by itself once a catalog model and a plate are both in.
   function carDone(next: Car & { selected: string }) {
-    if (step === "car" && next.selected && next.plate.trim()) go(steps[at + 1]);
+    if (!stationLayout && step === "car" && next.selected && next.plate.trim()) go(steps[at + 1]);
   }
   const focusField = (field: "plate" | "model") => document.getElementById(`${id}-${field}`)?.focus();
   // A finished plate moves on to the model while it is still empty; a filled one is never taken over.
@@ -221,7 +221,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
     if (visit) onQueued?.(visit.id);
   }
   const screen = (icon: ReactNode, title: string, body: ReactNode) => <div className="qr-screen" data-step={step}>
-    <span className="qr-art" aria-hidden>{icon}</span>
+    {icon && <span className="qr-art" aria-hidden>{icon}</span>}
     <h3 ref={heading} tabIndex={-1}>{title}</h3>
     {body}
   </div>;
@@ -230,10 +230,10 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
   const back = steps[at - 1];
   const stepName: Record<Step, string> = { car: t("Car", "العربية"), section: t("Section", "القسم"), services: t("Services", "الخدمات"), contact: t("Customer", "العميل") };
 
-  return <section ref={root} className="panel form-panel quick-register" aria-labelledby={`${id}-title`} onPointerDownCapture={() => { pressedAt.current = Date.now(); }}>
+  return <section ref={root} className="panel form-panel quick-register" data-station-vehicle={stationLayout && step === "car" || undefined} aria-labelledby={`${id}-title`} onPointerDownCapture={() => { pressedAt.current = Date.now(); }}>
     <header className="qr-head">
-      {at > 0 ? <button type="button" className="icon-button qr-back" aria-label={t("Back", "رجوع")} disabled={busy} onClick={() => go(back)}><Back size={20}/></button> : <span className="qr-back"/>}
-      <h2 id={`${id}-title`}>{t("Register a car", "سجّل عربية")}</h2>
+      {at > 0 ? <button type="button" className="icon-button qr-back" aria-label={t("Back", "رجوع")} disabled={busy} onClick={() => go(back)}><Back size={20}/></button> : !stationLayout && <span className="qr-back"/>}
+      <h2 id={`${id}-title`}>{stationLayout && step === "car" ? t("Register a new car", "سجّل سيارة جديدة") : t("Register a car", "سجّل عربية")}</h2>
       <ol className="qr-dots" aria-label={t(`Step ${at + 1} of ${steps.length}`, `خطوة ${at + 1} من ${steps.length}`)}>{steps.map((x, i) => <li key={x} data-done={i < at || undefined} data-on={i === at || undefined}>
         {/* Earlier screens are one tap away; every answer is kept. */}
         {i < at ? <button type="button" className="qr-dot" disabled={busy} aria-label={t(`Step ${i + 1}: ${stepName[x]}`, `خطوة ${i + 1}: ${stepName[x]}`)} onClick={() => go(x)}><span/></button>
@@ -257,13 +257,14 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
           onChange={e => { edited.current.name = true; lookupName.current = false; setName(e.target.value); }}/></label>
       </>)}
 
-      {step === "car" && screen(<CarFront size={36}/>, t("Which car?", "أنهي عربية؟"), <>
+      {step === "car" && screen(stationLayout ? null : <CarFront size={36}/>, stationLayout ? t("Enter the plate number", "ادخل رقم العربية") : t("Which car?", "أنهي عربية؟"), <>
         {cars.length > 0 && <div className="qr-tiles" role="group" aria-label={t("Known cars", "عربيات العميل")}>
           {cars.map(c => <button key={c.plate + c.carModel} type="button" className="qr-tile" aria-pressed={!otherCar && sameCar(c, { carModel: car.selected || car.carModel, plate: car.plate })}
             disabled={busy} onClick={() => {
               pickCar(c);
-              if (c.plate.trim() && c.carModel.trim()) go(steps[at + 1]);
-              else { setOtherCar(true); setError(""); }
+              if (c.plate.trim() && c.carModel.trim()) {
+                if (!stationLayout) go(steps[at + 1]);
+              } else { setOtherCar(true); setError(""); }
             }}>
             <CarFront size={28} aria-hidden/><b>{carLabel(c) || t("Car", "عربية")}</b><PlateNumber plate={c.plate}/></button>)}
           <button type="button" className="qr-tile qr-tile-add" aria-pressed={otherCar} disabled={busy}
@@ -277,7 +278,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
             if (!plateChanged.current || (e.relatedTarget instanceof Node && root.current?.contains(e.relatedTarget)) || Date.now() - pressedAt.current < 600) return;
             plateChanged.current = false; carDone(car);
           }}>
-            <PlateField id={`${id}-plate`} t={t} value={car.plate} disabled={busy} autoFocus onComplete={plateDone}
+            <PlateField id={`${id}-plate`} t={t} value={car.plate} disabled={busy} autoFocus={!stationLayout} onComplete={plateDone}
               onChange={plate => { edited.current.car = true; plateChanged.current = true; setOtherCar(true); setCar({ ...car, plate }); setError(""); }}/>
           </div>
           <div role="status">{offer && <div className="qr-known">
@@ -288,7 +289,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
               <button type="button" className="btn secondary" disabled={busy} onClick={() => { dismissed.current = offer.key; setKnownCar(undefined); }}>{t("Ignore", "تجاهل")}</button>
             </div>
           </div>}</div>
-          <GuestCarModel id={`${id}-model`} helpId={`${id}-title`} t={t} value={car.carModel} selected={car.selected} error=""
+          <GuestCarModel id={`${id}-model`} helpId={`${id}-title`} t={t} stationLayout={stationLayout} value={car.carModel} selected={car.selected} error=""
             onEdit={value => { edited.current.car = true; setOtherCar(true); setCar({ ...car, carModel: value, selected: "" }); setError(""); }}
             onSelect={value => { edited.current.car = true; setOtherCar(true); const next = { ...car, carModel: value, selected: value }; setCar(next); carDone(next); }}/>
         </div>}
