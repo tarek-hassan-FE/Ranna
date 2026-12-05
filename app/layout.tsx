@@ -1,3 +1,4 @@
+import { Agentation } from "agentation";
 import { readPlanPricing } from "../lib/plan-pricing-server";
 import { PlanPricingProvider } from "./ui/plan-pricing-context";
 import { DialogProvider } from "./ui/confirm-dialog";
@@ -36,7 +37,12 @@ export default async function RootLayout({
   const pricing = await readPlanPricing();
   return (
     <html lang="ar" dir="rtl">
-      <body className="antialiased"><PlanPricingProvider value={pricing}><DialogProvider>{children}</DialogProvider></PlanPricingProvider></body>
+      <body className="antialiased">
+        <PlanPricingProvider value={pricing}>
+          <DialogProvider>{children}</DialogProvider>
+        </PlanPricingProvider>
+        {process.env.NODE_ENV === "development" && <Agentation />}
+      </body>
     </html>
   );
 }

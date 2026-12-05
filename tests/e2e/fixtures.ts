@@ -10,12 +10,14 @@ const withPins=(s:Workspace):Workspace=>({...s,employees:s.employees?.map(e=>e.p
 import {periodRange,periodTotals,reportMonth,summarize,performanceCsv} from '../../lib/reports.ts';
 import {weekWindow,weeklyInsights,type InsightVisit} from '../../lib/insights.ts';
 import {samePlate} from '../../lib/plate.ts';
-type State={knownCar?:{plate:string;carModel:string;name:string;phone?:string};logoUrl?:string;phone?:{device:string;worker?:string};lookup?:{name:string;visits:number;cars:{carModel:string;plate:string}[]}|null;branches?:{id:string;name:string}[];coverage?:Record<string,import("../../lib/wash-passes").VisitCoverage>;workspace:Workspace;role:string;permissions?:string[];selectedPlan:PlanId;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null;branchIds?:string[];signedIn?:boolean}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string;insightsEmpty?:boolean;self?:{memberId:string;employeeId?:string}};
+type State={knownCar?:{plate:string;carModel:string;name:string;phone?:string};logoUrl?:string;phone?:{device:string;worker?:string};lookup?:{name:string;visits:number;cars:{carModel:string;plate:string}[]}|null;branches?:{id:string;name:string}[];coverage?:Record<string,import("../../lib/wash-passes").VisitCoverage>;workspace:Workspace;role:string;permissions?:string[];selectedPlan:PlanId;members:{id:string;email:string;role:string;role_ids:string[];revoked_at:null;branchIds?:string[];signedIn?:boolean}[];roles:{id:string;name:string;permissions:string[]}[];posts:{path:string;body:any}[];failNext:string;unexpected:string[];joinActiveVisit?:string;insightsEmpty?:boolean;insightsNow:number;self?:{memberId:string;employeeId?:string}};
 export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>string;healthy:void}>({
  ar:async({},use,info)=>use(info.project.metadata.language==='ar'),
  t:async({ar},use)=>use((en,arabic)=>ar?arabic:en),
  state:async({page,context,ar,baseURL},use)=>{
-  const state:State={workspace:emptyWorkspace('car_wash'),role:'owner',selectedPlan:'business',members:[],roles:[{id:'00000000-0000-4000-8000-000000000001',name:ar?'الاستقبال':'Check-in',permissions:['cashier']},{id:'00000000-0000-4000-8000-000000000002',name:ar?'فريق الخدمة':'Service team',permissions:['counter']},{id:'00000000-0000-4000-8000-000000000003',name:ar?'مدير':'Admin',permissions:['admin']}],posts:[],failNext:'',unexpected:[]};let version=1;
+  const state:State={workspace:emptyWorkspace('car_wash'),role:'owner',selectedPlan:'business',members:[],roles:[{id:'00000000-0000-4000-8000-000000000001',name:ar?'الاستقبال':'Check-in',permissions:['cashier']},{id:'00000000-0000-4000-8000-000000000002',name:ar?'فريق الخدمة':'Service team',permissions:['counter']},{id:'00000000-0000-4000-8000-000000000003',name:ar?'مدير':'Admin',permissions:['admin']}],posts:[],failNext:'',unexpected:[],
+   // Pinned clock for the weekly summary: Saturday 03:00 Cairo, hours into a new week.
+   insightsNow:Date.parse('2026-12-05T01:00Z')};let version=1;
   Object.assign(state.workspace.business,{configured:true,name:'Test centre',nameAr:'مركز الاختبار',branch:'Cairo',pickup:'Front desk',loyalty:true,joinEnabled:true,
    // Ticket specs start on live tracking; belongings-reminder.spec covers the reminder screen.
    belongingsReminder:{enabled:false,ar:'',en:''}});
@@ -119,7 +121,8 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
    }
    if(url.pathname==='/api/insights'){
     // Synthetic week: three cars across two services, one returning phone, one slow handover.
-    const w=weekWindow(url.searchParams.get('week')==='previous'?'previous':'current'),base=w.from+9*3600000,min=60000;
+    // Visits sit right after the week starts, so all are in the past at the pinned clock. The real clock is never read.
+    const w=weekWindow(url.searchParams.get('week')==='previous'?'previous':'current',state.insightsNow),min=60000,base=w.from+30*min;
     const wash={id:'svc-wash',title:'غسيل خارجي'},vac={id:'svc-vac',title:'مكنسة داخلي'};
     const visit=(i:number,o:Partial<InsightVisit>={}):InsightVisit=>({visitId:'week-'+i,kind:'guest',number:i+1,createdAt:base+i*min*30,phone:'+20101234567'+i,name:'Guest '+i,status:'completed',serviceStartedAt:base+i*min*30+10*min,readyAt:base+i*min*30+40*min,completedAt:base+i*min*30+70*min,employeeId:'worker-one',employeeName:'أحمد',services:{items:[wash]},...o});
     const visits=state.insightsEmpty?[]:[visit(0,{returning:true,services:{items:[wash,vac]}}),visit(1),visit(2,{phone:'+201012345670',employeeId:'worker-two',employeeName:'محمود'})];
