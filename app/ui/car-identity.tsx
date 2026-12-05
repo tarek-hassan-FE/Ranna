@@ -49,7 +49,7 @@ export default function CarIdentity({ t, carModel, plate, phone, number, also, t
     <div className="car-phone">
       {href
         ? <a className="car-phone-link" href={href} aria-label={`${t("Call customer", "اتصل بالعميل")} · ${carRef(t, { carModel, plate, number })} · ${phone}`}>
-            <bdi dir="ltr">{phone}</bdi><Phone size="1em" aria-hidden />
+            <Phone size={22} aria-hidden /><bdi dir="ltr">{phone}</bdi>
           </a>
         : phone ? <bdi dir="ltr">{phone}</bdi> : <span>{t("No mobile", "من غير موبايل")}</span>}
     </div>

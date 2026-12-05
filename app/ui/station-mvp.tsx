@@ -80,8 +80,14 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
     const due = quote && ticket ? (amounts?.[ticket.id] === undefined ? 0 : amounts[ticket.id]) : undefined;
     const source = tracking ?? registration?.link;
     const money = (piastres: number) => <bdi>{servicePrice(piastres)} {t("EGP", "ج.م")}</bdi>;
+    // Only reception shows the tracking QR again, as an icon beside the main button.
+    const reception = c.at === RECEPTION;
+    const qr = reception && g && source ? <TrackingLink t={t} guestId={g.id} car={car} source={source} /> : null;
+    const go = <button type="button" className={`btn ${button.tone} station-go`} disabled={busy || !button.onClick} onClick={button.onClick}
+      aria-label={`${button.text} ${car}`}>{button.text}</button>;
     return <li key={c.id} className={`mvp-car is-${ready ? "ready" : washing ? "wash" : "waiting"}`}>
       <div className="mvp-top"><span className="mvp-status">{status}</span><CarNumber t={t} number={number} /></div>
+      {reception && <hr className="mvp-rule" />}
       <CarIdentity t={t} carModel={c.carModel} plate={c.plate} phone={c.phone} number={number} hideNumber />
       {quote && due !== undefined && <div className="mvp-due">
         {/* With an unknown amount, list the services without prices so the full price is never collected by mistake. */}
@@ -96,9 +102,7 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
       {washing && ticket && (ticket.phone || ticket.guestId) && <p className="mvp-elapsed"><Clock3 size={16} aria-hidden /> <Elapsed since={serviceSince(ticket)} t={t} /></p>}
       {ready && ticket?.acknowledgedAt && <p className="mvp-ack"><CheckCircle2 size={16} aria-hidden /> {t("Customer saw the alert", "العميل شاف التنبيه")}</p>}
       {button.hint && <p className="station-hint">{button.hint}</p>}
-      <button type="button" className={`btn ${button.tone} station-go`} disabled={busy || !button.onClick} onClick={button.onClick}
-        aria-label={`${button.text} ${car}`}>{button.text}</button>
-      {g && source && <TrackingLink t={t} guestId={g.id} car={car} source={source} />}
+      {reception ? <div className="mvp-actions">{go}{qr}</div> : go}
     </li>;
   };
 

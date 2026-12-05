@@ -83,9 +83,9 @@ export function phoneWorkspace(s: Workspace, device: StationDevice, signedIn = t
   };
 }
 
-/** A phone may reopen the private tracking link only for a car its station already shows. */
+/** Only a reception phone may reopen a private tracking link, and only for a car it can already see. */
 export function phoneTrackingGuest(s: Workspace, device: StationDevice, id: string): Guest {
-  const guest = phoneWorkspace(s, device).guests.some(g => g.id === id) ? s.guests.find(g => g.id === id) : undefined;
+  const guest = device.station === RECEPTION && phoneWorkspace(s, device).guests.some(g => g.id === id) ? s.guests.find(g => g.id === id) : undefined;
   if (!guest) throw new Error("This car is not at your station. العربية دي مش في محطتك.");
   return guest;
 }

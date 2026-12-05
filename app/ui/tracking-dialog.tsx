@@ -1,5 +1,5 @@
 "use client";
-// Showing a customer their tracking QR again is an edge case: a quiet link on the card that opens a dialog.
+// Showing a customer their tracking QR again is an edge case: a small icon button on the card that opens a dialog.
 import { useEffect, useId, useRef, useState } from "react";
 import { Copy, Loader2, QrCode } from "lucide-react";
 import { TrackingQR } from "./my-shift";
@@ -13,8 +13,8 @@ export default function TrackingLink(props: Props) {
   const [open, setOpen] = useState(false);
   const { t, car } = props;
   return <>
-    <button type="button" className="mvp-qr" aria-haspopup="dialog" aria-label={`${t("Show tracking QR", "اعرض كود المتابعة")} · ${car}`} onClick={() => setOpen(true)}>
-      <QrCode size={16} aria-hidden />{t("Show tracking QR", "اعرض كود المتابعة")}
+    <button type="button" className="btn secondary station-go mvp-qr-icon" aria-haspopup="dialog" aria-label={`${t("Show tracking QR", "اعرض كود المتابعة")} · ${car}`} onClick={() => setOpen(true)}>
+      <QrCode size={26} aria-hidden />
     </button>
     {open && <TrackingDialog {...props} close={() => setOpen(false)} />}
   </>;

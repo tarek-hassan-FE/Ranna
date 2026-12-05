@@ -214,28 +214,22 @@ test('pickup cards show the amount to collect, on the paired phone and the staff
  await expect(page.locator('.mvp-car',{hasText:'A-002'}).locator('.mvp-due')).toHaveCount(0);
 });
 
-test('pickup cards break the price down and can show the tracking QR again',async({page,context,t,state})=>{
+test('pickup cards break the price down and carry no QR button',async({page,context,t,state})=>{
  seed(state);readyCar(state);
  const ready=state.workspace.tickets.find(x=>x.id==='ticket-ready')!;
  state.workspace.guests.push({id:'guest-ready',number:2,name:'',size:1,status:'ready',createdAt:Date.now()-900000,phone:'+201099988877',carModel:'Hyundai Elantra',plate:'RDY222',ticketId:ready.id} as Guest);
  ready.guestId='guest-ready';state.workspace.nextGuest=3;
  const item=(title:string,price:number)=>({id:crypto.randomUUID(),title,icon:'wash' as const,price});
  ready.services={items:[item('غسيل خارجي',15000),item('تنظيف داخلي كامل مع تعقيم الفرش',20050)],total:35050,currency:'EGP',note:''};
- const currency=t('EGP','ج.م'),label=new RegExp(t('Show tracking QR','اعرض كود المتابعة'));
+ const currency=t('EGP','ج.م');
  const check=async(p:import('@playwright/test').Page,name:string)=>{
   const card=p.locator('.mvp-car',{hasText:'RDY222'});
   await expect(card.locator('.mvp-items li')).toHaveText([`غسيل خارجي150 ${currency}`,`تنظيف داخلي كامل مع تعقيم الفرش200.5 ${currency}`]);
   await expect(card.locator('.mvp-due strong')).toHaveText(`350.5 ${currency}`);
+  await expect(card.getByRole('button')).toHaveCount(1);
+  await expect(card.locator('.mvp-rule')).toHaveCount(0);
   await noOverflow(p);await card.screenshot({animations:'disabled',path:shot(name+'-card')});
-  await card.getByRole('button',{name:label}).click();
-  const dialog=p.locator('dialog.tracking-dialog');
-  await expect(dialog.locator('img')).toBeVisible();
-  await expect(dialog.getByRole('button',{name:t('Copy link','انسخ الرابط')})).toBeVisible();
-  await noOverflow(p);await p.screenshot({animations:'disabled',path:shot(name+'-qr')});
-  await dialog.getByRole('button',{name:t('Close','اقفل')}).click();
-  await expect(dialog).toHaveCount(0);
  };
- // The paired phone never printed this car's link itself: the server signs it on request.
  await check(await pair(context,t,state,'pickup'),'pickup-phone');
  await page.addInitScript(()=>localStorage.setItem('ranna:station','pickup'));
  state.role='operator';await page.goto('/?view=stations');
@@ -246,6 +240,31 @@ test('pickup cards break the price down and can show the tracking QR again',asyn
  const card=page.locator('.mvp-car',{hasText:'RDY222'});
  await expect(card.locator('.mvp-covered')).toContainText(`350.5 ${currency}`);
  await expect(card.locator('.mvp-due strong')).toHaveText(`0 ${currency}`);
+});
+
+test('reception cards put the QR icon beside the main button, three parts to nine',async({page,context,t,state})=>{
+ seed(state);
+ const label=new RegExp(t('Show tracking QR','اعرض كود المتابعة'));
+ const check=async(p:import('@playwright/test').Page,name:string)=>{
+  const card=p.locator('.mvp-car',{hasText:'KIA111'}),main=card.locator('.station-go').first(),qr=card.getByRole('button',{name:label});
+  await expect(card.locator('.mvp-rule')).toHaveCount(1);
+  const a=(await main.boundingBox())!,b=(await qr.boundingBox())!;
+  expect(Math.abs(a.y-b.y)).toBeLessThan(1);
+  expect(a.width/b.width).toBeGreaterThan(2.8);expect(a.width/b.width).toBeLessThan(3.2);
+  expect(b.width).toBeGreaterThanOrEqual(44);
+  await noOverflow(p);await card.screenshot({animations:'disabled',path:shot(name+'-card')});
+  await qr.click();
+  const dialog=p.locator('dialog.tracking-dialog');
+  await expect(dialog.locator('img')).toBeVisible();
+  await expect(dialog.getByRole('button',{name:t('Copy link','انسخ الرابط')})).toBeVisible();
+  await noOverflow(p);await p.screenshot({animations:'disabled',path:shot(name+'-qr')});
+  await dialog.getByRole('button',{name:t('Close','اقفل')}).click();
+  await expect(dialog).toHaveCount(0);
+ };
+ // The paired phone did not register this car, so the server signs the link on request.
+ await check(await pair(context,t,state,'reception'),'reception-phone');
+ state.role='operator';await page.goto('/?view=stations');
+ await check(page,'reception-staff');
 });
 
 test('the guest sees three plain states: being washed, ready, collected',async({page,t,state})=>{

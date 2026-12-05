@@ -8,8 +8,9 @@ Branch `codex/reception-car-cards`, PR into `develop`. Design:
   (`phoneWorkspace`); reception phones still do not.
 - Paired pickup phones with a signed-in worker now show the full mobile as a call link (requested 6 Dec);
   reception phones and signed-out phones stay masked.
-- "Show tracking QR" on station cards (`app/ui/tracking-dialog.tsx`). Paired phones use the new
-  `/api/station` action `link`, limited by `phoneTrackingGuest`.
+- Tracking QR icon on **reception** cards only (`app/ui/tracking-dialog.tsx`). Paired reception phones use the
+  new `/api/station` action `link`, limited by `phoneTrackingGuest`. Pickup cards have no QR button.
+- Reception cards have a divider under the status row; call icon leads the number; no dark outline on ready cards.
 - No migration.
-- Not done: a car whose wash already started appears only on Pickup, so a paired reception phone has no card
-  for it. Not tested on a physical phone or against hosted Supabase.
+- Open: a car whose wash already started is listed only on Pickup, so its QR cannot be reopened from a
+  station screen (My Shift still has it under More). Not tested on a physical phone or against hosted Supabase.

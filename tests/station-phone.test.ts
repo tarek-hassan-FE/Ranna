@@ -194,13 +194,11 @@ mvp("only the pickup phone gets the amount and the prices of the selected servic
   for (const price of ["22222", "11111", "33333"]) assert.ok(!atReception.includes(price), price);
 });
 
-mvp("a phone can reopen the tracking link only for a car its station shows", () => {
-  const { s, reception, pickup, ready, washing } = mvpSetup();
-  const guestOf = (ticket: { guestId?: string }) => ticket.guestId!;
-  assert.equal(phoneTrackingGuest(s, pickup, guestOf(ready)).id, ready.guestId);
-  assert.equal(phoneTrackingGuest(s, pickup, guestOf(washing)).id, washing.guestId);
-  assert.throws(() => phoneTrackingGuest(s, reception, guestOf(ready)), /not at your station/);
-  assert.throws(() => phoneTrackingGuest(s, pickup, "unknown"), /not at your station/);
-  ready.status = "collected";
-  assert.throws(() => phoneTrackingGuest(s, pickup, guestOf(ready)), /not at your station/);
+mvp("only the reception phone can reopen a tracking link, and only for a car it can see", () => {
+  const { s, reception, pickup, ready, washing, waiting } = mvpSetup();
+  assert.equal(phoneTrackingGuest(s, reception, waiting).id, waiting);
+  assert.equal(phoneTrackingGuest(s, reception, washing.guestId!).id, washing.guestId);
+  assert.throws(() => phoneTrackingGuest(s, reception, ready.guestId!), /not at your station/);
+  assert.throws(() => phoneTrackingGuest(s, reception, "unknown"), /not at your station/);
+  for (const id of [ready.guestId!, washing.guestId!]) assert.throws(() => phoneTrackingGuest(s, pickup, id), /not at your station/);
 });
