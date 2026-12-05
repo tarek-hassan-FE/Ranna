@@ -64,7 +64,7 @@ test('a whole plate typed in one box is shared out, and staff screens show it as
 
 test('any other plate is free text',async({page,t,state})=>{
  state.workspace.tickets=[];state.workspace.guests=[];
- const intake=await openCar(page,t),other=intake.getByRole('button',{name:t('Type a different plate','اكتب لوحة تانية')}),next=intake.getByRole('button',{name:t('Next','التالي')});
+ const intake=await openCar(page,t),other=intake.getByRole('button',{name:t('Type a different plate','اكتب لوحة مش مصرية')}),next=intake.getByRole('button',{name:t('Next','التالي')});
  await other.click();await expect(intake.getByRole('button',{name:t('Use an Egyptian plate','ارجع للوحة المصرية')})).toBeVisible();
  const free=intake.locator('input[name=plate]');await expect(free).toBeFocused();
  await free.fill('CD 12/34');await expect(intake.locator('.plate-warning')).toHaveCount(0);

@@ -233,6 +233,6 @@ export async function openStage(page: Page, t: T, stage: ShiftStage) {
 /** Reception's plate field opens as Egyptian letters and numbers; test plates like QA123 use its free-text link. */
 export async function fillPlate(form: Page | Locator, plate: string) {
   const free = form.locator("input[name=plate]:not([type=hidden])");
-  if (!await free.count()) await form.getByRole("button", { name: /Type a different plate|اكتب لوحة تانية/ }).click();
+  if (!await free.count()) await form.getByRole("button", { name: /Type a different plate|اكتب لوحة مش مصرية/ }).click();
   await free.fill(plate);
 }
