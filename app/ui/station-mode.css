@@ -95,17 +95,17 @@
 .app-shell .mvp-car .station-go { margin-top: var(--rn-space-1); }
 .app-shell .station-mode.is-mvp > .station-undo { position: sticky; top: var(--rn-space-2); z-index: 6; box-shadow: 0 2px 8px #0001; }
 
-
-.app-shell .mvp-car .car-phone-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--rn-space-2);
-  min-block-size: var(--rn-target-min);
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.app-shell .mvp-car .car-phone-link:focus-visible {
-  outline: 3px solid var(--rn-focus);
-  outline-offset: 2px;
-}
+/* Station card: status and ticket number on one row, then price, the one main button, and the quiet QR link. */
+.app-shell .mvp-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rn-space-2); }
+.app-shell .mvp-top .car-number { margin-inline-start: auto; font-size: var(--rn-type-small); font-weight: 800; color: var(--rn-ink); }
+.app-shell .mvp-items { display: grid; gap: var(--rn-space-1); flex-basis: 100%; list-style: none; margin: 0; padding: 0; font-size: var(--rn-type-small); }
+.app-shell .mvp-items li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--rn-space-3); }
+.app-shell .mvp-items li > span { min-inline-size: 0; overflow-wrap: anywhere; }
+.app-shell .mvp-items li > bdi { white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
+.app-shell .mvp-items .mvp-covered { color: var(--rn-success); }
+.app-shell .mvp-qr { justify-self: center; display: inline-flex; align-items: center; gap: var(--rn-space-2); min-height: 44px; padding: 0 var(--rn-space-3); border: 0; background: none; color: var(--rn-secondary); font: inherit; font-size: var(--rn-type-small); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.app-shell .mvp-qr:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
+.tracking-dialog > div { display: grid; justify-items: center; gap: var(--rn-space-3); padding: var(--rn-space-4); text-align: center; }
+.tracking-dialog .ranna-qr-card { width: min(100%, 300px, max(220px, 38dvh)); }
+.tracking-dialog .confirm-dialog-actions { justify-self: stretch; }
+.tracking-dialog .confirm-dialog-actions .btn { flex: 1 1 100px; }

@@ -8,7 +8,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CarFront, CheckCircle2, Clock3, Search, Undo2, X } from "lucide-react";
 import QuickRegister, { type CarLookup, type GuestLookup } from "./quick-register";
 import { TrackingCard } from "./my-shift";
-import CarIdentity, { carRef } from "./car-identity";
+import CarIdentity, { CarNumber, carRef } from "./car-identity";
+import TrackingLink, { type TrackingSource } from "./tracking-dialog";
 import type { Command, Workspace } from "../../lib/model";
 import Elapsed from "./elapsed";
 import { serviceSince } from "../../lib/operations";
@@ -24,9 +25,11 @@ type Undo = { label: string; command: Command };
 type Props = { state: Workspace;
   /** Piastres to collect at handover, by ticket id; null = check with reception (pass coverage unknown). */
   amounts?: Record<string, number | null>; t: T; run: Run; busy: boolean; role?: string; phone?: { station: string; top?: ReactNode };
-  registration?: { link: (guestId: string) => string | undefined; lookup?: GuestLookup; findCar?: CarLookup } };
+  registration?: { link: (guestId: string) => string | undefined; lookup?: GuestLookup; findCar?: CarLookup };
+  /** Paired phones ask the server for a car's link; signed-in staff already have it. */
+  tracking?: TrackingSource };
 
-export default function MvpStations({ state, t, run, busy, role, phone, registration, amounts }: Props) {
+export default function MvpStations({ state, t, run, busy, role, phone, registration, amounts, tracking }: Props) {
   const [chosen, setChosen] = useState(RECEPTION);
   const station = phone?.station ?? chosen;
   const [issued, setIssued] = useState<string>();
@@ -72,11 +75,20 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
         { action: "station.advance", kind: "guest", id: g.id, from: RECEPTION }, t(`${car} is in the wash`, `${car} دخلت الغسيل`)) };
     } else return null;
     const status = ready ? t("Ready", "جاهزة") : washing ? t("In the wash", "في الغسيل") : t("Waiting to start", "مستنية تبدأ");
-    const due = ticket && (ready || washing) ? amounts?.[ticket.id] : undefined;
+    // The chosen services and what is left to collect. An amount missing from a priced car means a wash pass covers it all.
+    const quote = ticket && (ready || washing) && amounts && ticket.services?.items.length && ticket.services.total > 0 ? ticket.services : undefined;
+    const due = quote && ticket ? (amounts?.[ticket.id] === undefined ? 0 : amounts[ticket.id]) : undefined;
+    const source = tracking ?? registration?.link;
+    const money = (piastres: number) => <bdi>{servicePrice(piastres)} {t("EGP", "ج.م")}</bdi>;
     return <li key={c.id} className={`mvp-car is-${ready ? "ready" : washing ? "wash" : "waiting"}`}>
-      <span className="mvp-status">{status}</span>
-      <CarIdentity t={t} carModel={c.carModel} plate={c.plate} phone={c.phone} number={number} inlineCall={c.at === RECEPTION} />
-      {due !== undefined && <div className="mvp-due">
+      <div className="mvp-top"><span className="mvp-status">{status}</span><CarNumber t={t} number={number} /></div>
+      <CarIdentity t={t} carModel={c.carModel} plate={c.plate} phone={c.phone} number={number} hideNumber />
+      {quote && due !== undefined && <div className="mvp-due">
+        {/* With an unknown amount, list the services without prices so the full price is never collected by mistake. */}
+        <ul className="mvp-items" aria-label={t("Selected services", "الخدمات المختارة")}>
+          {quote.items.map(item => <li key={item.id}><span dir="auto">{item.title}</span>{due !== null && money(item.price)}</li>)}
+          {due !== null && due < quote.total && <li className="mvp-covered"><span>{t("Covered by wash pass", "الاشتراك بيغطّي")}</span><bdi>−{servicePrice(quote.total - due)} {t("EGP", "ج.م")}</bdi></li>}
+        </ul>
         <span>{t("To collect", "المطلوب تحصيله")}</span>
         {due === null ? <b className="mvp-due-check">{t("Check the amount with reception", "أكّد المبلغ مع الاستقبال")}</b>
           : <strong><bdi>{servicePrice(due)}</bdi> {t("EGP", "ج.م")}</strong>}
@@ -86,6 +98,7 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
       {button.hint && <p className="station-hint">{button.hint}</p>}
       <button type="button" className={`btn ${button.tone} station-go`} disabled={busy || !button.onClick} onClick={button.onClick}
         aria-label={`${button.text} ${car}`}>{button.text}</button>
+      {g && source && <TrackingLink t={t} guestId={g.id} car={car} source={source} />}
     </li>;
   };
 

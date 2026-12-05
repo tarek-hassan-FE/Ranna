@@ -4,7 +4,7 @@ import { emptyWorkspace, staffWorkspace, canCommand } from "../lib/access.ts";
 import { applyCommand, type Command, type Workspace } from "../lib/model.ts";
 import { defaultStationConfig, setMvpStations, RECEPTION, PICKUP, WASH } from "../lib/stations.ts";
 import { amountDue } from "../lib/wash-passes.ts";
-import { liveDevice, pairingEnd, phoneAmounts, phoneCommand, phoneWorkspace, shiftEnd } from "../lib/station-phone.ts";
+import { liveDevice, pairingEnd, phoneAmounts, phoneCommand, phoneTrackingGuest, phoneWorkspace, shiftEnd } from "../lib/station-phone.ts";
 
 // Most tests here cover the middle-station flow, which MVP_STATIONS hides (not deletes).
 // The MVP tests at the end of the file switch it back on.
@@ -128,7 +128,12 @@ mvp("the pickup phone sees cars in the wash and ready ones; reception sees its l
   assert.ok(!phoneWorkspace(s, pickup).guests.some(g => g.id === waiting), "no reception line on the pickup phone");
   assert.ok(phoneWorkspace(s, reception).guests.some(g => g.id === waiting));
   assert.ok(!phoneWorkspace(s, reception).tickets.some(t => t.id === ready.id), "ready cars are pickup's");
-  assert.ok(!JSON.stringify(phoneWorkspace(s, pickup)).includes("01012345671"));
+  // The pickup phone calls the customer; reception phones and a phone with no worker signed in stay masked.
+  assert.equal(phoneWorkspace(s, pickup).tickets.find(t => t.id === ready.id)!.phone, "+201012345672");
+  assert.equal(phoneWorkspace(s, reception).guests.find(g => g.id === waiting)!.phone, "•••673");
+  assert.ok(!JSON.stringify(phoneWorkspace(s, reception)).includes("+2010"));
+  const signedOut = JSON.stringify(phoneWorkspace(s, pickup, false));
+  assert.ok(!signedOut.includes("+2010") && signedOut.includes("•••672"));
 });
 
 mvp("the pickup phone may only mark ready, hand off and undo ready; reception only registers and starts", () => {
@@ -171,13 +176,31 @@ test("amount due is the quote minus pass coverage, and never the full price when
   assert.equal(amountDue({ services: { items: [], total: 0 } }), undefined);
 });
 
-mvp("only the pickup phone gets the amount to collect, and never the price list", () => {
+mvp("only the pickup phone gets the amount and the prices of the selected services", () => {
   const { s, reception, pickup, ready, washing } = mvpSetup();
-  const id = crypto.randomUUID();
-  ready.services = { items: [{ id, title: "Full wash", icon: "wash", price: 22222 }, { id: crypto.randomUUID(), title: "Wax", icon: "polish", price: 11111 }], total: 33333, currency: "EGP", note: "" };
-  assert.deepEqual(phoneAmounts(s, pickup), { [ready.id]: 33333 });
-  assert.equal(washing.services, undefined);
+  const services = () => ({ items: [{ id: crypto.randomUUID(), title: "Full wash", icon: "wash" as const, price: 22222 }, { id: crypto.randomUUID(), title: "Wax", icon: "polish" as const, price: 11111 }], total: 33333, currency: "EGP" as const, note: "Secret note" });
+  ready.services = services();
+  washing.services = services();
+  s.business.services = { revision: 1, items: [{ id: crypto.randomUUID(), title: "Not chosen", icon: "wash", price: 99999, cost: 44444, active: true }] };
+  assert.deepEqual(phoneAmounts(s, pickup), { [ready.id]: 33333, [washing.id]: 33333 });
   assert.deepEqual(phoneAmounts(s, reception), {});
-  const text = JSON.stringify(phoneWorkspace(s, pickup));
-  for (const price of ["22222", "11111", "33333"]) assert.ok(!text.includes(price), price);
+  const seen = phoneWorkspace(s, pickup).tickets.find(t => t.id === ready.id)!.services!;
+  assert.deepEqual(seen.items.map(i => i.price), [22222, 11111]);
+  assert.equal(seen.total, 33333);
+  const atPickup = JSON.stringify(phoneWorkspace(s, pickup));
+  for (const secret of ["99999", "44444", "Secret note"]) assert.ok(!atPickup.includes(secret), secret);
+  // Reception does not collect payment, so it still gets no prices for a car.
+  const atReception = JSON.stringify(phoneWorkspace(s, reception).tickets);
+  for (const price of ["22222", "11111", "33333"]) assert.ok(!atReception.includes(price), price);
+});
+
+mvp("a phone can reopen the tracking link only for a car its station shows", () => {
+  const { s, reception, pickup, ready, washing } = mvpSetup();
+  const guestOf = (ticket: { guestId?: string }) => ticket.guestId!;
+  assert.equal(phoneTrackingGuest(s, pickup, guestOf(ready)).id, ready.guestId);
+  assert.equal(phoneTrackingGuest(s, pickup, guestOf(washing)).id, washing.guestId);
+  assert.throws(() => phoneTrackingGuest(s, reception, guestOf(ready)), /not at your station/);
+  assert.throws(() => phoneTrackingGuest(s, pickup, "unknown"), /not at your station/);
+  ready.status = "collected";
+  assert.throws(() => phoneTrackingGuest(s, pickup, guestOf(ready)), /not at your station/);
 });

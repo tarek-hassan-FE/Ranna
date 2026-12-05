@@ -54,14 +54,14 @@ test('the overview, reception tools and visit log lead with the car',async({page
  await inOrder(row,'DON555','+201012300045','W-01');
  await noOverflow(page);await shot(row,'visit-log');
 });
-test('station cards lead with the car; paired phones keep the masked number and no call button',async({page,context,t,state})=>{
+test('station cards put the ticket number on top; the paired pickup phone shows the full number to call',async({page,context,t,state})=>{
  state.workspace.business.stations=defaultStationConfig();state.role='operator';
  await page.goto('/?view=stations');
- await inOrder(page.locator('.mvp-car',{hasText:'KIA111'}),'KIA111','+201055500011','W-03');
+ await inOrder(page.locator('.mvp-car',{hasText:'KIA111'}),'W-03','KIA111','+201055500011');
  await noOverflow(page);await shot(page.locator('.mvp-car',{hasText:'KIA111'}),'stations-reception');
  await page.getByRole('button',{name:new RegExp(t('Pickup','التسليم'))}).first().click();
  const ready=page.locator('.mvp-car',{hasText:'RDY222'});
- await inOrder(ready,'RDY222','+201099988877','A-002');
+ await inOrder(ready,'A-002','RDY222','+201099988877');
  await expect(ready.locator('a[href="tel:+201099988877"]')).toBeVisible();
  await noOverflow(page);await shot(ready,'stations-pickup');
  const id=crypto.randomUUID();
@@ -70,7 +70,7 @@ test('station cards lead with the car; paired phones keep the masked number and 
  await phone.goto(`/station#pair=00000000-0000-4000-8000-000000000010.${id}.${'c'.repeat(24)}`);
  await phone.getByRole('button',{name:t('Pair this phone','وصّل الموبايل')}).click();
  await phone.getByRole('button',{name:'منى'}).click();
- await inOrder(phone.locator('.mvp-car',{hasText:'RDY222'}),'RDY222','•••877','A-002');
- await expect(phone.locator('a[href^="tel:"]')).toHaveCount(0);
+ await inOrder(phone.locator('.mvp-car',{hasText:'RDY222'}),'A-002','RDY222','+201099988877');
+ await expect(phone.locator('a[href="tel:+201099988877"]')).toBeVisible();
  await noOverflow(phone);await shot(phone.locator('.mvp-car',{hasText:'RDY222'}),'worker-phone');
 });

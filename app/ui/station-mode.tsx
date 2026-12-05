@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CarFront, Clock3, Loader2, Search, Undo2, UserRound } from "lucide-react";
 import QuickRegister, { type CarLookup, type GuestLookup } from "./quick-register";
 import MvpStations from "./station-mvp";
+import type { TrackingSource } from "./tracking-dialog";
 import { TrackingCard } from "./my-shift";
 import { CallCustomer, CarName, carRef } from "./car-identity";
 import type { Command, Workspace } from "../../lib/model";
@@ -17,7 +18,8 @@ type Run = (cmd: Command, success?: string) => Promise<Workspace | null>;
 // `phone`: a paired station phone. It is locked to one station and the server records the worker.
 type Props = { state: Workspace; amounts?: Record<string, number | null>; t: T; run: Run; busy: boolean; role?: string; go?: (view: "settings-stations") => void; phone?: { station: string; top?: ReactNode };
   /** Reception registers new cars here with the same flow as My shift. `link` is the guest's tracking link. */
-  registration?: { link: (guestId: string) => string | undefined; lookup?: GuestLookup; findCar?: CarLookup } };
+  registration?: { link: (guestId: string) => string | undefined; lookup?: GuestLookup; findCar?: CarLookup };
+  tracking?: TrackingSource };
 type Undo = { label: string; command: Command };
 
 // Device preferences: a phone mounted at one station stays on it between visits.
@@ -28,7 +30,7 @@ const minutes = (since: number) => Math.max(0, Math.floor((Date.now() - since) /
 
 type Car = Visit & { station: string; section?: string };
 
-export default function StationMode({ state, t, run, busy, role, go, phone, registration, amounts }: Props) {
+export default function StationMode({ state, t, run, busy, role, go, phone, registration, amounts, tracking }: Props) {
   const { ask } = useDialogs();
   const manager = role === "owner" || role === "admin";
   const [chosenStation, setStation] = useState(RECEPTION);
@@ -65,7 +67,7 @@ export default function StationMode({ state, t, run, busy, role, go, phone, regi
   </section>;
 
   // MVP: Reception and Pickup only, each a simple list of big cards with one button.
-  if (MVP_STATIONS) return <MvpStations state={state} t={t} run={run} busy={busy} role={role} phone={phone} registration={registration} amounts={amounts} />;
+  if (MVP_STATIONS) return <MvpStations state={state} t={t} run={run} busy={busy} role={role} phone={phone} registration={registration} amounts={amounts} tracking={tracking} />;
   // A remembered filter for a section that is gone or hidden (an old VIP one) shows every car.
   const inSection = (c: Car) => sections.length < 2 || !sections.some(x => x.id === section) || c.section === section;
   // Reception only registers cars. A registered car waits on the first station of its route,
