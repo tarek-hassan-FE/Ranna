@@ -37,7 +37,10 @@ const register=async(p:import('@playwright/test').Page,t:(en:string,ar:string)=>
  await expect(form.locator("[name=carModel]")).toBeVisible();
  await fillPlate(form,plate);
  await form.locator('[name=carModel]').fill('Corolla');
- await form.getByRole('option').first().click();
+ const model = form.getByRole('option', {name: /Toyota Corolla/}).first();
+ await expect(model.locator('img')).toHaveAttribute('src', '/car-logos/reception/toyota.png');
+ await expect(form.locator('.guest-car-make')).toHaveCount(0);
+ await model.click();
  await next.click();
  const trucks=form.getByRole('button',{name:t('Trucks','نقل'),exact:true});
  if(await trucks.count())await trucks.click();

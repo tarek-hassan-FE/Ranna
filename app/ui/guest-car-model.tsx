@@ -119,21 +119,26 @@ export function GuestCarModel({ id, value, selected, error, helpId, t, onEdit, o
       </button>}
       {expanded && <div className="guest-car-options" id={listId} ref={list} role="listbox"
         aria-label={t("Matching car models", "موديلات العربيات المطابقة")}>
-        {groups.map(group => <div key={group.make} role="group" aria-labelledby={`${listId}-${group.logo || "other"}`}>
-          <div className="guest-car-make" id={`${listId}-${group.logo || "other"}`} role="presentation">
+        {groups.map(group => <div key={group.make} role={stationLayout ? "presentation" : "group"} aria-labelledby={stationLayout ? undefined : `${listId}-${group.logo || "other"}`}>
+          {!stationLayout && <div className="guest-car-make" id={`${listId}-${group.logo || "other"}`} role="presentation">
             {group.logo
               ? <img src={logoSource(group.logo)} alt="" width={28} height={28} loading="lazy"/>
               : <span className="guest-car-letter" aria-hidden>{group.make[0]}</span>}
             <b dir="auto">{t(group.make, group.makeArabic)}</b>{arabic && <small dir="ltr">{group.make}</small>}
-          </div>
+          </div>}
           {group.models.map(model => {
             const index = options.indexOf(model);
-            return <div key={model.label} id={`${listId}-${index}`} className="guest-car-option"
+            const label = stationLayout ? t(model.label, model.arabic) : t(model.model, model.modelArabic);
+            const english = stationLayout ? model.label : model.model;
+            return <div key={model.label} id={`${listId}-${index}`} className={stationLayout ? "guest-car-option with-make-logo" : "guest-car-option"}
               role="option" aria-selected={index === active}
               aria-label={arabic ? `${model.arabic} ${model.label}` : model.label}
               // No pointerdown preventDefault: WebKit then drops the tap's click event.
               onClick={() => choose(model.label)}>
-              <span><bdi>{t(model.model, model.modelArabic)}</bdi></span>{arabic && model.modelArabic !== model.model && <small dir="ltr">{model.model}</small>}
+              {stationLayout && (group.logo
+                ? <img src={logoSource(group.logo)} alt="" width={28} height={28} loading="lazy"/>
+                : <i className="guest-car-letter" aria-hidden>{t(group.make, group.makeArabic)[0]}</i>)}
+              <span><bdi>{label}</bdi></span>{arabic && label !== english && <small dir="ltr">{english}</small>}
             </div>;
           })}
         </div>)}
