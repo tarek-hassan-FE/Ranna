@@ -20,18 +20,56 @@ test("visits are grouped by stage in queue order, linked rows count once",()=>{
  assert.equal(visits.length,2,"linked guest/ticket is one visit");
 });
 
-test("ready and in-service cards keep registration order, not completion order",()=>{
- let s=join(join(workspace(),"01012345678","AAA1"),"01198765432","BBB2");
+test("ready and in-service cards keep registration order across start, completion, reorder and direct tickets",()=>{
+ let s=join(join(workspace(),"01012345678","AAA1",now),"01198765432","BBB2",now+10_000);
  const [first,second]=s.guests;
- s=run(s,{action:"guest.status",id:first.id,status:"called"});
- s=run(s,{action:"guest.start",id:first.id});
- s=run(s,{action:"guest.status",id:second.id,status:"called"});
- s=run(s,{action:"guest.start",id:second.id});
+ // Reorder second ahead while waiting, call both, and start service on second first.
+ s=run(s,{action:"guest.reorder",id:second.id,position:1,reason:"VIP",expectedOrder:[first.id,second.id]},now+15_000);
+ s=run(s,{action:"guest.status",id:second.id,status:"called"},now+16_000);
+ s=run(s,{action:"guest.status",id:first.id,status:"called"},now+17_000);
+ assert.deepEqual(shiftVisits(s).filter(v=>v.stage==="called").map(v=>v.id),[second.id,first.id],"called column keeps queue priority");
+ s=run(s,{action:"guest.start",id:second.id},now+20_000);
+ s=run(s,{action:"guest.start",id:first.id},now+30_000);
+ assert.deepEqual(shiftVisits(s).filter(v=>v.stage==="in_service").map(v=>v.id),[first.id,second.id],"in-service keeps registration order");
  // The second car registered finishes first; the first stays at the top.
- s=run(s,{action:"ticket.status",id:s.guests.find(g=>g.id===second.id)!.ticketId!,status:"ready"});
- s=run(s,{action:"ticket.status",id:s.guests.find(g=>g.id===first.id)!.ticketId!,status:"ready"});
+ s=run(s,{action:"ticket.status",id:s.guests.find(g=>g.id===second.id)!.ticketId!,status:"ready"},now+40_000);
+ s=run(s,{action:"ticket.status",id:s.guests.find(g=>g.id===first.id)!.ticketId!,status:"ready"},now+50_000);
  const ready=shiftVisits(s).filter(v=>v.stage==="ready");
  assert.deepEqual(ready.map(v=>v.id),[first.id,second.id]);
+
+ // Direct tickets and guest visits share registration timestamp order even when counters diverge.
+ let mixed=workspace();
+ mixed.nextGuest=50;mixed.nextTicket=1;
+ mixed=join(mixed,"01012345678","CCC3",now);
+ const guestVisit=mixed.guests[0];
+ mixed=run(mixed,{action:"guest.status",id:guestVisit.id,status:"called"},now+1_000);
+ mixed=run(mixed,{action:"guest.start",id:guestVisit.id},now+2_000);
+ mixed=run(mixed,{action:"ticket.create",reference:"",name:"",note:"",phone:"+201234567890",carModel:"Yaris",plate:"DDD4"},now+3_000);
+ const directId=mixed.tickets.find(t=>!t.guestId)!.id;
+ assert.deepEqual(shiftVisits(mixed).filter(v=>v.stage==="in_service").map(v=>v.id),[guestVisit.id,directId]);
+ mixed=run(mixed,{action:"ticket.status",id:directId,status:"ready"},now+4_000);
+ mixed=run(mixed,{action:"ticket.status",id:mixed.guests[0].ticketId!,status:"ready"},now+5_000);
+ assert.deepEqual(shiftVisits(mixed).filter(v=>v.stage==="ready").map(v=>v.id),[guestVisit.id,directId]);
+
+ // And conversely, an earlier direct ticket with a higher number stays ahead of a later guest visit.
+ let reverse=workspace();
+ reverse.nextTicket=100;reverse.nextGuest=1;
+ reverse=run(reverse,{action:"ticket.create",reference:"",name:"",note:"",phone:"+201234567890",carModel:"Yaris",plate:"EEE5"},now);
+ const earlierDirectId=reverse.tickets[0].id;
+ reverse=join(reverse,"01012345678","FFF6",now+1_000);
+ const laterGuest=reverse.guests[0];
+ reverse=run(reverse,{action:"guest.status",id:laterGuest.id,status:"called"},now+2_000);
+ reverse=run(reverse,{action:"guest.start",id:laterGuest.id},now+3_000);
+ assert.deepEqual(shiftVisits(reverse).filter(v=>v.stage==="in_service").map(v=>v.id),[earlierDirectId,laterGuest.id]);
+
+ // Same-millisecond registrations still break ties deterministically by guest sequence.
+ let tied=join(join(workspace(),"01012345678","GGG7",now),"01198765432","HHH8",now);
+ const [tFirst,tSecond]=tied.guests;
+ tied=run(tied,{action:"guest.status",id:tFirst.id,status:"called"},now);
+ tied=run(tied,{action:"guest.status",id:tSecond.id,status:"called"},now);
+ tied=run(tied,{action:"guest.start",id:tSecond.id},now);
+ tied=run(tied,{action:"guest.start",id:tFirst.id},now);
+ assert.deepEqual(shiftVisits(tied).filter(v=>v.stage==="in_service").map(v=>v.id),[tFirst.id,tSecond.id]);
 });
 
 test("search finds active visits by ticket number, phone and plate across stages",()=>{
