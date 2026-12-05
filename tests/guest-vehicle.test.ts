@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { guestVehicleDetailsSchema } from "../lib/guest-vehicle.ts";
 import { existsSync } from "node:fs";
-import { groupVehicleSearch, savedCatalogVehicle, searchVehicleCatalog, vehicleMakes } from "../lib/vehicle-catalog.ts";
+import { groupVehicleSearch, savedCatalogVehicle, searchVehicleCatalog, vehicleMakes, vehicleName } from "../lib/vehicle-catalog.ts";
 
 test("catalog searches English and Arabic after two characters", () => {
   assert.deepEqual(searchVehicleCatalog("ن "), []);
@@ -10,6 +10,14 @@ test("catalog searches English and Arabic after two characters", () => {
   assert.equal(searchVehicleCatalog("كورولا تويوتا")[0]?.label, "Toyota Corolla");
   assert.equal(searchVehicleCatalog("mazda cx5")[0]?.label, "Mazda CX-5");
   assert.equal(searchVehicleCatalog("هيونداى إلنترا سى إن ٧")[0]?.label, "Hyundai Elantra CN7");
+});
+
+test("Arabic labels transliterate vehicle names and retain model codes", () => {
+  assert.equal(vehicleName("Alfa Romeo Giulia"), "ألفا روميو جوليا");
+  assert.equal(vehicleName("Mercedes-Benz C-Class"), "مرسيدس سي كلاس");
+  assert.equal(vehicleName("Mazda CX-5"), "مازدا CX-5");
+  assert.equal(searchVehicleCatalog("باث فايندر")[0]?.label, "Nissan Pathfinder");
+  assert.equal(searchVehicleCatalog("الفئة C")[0]?.label, "Mercedes-Benz C-Class");
 });
 
 test("only unambiguous saved values can be reused as a canonical selection", () => {
