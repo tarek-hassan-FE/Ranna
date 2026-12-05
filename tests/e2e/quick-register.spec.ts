@@ -222,3 +222,83 @@ test('a tapped service or category tile shows its selected state but no focus ri
  await expect(intake.getByRole('checkbox',{name:/Exterior wash/})).toBeFocused();
  expect(await card.evaluate(ring)).toBe(true);
 });
+
+test('a plate typed after the model moves on when the field is left, but not when tabbing within the form',async({page,t,state})=>{
+ state.workspace.business.servicesEnabled=false;state.workspace.business.stations=oneSection;
+ state.workspace.tickets=[];state.workspace.guests=[];
+ const intake=await open(page,t),car=heading(intake,t,'Which car?','أنهي عربية؟'),services=heading(intake,t,'Services','الخدمات');
+ await selectModel(intake);
+ await fillPlate(intake,'FREE2');
+ await intake.locator('[name=plate]').press('Tab');
+ // Tabbing to the next field stays; leaving the form moves on.
+ await expect(car).toBeVisible();
+ await fillPlate(intake,'FREE3');
+ // Taps inside the form just before the blur count as moving within it, so wait past that window.
+ await page.waitForTimeout(700);
+ await intake.locator('[name=plate]').evaluate((el:HTMLElement)=>el.blur());
+ await expect(services).toBeVisible();
+ await expect(intake.locator('.qr-card')).toContainText('FREE3');
+});
+
+const toContact=async(intake:any,t:any,plate:string)=>{
+ await fillPlate(intake,plate);await selectModel(intake);
+ await intake.getByRole('button',{name:t('Next','التالي')}).click();
+};
+
+test('staff notes and reference are saved, and a looked-up name goes when the mobile changes',async({page,t,state})=>{
+ state.workspace.business.servicesEnabled=false;state.workspace.business.stations=oneSection;
+ state.workspace.tickets=[];state.workspace.guests=[];
+ state.lookup={name:'Mona',visits:3,cars:[]};
+ const intake=await open(page,t);
+ await fillPlate(intake,'NOTE1');await selectModel(intake);
+ await intake.getByText(t('Notes and reference','ملاحظات ومرجع')).click();
+ await intake.locator('[name=note]').fill('Scratch on the door');
+ await intake.locator('[name=reference]').fill('R-7');
+ await intake.getByRole('button',{name:t('Next','التالي')}).click();
+ const phone=intake.locator('[name=phone]'),name=intake.locator('.qr-name input[name=name]');
+ await phone.fill('01012345678');
+ await expect(name).toHaveValue('Mona');
+ state.lookup=null;
+ await phone.fill('01011112222');
+ await expect(intake.getByText(t('New guest','عميل جديد'))).toBeVisible();
+ await expect(name).toHaveValue('');
+ await intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true}).click();
+ await expect(page.locator('.shift-tracking')).toBeVisible();
+ expect(created(state)[0]).toMatchObject({name:'',phone:'+201011112222',note:'Scratch on the door',reference:'R-7'});
+});
+
+test('a typed car stays on screen after a returning mobile, and an incomplete known car opens its fields',async({page,t,state})=>{
+ state.workspace.business.servicesEnabled=false;state.workspace.business.stations=oneSection;
+ state.workspace.tickets=[];state.workspace.guests=[];
+ state.lookup={name:'Mona',visits:3,cars:[{carModel:'',plate:'OLD1'}]};
+ const intake=await open(page,t);
+ await toContact(intake,t,'NEW77');
+ await intake.locator('[name=phone]').fill('01012345678');
+ await expect(intake.locator('.qr-name input[name=name]')).toHaveValue('Mona');
+ await intake.getByRole('button',{name:t('Step 1: Car','خطوة 1: العربية')}).click();
+ await expect(intake.locator('[name=plate]')).toHaveValue('NEW77');
+ await expect(intake.locator('[name=carModel]')).not.toHaveValue('');
+ // The older visit has no model, so its tile stays here for staff to add one.
+ await intake.getByRole('button',{name:/OLD1/}).click();
+ await expect(heading(intake,t,'Which car?','أنهي عربية؟')).toBeVisible();
+ await expect(intake.locator('[name=plate]')).toHaveValue('OLD1');
+ await expect(intake.locator('[name=carModel]')).toHaveValue('');
+});
+
+test('check-in waits for a returning name, and the direct pickup ticket is offered on the first screen',async({page,t,state})=>{
+ state.workspace.business.servicesEnabled=false;state.workspace.business.stations=oneSection;
+ state.workspace.tickets=[];state.workspace.guests=[];
+ state.lookup={name:'Mona',visits:3,cars:[]};
+ let release=()=>{};const held=new Promise<void>(resolve=>{release=resolve;});
+ await page.route(url=>url.pathname==='/api/guests/lookup'&&url.searchParams.has('phone'),async route=>{await held;await route.fallback();});
+ const intake=await open(page,t);
+ await expect(intake.getByText(t('Create a direct pickup ticket','إنشاء تذكرة استلام مباشرة'))).toBeVisible();
+ await toContact(intake,t,'SLOW1');
+ const submit=intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true});
+ await intake.locator('[name=phone]').fill('01012345678');
+ await expect(submit).toBeDisabled();
+ release();
+ await submit.click();
+ await expect(page.locator('.shift-tracking')).toBeVisible();
+ expect(created(state)[0]).toMatchObject({name:'Mona'});
+});

@@ -59,6 +59,8 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
   const [step, setStep] = useState<Step>("car");
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
+  const [note, setNote] = useState("");
+  const [reference, setReference] = useState("");
   const [car, setCar] = useState<Car & { selected: string }>({ carModel: "", plate: "", selected: "" });
   const [otherCar, setOtherCar] = useState(false);
   const [sectionId, setSectionId] = useState<string>();
@@ -69,6 +71,8 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
   // A car already known by the plate being typed. It is only offered; staff use it or dismiss it.
   const [knownCar, setKnownCar] = useState<KnownCar & { key: string }>();
   const dismissed = useRef("");
+  // The name in the field came from a mobile lookup, so it goes when the mobile changes.
+  const lookupName = useRef(false);
   const edited = useRef({ name: false, car: false, section: false, services: false });
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
@@ -76,7 +80,6 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
   const plateChanged = useRef(false);
   // When a tap inside the form (Next, Back, a dot) took focus from the plate; Safari blurs without a related target.
   const pressedAt = useRef(0);
-  const form = useRef<HTMLFormElement>(null);
   const root = useRef<HTMLElement>(null);
 
   const catalog = s.business.servicesEnabled ? s.business.services : undefined;
@@ -94,6 +97,8 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
   const previous = useMemo(() => fullPhone ? lastVisit(s, fullPhone) : undefined, [s, fullPhone]);
   const queued = fullPhone ? s.guests.some(g => g.phone === fullPhone && activeGuest(g.status)) : false;
   const bundles = useMemo(() => popularBundles(s, menuIds), [s, menuIds]);
+  // A returning guest's name is still on its way: checking in now would save them without it.
+  const naming = Boolean(fullPhone) && lookup.state === "loading" && !name.trim();
   const sectionOf = (x?: string) => sections.find(v => v.id === (x ?? sections[0]?.id));
   const carLabel = (c: Car) => vehicleName(c.carModel, arabic);
   const serviceTitles = (ids: string[]) => ids.map(x => menu.items.find(item => item.id === x)?.title).filter(Boolean).join(" + ");
@@ -102,6 +107,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
   // A complete number is looked up once, on the last screen. It fills a returning guest's name
   // only when staff have not typed one, and never clears the car or services already chosen.
   useEffect(() => {
+    if (lookupName.current) { lookupName.current = false; setName(""); }
     if (!fullPhone) { setLookup({ state: "idle", cars: [] }); return; }
     let cancelled = false;
     setLookup({ state: "loading", cars: [] });
@@ -110,7 +116,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
         const data = await find(fullPhone);
         if (cancelled) return;
         if (!data) { setLookup({ state: "error", cars: [] }); return; }
-        if (data.guest?.name && !edited.current.name) setName(data.guest.name);
+        if (data.guest?.name && !edited.current.name) { lookupName.current = true; setName(data.guest.name); }
         setLookup(data.guest ? { state: "returning", name: data.guest.name, visits: data.guest.visits, cars: data.guest.cars } : { state: "new", cars: [] });
       } catch { if (!cancelled) setLookup({ state: "error", cars: [] }); }
     }, 250);
@@ -185,15 +191,15 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
     const ids = selection?.ids.filter(x => menu.items.some(item => item.id === x)) ?? [];
     setSelection({ revision: menu.revision, ids, note: "" });
     // A changed quote is reviewed on the services screen, then the flow continues to the contact screen.
-    if (hasServices) go("services");
+    if (hasServices && (step === "services" || step === "contact")) go("services");
   }
   function reset() {
-    setPhone(""); setName(""); setCar({ carModel: "", plate: "", selected: "" }); setOtherCar(false); setSectionId(undefined); setSelection(undefined);
+    setPhone(""); setName(""); setNote(""); setReference(""); lookupName.current = false; setCar({ carModel: "", plate: "", selected: "" }); setOtherCar(false); setSectionId(undefined); setSelection(undefined);
     setError(""); setKnownCar(undefined); dismissed.current = ""; edited.current = { name: false, car: false, section: false, services: false }; moved.current = false; setStep("car");
   }
 
   async function register() {
-    if (needsReview) return;
+    if (needsReview || naming) return;
     if (!car.plate.trim() || !car.carModel.trim()) { setError(t("Check the plate and the car make/model.", "راجع رقم اللوحة وماركة وموديل العربية.")); return; }
     if (hasServices && !hasSelection) { setError(t("Choose at least one service.", "اختار خدمة واحدة على الأقل.")); return; }
     const vehicle = { name, carModel: savedCatalogVehicle(car.carModel) || car.carModel, plate: car.plate };
@@ -202,10 +208,9 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
     if (!details.success) { setError(t("Check the mobile number and the car.", "راجع رقم الموبايل وبيانات العربية.")); return; }
     setError("");
     const services = hasSelection ? selection : undefined;
-    const data = form.current ? new FormData(form.current) : undefined;
     const before = new Set(s.guests.map(guest => guest.id));
     const next = await run({
-      action: "guest.create", ...details.data, size: 1, note: String(data?.get("note") || ""), reference: String(data?.get("reference") || ""),
+      action: "guest.create", ...details.data, size: 1, note, reference,
       services, ...(sections.length > 1 ? { sectionId: sectionId ?? sections[0].id } : {}),
     }, t("Guest checked in", "اتسجّل العميل"));
     if (!next) return;
@@ -238,7 +243,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
       </li>)}</ol>
     </header>
 
-    <form ref={form} onSubmit={(e: FormEvent) => { e.preventDefault(); if (step === "contact") void register(); else forward(); }} noValidate>
+    <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (step === "contact") void register(); else forward(); }} noValidate>
       {step === "contact" && screen(<Phone size={36}/>, t("Customer mobile and name (optional)", "موبايل العميل والاسم (اختياري)"), <>
         <input id={`${id}-phone`} name="phone" className="qr-big-input" type="tel" inputMode="tel" dir="ltr" autoComplete="off" autoFocus maxLength={40}
           aria-label={t("Customer mobile", "موبايل العميل")} placeholder="010 1234 5678" value={phone} disabled={busy}
@@ -250,13 +255,17 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
             : lookup.state === "new" ? <><UserPlus size={18} aria-hidden/>{t("New guest", "عميل جديد")}</> : null}
         </p>
         <label className="qr-name">{t("Name (optional)", "الاسم (اختياري)")}<input name="name" autoComplete="off" maxLength={50} value={name} disabled={busy}
-          onChange={e => { edited.current.name = true; setName(e.target.value); }}/></label>
+          onChange={e => { edited.current.name = true; lookupName.current = false; setName(e.target.value); }}/></label>
       </>)}
 
       {step === "car" && screen(<CarFront size={36}/>, t("Which car?", "أنهي عربية؟"), <>
         {cars.length > 0 && <div className="qr-tiles" role="group" aria-label={t("Known cars", "عربيات العميل")}>
           {cars.map(c => <button key={c.plate + c.carModel} type="button" className="qr-tile" aria-pressed={!otherCar && sameCar(c, { carModel: car.selected || car.carModel, plate: car.plate })}
-            disabled={busy} onClick={() => { pickCar(c); go(steps[at + 1]); }}>
+            disabled={busy} onClick={() => {
+              pickCar(c);
+              if (c.plate.trim() && c.carModel.trim()) go(steps[at + 1]);
+              else { setOtherCar(true); setError(""); }
+            }}>
             <CarFront size={28} aria-hidden/><b>{carLabel(c) || t("Car", "عربية")}</b><PlateNumber plate={c.plate}/></button>)}
           <button type="button" className="qr-tile qr-tile-add" aria-pressed={otherCar} disabled={busy}
             onClick={() => { edited.current.car = true; setOtherCar(true); setCar({ carModel: "", plate: "", selected: "" }); window.setTimeout(() => document.getElementById(`${id}-plate`)?.focus()); }}>
@@ -269,7 +278,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
             plateChanged.current = false; carDone(car);
           }}>
             <PlateField id={`${id}-plate`} t={t} value={car.plate} disabled={busy} autoFocus
-              onChange={plate => { edited.current.car = true; plateChanged.current = true; setCar({ ...car, plate }); setError(""); }}/>
+              onChange={plate => { edited.current.car = true; plateChanged.current = true; setOtherCar(true); setCar({ ...car, plate }); setError(""); }}/>
           </div>
           <div role="status">{offer && <div className="qr-known">
             <p><UserCheck size={20} aria-hidden/><b>{t("This car came before", "العربية دي جت قبل كده")}</b></p>
@@ -280,8 +289,8 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
             </div>
           </div>}</div>
           <GuestCarModel id={`${id}-model`} helpId={`${id}-title`} t={t} value={car.carModel} selected={car.selected} error=""
-            onEdit={value => { edited.current.car = true; setCar({ ...car, carModel: value, selected: "" }); setError(""); }}
-            onSelect={value => { edited.current.car = true; const next = { ...car, carModel: value, selected: value }; setCar(next); carDone(next); }}/>
+            onEdit={value => { edited.current.car = true; setOtherCar(true); setCar({ ...car, carModel: value, selected: "" }); setError(""); }}
+            onSelect={value => { edited.current.car = true; setOtherCar(true); const next = { ...car, carModel: value, selected: value }; setCar(next); carDone(next); }}/>
         </div>}
       </>)}
 
@@ -302,8 +311,8 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
             onChange={next => { edited.current.services = true; setSelection(next); }} disabled={busy || needsReview}/>
         </> : <p className="qr-no-menu">{t("No service menu. Check the guest in without services.", "مفيش قائمة خدمات. سجّل العميل من غير خدمات.")}</p>}
         <details className="qr-more"><summary>{t("Notes and reference", "ملاحظات ومرجع")}</summary>
-          <label>{t("Staff notes", "ملاحظات الفريق")}<input name="note" maxLength={160} disabled={busy}/></label>
-          <label>{t("Reference (optional)", "مرجع (اختياري)")}<input name="reference" maxLength={40} disabled={busy}/></label>
+          <label>{t("Staff notes", "ملاحظات الفريق")}<input name="note" maxLength={160} value={note} disabled={busy} onChange={e => setNote(e.target.value)}/></label>
+          <label>{t("Reference (optional)", "مرجع (اختياري)")}<input name="reference" maxLength={40} value={reference} disabled={busy} onChange={e => setReference(e.target.value)}/></label>
         </details>
       </>,
       // One compact line for the car; tapping it goes back to the car screen to change it.
@@ -326,11 +335,11 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
       </div>}
       {error && <p role="alert" className="qr-error">{error}</p>}
       {step === "contact"
-        ? <button key="register" className="btn primary full large qr-go" disabled={busy || needsReview}><Check size={20} aria-hidden/>{t("Check in guest", "سجّل العميل")}</button>
+        ? <button key="register" className="btn primary full large qr-go" disabled={busy || needsReview || naming} aria-busy={naming || undefined}><Check size={20} aria-hidden/>{t("Check in guest", "سجّل العميل")}</button>
         : <button key="next" className="btn primary full large qr-go" disabled={busy || (step === "services" && needsReview)}>{t("Next", "التالي")}<Next size={20} aria-hidden/></button>}
     </form>
 
-    {step === "contact" && s.business.pickupEnabled !== false && link && <details className="qr-more"><summary>{t("Create a direct pickup ticket", "إنشاء تذكرة استلام مباشرة")}</summary>
+    {step === "car" && s.business.pickupEnabled !== false && link && <details className="qr-more"><summary>{t("Create a direct pickup ticket", "إنشاء تذكرة استلام مباشرة")}</summary>
       <form onSubmit={async e => { e.preventDefault(); const form = e.currentTarget; const data = new FormData(form);
         const next = await run({ action: "ticket.create", name: String(data.get("name") || ""), note: String(data.get("note") || ""), reference: String(data.get("reference") || "") });
         if (next) { setDirect(next.tickets.at(-1)!.id); form.reset(); } }}>
