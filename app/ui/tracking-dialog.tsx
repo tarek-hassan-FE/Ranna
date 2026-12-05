@@ -35,7 +35,8 @@ function TrackingDialog({ t, guestId, car, source, close }: Props & { close: () 
   // Asked for once per opening: the list refreshes every few seconds and must not refetch the link.
   useEffect(() => {
     let live = true;
-    Promise.resolve(source(guestId)).then(next => { if (live) setUrl(next || null); }, () => { if (live) setUrl(null); });
+    Promise.resolve(source(guestId)).then(next => { // A link without its signed token would open a dead page, so treat it as unavailable.
+      if (live) setUrl(next && !/[?&]access=(&|$)/.test(next) ? next : null); }, () => { if (live) setUrl(null); });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guestId]);

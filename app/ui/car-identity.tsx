@@ -22,7 +22,7 @@ export function CarName({ t, carModel, plate }: Car & { t: T }) {
   </span>;
 }
 
-/** Nothing when the number is missing or masked (paired station phones), so there is never a dead link. */
+/** Nothing when the number is missing or masked (some paired station phones), so there is never a dead link. */
 export function CallCustomer({ t, phone, car }: { t: T; phone?: string; car: string }) {
   const href = telHref(phone);
   return href ? <a className="car-call" href={href} aria-label={`${t("Call customer", "اتصل بالعميل")} · ${car}`}><Phone size={20} aria-hidden /></a> : null;
