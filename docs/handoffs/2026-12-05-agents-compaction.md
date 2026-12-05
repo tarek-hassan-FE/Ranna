@@ -121,3 +121,23 @@ Node 24 recommended; minimum 22.13. `npm ci`, `npm run secrets:local`, fill igno
 See `.env.example` for exact names. Real Supabase and generated app secrets are configured in ignored `.env.local`; never print it. `NEXT_PUBLIC_SITE_URL` must match the deployment; application server key and ticket/VAPID/cron secrets are server-only. `.env.local` is ignored. Deploy scripts are not run automatically.
 
 The app's hosted setup requires email templates/SMTP, URL allowlists, approved owner emails, production keys and an authenticated scheduler calling `/api/jobs` every minute. **No scheduler is configured by `vercel.json`.** See deployment.md; do not silently enable a paid plan.
+
+## Reception registration: three-step polish — 5 December 2026
+
+- Behaviour:
+  - Car step: the boxed "Other plate" toggle is now a small underlined link
+    ("Type a different plate" / "Use an Egyptian plate"). `PlateField` is shared,
+    so wash-pass sale has the same link.
+  - Services step: the tappable car line is gone (Back and the step dots remain),
+    staff notes are an open optional textarea, and the reference input is removed
+    from registration. The `reference` command field stays, and the direct pickup
+    ticket form keeps its own. Arabic total label is «سعر الخدمات».
+  - Last step: titled "Customer information" / «بيانات العميل», with mobile and
+    name as two fields of the same size, each marked optional.
+- Verified: `npm run typecheck`; `npm test` (265 passed); `npm run build`;
+  Playwright specs `quick-register plate-field my-shift service-packages
+  station-mode internal-workspace wash-pass`, four projects (200 passed, 4 failed
+  on a stale `reference` assertion), then `quick-register` rerun after the fix
+  (passed). Run on alternate ports because another session held 3011.
+- Not verified: real phones, hosted Preview, the full browser suite.
+- Before release: nothing; no migration or environment change.

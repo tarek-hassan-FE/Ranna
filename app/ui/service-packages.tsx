@@ -78,7 +78,7 @@ export function ServiceChoices({catalog,selection,onChange,t,disabled,receptionB
   {!reception && <label className="service-guest-note">{t("Anything we should know? (optional)","حاجة تحب نراعيها؟ (اختياري)")}<textarea rows={3} maxLength={500} disabled={disabled} value={selection.note} onChange={e=>onChange({...selection,note:e.target.value})} placeholder={t("For example: please pay extra attention to the back seats.","مثلاً: ياريت نهتم بتنظيف الكنبة الخلفية.")}/></label>}
   <div className="service-total" role="status" aria-live="polite">
     {reception && !chosen.length ? <span>{t("No service quote yet","لسه مفيش سعر متسجّل للخدمات")}</span> : <>
-      <span>{reception ? t("Quoted total","السعر المتفق عليه") : t("Selected services total","إجمالي الخدمات المختارة")}
+      <span>{reception ? t("Quoted total","سعر الخدمات") : t("Selected services total","إجمالي الخدمات المختارة")}
         <small>{t(`${chosen.length} selected`,`${chosen.length} خدمات مختارة`)}</small></span>
       <strong><bdi>{servicePrice(total)}</bdi> {t("EGP","ج.م")}</strong>
     </>}

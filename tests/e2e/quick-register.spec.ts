@@ -37,8 +37,8 @@ test('car first: plate and model are required, then services, then an optional m
  await selectModel(intake);
  await expect(heading(intake,t,'Services','الخدمات')).toBeVisible();
  await expect(intake.locator('.qr-dots li')).toHaveCount(3);
- await expect(intake.locator('.qr-card')).toContainText(t('Toyota Corolla','تويوتا كورولا'));
- await expect(intake.locator('.qr-card')).toContainText('QA123');
+ // The back button is the only way back; no car chip repeats it.
+ await expect(intake.locator('.qr-card')).toHaveCount(0);
  // At least one service is required when the center has a menu.
  await next.click();await expect(intake.getByRole('alert')).toContainText(t('Choose at least one service.','اختار خدمة واحدة على الأقل.'));
  await intake.getByRole('checkbox',{name:/Exterior wash/}).check();
@@ -46,7 +46,7 @@ test('car first: plate and model are required, then services, then an optional m
  await page.screenshot({path:shot('2-services'),fullPage:false});
  await next.click();
  // The last screen is the customer's mobile and name, both optional.
- await expect(heading(intake,t,'Customer mobile and name (optional)','موبايل العميل والاسم (اختياري)')).toBeVisible();
+ await expect(heading(intake,t,'Customer information','بيانات العميل')).toBeVisible();
  await expect(intake.locator('[name=phone]')).toBeFocused();
  await expect(intake.getByRole('button',{name:t('Skip, no mobile','تخطّي من غير موبايل')})).toHaveCount(0);
  await page.screenshot({path:shot('3-contact'),fullPage:false});
@@ -69,9 +69,8 @@ test('a free-text model waits for Next; a catalog model and plate move on by the
  await expect(heading(intake,t,'Which car?','أنهي عربية؟')).toBeVisible();
  await next.click();
  await expect(heading(intake,t,'Services','الخدمات')).toBeVisible();
- await expect(intake.locator('.qr-card')).toContainText('FREE1');
  // Back to the car: pick a catalog model and the car moves on again.
- await intake.locator('.qr-card').click();
+ await intake.getByRole('button',{name:t('Back','رجوع'),exact:true}).click();
  await expect(heading(intake,t,'Which car?','أنهي عربية؟')).toBeVisible();
  await expect(intake.locator('[name=plate]')).toHaveValue('FREE1');
  await selectModel(intake);
@@ -103,11 +102,10 @@ test('going back never bounces forward, and the step dots keep every answer',asy
  await expect(intake.getByRole('button',{name:t('Trucks','نقل'),exact:true})).toHaveAttribute('aria-pressed','true');
  await next.click();
  await expect(heading(intake,t,'Services','الخدمات')).toBeVisible();
- await expect(intake.locator('.qr-card')).toContainText('DOT34');
  await intake.getByRole('checkbox',{name:/Exterior wash/}).check();
  await expect(intake.locator('.qr-dots button')).toHaveCount(2);
  await next.click();
- await expect(heading(intake,t,'Customer mobile and name (optional)','موبايل العميل والاسم (اختياري)')).toBeVisible();
+ await expect(heading(intake,t,'Customer information','بيانات العميل')).toBeVisible();
  await expect(intake.locator('.qr-dots button')).toHaveCount(3);
  await noOverflow(page);
  await intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true}).click();
@@ -156,7 +154,7 @@ test('without a service menu the services step is still shown and check-in conti
  expect(await intake.locator('.qr-no-menu').isVisible()).toBe(true);
  await expect(intake.locator('.qr-dots li')).toHaveCount(3);
  await next.click();
- await expect(heading(intake,t,'Customer mobile and name (optional)','موبايل العميل والاسم (اختياري)')).toBeVisible();
+ await expect(heading(intake,t,'Customer information','بيانات العميل')).toBeVisible();
  await intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true}).click();
  await expect(page.locator('.shift-tracking')).toBeVisible();
  expect(created(state)[0].services).toBeUndefined();
@@ -237,7 +235,6 @@ test('a plate typed after the model moves on when the field is left, but not whe
  await page.waitForTimeout(700);
  await intake.locator('[name=plate]').evaluate((el:HTMLElement)=>el.blur());
  await expect(services).toBeVisible();
- await expect(intake.locator('.qr-card')).toContainText('FREE3');
 });
 
 const toContact=async(intake:any,t:any,plate:string)=>{
@@ -245,15 +242,14 @@ const toContact=async(intake:any,t:any,plate:string)=>{
  await intake.getByRole('button',{name:t('Next','التالي')}).click();
 };
 
-test('staff notes and reference are saved, and a looked-up name goes when the mobile changes',async({page,t,state})=>{
+test('staff notes are saved, and a looked-up name goes when the mobile changes',async({page,t,state})=>{
  state.workspace.business.servicesEnabled=false;state.workspace.business.stations=oneSection;
  state.workspace.tickets=[];state.workspace.guests=[];
  state.lookup={name:'Mona',visits:3,cars:[]};
  const intake=await open(page,t);
  await fillPlate(intake,'NOTE1');await selectModel(intake);
- await intake.getByText(t('Notes and reference','ملاحظات ومرجع')).click();
- await intake.locator('[name=note]').fill('Scratch on the door');
- await intake.locator('[name=reference]').fill('R-7');
+ await expect(intake.locator('[name=reference]')).toHaveCount(0);
+ await intake.getByRole('textbox',{name:t('Staff notes (optional)','ملاحظات الفريق (اختياري)')}).fill('Scratch on the door');
  await intake.getByRole('button',{name:t('Next','التالي')}).click();
  const phone=intake.locator('[name=phone]'),name=intake.locator('.qr-name input[name=name]');
  await phone.fill('01012345678');
@@ -264,7 +260,8 @@ test('staff notes and reference are saved, and a looked-up name goes when the mo
  await expect(name).toHaveValue('');
  await intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true}).click();
  await expect(page.locator('.shift-tracking')).toBeVisible();
- expect(created(state)[0]).toMatchObject({name:'',phone:'+201011112222',note:'Scratch on the door',reference:'R-7'});
+ expect(created(state)[0]).toMatchObject({name:'',phone:'+201011112222',note:'Scratch on the door'});
+ expect(created(state)[0].reference).toBeUndefined();
 });
 
 test('a typed car stays on screen after a returning mobile, and an incomplete known car opens its fields',async({page,t,state})=>{

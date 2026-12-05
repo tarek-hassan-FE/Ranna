@@ -53,7 +53,6 @@ test('a whole plate typed in one box is shared out, and staff screens show it as
  await expect(intake.locator('[name=plateDigits]')).toHaveValue('901');
  await intake.locator('[name=carModel]').fill('Test Car');
  await next.click();
- await expect(intake.locator('.qr-card .plate')).toHaveText('ط ع ر 901');
  await next.click();
  await intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true}).click();
  await expect.poll(()=>created(state)[0]?.plate).toBe('ط ع ر 901');
@@ -65,16 +64,15 @@ test('a whole plate typed in one box is shared out, and staff screens show it as
 
 test('any other plate is free text',async({page,t,state})=>{
  state.workspace.tickets=[];state.workspace.guests=[];
- const intake=await openCar(page,t),other=intake.getByRole('button',{name:t('Other plate','لوحة تانية')}),next=intake.getByRole('button',{name:t('Next','التالي')});
- await other.click();await expect(other).toHaveAttribute('aria-pressed','true');
+ const intake=await openCar(page,t),other=intake.getByRole('button',{name:t('Type a different plate','اكتب لوحة تانية')}),next=intake.getByRole('button',{name:t('Next','التالي')});
+ await other.click();await expect(intake.getByRole('button',{name:t('Use an Egyptian plate','ارجع للوحة المصرية')})).toBeVisible();
  const free=intake.locator('input[name=plate]');await expect(free).toBeFocused();
  await free.fill('CD 12/34');await expect(intake.locator('.plate-warning')).toHaveCount(0);
  await noOverflow(page);await page.screenshot({path:shot('3-other')});
  await intake.locator('[name=carModel]').fill('Test Car');
  await next.click();
- await expect(intake.locator('.qr-card .plate-text')).toHaveText('CD 12/34');
  // Coming back keeps the free text.
- await intake.locator('.qr-card').click();await expect(free).toHaveValue('CD 12/34');
+ await intake.getByRole('button',{name:t('Back','رجوع'),exact:true}).click();await expect(free).toHaveValue('CD 12/34');
 });
 
 test('a returning car is offered by its plate and never fills anything by itself',async({page,t,state})=>{

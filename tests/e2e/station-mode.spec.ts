@@ -269,10 +269,9 @@ test('VIP runs as its own branch: an old VIP section is never offered at registr
  await fillPlate(intake,'VIP01');
  await intake.locator('[name=carModel]').fill('Corolla');
  await intake.getByRole('option').first().click();
- // No section step: the car goes straight to services, and the car line has no section.
+ // No section step: the car goes straight to services.
  await expect(intake.getByRole('heading',{name:t('Services','الخدمات'),exact:true})).toBeVisible();
  await expect(intake.locator('.qr-dots li')).toHaveCount(3);
- await expect(intake.locator('.qr-card-chip')).toHaveCount(0);
  await noOverflow(page);
  await page.screenshot({path:`artifacts/vip-branch/registration-services-${test.info().project.name}.png`,fullPage:false});
  await intake.getByRole('button',{name:t('Next','التالي')}).click();

@@ -1,5 +1,5 @@
 /* Plate entry: a plate whose letters and numbers are the two boxes, and the free-text option. */
-.app-shell .plate-field { display: grid; gap: var(--rn-space-3); min-inline-size: 0; }
+.app-shell .plate-field { display: grid; gap: var(--rn-space-1); min-inline-size: 0; }
 /* The ink behind the boxes is the plate's frame, band and divider. */
 .app-shell .plate-boxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 3px; inline-size: 100%; max-inline-size: 400px; justify-self: center; padding: 0 3px 3px; border-radius: var(--rn-radius-card); background: var(--rn-ink); }
 .app-shell .plate-band { display: flex; justify-content: space-between; grid-column: 1 / -1; padding-inline: var(--rn-space-4); color: #fff; font-family: var(--rn-font-ar); font-size: .875rem; font-weight: 800; line-height: 2; }
@@ -17,9 +17,7 @@
 .app-shell .plate-warning { margin: 0; padding: var(--rn-space-2) var(--rn-space-3); border-radius: var(--rn-radius-control); background: var(--rn-paper); color: var(--rn-ink); font-weight: 650; text-align: start; }
 .app-shell .plate-warning:empty { display: none; }
 .app-shell .plate-other {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--rn-space-2); min-block-size: var(--rn-target-min); padding: var(--rn-space-2) var(--rn-space-3);
-  border: 1px dashed var(--rn-line-strong); border-radius: var(--rn-radius-control); background: #fff; color: var(--rn-ink); font: inherit; text-align: start; cursor: pointer;
+  justify-self: center; min-block-size: var(--rn-target-min); padding: 0 var(--rn-space-3); border: 0; border-radius: var(--rn-radius-control);
+  background: none; color: var(--rn-ink); font: inherit; font-size: var(--rn-type-small); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; cursor: pointer;
 }
-.app-shell .plate-other span { color: var(--rn-secondary); font-size: var(--rn-type-small); }
-.app-shell .plate-other[aria-pressed="true"] { border: 2px solid #153C32; background: #F7FBE6; }
 .app-shell .plate-other:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
