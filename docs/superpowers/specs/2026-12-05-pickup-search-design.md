@@ -1,0 +1,48 @@
+# Pickup: find a car for the customer at the counter
+
+5 Dec 2026. Small change. Status: awaiting approval.
+
+## Why
+
+A customer is at the counter and a non-technical employee must find their car fast.
+Today the Pickup screen has no search, and its card shows `W-05` in small text while
+the customer's phone shows `A-003` for the same visit.
+
+## What changes (Pickup only: signed-in Stations tab and paired phones)
+
+1. **One search box** above the list. Number keypad, large field, one-tap clear.
+   Hint: «رقم التذكرة أو الموبايل أو اللوحة» / "Ticket, mobile or plate number".
+2. It filters ready and washing cars as the employee types, keeping their order.
+   It matches the customer's ticket number, mobile digits (3 or more; paired phones
+   only have the last 3) and plate digits (2 or more). Arabic digits work.
+   No match: "No car matches" and a clear button. Header counts stay totals.
+3. **The customer's number, large, on each card** (`A-003`). `W-` numbers are not
+   shown or matched on Pickup. This is an exception, on Pickup only, to the
+   3 Dec "car first, ticket number small" card order. The car and mobile stay.
+4. **Order fix.** Ready cars stay in a group above cars in the wash. Both groups are
+   ordered by the clock the card timer uses (`serviceSince`), oldest at the top.
+   Undoing "Ready", or moving a car back from My Shift, no longer sends it to the bottom.
+
+## Approaches
+
+- **A. Search box on Pickup (picked).** Smallest change, reuses My Shift matching,
+  works when the customer's phone is dead. Letters can't be typed on the keypad.
+- B. Full-screen keypad behind a "Find car" button. Bigger keys, one more screen to learn.
+- C. Scan the customer's ticket. No typing, but needs a camera, a working customer
+  phone and a new QR, and still needs A as a fallback.
+
+## Not changing
+
+Reception list, My Shift, customer ticket, public display, ticket numbering, database.
+No search by name or car model (not typeable on a number keypad).
+
+## Calls made without asking
+
+- Digits only (number keypad).
+- The search clears after "Handed off", ready for the next customer.
+- Matching and ordering live in small pure functions with unit tests.
+
+## Checks
+
+Typecheck, unit tests (order after undo; matching by each number), build, and a look
+at the screen in Arabic at 320 and 390px, then English.
