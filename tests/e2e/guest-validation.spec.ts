@@ -137,6 +137,9 @@ test('car search starts at two characters, suggests models, and submits the cano
  await next(page,t).click();
  const car=page.getByRole('combobox');
  const list=page.getByRole('listbox');
+ // An empty dir=auto field resolves to left-to-right, so the placeholder has to follow the page.
+ await expect(car).toHaveCSS('direction',t('ltr','rtl'));
+ await car.fill('Corolla');await expect(car).toHaveCSS('direction','ltr');
  await car.fill(t('N','ن'));
  await expect(list).toBeHidden();
  await car.fill('zzzz');
@@ -161,6 +164,25 @@ test('car search starts at two characters, suggests models, and submits the cano
  await page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();
  await expect(page.locator('.join-error')).toHaveText('Captured registration');
  expect(model).toBe('Nissan Sunny');
+});
+
+test('car suggestions sit under their make with its logo',async({page,t},info)=>{
+ await page.goto('/join?access=synthetic');await confirmEntranceKeys(page,t);
+ await page.locator('[name=phone]').fill('01012345678');await next(page,t).click();
+ const car=page.getByRole('combobox'),list=page.getByRole('listbox');
+ await car.fill(t('toyota','تويوتا'));
+ const group=list.getByRole('group',{name:/Toyota|تويوتا/});await expect(group).toHaveCount(1);
+ await expect(group.getByRole('option')).toHaveCount(17);
+ const logo=group.locator('img');await expect(logo).toHaveAttribute('src','/car-logos/toyota.webp');
+ await expect.poll(()=>logo.evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBe(64);
+ await noOverflow(page);await page.screenshot({path:`artifacts/car-make-picker/${info.project.name}-make.png`});
+ // Arrow keys walk the models only, wrapping from the first to the last.
+ await car.press('ArrowUp');await expect(list.getByRole('option').last()).toHaveAttribute('aria-selected','true');await expect(list.getByRole('option').last()).toBeInViewport();
+ await car.press('ArrowDown');await expect(list.getByRole('option').first()).toHaveAttribute('aria-selected','true');
+ await car.fill(t('corolla','كورولا'));
+ await expect(list.getByRole('option')).toHaveCount(2);await expect(list.getByRole('group')).toHaveCount(1);
+ await page.screenshot({path:`artifacts/car-make-picker/${info.project.name}-model.png`});
+ await car.fill(t('lanos','لانوس'));await expect(list.getByRole('group')).toHaveCount(2);
 });
 
 test('tapping a suggested car model selects it on touch phones',async({page,t})=>{

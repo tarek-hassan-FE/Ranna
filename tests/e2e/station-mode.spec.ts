@@ -126,18 +126,52 @@ test('the pickup phone marks a car ready, then handed off, in two taps with undo
  await phone.screenshot({path:`artifacts/elapsed-time/pickup-phone-${test.info().project.name}.png`});
  await noOverflow(phone);
  const washing=phone.locator('.mvp-car',{hasText:'A-001'});
- await washing.getByRole('button',{name:new RegExp(t('Ready for pickup','جاهزة للاستلام'))}).click();
+ await washing.getByRole('button',{name:new RegExp(t('Ready for pickup','جاهزة للتسليم'))}).click();
  await expect.poll(()=>state.workspace.tickets.find(x=>x.id==='ticket-one')!.status).toBe('ready');
  expect(state.workspace.tickets.find(x=>x.id==='ticket-one')!.collectedAt).toBeUndefined();
  // A mistaken tap can be undone.
  await phone.locator('.station-undo').click();
  await expect.poll(()=>state.workspace.tickets.find(x=>x.id==='ticket-one')!.status).toBe('preparing');
- await washing.getByRole('button',{name:new RegExp(t('Ready for pickup','جاهزة للاستلام'))}).click();
+ await washing.getByRole('button',{name:new RegExp(t('Ready for pickup','جاهزة للتسليم'))}).click();
  await expect.poll(()=>state.workspace.tickets.find(x=>x.id==='ticket-one')!.status).toBe('ready');
- await phone.locator('.mvp-car',{hasText:'A-002'}).getByRole('button',{name:new RegExp(t('Handed off','اتسلّمت'))}).click();
+ await phone.locator('.mvp-car',{hasText:'A-002'}).getByRole('button',{name:new RegExp(t('Handed off','تم التسليم'))}).click();
  await expect.poll(()=>state.workspace.tickets.find(x=>x.id==='ticket-ready')!.status).toBe('collected');
  expect(state.workspace.tickets.find(x=>x.id==='ticket-ready')!.handedOverBy).toBe('worker-two');
  await expect(cards).toHaveCount(1);
+});
+
+test('pickup search finds a car for the customer at the counter',async({context,t,state})=>{
+ seed(state);readyCar(state);
+ const phone=await pair(context,t,state,'pickup');
+ const cards=phone.locator('.mvp-car'),box=phone.getByRole('searchbox',{name:t('Find a car','دوّر على عربية')});
+ await expect(cards).toHaveCount(2);
+ await box.fill('RDY');
+ await expect(cards).toHaveCount(1);
+ await expect(cards.first()).toContainText('A-002');
+ await expect(phone.locator('.station-head')).toContainText(t('1 ready · 1 in the wash','1 جاهزة · 1 في الغسيل'));
+ await box.fill('zzzz');
+ await expect(cards).toHaveCount(0);
+ await expect(phone.getByText(t('No car matches','مفيش عربية مطابقة'))).toBeVisible();
+ await phone.getByRole('button',{name:t('Clear search','امسح البحث')}).first().click();
+ await expect(cards).toHaveCount(2);
+ await box.fill('٢');
+ await cards.first().getByRole('button',{name:new RegExp(t('Handed off','تم التسليم'))}).click();
+ await expect(box).toHaveValue('');
+ await expect(cards).toHaveCount(1);
+ await noOverflow(phone);await phone.screenshot({path:shot('pickup-search'),fullPage:true});
+});
+
+test('switching stations drops the pickup search',async({page,t,state})=>{
+ seed(state);readyCar(state);state.role='operator';
+ await page.goto('/?view=stations');
+ const tab=(name:string)=>page.locator('.station-tabs button',{hasText:name});
+ await tab(t('Pickup','التسليم')).click();
+ const box=page.getByRole('searchbox',{name:t('Find a car','دوّر على عربية')});
+ await box.fill('RDY');
+ await tab(t('Reception','الاستقبال')).click();
+ await expect(box).toHaveCount(0);
+ await tab(t('Pickup','التسليم')).click();
+ await expect(box).toHaveValue('');
 });
 
 test('pickup cards show the amount to collect, on the paired phone and the staff screen',async({page,context,t,state})=>{

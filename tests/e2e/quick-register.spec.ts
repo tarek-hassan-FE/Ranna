@@ -313,3 +313,12 @@ test('the services step offers nothing from earlier visits',async({page,t,state}
  await expect(intake.locator('.service-total')).toContainText(t('No service quote yet','لسه مفيش سعر متسجّل للخدمات'));
  await page.screenshot({path:shot('7-services-no-history'),fullPage:false});
 });
+
+test('car suggestions are not cut off by the registration panel',async({page,t,state})=>{
+ state.workspace.tickets=[];state.workspace.guests=[];
+ const intake=await open(page,t);
+ await intake.locator('[name=carModel]').fill(t('toyota','تويوتا'));
+ await expect(intake.getByRole('listbox')).toBeVisible();
+ await expect(intake.locator('.quick-register')).toHaveCSS('overflow','visible');
+ await noOverflow(page);
+});

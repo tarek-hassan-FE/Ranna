@@ -578,3 +578,6 @@
 .app-shell .plate-text { font-weight: 800; letter-spacing: .04em; overflow-wrap: anywhere; }
 .app-shell .car-name .plate-text { padding: 0 var(--rn-space-2); border: 2px solid currentColor; border-radius: 8px; }
 .app-shell .wash-pass-plate { display: grid; gap: var(--rn-space-2); color: var(--rn-secondary); }
+
+/* An empty dir="auto" field resolves left-to-right, which strands the Arabic placeholder on the wrong side. */
+[dir="rtl"] :is(input, textarea)[dir="auto"]:placeholder-shown { direction: rtl; }

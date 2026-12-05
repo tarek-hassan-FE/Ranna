@@ -64,3 +64,6 @@
 .app-shell .qr-no-menu { margin: 0; padding: var(--rn-space-3) var(--rn-space-4); border-radius: var(--rn-radius-control); background: #FAF7EF; color: var(--rn-secondary); font-weight: 650; }
 .app-shell .qr-more { text-align: start; }
 .app-shell .qr-more label { display: grid; gap: var(--rn-space-2); }
+
+/* The panel hides overflow, which cut the car suggestions off at its edge. */
+.app-shell .quick-register:has(.guest-car-options) { overflow: visible; }
