@@ -34,3 +34,10 @@ test("search by the customer's number, mobile, plate, model and name", () => {
   assert.deepEqual(ids(searchPickup(cars, "  ")), ["c3", "c8"]);
   assert.equal(pickupNumber(cars[0]), "A-003");
 });
+
+test("a paired phone finds a car when the customer reads out the whole mobile", () => {
+  const cars = [car(8, "pickup", 2, { phone: "•••877" }), car(9, "wash", 3, { phone: "•••112" })];
+  for (const q of ["01012345877", "010 1234 5877", "+201012345877", "٠١٠١٢٣٤٥٨٧٧"]) assert.deepEqual(ids(searchPickup(cars, q)), ["c8"], q);
+  // A plate-length number is not a mobile, even when it ends the same way.
+  assert.deepEqual(searchPickup(cars, "1877"), []);
+});
