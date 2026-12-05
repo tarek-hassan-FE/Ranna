@@ -3,22 +3,23 @@
 // Pickup has one list (ready cars first, then cars in the wash), each a big card with one button.
 // "Ready" and "handed off" are two taps on purpose: ready, acknowledged and collected stay separate.
 import "./station-mode.css";
+import "./my-shift.css";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { CarFront, CheckCircle2, Clock3, Undo2 } from "lucide-react";
+import { CarFront, CheckCircle2, Clock3, Search, Undo2, X } from "lucide-react";
 import QuickRegister, { type CarLookup, type GuestLookup } from "./quick-register";
 import { TrackingCard } from "./my-shift";
 import CarIdentity, { carRef } from "./car-identity";
 import type { Command, Workspace } from "../../lib/model";
 import Elapsed from "./elapsed";
 import { serviceSince } from "../../lib/operations";
-import { shiftVisits, type Visit } from "../../lib/shift-board";
+import { shiftVisits } from "../../lib/shift-board";
+import { pickupNumber, searchPickup, sortPickup, type PickupCar } from "../../lib/pickup-list";
 import { canStartVisit } from "../../lib/vehicle";
 import { servicePrice } from "../../lib/service-packages";
-import { allStations, stationOf, stationSince, PICKUP, RECEPTION, WASH } from "../../lib/stations";
+import { allStations, stationOf, PICKUP, RECEPTION, WASH } from "../../lib/stations";
 
 type T = (en: string, ar: string) => string;
 type Run = (cmd: Command, success?: string) => Promise<Workspace | null>;
-type Car = Visit & { at: string };
 type Undo = { label: string; command: Command };
 type Props = { state: Workspace;
   /** Piastres to collect at handover, by ticket id; null = check with reception (pass coverage unknown). */
@@ -30,35 +31,38 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
   const station = phone?.station ?? chosen;
   const [issued, setIssued] = useState<string>();
   const [undo, setUndo] = useState<Undo>();
+  const [query, setQuery] = useState("");
   useEffect(() => { if (phone) return; try { const saved = localStorage.getItem("ranna:station"); if (saved === PICKUP) setChosen(PICKUP); } catch { /* private mode */ } }, [phone]);
   useEffect(() => { if (!undo) return; const id = window.setTimeout(() => setUndo(undefined), 10000); return () => window.clearTimeout(id); }, [undo]);
 
-  const cars: Car[] = useMemo(() => shiftVisits(state).flatMap(v => {
+  const cars: PickupCar[] = useMemo(() => shiftVisits(state).flatMap(v => {
     const at = stationOf(state, v.guest, v.ticket);
     return at ? [{ ...v, at }] : [];
   }), [state]);
-  const since = (c: Car) => stationSince(c.guest, c.ticket, c.at);
   const atReception = cars.filter(c => c.at === RECEPTION);
-  // Ready cars first (the customer may be waiting), then the wash; oldest first in each.
-  const atPickup = cars.filter(c => c.at === PICKUP || c.at === WASH).sort((a, b) => Number(b.at === PICKUP) - Number(a.at === PICKUP) || since(a) - since(b));
+  const atPickup = sortPickup(cars.filter(c => c.at === PICKUP || c.at === WASH));
   const label = (id: string) => { const x = allStations(state).find(s => s.id === id); return x ? t(x.en, x.ar) : ""; };
-  const choose = (id: string) => { setChosen(id); setUndo(undefined); try { localStorage.setItem("ranna:station", id); } catch { /* private mode */ } };
+  const choose = (id: string) => { setChosen(id); setUndo(undefined); setQuery(""); try { localStorage.setItem("ranna:station", id); } catch { /* private mode */ } };
 
-  const tap = async (c: Car, command: Command, done: string, back?: Undo) => {
-    if (await run(command, done)) setUndo(back);
+  const tap = async (c: PickupCar, command: Command, done: string, back?: Undo) => {
+    if (!await run(command, done)) return false;
+    setUndo(back);
+    return true;
   };
-  const card = (c: Car) => {
-    const g = c.guest, ticket = c.ticket, ready = c.at === PICKUP, washing = c.at === WASH, car = carRef(t, c);
+  const card = (c: PickupCar) => {
+    const g = c.guest, ticket = c.ticket, ready = c.at === PICKUP, washing = c.at === WASH;
+    // Pickup shows the number on the customer's phone.
+    const number = station === PICKUP ? pickupNumber(c) : c.number, car = carRef(t, { ...c, number });
     let button: { text: string; tone: string; onClick?: () => void; hint?: string };
     if (washing && ticket) {
       const blocked = ticket.policyRequired && !ticket.policyReceipt ? t("Waiting for the center policy to be confirmed.", "مستنية تأكيد سياسة المركز.")
         : !ticket.phone && !ticket.guestId ? t("The customer still needs to scan the QR.", "العميل لسه محتاج يسجّل من الكود.") : undefined;
-      button = { text: t("Ready for pickup", "جاهزة للاستلام"), tone: "lime", hint: blocked, onClick: blocked ? undefined : () => void tap(c,
+      button = { text: t("Ready for pickup", "جاهزة للتسليم"), tone: "lime", hint: blocked, onClick: blocked ? undefined : () => void tap(c,
         { action: "station.advance", kind: "ticket", id: ticket.id, from: WASH }, t(`${car} is ready`, `${car} جاهزة`),
         { label: t(`Undo: ${car} back to the wash`, `تراجع: ${car} ترجع للغسيل`), command: { action: "ticket.status", id: ticket.id, status: "preparing" } }) };
     } else if (ready && ticket) {
-      button = { text: t("Handed off", "اتسلّمت"), tone: "primary", onClick: () => void tap(c,
-        { action: "station.advance", kind: "ticket", id: ticket.id, from: PICKUP }, t(`${car} handed off`, `${car} اتسلّمت`)) };
+      button = { text: t("Handed off", "تم التسليم"), tone: "primary", onClick: () => void tap(c,
+        { action: "station.advance", kind: "ticket", id: ticket.id, from: PICKUP }, t(`${car} handed off`, `${car} اتسلّمت`)).then(handed => { if (handed) setQuery(""); }) };
     } else if (g) {
       // Reception: cars that were not started at registration (a QR check-in, or a center policy still to confirm).
       const hint = g.keysHandedOver === false ? t("The customer still has the car and keys.", "العربية والمفتاح لسه مع العميل.")
@@ -71,7 +75,7 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
     const due = ticket && (ready || washing) ? amounts?.[ticket.id] : undefined;
     return <li key={c.id} className={`mvp-car is-${ready ? "ready" : washing ? "wash" : "waiting"}`}>
       <span className="mvp-status">{status}</span>
-      <CarIdentity t={t} carModel={c.carModel} plate={c.plate} phone={c.phone} number={c.number} />
+      <CarIdentity t={t} carModel={c.carModel} plate={c.plate} phone={c.phone} number={number} />
       {due !== undefined && <div className="mvp-due">
         <span>{t("To collect", "المطلوب تحصيله")}</span>
         {due === null ? <b className="mvp-due-check">{t("Check the amount with reception", "أكّد المبلغ مع الاستقبال")}</b>
@@ -88,7 +92,9 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
   const canRegister = station === RECEPTION && Boolean(registration) && (Boolean(phone) || ["owner", "admin", "cashier", "operator"].includes(role ?? ""));
   const issuedCar = issued ? cars.find(c => c.guest?.id === issued) : undefined;
   const issuedUrl = issued ? registration?.link(issued) : undefined;
-  const list = station === RECEPTION ? atReception : atPickup;
+  const list = station === RECEPTION ? atReception : searchPickup(atPickup, query);
+  const noMatch = station === PICKUP && atPickup.length > 0 && list.length === 0;
+  const clear = t("Clear search", "امسح البحث"), find = t("Find a car", "دوّر على عربية");
   return <section className="station-mode is-mvp" aria-label={t("Station mode", "وضع المحطات")}>
     <header className="station-head">
       <h1>{label(station)}</h1>
@@ -111,7 +117,12 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
           setIssued(id);
         }} />
       : <p className="station-muted">{t("Cars are registered at reception.", "العربيات بتتسجّل من الاستقبال.")}</p>)}
-    {station === PICKUP && list.length === 0 && <div className="station-empty"><CarFront size={40} aria-hidden /><p>{t("No cars in the wash or ready.", "مفيش عربيات في الغسيل أو جاهزة دلوقتي.")}</p></div>}
+    {station === PICKUP && atPickup.length > 0 && <label className="my-shift-search"><span className="sr-only">{find}</span><Search size={18} aria-hidden />
+      <input type="search" enterKeyHint="search" autoComplete="off" value={query} onChange={e => setQuery(e.target.value)} aria-label={find} placeholder={t("Ticket, mobile or car", "رقم التذكرة أو الموبايل أو العربية")} />
+      {query && <button type="button" className="icon-button" aria-label={clear} onClick={() => setQuery("")}><X size={16} /></button>}</label>}
+    {station === PICKUP && atPickup.length === 0 && <div className="station-empty"><CarFront size={40} aria-hidden /><p>{t("No cars in the wash or ready.", "مفيش عربيات في الغسيل أو جاهزة دلوقتي.")}</p></div>}
+    {noMatch && <div className="station-empty" role="status"><Search size={40} aria-hidden /><p>{t("No car matches", "مفيش عربية مطابقة")}</p>
+      <button type="button" className="btn secondary" onClick={() => setQuery("")}>{clear}</button></div>}
     {list.length > 0 && !(station === RECEPTION && issuedCar && issuedUrl) && <ul className="mvp-list" role="list" aria-label={station === RECEPTION ? t("Waiting to start", "مستنية تبدأ") : t("Cars", "العربيات")}>{list.map(card)}</ul>}
   </section>;
 }
