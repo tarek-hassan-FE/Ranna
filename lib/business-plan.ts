@@ -6,7 +6,7 @@ import { workspaceForPlan, type PlanAccess } from "./entitlements";
 
 export async function readBusinessPlan(workspaceId: string): Promise<BusinessPlan> {
   const { data, error } = await admin().from("ranna_business_plans")
-    .select("selected_plan,billing_cycle,access_mode,trial_started_at,trial_ends_at")
+    .select("selected_plan,billing_cycle,access_mode,trial_started_at,trial_ends_at,paid_until")
     .eq("workspace_id", await businessWorkspace(workspaceId)).single();
   if (error || !data) throw new Error("BUSINESS_PLAN_UNAVAILABLE");
   return data as BusinessPlan;

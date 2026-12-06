@@ -29,6 +29,8 @@ export type BusinessPlan = {
   access_mode: "trial" | "pilot";
   trial_started_at: string | null;
   trial_ends_at: string | null;
+  /** End of paid access granted by recorded manual payments; null when never paid. */
+  paid_until?: string | null;
 };
 export function validPlan(value: unknown): PlanId {
   return plans.some(plan => plan.id === value) ? value as PlanId : "growth";
@@ -38,4 +40,16 @@ export function trialState(plan: BusinessPlan, now = Date.now()) {
   if (plan.access_mode === "pilot") return { expired: false, daysLeft: null };
   const end = plan.trial_ends_at ? Date.parse(plan.trial_ends_at) : NaN;
   return { expired: !Number.isFinite(end) || now >= end, daysLeft: Number.isFinite(end) ? Math.max(0, Math.ceil((end - now) / 86400000)) : 0 };
+}
+export type AccessState = { kind: "pilot" | "paid" | "trial"; expired: boolean; daysLeft: number | null; endsAt: string | null };
+/** Mirrors ranna_guard_trial_intake: pilot never ends; otherwise a running paid period or trial keeps check-ins open. */
+export function accessState(plan: BusinessPlan, now = Date.now()): AccessState {
+  if (plan.access_mode === "pilot") return { kind: "pilot", expired: false, daysLeft: null, endsAt: null };
+  const paid = plan.paid_until ? Date.parse(plan.paid_until) : NaN;
+  const days = (end: number) => Math.max(0, Math.ceil((end - now) / 86400000));
+  if (Number.isFinite(paid) && now < paid) return { kind: "paid", expired: false, daysLeft: days(paid), endsAt: plan.paid_until! };
+  const trial = trialState(plan, now);
+  if (!trial.expired) return { kind: "trial", expired: false, daysLeft: trial.daysLeft, endsAt: plan.trial_ends_at };
+  // Once paid access lapses, the owner sees a renewal message instead of the trial one.
+  return Number.isFinite(paid) ? { kind: "paid", expired: true, daysLeft: 0, endsAt: plan.paid_until! } : { kind: "trial", expired: true, daysLeft: 0, endsAt: plan.trial_ends_at };
 }
