@@ -118,10 +118,13 @@
   background: #e1eafa; color: #315285; font-weight: 650;
 }
 .app-shell .station-car-top :is(.plate, .plate-text) {
-  margin-inline-start: auto; min-block-size: 56px; border: 0;
+  min-block-size: 56px; border: 0;
   border-radius: 16px 0 var(--rn-radius-control) 0;
   background: #f0efe9; color: #262626; font-size: clamp(17px, 5.5vw, 24px); line-height: 2.3;
 }
+/* Align to the card's direction, since the plate isolates its own text direction. */
+.app-shell .station-car-top:dir(rtl) > :is(.plate, .plate-text) { margin-right: auto; }
+.app-shell .station-car-top:dir(ltr) > :is(.plate, .plate-text) { margin-left: auto; }
 .app-shell .station-car-top .plate > span { padding-inline: var(--rn-space-3); }
 .app-shell .station-car-top .plate > span + span { border-right: 1px solid var(--rn-line); }
 .app-shell .station-car-top .plate-text { padding-inline: var(--rn-space-3); }
