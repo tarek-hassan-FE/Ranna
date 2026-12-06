@@ -11,7 +11,7 @@ import type { Command, Workspace } from "../../lib/model";
 import { stationName } from "../../lib/stations";
 
 type Worker = { id: string; name: string };
-type View = { device: { station: string; label: string; kind: "phone" | "wall"; expiresAt: number }; worker?: Worker; needsWorker: boolean; workspace: Workspace; amounts?: Record<string, number | null> };
+type View = { device: { station: string; label: string; kind: "phone" | "wall"; expiresAt: number }; worker?: Worker; needsWorker: boolean; workspace: Workspace; amounts?: Record<string, number | null>; trackingTokens?: Record<string, string> };
 type Screen = { kind: "loading" } | { kind: "pair"; pair: string } | { kind: "pin"; pair: string; workers: Worker[] } | { kind: "unpaired"; message: string } | { kind: "ready"; view: View };
 
 const post = async (body: unknown) => {
@@ -111,7 +111,10 @@ export default function StationPhone() {
     return status === 200 ? (data as unknown as { car: Awaited<ReturnType<CarLookup>> }).car : null;
   };
   return frame(<StationMode state={state} amounts={view.amounts} t={t} run={run} busy={busy} phone={{ station: view.device.station, top }}
-    registration={view.device.station === "reception" ? { link: id => links[id], lookup, findCar } : undefined} />);
+    registration={view.device.station === "reception" ? { link: id => {
+      const token = view.trackingTokens?.[id];
+      return token ? `${process.env.NEXT_PUBLIC_SITE_URL || location.origin}/?view=guest&id=${encodeURIComponent(id)}&access=${encodeURIComponent(token)}` : links[id];
+    }, lookup, findCar } : undefined} />);
 }
 
 function WorkerPicker({ t, busy, workers, title, note, empty, choose }: {

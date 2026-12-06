@@ -76,13 +76,13 @@ export function ServiceChoices({catalog,selection,onChange,t,disabled,receptionB
   </Fragment>)}
   {!items.length&&<p>{t("The service menu is being prepared. You can still leave a note.","قائمة الخدمات لسه بتتجهّز. تقدر تسيب ملاحظة.")}</p>}
   {!reception && <label className="service-guest-note">{t("Anything we should know? (optional)","حاجة تحب نراعيها؟ (اختياري)")}<textarea rows={3} maxLength={500} disabled={disabled} value={selection.note} onChange={e=>onChange({...selection,note:e.target.value})} placeholder={t("For example: please pay extra attention to the back seats.","مثلاً: ياريت نهتم بتنظيف الكنبة الخلفية.")}/></label>}
-  <div className={stationReception ? "service-total station-service-total" : "service-total"} role="status" aria-live="polite">
-    {reception && !chosen.length ? <span>{stationReception ? t("Choose a service to see the total.", "اختار خدمة علشان تشوف الإجمالي.") : t("No service quote yet","لسه مفيش سعر متسجّل للخدمات")}</span> : <>
+  {(!stationReception || chosen.length > 0) && <div className={stationReception ? "service-total station-service-total" : "service-total"} role="status" aria-live="polite">
+    {reception && !chosen.length ? <span>{t("No service quote yet","لسه مفيش سعر متسجّل للخدمات")}</span> : <>
       <span>{reception ? t("Quoted total","سعر الخدمات") : t("Selected services total","إجمالي الخدمات المختارة")}
         <small>{t(`${chosen.length} selected`,`${chosen.length} خدمات مختارة`)}</small></span>
       <strong><bdi>{servicePrice(total)}</bdi> {t("EGP","ج.م")}</strong>
     </>}
-  </div>
+  </div>}
  </section>;
 }
 export function ServiceSummary({ services, t, coveredPrice, coveragePending = false, collect = false, showUnquoted = false }: {

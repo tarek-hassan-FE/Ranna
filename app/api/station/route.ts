@@ -8,7 +8,7 @@ import { guestLookup, plateLookup } from "../../../lib/guest-lookup";
 import { phoneSchema, activeGuest } from "../../../lib/vehicle";
 import { plateSearchable } from "../../../lib/plate";
 import { signTicket } from "../../../lib/access";
-import { PICKUP, RECEPTION } from "../../../lib/stations";
+import { PICKUP, RECEPTION, stationOf } from "../../../lib/stations";
 import { commandSchema, type Workspace } from "../../../lib/model";
 import { liveDevice, phoneAmounts, phoneCommand, phoneWorkers, phoneWorkspace, shiftEnd, type PhoneSession } from "../../../lib/station-phone";
 import { codeHash, pinHash, readSession, sameHash, splitPair, writeSession } from "../../../lib/station-phone-server";
@@ -38,6 +38,15 @@ function view(s: Workspace, session: PhoneSession) {
 }
 async function viewWithAmounts(s: Workspace, session: PhoneSession) {
   const current = view(s, session), device = liveDevice(s, session.device);
+  if (device?.station === RECEPTION && !current.needsWorker) {
+    const trackingTokens = Object.fromEntries(current.workspace.guests.flatMap(guest => {
+      const ticket = current.workspace.tickets.find(t => t.id === guest.ticketId);
+      const exp = guest.createdAt + 7 * 86400000;
+      if (stationOf(current.workspace, guest, ticket) !== RECEPTION || exp <= Date.now()) return [];
+      return [[guest.id, signTicket({ workspace: session.workspace, kind: "guest", id: guest.id, exp }, ticketSecret())]];
+    }));
+    return { ...current, trackingTokens };
+  }
   return device?.station === PICKUP && !current.needsWorker ? { ...current, amounts: phoneAmounts(s, device, await visitCoverage(session.workspace, s)) } : current;
 }
 async function signIn(request: Request, s: Workspace, session: PhoneSession, workerId: string, entered?: string, wall = false) {

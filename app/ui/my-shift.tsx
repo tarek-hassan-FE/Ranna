@@ -9,7 +9,7 @@ import type { VisitCoverage } from "../../lib/wash-passes";
 import { StaffPolicy } from "./place-policy";
 import { planAllows } from "../../lib/entitlements";
 import { passSaleServices } from "../../lib/service-packages";
-import {useContext,useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore} from "react";
+import {useContext,useEffect,useId,useLayoutEffect,useRef,useState,useSyncExternalStore} from "react";
 import {CheckCircle2,ChevronDown,Clock3,Copy,Hourglass,Loader2,MoreHorizontal,Plus,QrCode,Search,TriangleAlert,UserCheck,WalletCards,X} from "lucide-react";
 import type {Command,Workspace} from "../../lib/model";
 import {code} from "../../lib/model";
@@ -136,11 +136,12 @@ export default function MyShift({state:s,t,run,busy,role,permissions,selfEmploye
  </div>;
 }
 /** Shown after a manual check-in so the guest can scan and follow their car like a QR check-in. */
-export function TrackingCard({visit:v,url,t,done}:{visit:Visit;url:string;t:T;done:()=>void}){
+export function TrackingCard({visit:v,url,t,done,title}:{visit:Visit;url:string;t:T;done:()=>void;title?:string}){
  const heading=useRef<HTMLHeadingElement>(null);const [copied,setCopied]=useState(false);
- useEffect(()=>{heading.current?.focus({preventScroll:true});heading.current?.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});},[v.id]);
- return <section className="panel shift-tracking" aria-labelledby="shift-tracking-title">
-  <h2 id="shift-tracking-title" ref={heading} tabIndex={-1}>{t("Checked in","اتسجّل")}</h2>
+ const titleId=useId();
+ useEffect(()=>{if(title)return;heading.current?.focus({preventScroll:true});heading.current?.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});},[v.id,title]);
+ return <section className="panel shift-tracking" aria-labelledby={titleId}>
+  <h2 id={titleId} ref={heading} tabIndex={-1} autoFocus={Boolean(title)}>{title ?? t("Checked in","اتسجّل")}</h2>
   <CarIdentity t={t} carModel={v.carModel} plate={v.plate} phone={v.phone} number={v.number}/>
   <p>{t("Guest scans to follow live","العميل يمسح ويتابع لايف")}<MoreInfo t={t} detail={t("Ask the guest to scan this with their phone camera. They first see the belongings reminder and center policy, then follow their car live and get alerts. The link is private to this visit.","خلّي العميل يمسح الكود بكاميرا موبايله. هيشوف الأول تذكير المتعلقات وسياسة المركز، وبعدها يتابع عربيته لايف وتوصله التنبيهات. الرابط خاص بالزيارة دي بس.")}/></p>
   <TrackingQR url={url} t={t}/>

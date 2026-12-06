@@ -150,3 +150,14 @@
 .app-shell .reception-car-action .station-go.btn.primary:disabled {
   opacity: 1; background: #D4D9D7; color: #A5ACA9;
 }
+
+.app-shell .reception-car-buttons { display: flex; flex-wrap: wrap; gap: var(--rn-space-2); }
+.app-shell .reception-car-buttons .station-go { flex: 1.2 1 140px; width: auto; }
+.app-shell .reception-car-buttons .reception-show-code {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--rn-space-2);
+  flex: 1 1 120px; min-block-size: 56px; padding-inline: var(--rn-space-2);
+  background: #fff; color: #262626; border: 1px solid #d4d9d7;
+  border-radius: var(--rn-radius-control); font-size: var(--rn-type-body); font-weight: 800;
+}
+.app-shell .reception-car-action .station-hint { background: transparent; }
+.app-shell .reception-tracking-dialog .shift-tracking { border: 0; }

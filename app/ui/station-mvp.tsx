@@ -4,8 +4,8 @@
 // "Ready" and "handed off" are two taps on purpose: ready, acknowledged and collected stay separate.
 import "./station-mode.css";
 import "./my-shift.css";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { CarFront, CheckCircle2, Clock3, Phone, Search, TriangleAlert, Undo2, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { CarFront, CheckCircle2, Clock3, Phone, QrCode, Search, TriangleAlert, Undo2, X } from "lucide-react";
 import QuickRegister, { type CarLookup, type GuestLookup } from "./quick-register";
 import { TrackingCard } from "./my-shift";
 import CarIdentity, { carRef } from "./car-identity";
@@ -58,10 +58,13 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
   const [chosen, setChosen] = useState(RECEPTION);
   const station = phone?.station ?? chosen;
   const [issued, setIssued] = useState<string>();
+  const [tracking, setTracking] = useState<{ car: PickupCar; url: string }>();
+  const trackingDialog = useRef<HTMLDialogElement>(null);
   const [undo, setUndo] = useState<Undo>();
   const [query, setQuery] = useState("");
   useEffect(() => { if (phone) return; try { const saved = localStorage.getItem("ranna:station"); if (saved === PICKUP) setChosen(PICKUP); } catch { /* private mode */ } }, [phone]);
   useEffect(() => { if (!undo) return; const id = window.setTimeout(() => setUndo(undefined), 10000); return () => window.clearTimeout(id); }, [undo]);
+  useEffect(() => { if (tracking) trackingDialog.current?.showModal(); }, [tracking]);
 
   const cars: PickupCar[] = useMemo(() => shiftVisits(state).flatMap(v => {
     const at = stationOf(state, v.guest, v.ticket);
@@ -103,13 +106,23 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
     const due = ticket && (ready || washing) ? amounts?.[ticket.id] : undefined;
     const action = <button type="button" className={`btn ${button.tone} station-go`} disabled={busy || !button.onClick} onClick={button.onClick}
       aria-label={`${button.text} ${car}`}>{button.text}</button>;
-    if (reception) return <li key={c.id} className="mvp-car is-reception-card">
-      <ReceptionCar car={c} number={number} t={t}/>
-      <div className="reception-car-action">
-        {button.hint && <p className="station-hint"><TriangleAlert size={16} aria-hidden/>{button.hint}</p>}
-        {action}
-      </div>
-    </li>;
+    if (reception) {
+      const url = g && registration?.link(g.id);
+      const showCode = t("Show code", "اظهر الكود");
+      return <li key={c.id} className="mvp-car is-reception-card">
+        <ReceptionCar car={c} number={number} t={t}/>
+        <div className="reception-car-action">
+          {button.hint && <p className="station-hint"><TriangleAlert size={16} aria-hidden/>{button.hint}</p>}
+          <div className="reception-car-buttons">
+            {action}
+            {url && <button type="button" className="btn secondary reception-show-code" aria-haspopup="dialog"
+              aria-label={`${showCode} · ${car}`} onClick={() => setTracking({ car: c, url })}>
+              <QrCode size={20} aria-hidden/>{showCode}
+            </button>}
+          </div>
+        </div>
+      </li>;
+    }
     return <li key={c.id} className={`mvp-car is-${ready ? "ready" : washing ? "wash" : "waiting"}`}>
       <span className="mvp-status">{status}</span>
       <CarIdentity t={t} carModel={c.carModel} plate={c.plate} phone={c.phone} number={number} />
@@ -160,5 +173,9 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
     {noMatch && <div className="station-empty" role="status"><Search size={40} aria-hidden /><p>{t("No car matches", "مفيش عربية مطابقة")}</p>
       <button type="button" className="btn secondary" onClick={() => setQuery("")}>{clear}</button></div>}
     {list.length > 0 && !(station === RECEPTION && issuedCar && issuedUrl) && <ul className="mvp-list" role="list" aria-label={station === RECEPTION ? t("Waiting to start", "مستنية تبدأ") : t("Cars", "العربيات")}>{list.map(card)}</ul>}
+    <dialog ref={trackingDialog} className="confirm-dialog reception-tracking-dialog" aria-label={t("Customer tracking code", "كود متابعة العميل")} onClose={() => setTracking(undefined)}>
+      {tracking && <TrackingCard visit={tracking.car} url={tracking.url} t={t}
+        title={t("Customer tracking code", "كود متابعة العميل")} done={() => trackingDialog.current?.close()} />}
+    </dialog>
   </section>;
 }
