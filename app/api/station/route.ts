@@ -80,10 +80,12 @@ export async function POST(request: Request) {
       if (!device || !sameHash(device.codeHash, codeHash(id, code)) || (device.codeExpiresAt !== undefined && device.codeExpiresAt <= Date.now()))
         throw new HttpError(410, "This QR has expired. Ask the manager for a new one. الكود انتهى؛ اطلب كود جديد.");
       // The manager's QR password. Codes made before passwords existed have none.
-      if (device.passwordHash) {
+      // The station's current password (so changing it applies to every QR); older QRs keep their own.
+      const current = s.stationPasswords?.[device.station] ?? device.passwordHash;
+      if (current) {
         await rateLimit(request, "station-pair-password", id, 10);
         if (!data.password) return json({ needsPassword: true }, 428);
-        if (!sameHash(device.passwordHash, passwordHash(id, data.password))) throw new HttpError(403, "Wrong station password. Ask the manager. كلمة سر المحطة غلط؛ اسأل المدير.");
+        if (!sameHash(current, passwordHash(device.station, data.password))) throw new HttpError(403, "Wrong station password. Ask the manager. كلمة سر المحطة غلط؛ اسأل المدير.");
       }
       let session: PhoneSession = { workspace, device: id, exp: device.expiresAt };
       // A printed QR hangs where customers can scan it too, so it pairs only with a worker PIN.

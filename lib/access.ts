@@ -29,7 +29,7 @@ export function canCommand(role: Role, command: Command, permissions?:readonly s
   if(command.action==="employee.status") return ["owner","admin","counter","operator"].includes(role) || Boolean(permissions?.includes("employee_assign"));
   if(command.action==="employee.link") return role==="owner";
   if(["guest.reorder","guest.cancelQr","employee.assign"].includes(command.action))return role==="owner"||role==="admin"||(permissions ? permissions.includes(command.action==="employee.assign"?"employee_assign":"queue_manage") : role==="operator");
-  if (["device.create","device.pair","employee.pin","demo.reset","guest.join","queue.expire","ticket.details","member.enroll","member.link"].includes(command.action)) return false;
+  if (["device.create","device.pair","employee.pin","station.password","demo.reset","guest.join","queue.expire","ticket.details","member.enroll","member.link"].includes(command.action)) return false;
   if (command.action === "alert.acknowledge") return false;
   if(command.action === "business.setup" || command.action === "business.details" && command.onboarding) return role === "owner";
   if(command.action === "loyalty.void") return role === "owner";
@@ -112,6 +112,7 @@ export function staffWorkspace(s: Workspace, role: Role): Workspace {
     // What a service costs the center is for the owner only.
     ...(role !== "owner" && out.business.services ? { business: { ...out.business, services: { ...out.business.services, items: out.business.services.items.map(({ cost: _cost, ...item }) => item) } } } : {}),
     ...(out.employees ? { employees: out.employees.map(({ pinHash, ...e }) => ({ ...e, ...(pinHash ? { hasPin: true } : {}) })) } : {}),
+    stationPasswords: manager && out.stationPasswords ? Object.fromEntries(Object.keys(out.stationPasswords).map(id => [id, "set"])) : undefined,
     stationDevices: manager ? out.stationDevices?.map(({ codeHash: _code, passwordHash: _password, ...d }) => d) : undefined,
   };
 }

@@ -117,7 +117,7 @@ function StationPhones({ state, t, run, busy, reload }: Props) {
   const ar = t("en", "ar") === "ar";
   const [qr, setQr] = useState<{ url: string; station: string; kind: "phone" | "wall" }>();
   const [until, setUntil] = useState<Until>("shift");
-  const [password, setPassword] = useState("");
+  const [pwFor, setPwFor] = useState(""), [pw, setPw] = useState("");
   const [wallStation, setWallStation] = useState("pickup");
   const [wallUntil, setWallUntil] = useState<Until>("30");
   const [working, setWorking] = useState("");
@@ -144,22 +144,27 @@ function StationPhones({ state, t, run, busy, reload }: Props) {
     finally { setWorking(""); }
   };
   const showQr = (station: string, kind: "phone" | "wall", length: Until) => {
-    if (password.length < 6) { setError(t("Set a station password of at least 6 characters first.", "اكتب كلمة سر للمحطات الأول (6 حروف على الأقل).")); return; }
+    if (!state.stationPasswords?.[station]) { setPwFor(station); setError(t("Set this station's password first.", "اكتب كلمة سر المحطة الأول.")); return; }
     opener.current = document.activeElement as HTMLElement | null;
-    void call(station + kind, { action: "create", station, kind, until: length, password }, data => data.url && setQr({ url: data.url, station, kind }));
+    void call(station + kind, { action: "create", station, kind, until: length }, data => data.url && setQr({ url: data.url, station, kind }));
   };
   const advancedChanged = until !== "shift" || live.some(d => d.kind === "wall") || workers.some(e => e.hasPin);
   return <section className="panel form-panel station-phones">
     <SettingsTitle title={t("Station phones", "موبايلات المحطات")} topic="stations" t={t} />
     <p>{t("Tap QR, then the worker scans it with their own phone. It opens that station only, with no account or app.", "اضغط QR وخلّي العامل يمسحه بموبايله. هيفتح المحطة دي بس، من غير حساب ولا تطبيق.")}</p>
-    <label className="station-password"><span>{t("Station password", "كلمة سر المحطة")}</span><input type="text" autoComplete="off" minLength={6} maxLength={64} value={password} onChange={e => setPassword(e.target.value)} placeholder={t("At least 6 characters", "6 حروف على الأقل")} aria-describedby="station-password-help" />
-      <small id="station-password-help">{t("Workers type it after scanning. Each QR stays valid for at least 12 hours.", "العامل بيكتبها بعد المسح. كل كود صالح 12 ساعة على الأقل.")}</small></label>
+    <p className="field-help">{t("Each station needs a password first. Workers type it after scanning, and every QR stays valid for at least 12 hours. Changing the password applies to all of that station's QR codes.", "كل محطة محتاجة كلمة سر الأول. العامل بيكتبها بعد المسح، وكل كود صالح 12 ساعة على الأقل. تغيير الكلمة بيسري على كل أكواد المحطة.")}</p>
     <ul className="station-list-rows" role="list">{stations.map(x => {
       const paired = live.filter(d => d.station === x.id && d.pairedAt).length;
+      const has = Boolean(state.stationPasswords?.[x.id]), editing = pwFor === x.id;
       return <li key={x.id}>
-        <div><b>{name(x.id)}</b><small>{paired ? t(`${paired} phone${paired > 1 ? "s" : ""} paired`, `${paired} موبايل متوصّل`) : t("No phone yet", "مفيش موبايل لسه")}</small></div>
-        <button type="button" className="btn secondary" disabled={busy || Boolean(working)} onClick={() => showQr(x.id, "phone", until)}>
+        <div><b>{name(x.id)}</b><small>{paired ? t(`${paired} phone${paired > 1 ? "s" : ""} paired`, `${paired} موبايل متوصّل`) : t("No phone yet", "مفيش موبايل لسه")} · {has ? t("Password set", "كلمة السر متحطّة") : t("No password", "مفيش كلمة سر")}</small></div>
+        <button type="button" className="btn secondary" disabled={busy || Boolean(working)} onClick={() => { setPwFor(editing ? "" : x.id); setPw(""); setError(""); }}>{has ? t("Change password", "غيّر الكلمة") : t("Set password", "حط كلمة سر")}</button>
+        <button type="button" className="btn secondary" disabled={busy || Boolean(working) || !has} onClick={() => showQr(x.id, "phone", until)}>
           {working === x.id + "phone" ? <Loader2 className="spin" size={18} aria-hidden /> : <QrCode size={18} aria-hidden />} QR</button>
+        {editing && <form className="station-password" onSubmit={e => { e.preventDefault(); void call(x.id + "pw", { action: "password", station: x.id, password: pw }, () => { setPwFor(""); setPw(""); }); }}>
+          <label><span>{t("New password (6+ characters)", "كلمة السر الجديدة (6 حروف أو أكتر)")}</span><input type="text" autoComplete="off" minLength={6} maxLength={64} required value={pw} onChange={e => setPw(e.target.value)} /></label>
+          <button type="submit" className="btn primary" disabled={Boolean(working) || pw.length < 6}>{t("Save", "احفظ")}</button>
+        </form>}
       </li>;
     })}</ul>
     {error && <p className="field-error" role="alert">{error}</p>}

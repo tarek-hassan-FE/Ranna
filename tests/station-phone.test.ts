@@ -244,3 +244,14 @@ test("a password-protected station QR stays reusable and keeps its hash server s
   assert.equal(s.stationDevices![0].codeHash, hash, "code survives pairing");
   assert.ok(!JSON.stringify(staffWorkspace(s, "owner")).includes(hash), "hashes never reach the browser");
 });
+
+test("a station password is saved per station, replaced on change, and shown to managers only as set", () => {
+  let s = emptyWorkspace("car_wash"); s.business.configured = true;
+  s = run(s, { action: "stations.configure", config: defaultStationConfig() });
+  s = run(s, { action: "station.password", station: "reception", passwordHash: hash });
+  assert.equal(s.stationPasswords!.reception, hash);
+  assert.deepEqual(staffWorkspace(s, "owner").stationPasswords, { reception: "set" });
+  assert.equal(staffWorkspace(s, "counter").stationPasswords, undefined);
+  assert.throws(() => run(s, { action: "station.password", station: "nope", passwordHash: hash }), /Station not found/);
+  assert.equal(canCommand("owner", { action: "station.password", station: "reception", passwordHash: hash }), false, "only the server route may send it");
+});
