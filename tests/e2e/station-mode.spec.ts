@@ -148,15 +148,15 @@ test('the pickup phone marks a car ready, then handed off, in two taps with undo
  await phone.screenshot({path:`artifacts/elapsed-time/pickup-phone-${test.info().project.name}.png`});
  await noOverflow(phone);
  const washing=phone.locator('.mvp-car',{hasText:'A-001'});
- await washing.getByRole('button',{name:new RegExp(t('Ready for pickup','جاهزة للتسليم'))}).click();
+ await washing.getByRole('button',{name:new RegExp(t('Confirm service completion','أكّد انتهاء الخدمة'))}).click();
  await expect.poll(()=>state.workspace.tickets.find(x=>x.id==='ticket-one')!.status).toBe('ready');
  expect(state.workspace.tickets.find(x=>x.id==='ticket-one')!.collectedAt).toBeUndefined();
  // A mistaken tap can be undone.
  await phone.locator('.station-undo').click();
  await expect.poll(()=>state.workspace.tickets.find(x=>x.id==='ticket-one')!.status).toBe('preparing');
- await washing.getByRole('button',{name:new RegExp(t('Ready for pickup','جاهزة للتسليم'))}).click();
+ await washing.getByRole('button',{name:new RegExp(t('Confirm service completion','أكّد انتهاء الخدمة'))}).click();
  await expect.poll(()=>state.workspace.tickets.find(x=>x.id==='ticket-one')!.status).toBe('ready');
- await phone.locator('.mvp-car',{hasText:'A-002'}).getByRole('button',{name:new RegExp(t('Handed off','تم التسليم'))}).click();
+ await phone.locator('.mvp-car',{hasText:'A-002'}).getByRole('button',{name:new RegExp(t('Confirm handover','أكّد التسليم للعميل'))}).click();
  await expect.poll(()=>state.workspace.tickets.find(x=>x.id==='ticket-ready')!.status).toBe('collected');
  expect(state.workspace.tickets.find(x=>x.id==='ticket-ready')!.handedOverBy).toBe('worker-two');
  await expect(cards).toHaveCount(1);
@@ -177,7 +177,7 @@ test('pickup search finds a car for the customer at the counter',async({context,
  await phone.getByRole('button',{name:t('Clear search','امسح البحث')}).first().click();
  await expect(cards).toHaveCount(2);
  await box.fill('٢');
- await cards.first().getByRole('button',{name:new RegExp(t('Handed off','تم التسليم'))}).click();
+ await cards.first().getByRole('button',{name:new RegExp(t('Confirm handover','أكّد التسليم للعميل'))}).click();
  await expect(box).toHaveValue('');
  await expect(cards).toHaveCount(1);
  await noOverflow(phone);await phone.screenshot({path:shot('pickup-search'),fullPage:true});

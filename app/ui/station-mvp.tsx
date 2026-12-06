@@ -5,10 +5,10 @@
 import "./station-mode.css";
 import "./my-shift.css";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { CarFront, CheckCircle2, Clock3, Phone, QrCode, Search, TriangleAlert, Undo2, X } from "lucide-react";
+import { Bubbles, CarFront, CheckCheck, CheckCircle2, Clock3, Phone, QrCode, Search, TriangleAlert, Undo2, X } from "lucide-react";
 import QuickRegister, { type CarLookup, type GuestLookup } from "./quick-register";
 import { TrackingCard } from "./my-shift";
-import CarIdentity, { carRef } from "./car-identity";
+import { carRef } from "./car-identity";
 import { PlateNumber } from "./plate-number";
 import type { Command, Workspace } from "../../lib/model";
 import Elapsed from "./elapsed";
@@ -28,7 +28,10 @@ type Props = { state: Workspace;
   amounts?: Record<string, number | null>; t: T; run: Run; busy: boolean; role?: string; phone?: { station: string; top?: ReactNode };
   registration?: { link: (guestId: string) => string | undefined; lookup?: GuestLookup; findCar?: CarLookup } };
 
-function ReceptionCar({ car, number, t }: { car: PickupCar; number: string; t: T }) {
+function StationCarIdentity({ car, number, t }: { car: PickupCar; number: string; t: T }) {
+  const StatusIcon = car.at === PICKUP ? CheckCheck : car.at === WASH ? Bubbles : Clock3;
+  const status = car.at === PICKUP ? t("Ready for pickup", "جاهزة للتسليم")
+    : car.at === WASH ? t("In the wash", "في الغسيل") : t("Not started yet", "لم تبدأ بعد");
   const model = car.carModel || "";
   const canonical = savedCatalogVehicle(model) || model;
   const query = vehicleQuery(canonical);
@@ -37,10 +40,10 @@ function ReceptionCar({ car, number, t }: { car: PickupCar; number: string; t: T
   const logo = make?.logo && vehicleLogoSource(make.logo, true);
   const href = telHref(car.phone);
 
-  return <div className="reception-car-identity">
-    <div className="reception-car-top">
+  return <div className="station-car-identity">
+    <div className="station-car-top">
       <span className="car-number">{t("Ticket", "تذكرة")} <bdi dir="ltr">{number}</bdi></span>
-      <span className="mvp-status"><Clock3 size={14} aria-hidden/>{t("Not started yet", "لم تبدأ بعد")}</span>
+      <span className="mvp-status"><StatusIcon size={14} aria-hidden/>{status}</span>
       <PlateNumber plate={car.plate}/>
     </div>
     <p className="car-title">
@@ -89,11 +92,11 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
     if (washing && ticket) {
       const blocked = ticket.policyRequired && !ticket.policyReceipt ? t("Waiting for the center policy to be confirmed.", "مستنية تأكيد سياسة المركز.")
         : !ticket.phone && !ticket.guestId ? t("The customer still needs to scan the QR.", "العميل لسه محتاج يسجّل من الكود.") : undefined;
-      button = { text: t("Ready for pickup", "جاهزة للتسليم"), tone: "lime", hint: blocked, onClick: blocked ? undefined : () => void tap(c,
+      button = { text: t("Confirm service completion", "أكّد انتهاء الخدمة"), tone: "primary", hint: blocked, onClick: blocked ? undefined : () => void tap(c,
         { action: "station.advance", kind: "ticket", id: ticket.id, from: WASH }, t(`${car} is ready`, `${car} جاهزة`),
         { label: t(`Undo: ${car} back to the wash`, `تراجع: ${car} ترجع للغسيل`), command: { action: "ticket.status", id: ticket.id, status: "preparing" } }) };
     } else if (ready && ticket) {
-      button = { text: t("Handed off", "تم التسليم"), tone: "primary", onClick: () => void tap(c,
+      button = { text: t("Confirm handover", "أكّد التسليم للعميل"), tone: "primary", onClick: () => void tap(c,
         { action: "station.advance", kind: "ticket", id: ticket.id, from: PICKUP }, t(`${car} handed off`, `${car} اتسلّمت`)).then(handed => { if (handed) setQuery(""); }) };
     } else if (g) {
       // Reception: cars that were not started at registration (a QR check-in, or a center policy still to confirm).
@@ -102,7 +105,6 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
       button = { text: t("Start the wash", "ابدأ الغسيل"), tone: "primary", hint, onClick: hint ? undefined : () => void tap(c,
         { action: "station.advance", kind: "guest", id: g.id, from: RECEPTION }, t(`${car} is in the wash`, `${car} دخلت الغسيل`)) };
     } else return null;
-    const status = ready ? t("Ready", "جاهزة") : washing ? t("In the wash", "في الغسيل") : t("Waiting to start", "مستنية تبدأ");
     const due = ticket && (ready || washing) ? amounts?.[ticket.id] : undefined;
     const action = <button type="button" className={`btn ${button.tone} station-go`} disabled={busy || !button.onClick} onClick={button.onClick}
       aria-label={`${button.text} ${car}`}>{button.text}</button>;
@@ -110,7 +112,7 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
       const url = g && registration?.link(g.id);
       const showCode = t("Show code", "اظهر الكود");
       return <li key={c.id} className="mvp-car is-reception-card">
-        <ReceptionCar car={c} number={number} t={t}/>
+        <StationCarIdentity car={c} number={number} t={t}/>
         <div className="reception-car-action">
           {button.hint && <p className="station-hint"><TriangleAlert size={16} aria-hidden/>{button.hint}</p>}
           <div className="reception-car-buttons">
@@ -123,18 +125,24 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
         </div>
       </li>;
     }
-    return <li key={c.id} className={`mvp-car is-${ready ? "ready" : washing ? "wash" : "waiting"}`}>
-      <span className="mvp-status">{status}</span>
-      <CarIdentity t={t} carModel={c.carModel} plate={c.plate} phone={c.phone} number={number} />
-      {due !== undefined && <div className="mvp-due">
-        <span>{t("To collect", "المطلوب تحصيله")}</span>
-        {due === null ? <b className="mvp-due-check">{t("Check the amount with reception", "أكّد المبلغ مع الاستقبال")}</b>
-          : <strong><bdi>{servicePrice(due)}</bdi> {t("EGP", "ج.م")}</strong>}
-      </div>}
-      {washing && ticket && (ticket.phone || ticket.guestId) && <p className="mvp-elapsed"><Clock3 size={16} aria-hidden /> <Elapsed since={serviceSince(ticket)} t={t} /></p>}
-      {ready && ticket?.acknowledgedAt && <p className="mvp-ack"><CheckCircle2 size={16} aria-hidden /> {t("Customer saw the alert", "العميل شاف التنبيه")}</p>}
-      {button.hint && <p className="station-hint">{button.hint}</p>}
-      {action}
+    const services = ticket?.services?.items ?? [];
+    const money = (price: number) => <bdi dir="ltr">{servicePrice(price)} {t("EGP", "ج.م")}</bdi>;
+    return <li key={c.id} className={`mvp-car is-delivery-card is-${ready ? "ready" : "wash"}`}>
+      <StationCarIdentity car={c} number={number} t={t}/>
+      <div className="delivery-car-body">
+        {services.length > 0 && <ul className="delivery-car-services" aria-label={t("Services", "الخدمات")}>
+          {services.map(service => <li key={service.id}><span dir="auto">{service.title}</span>{!phone && money(service.price)}</li>)}
+        </ul>}
+        {due !== undefined && <div className="mvp-due">
+          <span>{t("Amount to collect", "مبلغ التحصيل")}</span>
+          {due === null ? <b className="mvp-due-check">{t("Check the amount with reception", "أكّد المبلغ مع الاستقبال")}</b>
+            : <strong>{money(due)}</strong>}
+        </div>}
+        {washing && ticket && (ticket.phone || ticket.guestId) && <p className="mvp-elapsed"><Clock3 size={14} aria-hidden /> <Elapsed since={serviceSince(ticket)} t={t} /></p>}
+        {ready && ticket?.acknowledgedAt && <p className="mvp-ack"><CheckCircle2 size={14} aria-hidden /> {t("Customer saw the alert", "العميل شاف التنبيه")}</p>}
+        {button.hint && <p className="station-hint">{button.hint}</p>}
+        {action}
+      </div>
     </li>;
   };
 
