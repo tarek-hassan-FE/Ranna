@@ -529,9 +529,6 @@
 .customer-page .guest-figure { display: flex; align-items: center; gap: 12px; margin: 0; padding: 16px 0; border-block: 1px solid rgb(21 60 50 / 12%); }
 .customer-page .guest-figure > b { font-family: var(--rn-font); font-size: 76px; font-weight: 800; letter-spacing: -0.05em; line-height: 0.9; }
 .customer-page .guest-figure > span { font-size: 17px; font-weight: 700; line-height: 1.5; }
-.customer-page .guest-ticket-line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; margin: 0; color: var(--rn-secondary); font-size: 14px; font-weight: 700; }
-.customer-page .guest-ticket-line .guest-ticket-code { margin: 0; color: var(--rn-ink); font-family: var(--rn-font); font-size: 16px; font-weight: 800; letter-spacing: 0; line-height: 1.4; }
-.customer-page .guest-ticket-line > bdi { display: inline-flex; align-items: center; gap: 6px; }
 
 /* Slim progress bars */
 .customer-page .guest-journey.g { display: flex; gap: 6px; padding: 0; }
@@ -579,13 +576,6 @@
 .customer-page .guest-g .customer-payment > .btn { min-block-size: 48px; border: 1.5px solid var(--rn-ink); border-radius: 14px; background: transparent; color: var(--rn-ink); }
 .customer-page .guest-g .customer-payment > small { color: var(--rn-secondary); }
 
-/* What to say at the counter */
-.customer-page .guest-handover { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
-.customer-page .guest-handover > span:first-child { display: grid; gap: 4px; }
-.customer-page .guest-handover small { color: var(--rn-secondary); font-size: 13px; font-weight: 700; }
-.customer-page .guest-handover b { font-family: var(--rn-font); font-size: 30px; font-weight: 800; letter-spacing: -0.05em; line-height: 1; }
-.customer-page .guest-handover-car { display: grid; justify-items: end; gap: 6px; min-inline-size: 0; font-size: 14px; font-weight: 700; text-align: end; }
-.customer-page .guest-plate { padding: 1px 10px; border: 1.5px solid currentColor; border-radius: 8px; font-weight: 800; }
 
 /* Loyalty invite */
 .customer-page .guest-g-join { display: flex; align-items: center; gap: 12px; min-block-size: 60px; padding: 8px 14px 8px 8px; border-radius: 18px; background: var(--rn-citron); color: var(--rn-ink); text-decoration: none; }

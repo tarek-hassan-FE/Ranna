@@ -58,7 +58,6 @@ export default function TicketSummary({business,entry,kind,ahead,t,estimate,queu
    </div>
    {waiting&&!stationMode&&ahead>0&&!missed&&<p className="guest-figure"><b>{n(ahead)}</b><span>{t(ahead===1?"car":"cars",ahead===1?"عربية":"عربيات")}<br/>{t("ahead of you in line","قدامك في الدور")}</span></p>}
    {service&&serviceSince!==undefined&&<ServiceMinutes since={serviceSince} t={t}/>}
-   {!handover&&<p className="guest-ticket-line"><span>{t("Ticket","تذكرة")} <b className="guest-ticket-code" dir="ltr">{kind==="ticket"?code(entry.number):waitCode(entry.number)}</b></span>{car&&<bdi><Car size={15} aria-hidden="true"/>{car}</bdi>}</p>}
    {!closed&&!complete&&!stationMode&&<ol className="guest-journey g" aria-label={t("Visit progress","مراحل الزيارة")}>{stages.map((label,i)=><li key={label} className={i<=step?"reached":""} aria-current={i===step?"step":undefined}><span aria-hidden="true"/><small>{label}</small></li>)}</ol>}
   </>;
  }

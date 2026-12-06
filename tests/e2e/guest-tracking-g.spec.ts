@@ -18,7 +18,7 @@ test('in line: one figure for the cars ahead, no estimate, and the loyalty invit
  await expect(page.locator('.guest-status-hero h1')).toHaveText(t('Your car is in line','عربيتك في الدور'));
  await expect(page.locator('.guest-figure b')).toHaveText(/^[1-9]\d*$/);
  await expect(page.locator('.wait-estimate, .guest-stats')).toHaveCount(0);
- await expect(page.locator('.customer-ticket').getByText('W-03',{exact:true})).toBeVisible();
+ await expect(page.locator('.guest-ticket-code')).toHaveCount(0);
  await expect(page.locator('section.guest-services')).toContainText('270');
  await expect(page.locator('.guest-g-join')).toHaveCount(0);
  state.workspace.business.loyalty=true;await page.waitForLoadState('networkidle');await page.reload();
@@ -42,9 +42,9 @@ test('ready: amount, payment and pickup policy appear only when set, and the ack
  Object.assign(state.workspace.tickets[0],{status:'ready',readyAt:Date.now()});
  await page.goto(ticket);
  await expect(page.locator('.guest-status-hero.ready h1')).toHaveText(t('Your car is ready','عربيتك جاهزة'));
- // A center with nothing configured: no amount, no payment card, no policy. The ticket number is still there.
+ // A center with nothing configured: no amount, no payment card, no policy.
  await expect(page.locator('.guest-due, .customer-payment, .guest-pickup-policy')).toHaveCount(0);
- await expect(page.locator('.guest-handover')).toContainText('A-001');
+ await expect(page.locator('.guest-handover, .guest-ticket-code')).toHaveCount(0);
  const ack=page.locator('.guest-action-bar').getByRole('button',{name:t('Noted, on my way','تمام، جاي')});await expect(ack).toBeInViewport();
  Object.assign(state.workspace.tickets[0],{services});
  state.workspace.business.payment={enabled:true,instructions:'InstaPay to shine@instapay or cash at reception',url:'https://ipn.eg/S/shine/instapay/abc123'};
@@ -89,7 +89,7 @@ test('before tracking: the belongings reminder and center policy share one scree
  await noOverflow(page);await page.screenshot({path:shot('before-tracking',info.project.name)});
 });
 
-test('called to bring the car in: no pickup screen yet, ticket number visible, acknowledgement at the bottom',async({page,t,state})=>{
+test('called to bring the car in: no pickup screen yet, acknowledgement at the bottom',async({page,t,state})=>{
  const id='00000000-0000-4000-8000-000000000095';state.workspace.tickets=[];
  state.workspace.guests=[{id,number:4,name:'',size:1,status:'called',createdAt:Date.now()-60000,calledAt:Date.now(),phone:'+201012345670',carModel:'Toyota Corolla',plate:'ABC123',services}];
  state.workspace.business.payment={enabled:true,instructions:'Pay at reception',url:''};
@@ -99,7 +99,7 @@ test('called to bring the car in: no pickup screen yet, ticket number visible, a
  await page.goto('/?view=guest&id='+id+'&access=synthetic');
  await expect(page.locator('.guest-status-hero.called')).toBeVisible();
  await expect(page.locator('.guest-pickup-policy, .guest-due, .guest-handover, .customer-payment')).toHaveCount(0);
- await expect(page.locator('.customer-ticket').getByText('W-04',{exact:true})).toBeVisible();
+ await expect(page.locator('.guest-ticket-code, .guest-handover')).toHaveCount(0);
  await expect(page.locator('.guest-action-bar').getByRole('button',{name:t('Noted, on my way','تمام، جاي')})).toBeVisible();
  // Leaving sits last in the bottom bar, in red, and asks before it does anything.
  const leave=page.locator('.guest-action-bar .btn.danger').getByText(t('Leave the list','اخرج من القائمة'));await expect(leave).toBeInViewport();

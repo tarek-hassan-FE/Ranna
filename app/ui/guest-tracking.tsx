@@ -2,12 +2,10 @@
 import { useState } from "react";
 import { Check, CheckCircle2, FileText, Gift, KeyRound, Loader2, LogOut, ReceiptText, ArrowLeft, ArrowRight } from "lucide-react";
 import type { Command, Guest, Ticket, Workspace } from "../../lib/model";
-import { code, waitCode } from "../../lib/model";
 import { paymentVisible } from "../../lib/payment";
 import { pickupPolicyText, type PickupPolicy } from "../../lib/pickup-policy";
 import { servicePrice, type ServiceSelection } from "../../lib/service-packages";
 import { amountDue, type WashPassSummary } from "../../lib/wash-passes";
-import { vehicleName } from "../../lib/vehicle-catalog";
 import TicketSummary from "./ticket-summary";
 import CustomerAlerts, { type Mode } from "./customer-alerts";
 import CustomerCard, { CustomerReward } from "./customer-loyalty";
@@ -44,7 +42,6 @@ export default function GuestTracking({ state, entry, kind, id, washPass, t, onl
   const cancelled = ["cancelled", "no_show"].includes(status);
   const active = !complete && !cancelled;
   const readyAt = kind === "ticket" ? (entry as Ticket).readyAt : guest?.status === "ready" ? guest.readyAt : guest?.calledAt;
-  const number = kind === "ticket" ? code(entry.number) : waitCode(entry.number);
   // The projection only says whether a reward or pass applies; amountDue then hides any amount staff must confirm.
   // Pickup screen only once the car is actually ready; a called guest still has to bring the car in.
   const pickup = status === "ready";
@@ -82,12 +79,8 @@ export default function GuestTracking({ state, entry, kind, id, washPass, t, onl
         </section>}
         {pass}
       </> : pickup ? <>
-        {/* Ready: what to pay and how, the pickup rules, then what to say at the counter. */}
+        {/* Ready: what to pay and how, then the pickup rules. */}
         {payment}{policy}
-        <section className="guest-g-card guest-handover" aria-label={t("Your ticket", "تذكرتك")}>
-          <span><small>{t("Say this number at pickup", "قول الرقم ده عند الاستلام")}</small><b dir="ltr">{number}</b></span>
-          <Vehicle entry={entry} t={t}/>
-        </section>
         {services && <GuestServicesCard services={services} coveredPrice={coveredPrice} t={t}/>}
         {pass}{card}
       </> : <>
@@ -103,7 +96,7 @@ export default function GuestTracking({ state, entry, kind, id, washPass, t, onl
       <CustomerAlerts key={`alerts:${kind}:${id}`} kind={kind} id={id} readyAt={ready ? readyAt : undefined} acknowledgedAt={entry.acknowledgedAt} active={active} t={t} vibrationToggle={false} onModeChange={setAlertMode}/>
       {ready && readyAt && <div className="customer-acknowledgement" aria-live="polite">{entry.acknowledgedAt
         ? <><p className="acknowledgement-saved" role="status"><CheckCircle2 size={20} aria-hidden="true"/>{t("The team knows you’re on your way", "الفريق عرف إنك جاي")}</p>
-          <small>{guest && status === "called" ? t("Please arrive before your deadline.", "اتوجّه قبل انتهاء المهلة.") : t("Show this number at pickup.", "اعرض الرقم ده عند الاستلام.")}</small></>
+          <small>{guest && status === "called" ? t("Please arrive before your deadline.", "اتوجّه قبل انتهاء المهلة.") : t("Head to pickup when you arrive.", "اتجه للاستلام أول ما توصل.")}</small></>
         : <><button className="btn primary full large" disabled={busy || !online} onClick={() => run({ action: "alert.acknowledge", kind, id, readyAt }, t("The team knows you’re on your way.", "الفريق عرف إنك جاي."))}>{busy ? <Loader2 size={18} className="spin"/> : <CheckCircle2 size={18}/>} {t("Noted, on my way", "تمام، جاي")}</button>
           <small>{t("Lets the team know you saw the alert. This doesn’t confirm arrival.", "بيعرّف الفريق إنك شفت التنبيه. ده مش تأكيد وصول.")}</small></>}</div>}
       {/* Last in the bar: leaving is destructive, so it is red and asks for confirmation first. */}
@@ -111,12 +104,6 @@ export default function GuestTracking({ state, entry, kind, id, washPass, t, onl
       {complete && <GuestReviewCard key={`review:${kind}:${id}`} t={t} kind={kind} id={id} state={s}/>}
     </div>
   </section>;
-}
-
-function Vehicle({ entry, t }: { entry: Ticket | Guest; t: T }) {
-  if (!entry.carModel && !entry.plate) return null;
-  const model = entry.carModel ? vehicleName(entry.carModel, t("en", "ar") === "ar") : "";
-  return <span className="guest-handover-car">{model && <span>{model}</span>}{entry.plate && <bdi className="guest-plate">{entry.plate}</bdi>}</span>;
 }
 
 /** The services and their prices, always open: a plain card, no folding. */
