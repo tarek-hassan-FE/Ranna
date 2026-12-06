@@ -19,22 +19,22 @@ test('in line: one figure for the cars ahead, no estimate, and the loyalty invit
  await expect(page.locator('.guest-figure b')).toHaveText(/^[1-9]\d*$/);
  await expect(page.locator('.wait-estimate, .guest-stats')).toHaveCount(0);
  await expect(page.locator('.customer-ticket').getByText('W-03',{exact:true})).toBeVisible();
- await expect(page.locator('details.guest-services')).toContainText('270');
+ await expect(page.locator('section.guest-services')).toContainText('270');
  await expect(page.locator('.guest-g-join')).toHaveCount(0);
  state.workspace.business.loyalty=true;await page.waitForLoadState('networkidle');await page.reload();
  await expect(page.locator('.guest-g-join')).toBeVisible();
  await noOverflow(page);await page.screenshot({path:shot('waiting',info.project.name),fullPage:true});
 });
 
-test('in the wash: minutes figure, folded services and folded pickup policy only when the center wrote one',async({page,t,state},info)=>{
+test('in the wash: minutes figure and an open services card, and no pickup policy until the car is ready',async({page,t,state},info)=>{
  await page.clock.install();Object.assign(state.workspace.tickets[0],{createdAt:Date.now()-12*60000,detailsConfirmedAt:undefined,services});
  await page.goto(ticket);
  await expect(page.locator('.guest-status-hero h1')).toHaveText(t('Your car is being washed','عربيتك بتتغسل'));
  await expect(page.locator('.guest-elapsed b')).toHaveText('12');
  await expect(page.locator('.guest-pickup-policy')).toHaveCount(0);
- await expect(page.locator('details.guest-services')).not.toHaveAttribute('open','');
+ await expect(page.locator('section.guest-services')).toContainText('150');await expect(page.locator('details')).toHaveCount(0);
  state.workspace.business.pickupPolicy={ar:'افحص العربية قبل ما تمشي.',en:'Check your car before you leave.'} as typeof state.workspace.business.pickupPolicy;
- await page.reload();await expect(page.locator('details.guest-pickup-policy')).toBeVisible();
+ await page.reload();await expect(page.locator('section.guest-services')).toBeVisible();await expect(page.locator('.guest-pickup-policy')).toHaveCount(0);
  await noOverflow(page);await page.screenshot({path:shot('washing',info.project.name),fullPage:true});
 });
 
@@ -102,4 +102,22 @@ test('called to bring the car in: no pickup screen yet, ticket number visible, a
  await expect(page.locator('.customer-ticket').getByText('W-04',{exact:true})).toBeVisible();
  await expect(page.locator('.guest-action-bar').getByRole('button',{name:t('Noted, on my way','تمام، جاي')})).toBeVisible();
  await noOverflow(page);
+});
+
+test('the notification card is one row and a full-width dark button, pinned at the bottom while it can be enabled',async({page,context,state,t},info)=>{
+ await context.addInitScript(()=>{
+  Object.defineProperty(window,'Notification',{value:{permission:'default',requestPermission:async()=>'default'}});
+  Object.defineProperty(window,'PushManager',{value:function(){}});
+  const registration={pushManager:{getSubscription:async()=>null},getNotifications:async()=>[]};
+  Object.defineProperty(navigator,'serviceWorker',{value:{register:async()=>registration,ready:Promise.resolve(registration),getRegistration:async()=>registration}});
+ });
+ await page.route('**/api/alerts?*',route=>route.fulfill({json:{enabled:true,publicKey:'AQID'}}));
+ Object.assign(state.workspace.tickets[0],{services});
+ await page.goto(ticket);
+ const bar=page.locator('.guest-action-bar.pinned');const button=bar.getByRole('button',{name:t('Enable notifications','فعّل الإشعارات'),exact:true});
+ await expect(button).toBeInViewport();
+ const [card,box]=await Promise.all([bar.locator('.customer-alerts').boundingBox(),button.boundingBox()]);
+ expect(box!.width).toBeGreaterThan(card!.width-40);
+ expect(await button.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe(await page.evaluate(()=>{const probe=document.createElement('i');probe.style.background='var(--rn-ink)';document.body.append(probe);const value=getComputedStyle(probe).backgroundColor;probe.remove();return value;}));
+ await noOverflow(page);await page.screenshot({path:shot('notifications',info.project.name)});
 });

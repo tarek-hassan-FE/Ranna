@@ -1,5 +1,6 @@
 "use client";
-import { Check, CheckCircle2, ChevronDown, FileText, Gift, KeyRound, Loader2, ReceiptText, ArrowLeft, ArrowRight } from "lucide-react";
+import { useState } from "react";
+import { Check, CheckCircle2, FileText, Gift, KeyRound, Loader2, ReceiptText, ArrowLeft, ArrowRight } from "lucide-react";
 import type { Command, Guest, Ticket, Workspace } from "../../lib/model";
 import { code, waitCode } from "../../lib/model";
 import { paymentVisible } from "../../lib/payment";
@@ -8,7 +9,7 @@ import { servicePrice, type ServiceSelection } from "../../lib/service-packages"
 import { amountDue, type WashPassSummary } from "../../lib/wash-passes";
 import { vehicleName } from "../../lib/vehicle-catalog";
 import TicketSummary from "./ticket-summary";
-import CustomerAlerts from "./customer-alerts";
+import CustomerAlerts, { type Mode } from "./customer-alerts";
 import CustomerCard, { CustomerReward } from "./customer-loyalty";
 import GuestReviewCard from "./guest-review";
 import { PaymentCard } from "./payment-instructions";
@@ -35,6 +36,7 @@ export default function GuestTracking({ state, entry, kind, id, washPass, t, onl
   t: T; online: boolean; run: Run; busy: boolean; onLeave: () => void;
 }) {
   const s = state as Extras;
+  const [alertMode, setAlertMode] = useState<Mode>();
   const guest = kind === "guest" ? entry as Guest : undefined;
   const status = entry.status;
   const ready = status === "ready" || status === "called" && guest?.keysHandedOver !== true;
@@ -52,12 +54,12 @@ export default function GuestTracking({ state, entry, kind, id, washPass, t, onl
   const payment = s.business.payment && (!washPass || washPass.state === "released" || (entry.services?.total ?? 0) > washPass.coveredPrice) && paymentVisible(status)
     ? <PaymentCard payment={s.business.payment} t={t}/> : null;
   const services = entry.services?.items.length ? entry.services : undefined;
-  const policy = <GuestPickupPolicy policy={s.business.pickupPolicy} ready={ready} t={t}/>;
+  const policy = <GuestPickupPolicy policy={s.business.pickupPolicy} t={t}/>;
   const card = s.customerCard ? <CustomerCard state={s} visitId={`${kind}:${id}`} t={t}/> : null;
   const join = s.business.loyaltyEnrollmentEnabled && !s.customerCard && active
     ? <a className="guest-g-join" href={`/loyalty?access=${encodeURIComponent(new URLSearchParams(location.search).get("access") || "")}`}>
       <span className="guest-g-join-icon" aria-hidden="true"><Gift size={20}/></span>
-      <span className="guest-g-join-copy"><b>{t("Earn rewards on visits", "اكسب مكافآت على زياراتك")}</b><span>{t("Free account, and your cars saved.", "حساب مجاني وعربياتك محفوظة.")}</span></span>
+      <span className="guest-g-join-copy"><b>{t("Earn rewards on visits", "اكسب مكافآت على زياراتك")}</b></span>
       <span className="guest-g-join-cta">{t("Join", "اشترك")}{t("en", "ar") === "ar" ? <ArrowLeft size={16} aria-hidden="true"/> : <ArrowRight size={16} aria-hidden="true"/>}</span>
     </a> : null;
   const keys = guest && ["waiting", "called"].includes(status) ? <KeysCard guest={guest} returnEnabled={s.business.returnEnabled !== false} t={t} online={online} run={run} busy={busy}/> : null;
@@ -92,14 +94,14 @@ export default function GuestTracking({ state, entry, kind, id, washPass, t, onl
         {keys}{deadline}
         {services ? <GuestServicesCard services={services} coveredPrice={coveredPrice} t={t}/> : active && <ServiceSummary t={t} showUnquoted coveredPrice={coveredPrice}/>}
         {pass}
-        {["preparing", "in_service"].includes(status) && policy}
         {card}{join}
       </>}
       {guest && ["waiting", "called"].includes(status) && <button type="button" className="btn text guest-g-leave" disabled={busy} onClick={onLeave}>{t("Leave the list", "اخرج من القائمة")}</button>}
       {offers}
     </div>
-    <div className="guest-action-bar">
-      <CustomerAlerts key={`alerts:${kind}:${id}`} kind={kind} id={id} readyAt={ready ? readyAt : undefined} acknowledgedAt={entry.acknowledgedAt} active={active} t={t}/>
+    {/* Pinned to the bottom only while it holds the one action; status-only notes stay in the flow. */}
+    <div className={`guest-action-bar${ready && readyAt || complete || active && (alertMode === "available" || alertMode === "error") ? " pinned" : ""}`}>
+      <CustomerAlerts key={`alerts:${kind}:${id}`} kind={kind} id={id} readyAt={ready ? readyAt : undefined} acknowledgedAt={entry.acknowledgedAt} active={active} t={t} onModeChange={setAlertMode}/>
       {ready && readyAt && <div className="customer-acknowledgement" aria-live="polite">{entry.acknowledgedAt
         ? <><p className="acknowledgement-saved" role="status"><CheckCircle2 size={20} aria-hidden="true"/>{t("The team knows you’re on your way", "الفريق عرف إنك جاي")}</p>
           <small>{guest && status === "called" ? t("Please arrive before your deadline.", "اتوجّه قبل انتهاء المهلة.") : t("Show this number at pickup.", "اعرض الرقم ده عند الاستلام.")}</small></>
@@ -116,30 +118,23 @@ function Vehicle({ entry, t }: { entry: Ticket | Guest; t: T }) {
   return <span className="guest-handover-car">{model && <span>{model}</span>}{entry.plate && <bdi className="guest-plate">{entry.plate}</bdi>}</span>;
 }
 
-/** Services fold into one row while the car is in line or being washed; the guest opens it for the itemised list. */
+/** The services and their prices, always open: a plain card, no folding. */
 function GuestServicesCard({ services, coveredPrice, t }: { services: ServiceSelection; coveredPrice?: number; t: T }) {
-  return <details className="guest-g-card guest-services">
-    <summary>
-      <span className="guest-g-card-icon" aria-hidden="true"><ReceiptText size={18}/></span>
-      <b>{t("Services", "الخدمات")}</b>
-      <small><bdi>{services.items.length.toLocaleString("en-US")}</bdi> ·</small>
-      <strong><bdi>{servicePrice(services.total)} {t("EGP", "ج.م")}</bdi></strong>
-      <ChevronDown size={18} aria-hidden="true"/>
-    </summary>
+  return <section className="guest-g-card guest-services" aria-labelledby="guest-services-title">
+    <h2 id="guest-services-title"><span className="guest-g-card-icon" aria-hidden="true"><ReceiptText size={18}/></span>{t("Services", "الخدمات")}</h2>
     <ServiceSummary services={services} t={t} coveredPrice={coveredPrice}/>
-  </details>;
+  </section>;
 }
 
-/** The center's pickup policy: a full card when the car is ready, folded while it is being washed. */
-function GuestPickupPolicy({ policy, ready, t }: { policy?: PickupPolicy; ready: boolean; t: T }) {
+/** The center's pickup policy, shown only once the car is ready to collect. */
+function GuestPickupPolicy({ policy, t }: { policy?: PickupPolicy; t: T }) {
   const ar = t("en", "ar") === "ar", text = pickupPolicyText(policy, ar);
   if (!text) return null;
   const english = !ar && Boolean(policy?.en);
-  const body = <p lang={english ? "en" : "ar"} dir={english ? "ltr" : "rtl"}>{text}</p>;
-  const icon = <span className="guest-g-card-icon" aria-hidden="true"><FileText size={18}/></span>;
-  return ready
-    ? <section className="guest-g-card guest-pickup-policy" aria-labelledby="pickup-policy-title"><h2 id="pickup-policy-title">{icon}{t("Pickup policy", "سياسة الاستلام")}</h2>{body}</section>
-    : <details className="guest-g-card guest-pickup-policy"><summary>{icon}<span>{t("Pickup policy", "سياسة الاستلام")}</span><ChevronDown size={18} aria-hidden="true"/></summary>{body}</details>;
+  return <section className="guest-g-card guest-pickup-policy" aria-labelledby="pickup-policy-title">
+    <h2 id="pickup-policy-title"><span className="guest-g-card-icon" aria-hidden="true"><FileText size={18}/></span>{t("Pickup policy", "سياسة الاستلام")}</h2>
+    <p lang={english ? "en" : "ar"} dir={english ? "ltr" : "rtl"}>{text}</p>
+  </section>;
 }
 
 function KeysCard({ guest, returnEnabled, t, online, run, busy }: { guest: Guest; returnEnabled: boolean; t: T; online: boolean; run: Run; busy: boolean }) {

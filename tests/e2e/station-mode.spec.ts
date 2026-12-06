@@ -321,11 +321,8 @@ test('the owner sets a pickup policy on the center policy page and the guest rea
  await noOverflow(page);
  const policy=t('Cars not collected by 11 pm','العربيات اللي متستلمش لحد 11 بالليل');
  await page.goto('/?view=ticket&id=ticket-one&access=synthetic');
- const folded=page.locator('details.guest-pickup-policy');
- await expect(folded).not.toHaveAttribute('open','');
- await expect(folded.locator('summary')).toHaveText(t('Pickup policy','سياسة الاستلام'));
- await folded.locator('summary').click();
- await expect(folded).toContainText(policy);
+ // Car wash tickets keep the pickup policy for the ready screen only.
+ await expect(page.locator('.guest-status-hero h1')).toBeVisible();await expect(page.locator('.guest-pickup-policy')).toHaveCount(0);
  Object.assign(state.workspace.tickets[0],{status:'ready',readyAt:Date.now()});
  await page.goto('/?view=ticket&id=ticket-one&access=synthetic');
  const open=page.locator('section.guest-pickup-policy');

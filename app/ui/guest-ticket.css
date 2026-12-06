@@ -599,9 +599,6 @@
 
 /* The one primary action, pinned to the bottom of the screen while the ticket scrolls */
 .customer-page .guest-action-bar {
-  position: sticky;
-  inset-block-end: 0;
-  z-index: 2;
   display: grid;
   gap: 12px;
   padding: 12px 0 calc(16px + env(safe-area-inset-bottom));
@@ -609,9 +606,19 @@
   box-shadow: 0 -14px 14px -2px var(--rn-ground);
 }
 .customer-page .guest-action-bar:empty { display: none; }
+.customer-page .guest-action-bar.pinned { position: sticky; inset-block-end: 0; z-index: 2; }
 .customer-page .guest-action-bar > * { margin: 0; }
-.customer-page .guest-action-bar .customer-alerts { display: grid; gap: 12px; margin: 0; padding: 14px; border: 0; border-radius: 20px; background: var(--rn-lilac); }
-.customer-page .guest-action-bar .customer-alerts .btn { inline-size: 100%; min-block-size: 52px; border-radius: 14px; font-size: 17px; }
+.customer-page .guest-action-bar .customer-alerts { display: grid; gap: 12px; margin: 0; padding: 14px; border: 0; border-radius: 20px; background: var(--rn-lilac); color: var(--rn-ink); }
+.customer-page .guest-action-bar .alert-heading { align-items: center; gap: 12px; }
+.customer-page .guest-action-bar .alert-heading > span { display: grid; place-items: center; inline-size: 44px; block-size: 44px; padding: 0; border: 1px solid var(--rn-ink); border-radius: 12px; background: transparent; color: var(--rn-ink); }
+.customer-page .guest-action-bar .alert-heading b { font-size: 16px; font-weight: 800; line-height: 1.45; color: var(--rn-ink); }
+/* The "optional" line sits under the card in G; the page updating on its own is said once, below. */
+.customer-page .guest-action-bar .alert-heading p { margin: 2px 0 0; font-size: 13px; color: var(--rn-secondary); }
+.customer-page .guest-action-bar .customer-alerts .btn { display: flex; align-items: center; justify-content: center; gap: 8px; inline-size: 100%; min-block-size: 52px; margin: 0; border: 0; border-radius: 14px; background: var(--rn-ink); color: var(--rn-paper); font-size: 17px; font-weight: 800; }
+.customer-page .guest-action-bar .customer-alerts .btn:disabled { opacity: 0.6; }
+.customer-page .guest-action-bar :is(.alert-detail, .alert-error) { margin: 0; font-size: 13px; line-height: 1.7; color: var(--rn-secondary); }
+.customer-page .guest-action-bar .alert-vibrate { margin: 0 auto; padding: 4px 0; font-size: 13px; color: var(--rn-ink); }
+.customer-page .guest-action-bar .alert-enabled { min-block-size: 44px; padding: 0 14px; border-radius: 14px; background: var(--rn-success-soft); color: var(--rn-success); font-size: 14px; font-weight: 700; }
 .customer-page .guest-action-bar .customer-acknowledgement { display: grid; gap: 8px; text-align: center; }
 .customer-page .guest-action-bar .customer-acknowledgement > .btn { min-block-size: 60px; border-radius: 16px; font-size: 18px; box-shadow: 0 12px 24px -14px rgb(21 60 50 / 70%); }
 .customer-page .guest-action-bar .customer-acknowledgement > small { margin: 0; color: var(--rn-secondary); font-size: 13px; }
