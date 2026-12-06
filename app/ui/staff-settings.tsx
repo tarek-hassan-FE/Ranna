@@ -1,4 +1,5 @@
 "use client";
+import { useDialogs } from "./confirm-dialog";
 import { useEffect,useRef,useState,type FormEvent } from "react";
 import type { Branch } from "../../lib/branches";
 import RoleSelect from "./role-select";
@@ -11,6 +12,7 @@ type AccessChange = { action: "add"; email: string; roles: FormDataEntryValue[];
 type Run=(command:Command,message?:string)=>Promise<Workspace|null>;
 // One place per person: login access here, optionally linked to the worker who gets cars from the rotation.
 export default function StaffSettings({t,state,run,roster=false,staffLimit,branches=[],activeBranch}:{t:(en:string,ar:string)=>string;state?:Workspace;run?:Run;roster?:boolean;staffLimit?:number;branches?:Branch[];activeBranch?:string}){
+ const { ask } = useDialogs();
   const [members,setMembers]=useState<Member[]>([]);const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [message,setMessage]=useState("");
   const [email,setEmail]=useState("");
   const [available,setAvailable]=useState<{id:string;name:string}[]>([]);
@@ -79,7 +81,7 @@ export default function StaffSettings({t,state,run,roster=false,staffLimit,branc
       {branches.length>1&&m.role!=="owner"&&<small>{branches.filter(b=>m.branchIds?.includes(b.id)).map(b=>b.name).join(t(", ","، "))}</small>}
       {roster&&run&&!m.revoked_at&&workers.length>0&&(m.role==="owner"||branches.length<2||m.branchIds?.includes(activeBranch??""))&&<label className="staff-link">{t("Linked worker","الموظف المربوط")}<select value={worker?.id??""} disabled={busy} onChange={e=>{const id=e.target.value;if(id)void run({action:"employee.link",id,memberId:m.id},t("Login linked","اتربط الحساب"));else if(worker)void run({action:"employee.link",id:worker.id,memberId:null},t("Login unlinked","اتفك الحساب"));}}><option value="">{t("Not a rotation worker","مش في دور العربيات")}</option>{workers.filter(w=>!w.memberId||w.memberId===m.id).map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select></label>}</div>
       {m.role!=="owner"&&!m.revoked_at&&<button type="button" className="btn secondary" disabled={busy} aria-label={t(`Edit roles for ${m.email}`,`تعديل أدوار ${m.email}`)} onClick={()=>{setEmail(m.email);setRoles(m.role_ids||[]);setAssigned(m.branchIds??[]);setEditing(m.id);}}>{t("Edit roles","تعديل الأدوار")}</button>}
-      {m.role!=="owner"&&!m.revoked_at&&<button className="btn secondary" disabled={busy} onClick={()=>{if(confirm(t(`Revoke access for ${m.email} at all assigned branches?`,`تلغي صلاحية ${m.email} في كل فروعه؟`)))void change({action:"revoke",id:m.id},t("Access revoked.","الصلاحية اتلغت."));}}>{t("Revoke","إلغاء الصلاحية")}</button>}
+      {m.role!=="owner"&&!m.revoked_at&&<button className="btn secondary" disabled={busy} onClick={async()=>{if(await ask({ t, title: t(`Revoke access for ${m.email} at all assigned branches?`,`تلغي صلاحية ${m.email} في كل فروعه؟`), action: t("Revoke access","إلغاء الصلاحية"), danger: true }))void change({action:"revoke",id:m.id},t("Access revoked.","الصلاحية اتلغت."));}}>{t("Revoke","إلغاء الصلاحية")}</button>}
       {m.role!=="owner"&&m.revoked_at&&<button type="button" className="btn secondary" disabled={busy||!m.role_ids?.length} onClick={()=>void change({action:"add",email:m.email,roles:m.role_ids},t("Access restored at the assigned branches.","الصلاحية رجعت في الفروع المحددة."))}>{t("Restore access","رجّع الصلاحية")}</button>}
     </li>;})}</ul><Pagination page={paged.page} total={paged.total} onChange={paged.setPage} t={t}/></section>;
 }

@@ -64,7 +64,7 @@ test('unavailable local storage keeps the finished ticket usable',async({page,st
 test('offline refresh keeps saved guidance and clearing history leaves an empty home',async({page,state,t})=>{
  Object.assign(state.workspace.tickets[0],{status:'collected',collectedAt:Date.now()-7200000,createdAt:Date.now()-7201000});state.workspace.business.payment={enabled:true,instructions:'Offline guidance',url:''};
  await page.goto(ticket);await expect(page.locator('.customer-ticket')).toBeVisible();await page.goto('/guest?visit=ticket%3Aticket-one');await expect(page.getByText('Offline guidance')).toBeVisible();state.failNext='/api/ticket';await page.reload();await expect(page.getByText('Offline guidance')).toBeVisible();await expect(page.locator('.visit-saved').first()).toContainText(t('Saved on this device','محفوظة على الجهاز ده'));
- page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:t('Clear visit history','امسح سجل الزيارات')}).click();await page.reload();await expect(page.locator('.visit-card')).toHaveCount(0);
+ await page.getByRole('button',{name:t('Clear visit history','امسح سجل الزيارات')}).click();await page.getByRole('alertdialog').getByRole('button',{name:t('Clear visits','امسح الزيارات')}).click();await expect(page.getByRole('alertdialog')).toHaveCount(0);await page.reload();await expect(page.locator('.visit-card')).toHaveCount(0);
 });
 
 test('installed app offers sign-in from the guest home when signed out',async({page,context,t})=>{

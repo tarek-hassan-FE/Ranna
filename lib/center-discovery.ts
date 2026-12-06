@@ -38,14 +38,14 @@ export function centerWait(s:Workspace, now=Date.now(),targetId?:string) {
   if(start===null)return {...base,minutes:null,min:null,max:null};
   return {...base,minutes:Math.ceil(start),min:Math.floor(start/5)*5,max:Math.ceil((start+Math.max(5,averageMinutes*.25))/5)*5};
 }
-export type CenterRow={id:string;data:Workspace;selected_plan:PlanId;access_mode:string;trial_ends_at:string|null;rating:number|null;review_count:number;reviews?:{rating:number;comment:string;createdAt:string}[]};
+export type CenterRow={id:string;data:Workspace;selected_plan:PlanId;access_mode:string;trial_ends_at:string|null;paid_until?:string|null;rating:number|null;review_count:number;reviews?:{rating:number;comment:string;createdAt:string}[]};
 export function publicCenter(row:CenterRow,now=Date.now()) {
   const view=workspaceForPlan(row.data,row.selected_plan);
   const b=view.business;
   return {id:row.id,name:b.name,nameAr:b.nameAr,branch:b.branch,
     // Booking stays driven by the shipped domain flags; the global flag pauses it
     // everywhere while the payment gateway is missing.
-    bookable:guestBookingEnabled&&Boolean(b.joinEnabled&&b.returnEnabled!==false&&(row.access_mode==='pilot'||Date.parse(row.trial_ends_at||'')>now)),
+    bookable:guestBookingEnabled&&Boolean(b.joinEnabled&&b.returnEnabled!==false&&(row.access_mode==='pilot'||Date.parse(row.trial_ends_at||'')>now||Date.parse(row.paid_until||'')>now)),
     phone:b.phone,mapUrl:b.mapUrl,
     promotions:b.promotionsEnabled?activePromotions(view,now).map(({id,title,description,url})=>({id,title,description,url})):[],
     placePolicy:b.placePolicy?{ar:b.placePolicy.ar,en:b.placePolicy.en}:undefined,

@@ -1,0 +1,146 @@
+/* Station mode: one phone per station, one big thumb-reach button.
+   Spacing/type tokens from design-tokens.css; status colours paired with words. */
+.app-shell .station-mode { display: grid; gap: var(--rn-space-3); padding-bottom: 136px; }
+.app-shell .station-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--rn-space-2); }
+.app-shell .station-head h1 { margin: 0; font-size: clamp(26px, 8vw, 36px); }
+.app-shell .station-muted { margin: 0; color: var(--rn-secondary); font-size: var(--rn-type-small); }
+
+.app-shell .station-tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: var(--rn-space-1); overflow-x: auto; padding: var(--rn-space-1); background: var(--rn-soft); border-radius: var(--rn-radius-card); overscroll-behavior-x: contain; scrollbar-width: none; }
+.app-shell .station-tabs button { flex: 1 0 auto; display: grid; justify-items: center; gap: 2px; min-width: 76px; min-height: 56px; padding: var(--rn-space-1) var(--rn-space-3); border-radius: var(--rn-radius-control); color: var(--rn-secondary); font-size: var(--rn-type-small); font-weight: 700; }
+.app-shell .station-tabs button b { font-size: var(--rn-type-section); line-height: 1; color: var(--rn-ink); font-variant-numeric: tabular-nums; }
+.app-shell .station-tabs button[aria-pressed="true"] { background: var(--rn-ink); color: #fff; }
+.app-shell .station-tabs button[aria-pressed="true"] b { color: var(--rn-yellow); }
+.app-shell .station-tabs button:focus-visible, .app-shell .station-car:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
+
+.app-shell .station-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--rn-space-2); }
+.app-shell .station-filters label { display: grid; gap: var(--rn-space-1); margin: 0; font-size: var(--rn-type-small); font-weight: 600; color: var(--rn-secondary); }
+.app-shell .station-filters label > span { display: inline-flex; align-items: center; gap: var(--rn-space-1); }
+.app-shell .station-filters select { min-height: var(--rn-control-height); margin: 0; }
+.app-shell .station-search { grid-column: 1 / -1; position: relative; display: flex !important; align-items: center; }
+.app-shell .station-search > svg { position: absolute; inset-inline-start: var(--rn-space-4); color: var(--rn-secondary); pointer-events: none; }
+.app-shell label.station-search input[type=search] { width: 100%; margin: 0; padding-inline-start: 44px; font-size: var(--rn-type-body); -webkit-appearance: none; appearance: none; }
+
+.app-shell .station-list { display: grid; gap: var(--rn-space-2); list-style: none; padding: 0; margin: 0; }
+.app-shell .station-car { display: grid; gap: var(--rn-space-1) var(--rn-space-3); grid-template-columns: minmax(0,1fr); align-items: center; width: 100%; text-align: start; padding: var(--rn-space-3) var(--rn-space-4); background: #fff; border: 2px solid var(--rn-line); border-radius: var(--rn-radius-card); color: var(--rn-ink); }
+.app-shell .station-car[aria-pressed="true"] { border-color: var(--rn-ink); box-shadow: inset 0 0 0 1px var(--rn-ink); }
+.app-shell .station-car-meta { display: flex; flex-wrap: wrap; gap: var(--rn-space-1) var(--rn-space-3); font-size: var(--rn-type-small); color: var(--rn-secondary); font-weight: 600; }
+.app-shell .station-car-meta > span { display: inline-flex; align-items: center; gap: 4px; }
+.app-shell .station-section { padding: 0 var(--rn-space-2); border-radius: 999px; background: var(--rn-soft); color: var(--rn-ink); }
+.app-shell .station-services { grid-column: 1 / -1; font-size: var(--rn-type-small); color: var(--rn-secondary); }
+.app-shell .station-empty { display: grid; justify-items: center; gap: var(--rn-space-2); padding: var(--rn-space-7) var(--rn-space-4); color: var(--rn-secondary); text-align: center; }
+.app-shell .station-empty p { margin: 0; font-size: var(--rn-type-body); }
+
+/* Dock sits above the phone nav so the main action stays under the thumb. */
+.app-shell .station-dock { position: fixed; z-index: 30; inset-inline: 0; bottom: calc(76px + env(safe-area-inset-bottom)); display: grid; gap: var(--rn-space-2); padding: var(--rn-space-3) var(--rn-space-4); background: #fffef9f5; backdrop-filter: blur(14px); border-top: 1px solid var(--rn-line); }
+.app-shell .station-go { display: flex; align-items: center; justify-content: center; gap: var(--rn-space-3); width: 100%; min-height: 64px; font-size: 19px; font-weight: 800; border-radius: var(--rn-radius-card); }
+.app-shell .station-go-id { padding: 2px var(--rn-space-2); border-radius: 8px; background: var(--rn-yellow); color: var(--rn-ink); font-variant-numeric: tabular-nums; }
+.app-shell .station-hint { margin: 0; font-size: var(--rn-type-small); color: var(--rn-secondary); font-weight: 600; }
+.app-shell .station-undo { justify-self: start; display: inline-flex; align-items: center; gap: var(--rn-space-1); min-height: var(--rn-target-min); padding: 0 var(--rn-space-3); border-radius: var(--rn-radius-control); background: var(--rn-soft); font-size: var(--rn-type-small); font-weight: 700; color: var(--rn-ink); }
+.app-shell .station-section-switch { display: flex; gap: var(--rn-space-1); padding: var(--rn-space-1); background: var(--rn-soft); border-radius: var(--rn-radius-control); }
+.app-shell .station-section-switch button { flex: 1; min-height: var(--rn-target-min); border-radius: 10px; font-size: var(--rn-type-small); font-weight: 700; color: var(--rn-secondary); }
+.app-shell .station-section-switch button[aria-pressed="true"] { background: #fff; color: var(--rn-ink); box-shadow: 0 1px 2px #0002; }
+@media (min-width: 1024px) {
+  .app-shell .station-mode { padding-bottom: 0; max-width: 720px; }
+  .app-shell .station-dock { position: sticky; bottom: var(--rn-space-4); inset-inline: auto; border: 1px solid var(--rn-line); border-radius: var(--rn-radius-card); }
+}
+
+.app-shell .station-setup { max-width: 640px; }
+.app-shell .station-setup p { margin: 0; font-size: var(--rn-type-body); }
+.app-shell .station-setup-actions { display: flex; flex-wrap: wrap; gap: var(--rn-space-2); }
+
+.app-shell .station-go-id { white-space: nowrap; }
+.app-shell .station-list > li { display: grid; gap: var(--rn-space-1); }
+@media (max-width: 360px) { .app-shell .station-go { font-size: 17px; gap: var(--rn-space-2); min-height: 56px; } .app-shell .station-mode { padding-bottom: 120px; } }
+
+/* Paired station phone (/station): no navigation, so the dock sits on the bottom edge. */
+.app-shell.station-phone { display: block; }
+.app-shell.station-phone .app-main { margin: 0; width: 100%; max-width: 720px; margin-inline: auto; padding: var(--rn-space-3) var(--rn-space-4) calc(var(--rn-space-4) + env(safe-area-inset-bottom)); }
+.app-shell.station-phone .station-dock { bottom: 0; padding-bottom: calc(var(--rn-space-3) + env(safe-area-inset-bottom)); }
+.app-shell.station-phone .station-mode { padding-bottom: 112px; }
+.app-shell .station-phone-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--rn-space-2); margin-bottom: var(--rn-space-3); }
+.app-shell .station-phone-lang { min-height: var(--rn-target-min); padding-inline: var(--rn-space-3); }
+.app-shell .station-phone-card { display: grid; gap: var(--rn-space-4); justify-items: stretch; padding: var(--rn-space-5) var(--rn-space-4); background: #fff; border: 1px solid var(--rn-line); border-radius: var(--rn-radius-card); text-align: center; }
+.app-shell .station-phone-card > svg { justify-self: center; color: var(--rn-ink); }
+.app-shell .station-phone-card h1 { margin: 0; font-size: clamp(24px, 7vw, 30px); }
+.app-shell .station-phone-card p { margin: 0; color: var(--rn-secondary); font-size: var(--rn-type-body); }
+.app-shell .station-phone-card label { display: grid; gap: var(--rn-space-2); text-align: start; margin: 0; font-weight: 700; }
+.app-shell .station-pin { font-size: 28px; letter-spacing: .5em; text-align: center; min-height: 60px; }
+.app-shell .station-workers { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: var(--rn-space-2); list-style: none; margin: 0; padding: 0; }
+.app-shell .station-workers button { width: 100%; min-height: 64px; padding: var(--rn-space-2); border: 2px solid var(--rn-line); border-radius: var(--rn-radius-card); background: var(--rn-ground); font-size: 18px; font-weight: 800; color: var(--rn-ink); }
+.app-shell .station-workers button:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
+.app-shell .station-phone-worker { display: flex; align-items: center; justify-content: space-between; gap: var(--rn-space-2); padding: var(--rn-space-2) var(--rn-space-3); background: var(--rn-soft); border-radius: var(--rn-radius-control); font-weight: 700; }
+.app-shell .station-phone-worker span { display: inline-flex; align-items: center; gap: var(--rn-space-2); }
+.app-shell .station-phone-worker .btn { min-height: var(--rn-target-min); }
+/* Reception registers cars with My shift's flow; while it is open the car list steps aside. */
+.app-shell .station-mode.is-reception :is(.station-filters, .station-list, .station-empty, .station-dock) { display: none; }
+.app-shell .station-waiting { padding: 0 var(--rn-space-2); border-radius: 999px; background: var(--rn-ready, #D8EE83); color: var(--rn-ink); }
+.app-shell .station-mode .quick-register, .app-shell .station-mode .shift-tracking { margin: 0; }
+
+/* MVP stations (Reception + Pickup): big cards, each with exactly one button. Status words sit
+   next to the colour: blue = in the wash, yellow = ready, neutral = waiting to start. */
+.app-shell .station-mode.is-mvp { padding-bottom: var(--rn-space-5); }
+.app-shell .mvp-list { display: grid; gap: var(--rn-space-3); list-style: none; padding: 0; margin: 0; }
+.app-shell .mvp-car { display: grid; gap: var(--rn-space-2); padding: var(--rn-space-4); background: #fff; border: 2px solid var(--rn-line); border-radius: var(--rn-radius-card); color: var(--rn-ink); }
+.app-shell .station-car-row { display: flex; align-items: center; gap: var(--rn-space-2); }
+.app-shell .mvp-status { justify-self: start; padding: 2px var(--rn-space-3); border-radius: 999px; font-size: var(--rn-type-small); font-weight: 800; background: var(--rn-soft); color: var(--rn-ink); white-space: nowrap; }
+.app-shell .mvp-car.is-wash .mvp-status { background: var(--rn-status-service-bg, var(--rn-blue-soft)); color: var(--rn-status-service-text, var(--rn-blue)); }
+.app-shell .mvp-car.is-ready .mvp-status { background: var(--rn-status-ready-bg, var(--rn-ready)); color: var(--rn-status-ready-text, var(--rn-ink)); }
+.app-shell .mvp-due { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--rn-space-1) var(--rn-space-3); padding-top: var(--rn-space-2); border-top: 1px solid var(--rn-line); }
+.app-shell .mvp-due > span { font-size: var(--rn-type-small); font-weight: 700; color: var(--rn-secondary); }
+.app-shell .mvp-due strong { font-size: 28px; font-weight: 800; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.app-shell .mvp-due-check { font-size: var(--rn-type-body); }
+.app-shell .mvp-elapsed { display: inline-flex; align-items: center; gap: var(--rn-space-1); margin: 0; font-size: var(--rn-type-body); font-weight: 700; font-variant-numeric: tabular-nums; }
+.app-shell .mvp-ack { display: inline-flex; align-items: center; gap: var(--rn-space-1); margin: 0; font-size: var(--rn-type-small); font-weight: 700; color: var(--rn-success); }
+.app-shell .mvp-car .station-go { margin-top: var(--rn-space-1); }
+.app-shell .station-mode.is-mvp > .station-undo { position: sticky; top: var(--rn-space-2); z-index: 6; box-shadow: 0 2px 8px #0001; }
+
+/* Station card: status and ticket number on one row, then price and the main button. */
+.app-shell .mvp-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rn-space-2); }
+.app-shell .mvp-top .car-number { margin-inline-start: auto; font-size: var(--rn-type-small); font-weight: 800; color: var(--rn-ink); }
+.app-shell .mvp-notes { display: grid; gap: var(--rn-space-2); margin: 0; padding: var(--rn-space-2) var(--rn-space-3); border-radius: var(--rn-radius-control); background: var(--rn-soft); font-size: var(--rn-type-small); }
+.app-shell .mvp-notes dt { font-weight: 700; color: var(--rn-secondary); }
+.app-shell .mvp-notes dd { margin: 0; font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; }
+/* Main button and QR icon share one row, 9 parts to 3. A car with no QR keeps the full width. */
+.app-shell .mvp-actions { display: grid; grid-template-columns: minmax(0, 9fr) minmax(0, 3fr); gap: var(--rn-space-2); margin-top: var(--rn-space-1); }
+.app-shell .mvp-actions > .station-go { margin: 0; }
+.app-shell .mvp-actions > .station-go:only-child { grid-column: 1 / -1; }
+.app-shell .mvp-actions > .mvp-qr-icon { min-inline-size: 0; padding-inline: 0; }
+.app-shell .mvp-items { display: grid; gap: var(--rn-space-1); flex-basis: 100%; list-style: none; margin: 0; padding: 0; font-size: var(--rn-type-small); }
+.app-shell .mvp-items li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--rn-space-3); }
+.app-shell .mvp-items li > span { min-inline-size: 0; overflow-wrap: anywhere; }
+.app-shell .mvp-items li > bdi { white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
+.app-shell .mvp-items .mvp-covered { color: var(--rn-success); }
+.tracking-dialog > div { display: grid; justify-items: center; gap: var(--rn-space-3); padding: var(--rn-space-4); text-align: center; }
+.tracking-dialog .ranna-qr-card { width: min(100%, 300px, max(220px, 38dvh)); }
+.tracking-dialog .confirm-dialog-actions { justify-self: stretch; }
+.tracking-dialog .confirm-dialog-actions .btn { flex: 1 1 100px; }
+
+/* Reception card, 12 Nov forest & citron: the car model leads, the plate sits under it, then services, notes and one forest action. */
+.app-shell .mvp-car.is-reception { gap: var(--rn-space-3); border-width: 1px; border-radius: 20px; }
+.app-shell .mvp-car.is-reception .mvp-top { padding-bottom: var(--rn-space-3); border-bottom: 1px solid var(--rn-line); }
+.app-shell .mvp-car.is-reception .mvp-top .car-number { display: inline-flex; align-items: center; gap: var(--rn-space-1); margin-inline-start: 0; font-size: var(--rn-type-body); }
+.app-shell .mvp-car.is-reception .mvp-status { display: inline-flex; align-items: center; gap: var(--rn-space-1); margin-inline-start: auto; color: var(--rn-secondary); }
+.app-shell .mvp-car.is-reception .mvp-status::before { content: ""; inline-size: 7px; block-size: 7px; border-radius: 50%; background: currentColor; }
+.app-shell .mvp-vehicle { display: flex; align-items: center; justify-content: space-between; gap: var(--rn-space-3); padding: var(--rn-space-3) var(--rn-space-4); border-radius: var(--rn-radius-card); background: var(--rn-paper); }
+.app-shell .mvp-vehicle-id { display: grid; justify-items: start; gap: var(--rn-space-2); min-inline-size: 0; }
+.app-shell .mvp-model { margin: 0; font-size: 26px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.app-shell .mvp-vehicle :is(.plate, .plate-text) { font-size: 19px; line-height: 1.6; border-radius: 8px; background: #fff; color: var(--rn-ink); }
+.app-shell .mvp-vehicle .plate-text { padding-inline: var(--rn-space-3); border: 2px solid currentColor; font-family: var(--rn-font); letter-spacing: .06em; }
+.app-shell .mvp-vehicle .car-call { background: #fff; color: var(--rn-ink); border: 1px solid var(--rn-ink); }
+.app-shell .mvp-vehicle .car-call:hover { background: var(--rn-soft); }
+.app-shell .mvp-services-head { display: flex; justify-content: space-between; gap: var(--rn-space-2); margin: var(--rn-space-1) 2px 0; font-size: var(--rn-type-small); font-weight: 700; }
+.app-shell .mvp-services-head > span + span { font-weight: 500; color: var(--rn-secondary); }
+.app-shell .mvp-car.is-reception .mvp-due { padding: var(--rn-space-3) var(--rn-space-4); border: 0; border-radius: var(--rn-radius-card); background: var(--rn-paper); }
+.app-shell .mvp-car.is-reception .mvp-items { padding-bottom: var(--rn-space-3); border-bottom: 1.5px dashed var(--rn-line-strong); font-size: var(--rn-type-body); }
+.app-shell .mvp-car.is-reception .mvp-due > span { font-size: var(--rn-type-body); color: var(--rn-ink); }
+.app-shell .mvp-car.is-reception .mvp-due strong { font-size: 20px; }
+.app-shell .mvp-car.is-reception .mvp-notes { padding: 0; background: none; }
+.app-shell .mvp-car.is-reception .mvp-notes > div { padding: var(--rn-space-2) var(--rn-space-4); border-radius: var(--rn-radius-card); }
+.app-shell .mvp-car.is-reception .mvp-notes dt { display: inline-flex; align-items: center; gap: var(--rn-space-2); }
+.app-shell .mvp-car.is-reception .mvp-notes dd { font-size: var(--rn-type-body); }
+.app-shell .mvp-car.is-reception .mvp-note-guest { background: var(--rn-lilac); }
+.app-shell .mvp-car.is-reception .mvp-note-guest dt { color: var(--rn-lilac-ink); }
+.app-shell .mvp-car.is-reception .mvp-note-staff { background: #fff; border: 1px solid var(--rn-line); }
+.app-shell .mvp-car.is-reception .mvp-note-staff dt { color: var(--color-danger-700); }
+.app-shell .mvp-car.is-reception .station-go > svg { color: var(--rn-yellow); }
+.app-shell .mvp-car.is-reception .mvp-qr-icon > svg { color: var(--rn-forest); }

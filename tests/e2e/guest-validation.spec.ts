@@ -25,7 +25,8 @@ test('steps validate their own fields, focus the first input, preserve back navi
  await phone.fill('+201012345');await expect(phone).toHaveAttribute('aria-invalid','true');
  await phone.fill('٠١٠ ١٢٣٤ ٥٦٧٨');await expect(phone).not.toHaveAttribute('aria-invalid','true');
  await next(page,t).click();await expect(car).toBeFocused();await expect(phone).toBeHidden();
- await next(page,t).click();await expect(car).toHaveAttribute('aria-invalid','true');await expect(car).toBeFocused();
+ // 9d93b0b asks about keys first, so the vehicle step is the last details step and submits the visit.
+ await page.getByRole('button',{name:t('Join the queue','احجز دورك'),exact:true}).click();await expect(car).toHaveAttribute('aria-invalid','true');await expect(car).toBeFocused();expect(state.posts).toHaveLength(0);
  await plate.fill('أ ب ١٢٣');await expect(car).not.toHaveAttribute('aria-invalid','true');
  await page.getByRole('button',{name:t('Back','رجوع'),exact:true}).click();await expect(form.locator('h1')).toBeFocused();await expect(phone).toHaveValue('٠١٠ ١٢٣٤ ٥٦٧٨');
  await next(page,t).click();await expect(plate).toHaveValue('أ ب ١٢٣');
@@ -117,7 +118,7 @@ test('iPhone setup uses existing Home Screen pairing and remains optional',async
 });
 
 test('ready tickets bypass optional setup so collection stays prominent',async({page,state,t})=>{
- state.workspace.tickets[0].status='ready';state.workspace.tickets[0].readyAt=Date.now();await page.goto('/?view=ticket&id=ticket-one&access=synthetic&setup=notifications');await expect(page.locator('.guest-notification-step')).toHaveCount(0);await expect(page.locator('.guest-status-hero h1')).toHaveText(t('Your vehicle is ready','عربيتك جاهزة للاستلام'));await expect(page).not.toHaveURL(/setup=/);
+ state.workspace.tickets[0].status='ready';state.workspace.tickets[0].readyAt=Date.now();await page.goto('/?view=ticket&id=ticket-one&access=synthetic&setup=notifications');await expect(page.locator('.guest-notification-step')).toHaveCount(0);await expect(page.locator('.guest-status-hero h1')).toHaveText(t('Your car is ready','عربيتك جاهزة'));await expect(page).not.toHaveURL(/setup=/);
 });
 
 test('step transitions respect reduced motion and preserve the draft through language changes',async({page,t},info)=>{
@@ -136,6 +137,9 @@ test('car search starts at two characters, suggests models, and submits the cano
  await next(page,t).click();
  const car=page.getByRole('combobox');
  const list=page.getByRole('listbox');
+ // An empty dir=auto field resolves to left-to-right, so the placeholder has to follow the page.
+ await expect(car).toHaveCSS('direction',t('ltr','rtl'));
+ await car.fill('Corolla');await expect(car).toHaveCSS('direction','ltr');
  await car.fill(t('N','ن'));
  await expect(list).toBeHidden();
  await car.fill('zzzz');
@@ -148,7 +152,7 @@ test('car search starts at two characters, suggests models, and submits the cano
  await expect(list.getByRole('option',{name:/Toyota Corolla/})).toHaveCount(0);
  await car.press('ArrowDown');
  await car.press('Enter');
- await expect(car).toHaveValue('Nissan Sunny');
+ await expect(car).toHaveValue(t('Nissan Sunny','نيسان صني'));
  await expect(car).not.toHaveAttribute('aria-invalid','true');
  await expect(list).toBeHidden();
  let model;
@@ -162,6 +166,25 @@ test('car search starts at two characters, suggests models, and submits the cano
  expect(model).toBe('Nissan Sunny');
 });
 
+test('car suggestions sit under their make with its logo',async({page,t},info)=>{
+ await page.goto('/join?access=synthetic');await confirmEntranceKeys(page,t);
+ await page.locator('[name=phone]').fill('01012345678');await next(page,t).click();
+ const car=page.getByRole('combobox'),list=page.getByRole('listbox');
+ await car.fill(t('toyota','تويوتا'));
+ const group=list.getByRole('group',{name:/Toyota|تويوتا/});await expect(group).toHaveCount(1);
+ await expect(group.getByRole('option')).toHaveCount(17);
+ const logo=group.locator('img');await expect(logo).toHaveAttribute('src','/car-logos/toyota.webp');
+ await expect.poll(()=>logo.evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBe(64);
+ await noOverflow(page);await page.screenshot({path:`artifacts/car-make-picker/${info.project.name}-make.png`});
+ // Arrow keys walk the models only, wrapping from the first to the last.
+ await car.press('ArrowUp');await expect(list.getByRole('option').last()).toHaveAttribute('aria-selected','true');await expect(list.getByRole('option').last()).toBeInViewport();
+ await car.press('ArrowDown');await expect(list.getByRole('option').first()).toHaveAttribute('aria-selected','true');
+ await car.fill(t('corolla','كورولا'));
+ await expect(list.getByRole('option')).toHaveCount(2);await expect(list.getByRole('group')).toHaveCount(1);
+ await page.screenshot({path:`artifacts/car-make-picker/${info.project.name}-model.png`});
+ await car.fill(t('lanos','لانوس'));await expect(list.getByRole('group')).toHaveCount(2);
+});
+
 test('tapping a suggested car model selects it on touch phones',async({page,t})=>{
  await page.goto('/join?access=synthetic');await confirmEntranceKeys(page,t);
  await page.locator('[name=phone]').fill('01012345678');await next(page,t).click();
@@ -169,7 +192,7 @@ test('tapping a suggested car model selects it on touch phones',async({page,t})=
  await car.pressSequentially('corol',{delay:30});
  const option=list.getByRole('option',{name:/Toyota Corolla/}).first();await expect(option).toBeVisible();
  if(test.info().project.use.hasTouch)await option.tap();else await option.click();
- await expect(car).toHaveValue('Toyota Corolla');await expect(car).not.toHaveAttribute('aria-invalid','true');await expect(list).toBeHidden();
+ await expect(car).toHaveValue(t('Toyota Corolla','تويوتا كورولا'));await expect(car).not.toHaveAttribute('aria-invalid','true');await expect(list).toBeHidden();
  // A tap outside closes suggestions without changing the typed value.
  await car.fill('Toyota Cor');await expect(list).toBeVisible();
  await page.locator('.guest-vehicle-fields > p').click();await expect(list).toBeHidden();await expect(car).toHaveValue('Toyota Cor');

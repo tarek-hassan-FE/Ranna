@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { emptyWorkspace, customerWorkspace, staffWorkspace, signJoin, verifyJoin, signTicket, verifyTicket, canCommand } from "../lib/access.ts";
 import { applyCommand, type Command, type Workspace } from "../lib/model.ts";
-import { joinSchema, employeeAssignment, employeeQueue, cardExpired, activePromotions } from "../lib/vehicle.ts";
+import { canStartVisit, serviceQueue, joinSchema, employeeAssignment, employeeQueue, cardExpired, activePromotions, telHref } from "../lib/vehicle.ts";
 import { cairoBoundary, cairoDate } from "../lib/cairo-time.ts";
-import { readyEvent } from "../lib/push.ts";
+import { readyEvent, statusChanges } from "../lib/push.ts";
 const now=1_800_000_000_000;
 const details={name:"Customer",phone:"01012345678",carModel:"Corolla",plate:"ABC123"};
 const run=(s:Workspace,command:Command,time=now)=>applyCommand(s,command,crypto.randomUUID(),time);
@@ -37,13 +37,42 @@ test("call deadlines are frozen; acknowledgement is not arrival; manual skips re
  s=run(s,{action:"waiting.configure",policy:{graceMinutes:1,mode:"auto"},joinEnabled:true});assert.equal(s.guests[0].deadlineAt,deadline);
  s=run(s,{action:"alert.acknowledge",kind:"guest",id,readyAt:now},now+1000);assert.equal(s.guests[0].status,"called");
  assert.throws(()=>run(s,{action:"guest.status",id,status:"no_show"},deadline-1),/allowance/);
- s=run(s,{action:"guest.status",id,status:"no_show"},deadline);assert.equal(s.guests[0].status,"no_show");
- const previous=s.guests[0].queueOrder!;s=run(s,{action:"guest.status",id,status:"waiting"},deadline+1);assert.ok(s.guests[0].queueOrder!>previous);assert.equal(s.guests[0].acknowledgedAt,undefined);
+ s=run(s,{action:"guest.status",id,status:"no_show"},deadline);assert.equal(s.guests[0].status,"waiting");
+ s=run(s,{action:"guest.status",id,status:"called"},deadline);s=run(s,{action:"queue.expire"},deadline+60000);assert.equal(s.guests[0].status,"no_show");
+ const previous=s.guests[0].queueOrder!;s=run(s,{action:"guest.status",id,status:"waiting"},deadline+60001);assert.ok(s.guests[0].queueOrder!>previous);assert.equal(s.guests[0].missedCount,undefined);assert.equal(s.guests[0].acknowledgedAt,undefined);
+});
+test("a missed call moves the guest to the end of the line once, then drops them",()=>{
+ let s=joined();const id=s.guests[0].id;s=run(s,{action:"guest.create",size:1,note:"",reference:"",...details,phone:"01012345679"});const other=s.guests[1].id;
+ s=run(s,{action:"waiting.configure",policy:{graceMinutes:5,mode:"auto"},joinEnabled:true});s=run(s,{action:"guest.status",id,status:"called"});
+ // Key handover and reordering may not touch another visit, so the overdue turn waits for the next update.
+ const keys=run(s,{action:"guest.keysReceived",id:other},now+300000);assert.equal(keys.guests[0].status,"called");
+ assert.equal(run(s,{action:"queue.expire"},now+299999).guests[0].status,"called");
+ const claims={workspace:crypto.randomUUID(),id,kind:"guest" as const,exp:now};
+ const before=s;s=run(s,{action:"queue.expire"},now+300000);
+ const me=()=>s.guests.find(g=>g.id===id)!;
+ assert.equal(me().status,"waiting");assert.equal(me().missedCount,1);assert.equal(me().calledAt,undefined);
+ assert.deepEqual(serviceQueue(s).map(g=>g.id),[other,id]);assert.equal(canStartVisit(s,id),false);
+ assert.ok(s.activities[0].text.includes("end of the line"));assert.ok(s.activities[0].textAr.includes("لآخر الدور"));
+ assert.equal(customerWorkspace(s,claims).guests[0].missedAt,now+300000);
+ assert.deepEqual(statusChanges(before,structuredClone(s),"system:queue",now+300000).events.filter(e=>e.id===id).map(e=>e.type),["missed"]);
+ s=run(s,{action:"guest.start",id:other});s=run(s,{action:"guest.status",id,status:"called"},now+400000);assert.equal(customerWorkspace(s,claims).guests[0].missedAt,undefined);
+ s=run(s,{action:"queue.expire"},now+700000);assert.equal(me().status,"no_show");assert.ok(s.activities[0].text.includes("second missed call"));
+});
+test("an overdue turn cannot be saved by handing over keys late, and other saves never move it",()=>{
+ let s=joined();const id=s.guests[0].id;s=run(s,{action:"waiting.configure",policy:{graceMinutes:5,mode:"auto"},joinEnabled:true});s=run(s,{action:"guest.status",id,status:"called"});
+ assert.throws(()=>run(s,{action:"guest.keys",id,handedOver:true},now+310000),/allowance ended/);
+ assert.doesNotThrow(()=>run(s,{action:"guest.keys",id,handedOver:true},now+200000));
+ // A policy or settings save must leave the overdue visit alone: the database allows only its own change.
+ assert.equal(run(s,{action:"employee.create",name:"Ali"},now+310000).guests[0].status,"called");
+ // Nobody else is waiting, so the guest is next again, but the news is the miss.
+ const after=run(s,{action:"queue.expire"},now+310000);
+ assert.deepEqual(statusChanges(s,after,"system:queue",now+310000).events.map(e=>e.type),["missed"]);
 });
 test("automatic expiry prevents late service start and does not call another customer",()=>{
  let s=joined();const id=s.guests[0].id;s=run(s,{action:"waiting.configure",policy:{graceMinutes:1,mode:"auto"},joinEnabled:true});s=run(s,{action:"guest.status",id,status:"called"});
- assert.throws(()=>run(s,{action:"guest.start",id},now+60000),/Call this/);
- s=run(s,{action:"queue.expire"},now+60000);assert.equal(s.guests[0].status,"no_show");assert.equal(s.tickets.length,0);assert.ok(s.activities[0].text.includes("skipped"));
+ s=run(s,{action:"guest.create",size:1,note:"",reference:"",...details,phone:"01012345679"});
+ assert.throws(()=>run(s,{action:"guest.start",id},now+60000),/queue order/);
+ s=run(s,{action:"queue.expire"},now+60000);assert.deepEqual(s.guests.map(g=>g.status),["waiting","waiting"]);assert.equal(s.tickets.length,0);
 });
 test("manager rotation maps employee to vehicle, rejects busy/out-of-order assignments and releases at ready",()=>{
  let s=joined();s=run(s,{action:"employee.create",name:"Ali"});s=run(s,{action:"employee.create",name:"Mona"});
@@ -119,4 +148,10 @@ test("offer dates hide inactive offers and Cairo dates respect seasonal offsets"
 test("an expired automatic call cannot emit an alert while waiting for scheduler cleanup",()=>{
  const s=joined();s.guests[0].status="called";s.guests[0].calledAt=Date.now()-120000;s.guests[0].deadlineAt=Date.now()-60000;s.guests[0].skipMode="auto";
  assert.equal(readyEvent(s,"guest",s.guests[0].id),null);
+});
+
+test("the staff call link only exists for a dialable number",()=>{
+ assert.equal(telHref("01012345678"),"tel:+201012345678");
+ assert.equal(telHref("٠١٠١٢٣٤٥٦٧٨"),"tel:+201012345678");
+ for(const phone of [undefined,null,"","•••678","—"])assert.equal(telHref(phone),undefined);
 });

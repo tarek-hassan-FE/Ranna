@@ -1,0 +1,40 @@
+/* Owner weekly summary: headlines up front, breakdowns in disclosures. */
+.app-shell .weekly-insights { display: grid; gap: var(--rn-space-3); margin-block: var(--rn-space-4); padding: var(--rn-card-padding); }
+.app-shell .weekly-heading { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: var(--rn-space-3); }
+.app-shell .weekly-heading h2 { margin: 0; font-size: var(--rn-type-section); }
+.app-shell .weekly-heading p { margin: var(--rn-space-1) 0 0; }
+.app-shell .weekly-switch { display: inline-flex; padding: 4px; gap: 4px; background: var(--rn-soft); border-radius: var(--rn-radius-control); }
+.app-shell .weekly-switch button { min-height: 44px; padding: 0 var(--rn-space-3); border: 0; border-radius: calc(var(--rn-radius-control) - 4px); background: transparent; color: var(--rn-secondary); font: inherit; font-size: var(--rn-type-small); font-weight: 700; cursor: pointer; }
+.app-shell .weekly-switch button[aria-pressed="true"] { background: #fff; color: var(--rn-ink); box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
+.app-shell .weekly-switch button:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
+.app-shell .weekly-headlines { display: grid; gap: var(--rn-space-2); margin: 0; padding: 0; list-style: none; }
+.app-shell .weekly-headlines li { padding-inline-start: var(--rn-space-3); border-inline-start: 4px solid var(--rn-line-strong); font-weight: 600; line-height: 1.6; }
+.app-shell .weekly-headlines li:first-child { border-inline-start-color: var(--rn-ink); font-size: 1.125em; font-weight: 800; }
+.app-shell .weekly-share { display: flex; flex-wrap: wrap; gap: var(--rn-space-2); }
+.app-shell .weekly-share .btn { flex: 1 1 140px; white-space: nowrap; }
+.app-shell .weekly-block { border-top: 1px solid var(--rn-line); padding-top: var(--rn-space-2); }
+.app-shell .weekly-block summary { display: flex; align-items: center; min-height: 44px; font-weight: 800; cursor: pointer; list-style: none; }
+.app-shell .weekly-block summary::-webkit-details-marker { display: none; }
+/* Same chevron as the shift board's disclosures: down when closed, up when open. */
+.app-shell .weekly-block summary::after { content: ""; inline-size: 8px; block-size: 8px; margin-inline-start: auto; margin-inline-end: var(--rn-space-1); border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); flex-shrink: 0; }
+.app-shell .weekly-block[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.app-shell .weekly-block summary:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; border-radius: 4px; }
+.app-shell .weekly-block > :not(summary) { margin-top: var(--rn-space-2); }
+.app-shell .weekly-days { display: grid; gap: var(--rn-space-1); margin: 0; padding: 0; list-style: none; }
+.app-shell .weekly-days li { display: grid; grid-template-columns: 4.5em 1fr 3ch; align-items: center; gap: var(--rn-space-2); font-size: var(--rn-type-small); }
+.app-shell .weekly-days i { display: block; height: 12px; border-radius: 999px; background: var(--rn-soft); overflow: hidden; }
+.app-shell .weekly-days i b { display: block; height: 100%; border-radius: inherit; background: var(--rn-ink); }
+.app-shell .weekly-num { font-family: var(--rn-font); font-variant-numeric: tabular-nums; font-weight: 700; text-align: end; }
+.app-shell .weekly-chip { display: inline-block; margin-inline-end: var(--rn-space-2); padding: 2px var(--rn-space-2); border-radius: 999px; background: var(--rn-soft); font-variant-numeric: tabular-nums; direction: ltr; }
+.app-shell .weekly-rows { display: grid; gap: var(--rn-space-2); margin: 0; padding: 0; list-style: none; }
+.app-shell .weekly-rows li { display: grid; gap: 2px; padding: var(--rn-space-2) var(--rn-space-3); border: 1px solid var(--rn-line); border-inline-start: 4px solid var(--rn-line-strong); border-radius: var(--rn-radius-control); font-size: var(--rn-type-small); }
+.app-shell .weekly-rows li > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rn-space-2); }
+.app-shell .weekly-rows li small { color: var(--rn-secondary); }
+.app-shell .weekly-rows li[data-stage="in_service"] { border-inline-start-color: var(--rn-blue); }
+.app-shell .weekly-rows li[data-stage="ready"] { border-inline-start-color: var(--rn-ready); }
+.app-shell .weekly-rows li.is-slowest { background: var(--color-warning-50, #fffbeb); }
+.app-shell .weekly-flag { padding: 0 var(--rn-space-2); border-radius: 999px; background: var(--rn-ink); color: #fff; font-size: 12px; font-weight: 700; }
+.app-shell .weekly-table { overflow-x: auto; }
+.app-shell .weekly-table table { width: 100%; border-collapse: collapse; font-size: var(--rn-type-small); font-variant-numeric: tabular-nums; }
+.app-shell .weekly-table th, .app-shell .weekly-table td { padding: var(--rn-space-1) var(--rn-space-2); border-bottom: 1px solid var(--rn-line); text-align: center; white-space: nowrap; }
+.app-shell .weekly-table th[scope="row"], .app-shell .weekly-table thead th:first-child { text-align: start; white-space: normal; min-width: 8em; }

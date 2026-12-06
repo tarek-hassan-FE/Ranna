@@ -1,6 +1,7 @@
 import {z} from "../../../lib/validation.ts";
 import {query,pageParameter} from "../../../lib/http-security";
 import {digits} from "../../../lib/vehicle";
+import {plateKey} from "../../../lib/plate";
 import {cairoBoundary} from "../../../lib/cairo-time";
 import {context,json,failure,HttpError} from "../../../lib/server";
 export const dynamic="force-dynamic";
@@ -13,7 +14,7 @@ export async function GET(request:Request){let monitoringWorkspace:string|undefi
   let lookup=ctx.db.from("ranna_guest_profiles").select("phone,name,car_model,plate,visits,last_seen",{count:"exact"}).eq("workspace_id",ctx.workspaceId).order("last_seen",{ascending:false}).order("phone");
   const phone=digits(p.phone).replace(/[^+0-9]/g,"").slice(0,16);
   if(phone)lookup=lookup.ilike("phone","%"+literal(phone)+"%");
-  for(const [column,value] of [["name",p.name],["plate",digits(p.plate)],["car_model",p.car]])if(value.trim())lookup=lookup.ilike(column,"%"+literal(value.trim())+"%");
+  for(const [column,value] of [["name",p.name],["plate_key",plateKey(p.plate)],["car_model",p.car]])if(value.trim())lookup=lookup.ilike(column,"%"+literal(value.trim())+"%");
   if(p.visits==="first")lookup=lookup.eq("visits",1);if(p.visits==="repeat")lookup=lookup.gt("visits",1);
   if(p.from)lookup=lookup.gte("last_seen",new Date(cairoBoundary(p.from)).toISOString());if(p.to)lookup=lookup.lte("last_seen",new Date(cairoBoundary(p.to,true)).toISOString());
   const {data,count,error}=await lookup.range((p.page-1)*8,p.page*8-1);if(error)throw error;return json({guests:data,count:count||0,total:Math.max(1,Math.ceil((count||0)/8)),page:p.page});

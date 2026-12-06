@@ -16,15 +16,23 @@ test("handover is available to the designated receptionist and the service team"
   state.coverage={ [ticket.id]:{coveredPrice:15000,state:"reserved"} };
   await page.goto("/?view=shift&id=ready&branch="+branch);
   const card=page.locator(".shift-card");
-  const handover=page.getByRole("button",{name:t("Hand over","سلّم العربية"),exact:true});
-  await expect(card).toContainText(t("Ask your service team","اطلب من فريق الخدمة"));
+  const handover=page.getByRole("button",{name:t("Hand over","سلّم"),exact:true});
+  // The card shows a short line; the full explanation sits behind its ⓘ button.
+  await expect(card.locator(".shift-waiting-note")).toContainText(t("Ask a colleague to hand over","اطلب من زميل يسلّمها"));
+  const explain=card.locator(".shift-waiting-note").getByRole("button",{name:t("Explain","اشرح")});
+  const detail=card.locator(".shift-waiting-note .more-info-detail");
+  await expect(detail).toBeHidden();
+  await explain.click();
+  await expect(explain).toHaveAttribute("aria-expanded","true");
+  await expect(detail).toBeVisible();
+  await expect(detail).toContainText(t("Ask your service team","اطلب من فريق الخدمة"));
   await expect(handover).toHaveCount(0);
 
   state.permissions=["cashier","vehicle_handover"];
   await page.reload();
   await expect(card).toContainText(t("50 EGP","50 ج.م"));
   await expect(handover).toBeVisible();
-  await expect(page.getByRole("button",{name:t("Mark ready","جاهزة للاستلام"),exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:t("Mark ready","جاهزة"),exact:true})).toHaveCount(0);
   await noOverflow(page);
   await handover.click();
   await expect.poll(()=>state.workspace.tickets[0].status).toBe("collected");
@@ -37,6 +45,8 @@ test("handover is available to the designated receptionist and the service team"
   await expect(handover).toBeVisible();
 });
 
+// f579fd9 (PR #106) compacted the Overview setup guide: one current action with an Open link and a
+// numbered step list with a text status for each step, instead of a progress bar and a link per step.
 test("optional branch setup shows progress and scoped settings links after intake",async({page,state,t})=>{
   state.branches=[{id:main,name:"Maadi"},{id:branch,name:"New Cairo"}];
   state.workspace.business.branch="New Cairo";
@@ -49,20 +59,24 @@ test("optional branch setup shows progress and scoped settings links after intak
   state.members.push({id:visit,email:"desk@example.com",role:"cashier",role_ids:[],revoked_at:null,branchIds:[main]});
   await page.goto("/?view=overview&branch="+branch);
   const summary=page.getByRole("region",{name:t("Optional branch setup","إعدادات إضافية للفرع")});
-  const progress=summary.getByRole("progressbar");
-  await expect(progress).toHaveAccessibleDescription(t("1 of 4 complete","1 من 4 خلصوا"));
-  await expect(progress).toHaveAttribute("value","1");
-  await expect(progress).toHaveAttribute("max","4");
+  const steps=summary.getByRole("list",{name:t("Branch setup progress","تقدّم إعداد الفرع")}).getByRole("listitem");
+  const status={current:t("Current step","الخطوة الحالية"),complete:t("Complete","تم"),pending:t("Pending","لسه"),unavailable:t("Unavailable","مش متاح")};
+  const labels=[t("Check-in","الاستقبال"),t("Services","الخدمات"),t("Team","الفريق")];
+  const expectSteps=(...states:(keyof typeof status)[])=>expect(steps).toHaveText(states.map((state,i)=>`${i+1}. ${labels[i]}${status[state]}`));
+  // The branch-hidden Wax item still leaves a visible menu, and the cashier only has access to Maadi.
+  await expectSteps("current","complete","pending");
+  await expect(summary.getByRole("link")).toHaveCount(1);
+  await expect(summary.getByRole("link",{name:t("Publish your center policy","انشر سياسة المركز")})).toHaveAttribute("href",`/?view=settings-policy&returnBranch=${branch}&branch=${main}`);
 
   state.workspace.business.branch="New Cairo East";
+  state.workspace.business.placePolicy={ar:"يرجى تسليم المفتاح للاستقبال.",en:"",assisted:false,version:"00000000-0000-4000-8000-0000000000aa"};
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   await expect(page.locator(".page-heading")).toContainText("New Cairo East");
   await expect(summary).toHaveCount(1);
   await expect(page.getByRole("region",{name:t("Daily totals","إجماليات اليوم")})).toHaveCount(1);
-
+  await expectSteps("complete","complete","current");
   await expect(summary.getByRole("link",{name:t("Set up service menu","اضبط قائمة الخدمات")})).toHaveCount(0);
-  await expect(summary.getByRole("link",{name:t("Set up team access","اضبط صلاحيات الفريق")})).toHaveAttribute("href",`/?view=settings-team&branch=${branch}`);
-  await expect(summary.getByRole("link",{name:t("Publish center policy","انشر سياسة المركز")})).toHaveAttribute("href",`/?view=settings-policy&returnBranch=${branch}&branch=${main}`);
+  await expect(summary.getByRole("link",{name:t("Set up team access","اضبط صلاحيات الفريق")})).toHaveAttribute("href",`/?view=settings-team&id=team-setup&branch=${branch}`);
   await noOverflow(page);
   await summary.getByRole("button",{name:t("Hide","اخفي"),exact:true}).click();
   await page.reload();
@@ -70,13 +84,37 @@ test("optional branch setup shows progress and scoped settings links after intak
   await expect(show).toBeVisible();
 
   state.selectedPlan="starter";
+  delete state.workspace.business.placePolicy;
   await page.goto("/?view=overview&branch="+main);
-  await expect(progress).toHaveAccessibleDescription(t("1 of 2 complete","1 من 2 خلصوا"));
+  await expectSteps("current","unavailable","complete");
   await expect(summary.getByRole("link")).toHaveCount(1);
   await page.goto("/?view=overview&branch="+branch);
   await show.click();
-  await expect(progress).toHaveAccessibleDescription(t("0 of 2 complete","0 من 2 خلصوا"));
+  await expectSteps("current","unavailable","pending");
   await noOverflow(page);
+});
+
+test("optional branch setup disappears once every step is complete",async({page,state,t})=>{
+  state.branches=[{id:main,name:"Maadi"},{id:branch,name:"New Cairo"}];
+  Object.assign(state.workspace.business,{
+    placePolicy:{ar:"يرجى تسليم المفتاح للاستقبال.",en:"",assisted:false,version:"00000000-0000-4000-8000-0000000000aa"},
+    servicesEnabled:true,
+    services:{revision:1,hiddenIds:[],items:[{id:main,title:"Exterior wash",price:15000,active:true,icon:"wash"}]},
+    assignmentEnabled:false,
+  });
+  state.members.push({id:visit,email:"desk@example.com",role:"cashier",role_ids:[],revoked_at:null,branchIds:[branch]});
+  const staff=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/staff");
+  await page.goto("/?view=overview&branch="+branch);
+  await staff;
+  await expect(page.getByRole("region",{name:t("Daily totals","إجماليات اليوم")})).toHaveCount(1);
+  await expect(page.getByRole("region",{name:t("Optional branch setup","إعدادات إضافية للفرع")})).toHaveCount(0);
+  // Hiding an unfinished card leaves a "Show" link; a finished branch has nothing to show, so the link goes too.
+  await page.evaluate(key=>localStorage.setItem(key,"1"),"ranna-branch-readiness:"+branch);
+  const reloadedStaff=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/staff");
+  await page.reload();
+  await reloadedStaff;
+  await expect(page.getByRole("region",{name:t("Daily totals","إجماليات اليوم")})).toHaveCount(1);
+  await expect(page.getByRole("button",{name:t("Show branch setup","اعرض إعداد الفرع")})).toHaveCount(0);
 });
 
 test("overview distinguishes employees outside the active shift",async({page,state,t})=>{

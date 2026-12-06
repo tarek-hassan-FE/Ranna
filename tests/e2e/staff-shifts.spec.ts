@@ -1,4 +1,4 @@
-import {test,expect,noOverflow} from './fixtures';
+import {test,expect,noOverflow,openStage} from './fixtures';
 import type {Guest} from '../../lib/model.ts';
 // Synthetic roster from the fixture: أحمد (worker-one) and منى (worker-two); ticket-one is in service.
 const cairoTime=(offsetMinutes:number)=>new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(Date.now()+offsetMinutes*60000);
@@ -38,16 +38,18 @@ test('a linked worker filters to their own cars',async({page,t,state})=>{
  state.workspace.employees![1].memberId=state.self.memberId;state.workspace.tickets[0].employeeId='worker-one';
  const g:Guest={id:'guest-mine',number:1,status:'in_service',name:'',size:1,createdAt:Date.now()-60000,phone:'+201055500011',carModel:'Kia Rio',plate:'KIA111',employeeId:'worker-two',ticketId:'ticket-mine'};
  state.workspace.guests=[g];state.workspace.tickets.push({...state.workspace.tickets[0],id:'ticket-mine',number:2,guestId:g.id,employeeId:'worker-two',plate:'KIA111',carModel:'Kia Rio',phone:g.phone});
- await page.goto('/?view=shift');await page.getByRole('tab',{name:new RegExp(t('In service','في الخدمة'))}).click();
- await expect(page.locator('.shift-card')).toHaveCount(2);
+ await page.goto('/?view=shift');const inService=await openStage(page,t,'in_service');
+ await expect(inService.locator('.shift-card')).toHaveCount(2);
  await page.getByLabel(t('Only my cars','عربياتي بس')).check();
- await expect(page.locator('.shift-card')).toHaveCount(1);await expect(page.locator('.shift-card')).toContainText('KIA111');
+ await expect(inService.locator('.shift-card')).toHaveCount(1);await expect(inService.locator('.shift-card')).toContainText('KIA111');
  await expect(page.getByRole('region',{name:t("Today's team",'فريق النهارده')}).getByRole('button',{name:/منى/})).toContainText(t(' (you)',' (إنت)'));
 });
 
 test('owner adds a person once: login, rotation worker and link in one flow',async({page,t,state})=>{
- await page.goto('/?view=settings-team');
- await expect(page.getByRole('navigation',{name:t('Team settings','إعدادات الفريق')}).getByRole('button',{name:t('People & logins','الناس والحسابات')})).toHaveAttribute('aria-current','page');
+ // f579fd9 (PR #106) replaced the team tabs with a sequential team setup guide.
+ await page.goto('/?view=settings-team&id=team-setup');
+ const guide=page.getByRole('list',{name:t('Team setup progress','تقدّم إعداد الفريق')});
+ await expect(guide.getByRole('listitem').filter({hasText:t('People & logins','الناس والحسابات')})).toHaveAttribute('aria-current','step');
  await expect(page.locator('.staff-seats')).toContainText(t('0 of 25','0 من 25'));
  await page.getByLabel(t('Also add to the car rotation as (optional)','ضيفه كمان لدور العربيات باسم (اختياري)')).fill('Karim');
  await page.getByLabel(t('Team email','إيميل الموظف'),{exact:true}).fill('karim@example.test');
@@ -56,6 +58,7 @@ test('owner adds a person once: login, rotation worker and link in one flow',asy
  await expect.poll(()=>state.workspace.employees!.find(e=>e.name==='Karim')?.memberId).toBe(state.members[0].id);
  await expect(page.locator('.staff-list')).toContainText(t('Worker: Karim','الموظف: Karim'));
  await expect(page.locator('.staff-list')).toContainText(t('Not signed in yet','لسه ما سجّلش دخول'));
- await page.getByRole('navigation',{name:t('Team settings','إعدادات الفريق')}).getByRole('button',{name:t('Workers & shifts','الموظفين والورديات')}).click();
- await expect(page).toHaveURL(/view=settings-shifts/);await noOverflow(page);
+ await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();
+ await expect(page).toHaveURL(/view=settings-shifts/);
+ await expect(guide.getByRole('listitem').filter({hasText:t('Workers & shifts','الموظفين والورديات')})).toHaveAttribute('aria-current','step');await noOverflow(page);
 });

@@ -3,6 +3,7 @@ import {code,waitCode} from "./model.ts";
 import {ticketAttention,serviceSince} from "./operations.ts";
 import {activeEmployees,canStartVisit,digits,employeeAssignment,employeeOnShift,employeeQueue,serviceQueue,type Employee} from "./vehicle.ts";
 
+import {plateKey} from "./plate.ts";
 import {canHandOverVehicles} from "./role-presets.ts";
 
 // One active vehicle visit as the combined operator sees it. Linked guest/ticket
@@ -24,8 +25,21 @@ export function shiftVisits(s:Workspace):Visit[]{
  }
  for(const t of s.tickets)if(!t.guestId&&(t.status==="preparing"||t.status==="ready"))
   visits.push({id:t.id,stage:t.status==="ready"?"ready":"in_service",ticket:t,number:code(t.number),phone:t.phone,plate:t.plate,carModel:t.carModel,name:t.guestName||t.name,since:t.status==="ready"?t.readyAt??t.createdAt:serviceSince(t),employeeId:t.employeeId});
- const rank=(v:Visit)=>v.guest&&order.has(v.guest.id)?order.get(v.guest.id)!:v.since;
- return visits.sort((a,b)=>stages.indexOf(a.stage)-stages.indexOf(b.stage)||rank(a)-rank(b)||a.id.localeCompare(b.id));
+ // Waiting and called visits follow the editable queue so priority changes show.
+ // In service and ready keep registration order (check-in timestamp, then sequence
+ // number per kind on same-millisecond ties), so the first car checked in stays
+ // at the top even if another car starts or finishes first, or if queues diverge.
+ const registrationAt=(v:Visit)=>v.guest?.createdAt??v.ticket?.createdAt??v.since;
+ const registrationKey=(v:Visit)=>v.guest?v.guest.number:v.ticket?.number??0;
+ return visits.sort((a,b)=>{
+  const stageDiff=stages.indexOf(a.stage)-stages.indexOf(b.stage);
+  if(stageDiff)return stageDiff;
+  if(a.stage==="waiting"||a.stage==="called"){
+   const rank=(v:Visit)=>v.guest&&order.has(v.guest.id)?order.get(v.guest.id)!:v.since;
+   return rank(a)-rank(b)||a.id.localeCompare(b.id);
+  }
+  return registrationAt(a)-registrationAt(b)||Number(!a.guest)-Number(!b.guest)||registrationKey(a)-registrationKey(b)||a.id.localeCompare(b.id);
+ });
 }
 
 // Ticket numbers match with or without the W-/A- prefix and padding; phone and
@@ -39,6 +53,8 @@ export function searchVisits(visits:Visit[],query:string){
   if(n&&v.ticket&&v.guest&&v.ticket.number===Number(n[1])&&(!/^[a-z]/.test(q)||q[0]==="a"))return true;
   const phone=fold(v.phone??"");
   if(q.length>=3&&/^\d+$/.test(q)&&(phone.includes(q)||phone.includes(q.replace(/^0/,""))))return true;
+  const plate=plateKey(query);
+  if(plate.length>=2&&plateKey(v.plate).includes(plate))return true;
   return q.length>=2&&[v.plate,v.carModel,v.name].some(x=>x&&fold(x).includes(q));
  });
 }
@@ -46,7 +62,7 @@ export function searchVisits(visits:Visit[],query:string){
 export function visitAttention(s:Workspace,v:Visit,now=Date.now()):Attention[]{
  const out:Attention[]=[];
  if(v.stage==="called"&&v.guest?.deadlineAt!==undefined&&now>=v.guest.deadlineAt)out.push("arrival_expired");
- if(v.ticket&&!v.ticket.phone&&v.ticket.status==="preparing")out.push("missing_details");
+ if(v.ticket&&!v.ticket.phone&&!v.ticket.guestId&&v.ticket.status==="preparing")out.push("missing_details");
  const flag=v.ticket?ticketAttention(s,v.ticket,now):null;
  if(flag==="service")out.push("long_service");
  if(flag==="pickup")out.push("overdue_pickup");
@@ -62,7 +78,7 @@ export function abilities(role?:string,permissions?:readonly string[]):Abilities
 export function nextAction(s:Workspace,v:Visit,can:Abilities):NextAction{
  if(v.stage==="ready")return (can.handover ?? can.manage) ? "handover" : "none";
  if(!can.manage)return "none";
- if(v.stage==="in_service")return v.ticket?.phone?"ready":"await_details";
+ if(v.stage==="in_service")return v.ticket?.phone||v.ticket?.guestId?"ready":"await_details";
  const g=v.guest!;
  // Cars already handed over can start directly. Guests keeping their keys are called back.
  if(g.keysHandedOver===true)return canStartVisit(s,g.id)?"start":serviceQueue(s)[0]?.id!==g.id?"await_turn":"await_assignment";

@@ -1,5 +1,6 @@
 import { z } from "./validation.ts";
 import type { Workspace, Member } from "./model.ts";
+import { sectionOf, stationsOn } from "./stations.ts";
 
 export const digits = (value: string) => value.replace(/[٠-٩۰-۹]/g, c => String(c.charCodeAt(0) - (c <= "٩" ? 1632 : 1776)));
 export function normalizePhone(value: string) {
@@ -8,6 +9,11 @@ export function normalizePhone(value: string) {
   if (/^01[0125]\d{8}$/.test(phone)) phone = "+20" + phone.slice(1);
   if (/^201[0125]\d{8}$/.test(phone)) phone = "+" + phone;
   return phone;
+}
+/** A dialable tel: link, or undefined for a missing, masked or malformed number. */
+export function telHref(phone?: string | null) {
+  const number = normalizePhone(phone ?? "");
+  return /^\+?\d{7,15}$/.test(number) ? "tel:" + number : undefined;
 }
 export const phoneSchema = z.string().trim().max(40).transform(normalizePhone).refine(v =>
   v.startsWith("+20") ? /^\+201[0125]\d{8}$/.test(v) : /^\+[1-9]\d{7,14}$/.test(v),
@@ -24,6 +30,8 @@ export const vehicleFields = {
   plate: z.string().trim().max(24).transform(digits).default(""),
 };
 export const joinSchema = z.strictObject({ name: z.string().trim().max(50), phone: phoneSchema, carModel: z.string().trim().max(60), plate: z.string().trim().max(24).transform(digits) }).refine(v => Boolean(v.carModel || v.plate), {message:"Enter a car model or license plate.",path:["carModel"]});
+// Reception may register a car without the guest's mobile (no lookup, loyalty or SMS-style follow-up then).
+export const noPhoneVisitSchema = z.strictObject({ name: z.string().trim().max(50), carModel: z.string().trim().max(60), plate: z.string().trim().max(24).transform(digits) }).refine(v => Boolean(v.carModel || v.plate), {message:"Enter the plate or the car model."});
 export const waitPolicySchema = z.strictObject({ graceMinutes: z.number().int().min(1).max(60), mode: z.enum(["manual", "auto"]) });
 export type WaitPolicy = z.infer<typeof waitPolicySchema>;
 export const keyHandoverRequired = "Hand over your keys before joining. سلّم المفتاح للفريق قبل التسجيل.";
@@ -49,7 +57,7 @@ export const promotionsSchema = z.array(promotionSchema).max(6);
 export type Promotion = { id: string; title: string; description: string; url: string; startAt: number | null; endAt: number | null };
 export type LegacyPromotion = Omit<Promotion, "id"> & { id?: string; enabled?: boolean };
 // memberId optionally links a staff login (ranna_members.id); archived workers keep their name for history.
-export type Employee = { id: string; name: string; availability: "available" | "break" | "off_duty"; order: number; shiftIds?: string[]; memberId?: string; archivedAt?: number };
+export type Employee = { id: string; name: string; availability: "available" | "break" | "off_duty"; order: number; shiftIds?: string[]; memberId?: string; archivedAt?: number; pinHash?: string; hasPin?: boolean };
 export type Shift = {id:string;name:string;start:string;end:string;archivedAt?:number};
 export const isVehicleBusiness = (s: Workspace) => s.business.type === "car_wash" || s.business.type === "car_detailing";
 export const activeGuest = (status: string) => ["waiting", "called", "in_service", "ready"].includes(status);
@@ -99,9 +107,11 @@ export function serviceQueue(s: Workspace) {
 export function canStartVisit(s: Workspace, id: string) {
   const g=s.guests.find(g=>g.id===id);
   if(!g || !["waiting","called"].includes(g.status))return false;
-  if(g.status==="waiting" && serviceQueue(s)[0]?.id!==id)return false;
+  // With stations each section keeps its own line and no worker is reserved per car.
+  const line=stationsOn(s)?serviceQueue(s).filter(x=>sectionOf(s,x)===sectionOf(s,g)):serviceQueue(s);
+  if(g.status==="waiting" && line[0]?.id!==id)return false;
   if(g.keysHandedOver===false)return false;
-  if(s.business.assignmentEnabled===false||!activeEmployees(s).length)return true;
+  if(stationsOn(s)||s.business.assignmentEnabled===false||!activeEmployees(s).length)return true;
   // Assignment happens at start: a usable reservation, or any free worker on shift.
   return employeeUsable(s,g.employeeId,id) || Boolean(suggestedEmployee(s,id));
 }

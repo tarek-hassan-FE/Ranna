@@ -1,6 +1,6 @@
 import type { GuestLoyaltyCard } from "./guest-loyalty.ts";
 import {centerWait} from "./center-discovery.ts";
-import {estimatedWait} from "./operations.ts";
+import {estimatedWait,serviceSince} from "./operations.ts";
 import { cairoDate } from "./cairo-time.ts";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "./validation.ts";
@@ -9,6 +9,8 @@ import { queueInfo, activePromotions, promotionsEnabled, cardExpired, currentPro
 import { genericPickupInstruction, vehiclePickupInstruction, initialBusinessType } from "./business.ts";
 import { publicCatalog } from "./service-packages.ts";
 import { activePayment } from "./payment.ts";
+import { effectiveReminder } from "./belongings-reminder.ts";
+import { stationsOn, MVP_STATIONS } from "./stations.ts";
 
 import { canHandOverVehicles } from "./role-presets.ts";
 
@@ -27,14 +29,14 @@ export function canCommand(role: Role, command: Command, permissions?:readonly s
   if(command.action==="employee.status") return ["owner","admin","counter","operator"].includes(role) || Boolean(permissions?.includes("employee_assign"));
   if(command.action==="employee.link") return role==="owner";
   if(["guest.reorder","guest.cancelQr","employee.assign"].includes(command.action))return role==="owner"||role==="admin"||(permissions ? permissions.includes(command.action==="employee.assign"?"employee_assign":"queue_manage") : role==="operator");
-  if (["demo.reset","guest.join","queue.expire","ticket.details","member.enroll","member.link"].includes(command.action)) return false;
+  if (["device.create","device.pair","employee.pin","demo.reset","guest.join","queue.expire","ticket.details","member.enroll","member.link"].includes(command.action)) return false;
   if (command.action === "alert.acknowledge") return false;
   if(command.action === "business.setup" || command.action === "business.details" && command.onboarding) return role === "owner";
   if(command.action === "loyalty.void") return role === "owner";
   if (role === "owner" || role === "admin") return true;
   if(role === "operator") return canCommand("cashier",command) || canCommand("counter",command);
-  if (role === "cashier") return command.action === "ticket.create" || command.action === "guest.create" || command.action === "visit.redeem" || command.action === "member.renew";
-  if (role === "counter") return command.action === "ticket.status" || command.action === "guest.status" || command.action === "guest.start" || command.action === "guest.extend" || command.action === "visit.redeem";
+  if (role === "cashier") return command.action === "visit.section" || command.action === "ticket.create" || command.action === "guest.create" || command.action === "visit.redeem" || command.action === "member.renew";
+  if (role === "counter") return command.action === "station.advance" || command.action === "station.back" || command.action === "visit.section" || command.action === "ticket.status" || command.action === "guest.status" || command.action === "guest.start" || command.action === "guest.extend" || command.action === "visit.redeem";
   return false;
 }
 export function emptyWorkspace(businessType?: unknown): Workspace {
@@ -69,7 +71,7 @@ export function verifyTicket(token: string, secret: string, now = Date.now()): C
   } catch { return null; }
 }
 const isVehicleBusinessForProjection = (s:Workspace)=>s.business.type === "car_wash" || s.business.type === "car_detailing";
-export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { queueEstimate?:ReturnType<typeof centerWait>; queue?:ReturnType<typeof queueInfo>; estimatedWait?:{min:number;max:number}|null; ahead: number; customerCard?: GuestLoyaltyCard } {
+export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { queueEstimate?:ReturnType<typeof centerWait>; queue?:ReturnType<typeof queueInfo>; estimatedWait?:{min:number;max:number}|null; ahead: number; customerCard?: GuestLoyaltyCard; stationMode?: boolean; serviceSince?: number; rewardRedeemed?: true; passLinked?: true } {
   const ticket = claims.kind === "ticket" ? s.tickets.find(t => t.id === claims.id) : undefined;
   const guest = claims.kind === "guest" ? s.guests.find(g => g.id === claims.id) : undefined;
   if (!ticket && !guest) throw new Error("Ticket not found.");
@@ -79,19 +81,41 @@ export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { q
   const award = serviceTicket?.loyaltyAward;
   const earned = award && !award.voidedAt ? award : undefined;
   const activeVisit = ["waiting", "called", "in_service", "preparing", "ready"].includes((ticket ?? guest)!.status);
+  // MVP station mode: the guest sees three plain states (in the wash, ready, collected), with no
+  // queue position, line or estimate.
+  const stationMode = MVP_STATIONS && stationsOn(s);
   const benefitVisit = member && program ? member.stamps >= program.target ? program.target : activeVisit && member.lastEarnedDay !== cairoDate(Date.now()) ? member.stamps + 1 : earned?.visit : undefined;
   return {
-    ...emptyWorkspace(), business: {...publicBusiness(s), payment: activePayment(s.business.payment, (ticket ?? guest)!.status)},
+    ...emptyWorkspace(), business: {...publicBusiness(s), payment: activePayment(s.business.payment, (ticket ?? guest)!.status),
+      // Only the pickup policy text: shown to the guest while the car is washed (folded) and when it is ready.
+      ...(s.business.pickupPolicy ? { pickupPolicy: { ar: s.business.pickupPolicy.ar, en: s.business.pickupPolicy.en } } : {})},
     customerCard: member && program ? {stamps:member.stamps,target:program.target,expiresAt:member.expiresAt !== undefined || program.endAt !== null ? Math.min(member.expiresAt ?? Infinity,program.endAt ?? Infinity) : undefined,expired:cardExpired(member,Date.now()) || !programOpen(program,Date.now()),rewardReady:member.stamps>=program.target && !cardExpired(member,Date.now()) && programOpen(program,Date.now()),countedToday:member.lastEarnedDay===cairoDate(Date.now()),redeemed:Boolean(serviceTicket?.loyaltyRedeem),benefitNote:program.milestones.find(m => m.visit === benefitVisit)?.note,benefitOnThisVisit:activeVisit || Boolean(earned),earnedAt:earned?.at,cycle:`${program.version}:${member.cycleStartedAt ?? 0}`} : undefined,
     tickets: ticket ? [{ id: ticket.id, number: ticket.number, status: ticket.status, createdAt: ticket.createdAt, readyAt: ticket.readyAt, acknowledgedAt: ticket.acknowledgedAt, collectedAt: ticket.collectedAt, intakePending: isVehicleBusinessForProjection(s) && !ticket.phone && ticket.status === "preparing", services:ticket.services, policyRequired:ticket.policyRequired&&!ticket.policyReceipt, carModel:ticket.carModel,plate:ticket.plate, name: "", note: "", reference: "" }] : [],
-    guests: guest ? [{ id: guest.id, number: guest.number, size: guest.size, name: "", status: guest.status, keysHandedOver:guest.keysHandedOver, createdAt: guest.createdAt, calledAt: guest.calledAt, acknowledgedAt: guest.acknowledgedAt, deadlineAt:guest.deadlineAt, readyAt:guest.readyAt, completedAt:guest.completedAt, services:guest.services, policyRequired:guest.policyRequired&&!guest.policyReceipt, carModel:guest.carModel, plate:guest.plate }] : [],
-    estimatedWait:guest?estimatedWait(s,guest.id):undefined,
-    queueEstimate:guest&&isVehicleBusinessForProjection(s)&&["waiting","called"].includes(guest.status)?centerWait(s,Date.now(),guest.id):undefined,
-    queue:guest&&isVehicleBusinessForProjection(s)?queueInfo(s,guest.id):undefined,
-    ahead: guest ? (isVehicleBusinessForProjection(s)?queueInfo(s,guest.id).ahead:s.guests.filter(g=>g.status==="waiting"&&(g.queueOrder??g.number)<(guest.queueOrder??guest.number)).length) : 0,
+    guests: guest ? [{ id: guest.id, number: guest.number, size: guest.size, name: "", status: guest.status, keysHandedOver:guest.keysHandedOver, createdAt: guest.createdAt, calledAt: guest.calledAt, acknowledgedAt: guest.acknowledgedAt, deadlineAt:guest.deadlineAt, missedAt:guest.missedAt, readyAt:guest.readyAt, completedAt:guest.completedAt, services:guest.services, policyRequired:guest.policyRequired&&!guest.policyReceipt, carModel:guest.carModel, plate:guest.plate }] : [],
+    ...(stationMode ? { stationMode: true } : {}),
+    ...(serviceTicket?.status === "preparing" && (serviceTicket.phone || serviceTicket.guestId) ? { serviceSince: serviceSince(serviceTicket) } : {}),
+    // Yes/no only, so the guest page never guesses an amount to pay when a reward or pass changes it.
+    ...(serviceTicket?.loyaltyRedeem ? { rewardRedeemed: true as const } : {}),
+    ...((ticket ?? guest)?.washPassId || serviceTicket?.washPassId ? { passLinked: true as const } : {}),
+    estimatedWait:guest&&!stationMode?estimatedWait(s,guest.id):undefined,
+    queueEstimate:guest&&!stationMode&&isVehicleBusinessForProjection(s)&&["waiting","called"].includes(guest.status)?centerWait(s,Date.now(),guest.id):undefined,
+    queue:guest&&!stationMode&&isVehicleBusinessForProjection(s)?queueInfo(s,guest.id):undefined,
+    ahead: guest && !stationMode ? (isVehicleBusinessForProjection(s)?queueInfo(s,guest.id).ahead:s.guests.filter(g=>g.status==="waiting"&&(g.queueOrder??g.number)<(guest.queueOrder??guest.number)).length) : 0,
   };
 }
+// Worker PIN hashes and pairing-code hashes never leave the server.
 export function staffWorkspace(s: Workspace, role: Role): Workspace {
+  const out = staffProjection(s, role);
+  const manager = role === "owner" || role === "admin";
+  return {
+    ...out,
+    // What a service costs the center is for the owner only.
+    ...(role !== "owner" && out.business.services ? { business: { ...out.business, services: { ...out.business.services, items: out.business.services.items.map(({ cost: _cost, ...item }) => item) } } } : {}),
+    ...(out.employees ? { employees: out.employees.map(({ pinHash, ...e }) => ({ ...e, ...(pinHash ? { hasPin: true } : {}) })) } : {}),
+    stationDevices: manager ? out.stationDevices?.map(({ codeHash: _code, ...d }) => d) : undefined,
+  };
+}
+function staffProjection(s: Workspace, role: Role): Workspace {
   if (role === "owner") return s;
   if (s.business.setupDraft) {
     const { setupDraft: _draft, ...business } = s.business;
@@ -111,7 +135,8 @@ export function staffWorkspace(s: Workspace, role: Role): Workspace {
 // Phone, map link and offers are owner-provided public contact details.
 export function publicBusiness(s: Workspace): Workspace["business"] {
   const b = s.business;
-  return {placePolicy:b.placePolicy?{...b.placePolicy,assisted:false}:undefined,servicesEnabled:b.servicesEnabled,services:b.servicesEnabled?publicCatalog(b.services):undefined,returnEnabled:b.returnEnabled,type:b.type,name:b.name,nameAr:b.nameAr,branch:b.branch,pickup:b.pickup,waitlist:b.waitlist,loyaltyEnrollmentEnabled:b.loyalty,loyalty:false,target:0,configured:b.configured,phone:b.phone,mapUrl:b.mapUrl,promotions:activePromotions(s),promotionsEnabled:promotionsEnabled(s)};
+  const reminder=effectiveReminder(b.belongingsReminder,isVehicleBusinessForProjection(s));
+  return {placePolicy:b.placePolicy?{...b.placePolicy,assisted:false}:undefined,belongingsReminder:reminder&&{enabled:true,...reminder},servicesEnabled:b.servicesEnabled,services:b.servicesEnabled?publicCatalog(b.services):undefined,returnEnabled:b.returnEnabled,type:b.type,name:b.name,nameAr:b.nameAr,branch:b.branch,pickup:b.pickup,waitlist:b.waitlist,loyaltyEnrollmentEnabled:b.loyalty,loyalty:false,target:0,configured:b.configured,phone:b.phone,mapUrl:b.mapUrl,promotions:activePromotions(s),promotionsEnabled:promotionsEnabled(s)};
 }
 const joinClaimsSchema = z.object({scope:z.literal("join"),workspace:z.string().uuid(),version:z.number().int().nonnegative()});
 // Compact entrance token: 16-byte workspace UUID + 4-byte version, 128-bit truncated MAC.

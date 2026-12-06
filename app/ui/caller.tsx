@@ -1,10 +1,11 @@
 "use client";
+import { useDialogs } from "./confirm-dialog";
 import { ServiceSummary, BranchServiceAvailability, ServicePackageSettings } from "./service-packages";
-import type { ServiceRequest } from "../../lib/service-packages";
+import { servicePrice, type ServiceRequest, type ServiceSelection } from "../../lib/service-packages";
 
 import {createRefreshQueue,startWorkspaceSync,liveViews} from "./workspace-sync";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowRight, ArrowUpRight, Bell, Check, CheckCircle2, CarFront,Phone,RectangleEllipsis,ChevronDown, ChevronRight, Clock3, Coffee, Copy, ExternalLink, Gift, Globe2, LayoutDashboard, List, Loader2, Menu, Plus, QrCode, ReceiptText, TriangleAlert, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Users, UtensilsCrossed, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Bell, Route, Check, CheckCircle2, CarFront,Phone,RectangleEllipsis,ChevronDown, ChevronRight, Clock3, Coffee, Copy, ExternalLink, Gift, Globe2, LayoutDashboard, List, Loader2, Menu, Plus, QrCode, ReceiptText, TriangleAlert, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Users, UtensilsCrossed, X } from "lucide-react";
 import {settingsPages,permittedSettings,type SettingsView} from "../../lib/settings-pages";
 import {paymentVisible} from "../../lib/payment";
 import {PaymentCard} from "./payment-instructions";
@@ -26,12 +27,15 @@ import {ticketAttention} from "../../lib/operations";
 import PositiveInput from "./positive-input";
 import Pagination,{usePage} from "./pagination";
 import {rememberGuest} from "../../lib/guest-memory";
-import TicketSummary from "./ticket-summary";
-import GuestReviewCard from "./guest-review";
+import TicketSummary, { GuestCenterCard } from "./ticket-summary";
+import GuestTracking, { GuestGate } from "./guest-tracking";
 import GuestInsights from "./guest-insights";
 import GuestDirectory from "./guest-directory";
 import MonthlyReports from "./monthly-reports";
 import OwnerDashboard from "./owner-dashboard";
+import WeeklyInsights from "./weekly-insights";
+import { PlateNumber } from "./plate-number";
+import { plateKey } from "../../lib/plate";
 import Brand from "./ranna-brand";
 import GuestPrivacyFooter from "./guest-privacy-footer";
 import CustomerAlerts from "./customer-alerts";
@@ -43,6 +47,9 @@ import { GuestVisitMemory } from "./guest-visit-memory";
 import RoleSettings from "./role-settings";
 import StaffSettings from "./staff-settings";
 import MyShift from "./my-shift";
+import StationMode from "./station-mode";
+import StationSettings from "./station-settings";
+import { stationsOn } from "../../lib/stations";
 import { abilities } from "../../lib/shift-board";
 import { TeamSetupContinue, TeamSetupGuide, teamSetupKey } from "./settings-navigation";
 import { JoinQR, QrCheckinReview, VehicleSettings, AssignmentControl, LoyaltyInstruction, canManageQueue } from "./vehicle-workspace";
@@ -53,8 +60,9 @@ import { isVehicleBusiness } from "../../lib/vehicle";
 import type { Branch } from "../../lib/branches";
 import { branchFetch, currentBranch, withBranch } from "./branch-navigation";
 import { WashPassDesk, WashPassStatus } from "./wash-passes";
-import type { VisitCoverage, WashPassSummary } from "../../lib/wash-passes";
-import { PolicyPrompt, PolicySettings } from "./place-policy";
+import { amountDue, type VisitCoverage, type WashPassSummary } from "../../lib/wash-passes";
+import { PickupPolicySettings, PolicyPrompt, PolicySettings } from "./place-policy";
+import { BelongingsCard, ReminderSettings, markReminderSeen, reminderSeen } from "./belongings-reminder";
 import { LocationPhotos } from "./location-photos";
 import { CenterProfile } from "./center-profile";
 import { BranchSelect, BranchSettings } from "./branch-settings";
@@ -62,11 +70,11 @@ import BranchReadiness from "./branch-readiness";
 import { DailyStats, VisitActivity } from "./daily-close";
 import { code, waitCode, type Command, type Guest, type Ticket, type Workspace } from "../../lib/model";
 
-type View = SettingsView | "home" | "overview" | "shift" | "reception" | "cashier" | "counter" | "waitlist" | "loyalty" | "settings" | "setup" | "ticket" | "guests" | "reports" | "services" | "guest";
+type View = SettingsView | "home" | "overview" | "shift" | "stations" | "reception" | "cashier" | "counter" | "waitlist" | "loyalty" | "settings" | "setup" | "ticket" | "guests" | "reports" | "services" | "guest";
 type T = (en: string, ar: string) => string;
 type ApiData = { coverage?: Record<string, VisitCoverage>; washPass?:WashPassSummary; branchId?: string; primaryBranchId?: string; branches?: Branch[]; workspace: Workspace; version: number; error?: string; alertWarning?: boolean; role?: "owner" | "cashier" | "counter" | "operator" | "admin" | "handover" | "display"; tokens?: Record<string,string>; joinAccess?:string; planAccess?:PlanAccess; permissions?:string[]; self?:{memberId:string;employeeId?:string} };
 type Run = (cmd: Command, success?: string) => Promise<Workspace | null>;
-const views: View[] = ["home", "overview", "shift", "reception", "cashier", "counter", "waitlist", "loyalty", "settings", "setup", "ticket", "guests", "reports", "services", "guest",...settingsPages.map(p=>p.view)];
+const views: View[] = ["home", "overview", "shift", "stations", "reception", "cashier", "counter", "waitlist", "loyalty", "settings", "setup", "ticket", "guests", "reports", "services", "guest",...settingsPages.map(p=>p.view)];
 const age = (time: number) => Math.max(0, Math.floor((Date.now() - time) / 60000));
 const field = (e: FormEvent<HTMLFormElement>, name: string) => String(new FormData(e.currentTarget).get(name) || "");
 let ticketTokens: Record<string,string> = {};
@@ -108,8 +116,9 @@ export default function Ranna() {
   const [selfEmployeeId,setSelfEmployeeId]=useState<string>();
   // Vehicle businesses run check-in, queue and service from one My shift screen.
   const vehicle=Boolean(workspace&&isVehicleBusiness(workspace));
-  const settingViews = permittedSettings(role).filter(p=>vehicle||p.view!=="settings-policy").map(p=>p.view);
-  const allowedViews = workViews(role,vehicle,settingViews,permissions);
+  const settingViews = permittedSettings(role).filter(p=>vehicle||(p.view!=="settings-policy"&&p.view!=="settings-stations")).map(p=>p.view);
+  const stationPhones=Boolean(workspace&&stationsOn(workspace));
+  const allowedViews = workViews(role,vehicle,settingViews,permissions,stationPhones);
   const [busy, setBusy] = useState(false); const [online, setOnline] = useState(true); const [auth, setAuth] = useState(false);
   const [error, setError] = useState(""); const [toast, setToast] = useState(""); const [toastKind, setToastKind] = useState<"success" | "warning" | "error">("success"); const [menu, setMenu] = useState(false); const [info, setInfo] = useState(false);
   const refreshQueue=useRef<ReturnType<typeof createRefreshQueue>|null>(null);
@@ -133,7 +142,7 @@ export default function Ranna() {
         url.searchParams.set("branch",data.branchId);
         history.replaceState(history.state,"",url);
       }
-    } if(data.planAccess)setPlanAccess(data.planAccess); if(data.tokens) ticketTokens=data.tokens; if(data.role) setJoinAccess(data.joinAccess); setPermissions(data.permissions); setSelfEmployeeId(data.self?.employeeId); if(data.role) { setRole(data.role); const current=new URLSearchParams(location.search).get("view"); const vehicleData=isVehicleBusiness(data.workspace); const first=workViews(data.role,vehicleData,[],data.permissions)[0]; if(current==="overview" && !["owner","admin"].includes(data.role) || vehicleData&&["cashier","counter","waitlist"].includes(current ?? "")) { const target = vehicleData && current==="waitlist" ? "shift" : first; setView(target as View); setSelected(""); history.replaceState({},"",withBranch("/?view="+target)); } } setAccessError(false); if (data.version >= version.current) { setWashPass(data.washPass); setCoverage(data.coverage ?? {}); if(data.role === "owner" && !data.workspace.business.configured && new URLSearchParams(location.search).get("view") !== "setup") { setView("setup"); history.replaceState({}, "", withBranch("/?view=setup")); } version.current = data.version; setWorkspace(data.workspace); } setOnline(true); setAuth(false); setError(""); }, []);
+    } if(data.planAccess)setPlanAccess(data.planAccess); if(data.tokens) ticketTokens=data.tokens; if(data.role) setJoinAccess(data.joinAccess); setPermissions(data.permissions); setSelfEmployeeId(data.self?.employeeId); if(data.role) { setRole(data.role); const current=new URLSearchParams(location.search).get("view"); const vehicleData=isVehicleBusiness(data.workspace); const first=workViews(data.role,vehicleData,[],data.permissions)[0]; if(current==="overview" && !["owner","admin"].includes(data.role) || vehicleData&&["cashier","counter","waitlist"].includes(current ?? "")) { const target = vehicleData && ["cashier","counter","waitlist"].includes(current ?? "") ? "shift" : first; setView(target as View); setSelected(""); history.replaceState({},"",withBranch("/?view="+target)); } } setAccessError(false); if (data.version >= version.current) { setWashPass(data.washPass); setCoverage(data.coverage ?? {}); if(data.role === "owner" && !data.workspace.business.configured && new URLSearchParams(location.search).get("view") !== "setup") { setView("setup"); history.replaceState({}, "", withBranch("/?view=setup")); } version.current = data.version; setWorkspace(data.workspace); } setOnline(true); setAuth(false); setError(""); }, []);
   const load = useCallback(() => {
     if(!refreshQueue.current)refreshQueue.current=createRefreshQueue(async signal=>{
       const endpoint=workspaceEndpoint(), branch=currentBranch();
@@ -227,7 +236,7 @@ export default function Ranna() {
   if (accessError && (view === "ticket" || view === "guest")) return <div className="loading-screen"><Brand/><h1>{t("This ticket isn’t available","التذكرة مش متاحة")}</h1><p role="alert">{error}</p><a className="btn secondary" href="/guest?tab=visits">{t("My visits","زياراتي")}</a><OtherTicket t={t} currentId={selected} closed/>{standalone ? <AppPairing t={t}/> : <Button onClick={load}>{t("Retry","حاول تاني")}</Button>}</div>;
   if (accessError) return <div className="loading-screen"><Brand/><h1>{t("Access unavailable","الدخول مش متاح")}</h1><p role="alert">{error}</p><Button onClick={load}>{t("Retry", "حاول تاني")}</Button><a href="/?view=overview">{t("Open your workspace","افتح مساحة عملك")}</a><a href="/auth">{t("Sign in","تسجيل الدخول")}</a><button onClick={signOut}>{t("Sign out","تسجيل الخروج")}</button></div>;
   if (!workspace) return <div className="loading-screen"><Brand onClick={() => go("home")}/>{auth ? <><ShieldCheck size={44}/><h1>{t("Business workspace", "مساحة النشاط")}</h1><p>{t("Sign in to open your business workspace.", "سجّل الدخول علشان تفتح مساحة نشاطك.")}</p><a className="btn primary" href={"/auth"} target="_top">{t("Sign in", "تسجيل الدخول")}</a></> : <><Loader2 className="spin" size={30}/><h2>{error || t("Loading…", "بنحمّل…")}</h2>{error && <Button onClick={load}>{t("Retry", "حاول تاني")}</Button>}</>}</div>;
-  if (view === "ticket" || view === "guest") return <div className="customer-page"><header><Brand href="/guest"/><div className="customer-header-actions"><a className="text-link" href="/guest?tab=visits">{t("My visits","زياراتي")}</a>{languageButton}</div></header><GuestVisitMemory state={workspace} kind={view} id={selected}/><CustomerView state={workspace} washPass={washPass} id={selected} kind={view} t={t} online={online} run={run} busy={busy}/><CurrentVisit state={workspace} id={selected} kind={view} t={t}/><GuestPrivacyFooter t={t}/><p className="customer-demo-note">{t("Private ticket link · do not share it with others", "رابط خاص بتذكرتك · متشاركوش مع حد")}</p>{notices}</div>;
+  if (view === "ticket" || view === "guest") return <div className="customer-page"><header><Brand href="/guest"/><div className="customer-header-actions"><a className="text-link" href="/guest?tab=visits">{t("My visits","زياراتي")}</a>{languageButton}</div></header><GuestVisitMemory state={workspace} kind={view} id={selected}/><CustomerView state={workspace} washPass={washPass} id={selected} kind={view} t={t} online={online} run={run} busy={busy}/>{workspace&&!vehicle&&<CurrentVisit state={workspace} id={selected} kind={view} t={t}/>}<GuestPrivacyFooter t={t}/><p className="customer-demo-note">{t("Private ticket link · do not share it with others", "رابط خاص بتذكرتك · متشاركوش مع حد")}</p>{notices}</div>;
   if (role === "owner" && !workspace.business.configured) return <OwnerOnboarding key={branchId} state={workspace} branchId={branchId} t={t}
     allowPricing={planAllows(planAccess, "services")} run={command=>{setToast("");return run(command);}}
     busy={busy} languageButton={languageButton} signOut={signOut} finish={()=>{
@@ -239,7 +248,7 @@ export default function Ranna() {
   if (role && !["ticket","guest"].includes(view) && !allowedViews.includes(view)) return <div className="loading-screen"><Brand/><h1>{t("Your work screen","شاشة عملك")}</h1><p>{t("Your role does not include this screen.","دورك لا يشمل الشاشة دي.")}</p>{allowedViews[0] && <Button onClick={()=>go(allowedViews[0] as View)}>{t("Open my screen","افتح شاشتي")}</Button>}<button onClick={signOut}>{t("Sign out","تسجيل الخروج")}</button></div>;
 
 
-  const nav = [{ view: "overview" as View, en: "Overview", ar: "نظرة عامة", Icon: LayoutDashboard }, { view: "shift" as View, en: "My shift", ar: "ورديتي", Icon: ReceiptText }, { view: "cashier" as View, en: "Check-in", ar: "الاستقبال", Icon: ReceiptText }, { view: "counter" as View, en: "Service team", ar: "فريق الخدمة", Icon: Bell }, { view: "waitlist" as View, en: "Waiting list", ar: "قائمة الانتظار", Icon: Users }, {view:"services" as View,en:"Service menu",ar:"قائمة الخدمات",Icon:List}, {view:"reception" as View,en:"Reception tools",ar:"أدوات الاستقبال",Icon:QrCode}, {view:"guests" as View,en:"Guest directory",ar:"سجل العملاء",Icon:Users}, {view:"reports" as View,en:"Monthly reports",ar:"التقارير الشهرية",Icon:LayoutDashboard}];
+  const nav = [{ view: "overview" as View, en: "Overview", ar: "نظرة عامة", Icon: LayoutDashboard }, { view: "shift" as View, en: "My shift", ar: "ورديتي", Icon: ReceiptText }, { view: "stations" as View, en: "Stations", ar: "المحطات", Icon: Route }, { view: "cashier" as View, en: "Check-in", ar: "الاستقبال", Icon: ReceiptText }, { view: "counter" as View, en: "Service team", ar: "فريق الخدمة", Icon: Bell }, { view: "waitlist" as View, en: "Waiting list", ar: "قائمة الانتظار", Icon: Users }, {view:"services" as View,en:"Service menu",ar:"قائمة الخدمات",Icon:List}, {view:"reception" as View,en:"Reception tools",ar:"أدوات الاستقبال",Icon:QrCode}, {view:"guests" as View,en:"Guest directory",ar:"سجل العملاء",Icon:Users}, {view:"reports" as View,en:"Reports",ar:"التقارير",Icon:LayoutDashboard}];
   const activeBranchName = branches.find(branch => branch.id === branchId)?.name ?? workspace.business.branch;
   const name = language === "ar" && workspace.business.nameAr ? workspace.business.nameAr : workspace.business.name;
   return <PlanContext value={planAccess}><PlanOwnerContext value={role==="owner"}><div className="app-shell"><aside id="workspace-navigation" aria-label={t("Workspace navigation", "التنقل في مساحة العمل")} className={`sidebar ${menu ? "mobile-open" : ""}`}><div className="sidebar-logo"><Brand onClick={() => go(allowedViews.includes("overview") ? "overview" : allowedViews[0] as View)}/><button className="icon-button mobile-only" onClick={() => setMenu(false)} aria-label={t("Close menu","اقفل القائمة")}><X/></button></div><div className="workspace-identity">
@@ -257,7 +266,9 @@ export default function Ranna() {
       {role === "owner" && view==="overview" && <BusinessPlan t={t} compact/>}
       {view === "overview" && <OwnerDashboard state={workspace} t={t} go={go}
         branchSetup={role==="owner" && branchId ? <BranchReadiness key={`branch-setup:${branchId}`} state={workspace} branch={branchId} primary={primaryBranchId} t={t}/> : undefined}
+        weeklySummary={role==="owner" ? <WeeklyInsights key={`weekly:${branchId ?? "primary"}`} t={t}/> : undefined}
         dailyStats={vehicle && branchId && manager ? <DailyStats key={`daily-stats:${branchId}`} branch={branchId} t={t}/> : undefined}/>}
+      {view === "stations" && vehicle && <StationMode state={workspace} amounts={Object.fromEntries(workspace.tickets.flatMap(x=>{const due=amountDue(x,coverage[x.id]);return due===undefined?[]:[[x.id,due]];}))} t={t} run={run} busy={busy} role={role} go={go} registration={{link:id=>ticketUrl(id,"guest")}}/>}
       {view === "shift" && vehicle && <MyShift key={selected} filter={selected} coverage={coverage} state={workspace} t={t} run={run} busy={busy} role={role} permissions={permissions} selfEmployeeId={selfEmployeeId} link={ticketUrl}/>}
       {view === "shift" && vehicle && <VisitActivity key={branchId} branch={manager ? branchId : undefined} state={workspace} role={role} t={t} run={run} busy={busy}/>}
       {view === "reception" && <div className="reception-tools">
@@ -282,6 +293,7 @@ export default function Ranna() {
             ? <BranchServiceAvailability key={workspace.business.services?.revision ?? 0} catalog={workspace.business.services} primaryBranch={primaryBranchId} t={t} run={run} busy={busy}/>
             : <>
               <ServicePackageSettings key={workspace.business.services?.revision ?? 0} state={workspace} t={t} run={run} busy={busy}/>
+              {branches.length > 1 && <BranchServiceAvailability key={`primary:${workspace.business.services?.revision ?? 0}`} primary catalog={workspace.business.services} t={t} run={run} busy={busy}/>}
               <BusinessFeatures features={["services"]} owner scope={t("All branches","كل الفروع")} state={workspace} t={t} run={run} busy={busy}/>
             </>}
         </FeatureGate>
@@ -299,7 +311,7 @@ export default function Ranna() {
         <header className="settings-page-heading">
           <a className="text-link settings-back" href={withBranch("/?view=settings-home")}><ChevronRight size={16} aria-hidden/>{t("All settings","كل الإعدادات")}</a>
         <h1>{t(settingPage.en,settingPage.ar)}</h1>
-        <p className="workspace-scope">{["settings-team","settings-roles","settings-policy","settings-plan"].includes(view)
+        <p className="workspace-scope">{["settings-team","settings-roles","settings-plan"].includes(view) || view==="settings-policy"&&role==="owner"
           ? t("All branches","كل الفروع") : <bdi>{workspace.business.branch}</bdi>}</p>
         </header>
         {view.startsWith("settings") && ({
@@ -318,24 +330,30 @@ export default function Ranna() {
           })()}
           <PolicySettings policy={workspace.business.placePolicy} t={t} refresh={load}/>
         </>}
+        {/* Managers edit the pickup policy here too; publishing the center policy stays with the owner. */}
+        {view==="settings-policy"&&vehicle&&<PickupPolicySettings key={branchId} business={workspace.business} t={t} run={run} busy={busy}/>}
         {teamSetup && <TeamSetupGuide view={view} t={t}/>}
         {view==="settings-roles"&&role==="owner"&&<RoleSettings t={t} vehicle={vehicle}/>}
         {view==="settings-team"&&role==="owner"&&<StaffSettings t={t} state={workspace} run={run} roster={vehicle&&planAllows(planAccess,"assignment")} staffLimit={planAccess?.staffLimit} branches={branches} activeBranch={branchId}/>}
         {view==="settings-plan"&&role==="owner"&&<BusinessPlan t={t}/>}
+        {view==="settings-waiting"&&vehicle&&<ReminderSettings key={workspace.business.belongingsReminder?`${workspace.business.belongingsReminder.enabled}:${workspace.business.belongingsReminder.ar}:${workspace.business.belongingsReminder.en}`:"default"} state={workspace} t={t} run={run} busy={busy}/>}
+        {view==="settings-stations"&&vehicle&&<StationSettings state={workspace} t={t} run={run} busy={busy} reload={()=>void load()}/>}
         {["settings-waiting","settings-loyalty","settings-promotions","settings-payments","settings-timing","settings-shifts"].includes(view)&&<VehicleSettings key={view} section={view.replace("settings-","") as "waiting"|"loyalty"|"promotions"|"payments"|"timing"|"shifts"} state={workspace} t={t} run={run} busy={busy}/>}
         {teamSetup && <TeamSetupContinue view={view} t={t} go={go} busy={busy}/>}
       </div>}
 
     </main></div>
     <nav className="mobile-workspace-nav" aria-label={t("Quick navigation", "التنقل السريع")} inert={menu || undefined}>
-      {[{key:"overview" as View,label:t("Overview","الرئيسية"),Icon:LayoutDashboard},{key:"shift" as View,label:t("My shift","ورديتي"),Icon:ReceiptText},{key:"cashier" as View,label:t("Check-in","الاستقبال"),Icon:ReceiptText},{key:"counter" as View,label:t("Service team","التجهيز"),Icon:UtensilsCrossed}].filter(item=>allowedViews.includes(item.key)).map(item=><button key={item.key} aria-current={view===item.key ? "page" : undefined} onClick={()=>go(item.key)}><item.Icon size={21}/><span>{item.label}</span></button>)}
+      {[{key:"overview" as View,label:t("Overview","الرئيسية"),Icon:LayoutDashboard},{key:"shift" as View,label:t("My shift","ورديتي"),Icon:ReceiptText},...(stationPhones?[{key:"stations" as View,label:t("Stations","المحطات"),Icon:Route}]:[]),{key:"cashier" as View,label:t("Check-in","الاستقبال"),Icon:ReceiptText},{key:"counter" as View,label:t("Service team","التجهيز"),Icon:UtensilsCrossed}].filter(item=>allowedViews.includes(item.key)).map(item=><button key={item.key} aria-current={view===item.key ? "page" : undefined} onClick={()=>go(item.key)}><item.Icon size={21}/><span>{item.label}</span></button>)}
       <button className={(view.startsWith("settings") || ["waitlist","loyalty","setup","reception","guests","reports","services"].includes(view))?"active":""} aria-expanded={menu} aria-controls="workspace-navigation" onClick={()=>setMenu(true)}><Menu size={21}/><span>{t("More","المزيد")}</span></button>
     </nav>{notices}</div></PlanOwnerContext></PlanContext>;
 }
 
-function workViews(role:ApiData["role"],vehicle:boolean,settingViews:string[],permissions?:string[]){
+function workViews(role:ApiData["role"],vehicle:boolean,settingViews:string[],permissions?:string[],stations=false){
   const reception = ["owner","admin","cashier","operator"].includes(role??"") || role==="counter" && canManageQueue(role,permissions);
-  const work=vehicle?["shift",...(reception ? ["reception"] : [])]:role==="cashier"?["cashier","waitlist"]:role==="counter"?["counter","waitlist"]:["cashier","counter","waitlist"];
+  // Managers see Stations to set it up; service phones see it once it is on.
+  const stationView=vehicle&&(role==="owner"||role==="admin"||stations&&(role==="counter"||role==="operator"))?["stations"]:[];
+  const work=vehicle?["shift",...stationView,...(reception ? ["reception"] : [])]:role==="cashier"?["cashier","waitlist"]:role==="counter"?["counter","waitlist"]:["cashier","counter","waitlist"];
   if(role==="handover")return vehicle ? ["shift"] : [];
   if(role==="cashier"||role==="counter"||role==="operator")return work;
   return ["overview",...work,"loyalty","setup",...(role==="admin"?[]:["guests","reports","services"]),...settingViews];
@@ -374,11 +392,12 @@ function Cashier({ state: s, t, run, busy, copy }: { state: Workspace; t: T; run
     <section className="panel recent-panel"><div className="panel-heading"><h2>{t("Recent tickets", "آخر التذاكر")}</h2><span className="muted">{t("Select a ticket · QR shown while awaiting details", "اختار تذكرة · الكود بيظهر لحد تسجيل البيانات")}</span></div><div className="recent-tickets">{recent.items.map(o => <button key={o.id} className={order?.id === o.id ? "selected" : ""} onClick={() => setLatest(o.id)}><b dir="ltr">{code(o.number)}</b><small>{o.name || o.reference || t("Guest", "عميل")}</small><Status status={o.status} t={t}/></button>)}</div><Pagination page={recent.page} total={recent.total} onChange={recent.setPage} t={t}/></section><FeatureGate t={t} feature="loyalty"><LoyaltyLinkReview t={t}/></FeatureGate></>;
 }
 function Counter({ state: s, t, run, busy, role, permissions }: { role?:string; permissions?:string[]; state: Workspace; t: T; run: Run; busy: boolean }) {
+  const { ask } = useDialogs();
   const [filter, setFilter] = useState("");
   const [pages,setPages]=useState<Record<string,number>>({});
   const [lane, setLane] = useState<"preparing" | "ready" | "collected">("preparing");
-  const list = s.tickets.filter(o => `${code(o.number)} ${o.name} ${o.reference} ${o.carModel ?? ""} ${o.plate ?? ""} ${o.phone ?? ""}`.toLowerCase().includes(filter.trim().toLowerCase()));
-  return <><Heading title={t("Service team", "فريق الخدمة")}><input className="search-input" aria-label={t("Find a ticket", "ابحث عن تذكرة")} placeholder={t("Find ticket, phone or vehicle…", "ابحث عن تذكرة أو موبايل أو عربية…")} value={filter} onChange={e => {setFilter(e.target.value);setPages({});}}/></Heading><OperationalAlerts state={s} t={t}/><div className="mobile-counter-tabs" aria-label={t("Filter orders by status", "تصفية الطلبات حسب الحالة")}>{(["preparing","ready","collected"] as const).map(status=><button key={status} aria-pressed={lane===status} onClick={()=>setLane(status)}><span>{status==="preparing"?t("Preparing","التجهيز"):status==="ready"?t("Ready","جاهز"):t("Collected","اتسلّم")}</span><b>{list.filter(o=>o.status===status).length}</b></button>)}</div><div className="counter-board">{(["preparing", "ready", "collected"] as const).map(status => { const orders = list.filter(o => o.status === status); const total=Math.max(1,Math.ceil(orders.length/8));const page=Math.min(pages[status]||1,total);const visible=(status==="collected"?orders.slice().reverse():orders).slice((page-1)*8,page*8); return <section className={`counter-column ${status} ${lane === status ? "mobile-active" : ""}`} key={status}><div className="column-heading"><Status status={status} t={t}/><span>{orders.length}</span></div><div className="order-cards">{visible.map(o => <details className={`order-card service-ticket ${o.status} ${ticketAttention(s,o)?"needs-followup":""}`} key={o.id}><summary><span className="compact-ticket-top"><b dir="ltr">{code(o.number)}</b><Status status={o.status} t={t}/></span><span className="compact-ticket-car"><span><CarFront size={15} aria-hidden="true"/>{o.carModel||t("Awaiting vehicle details","مستنيين بيانات العربية")}</span><span><RectangleEllipsis size={15} aria-hidden="true"/>{o.plate||"—"}</span></span><span className="compact-ticket-phone"><Phone size={14} aria-hidden="true"/>{o.phone?<bdi dir="ltr">{o.phone}</bdi>:t("Awaiting phone","مستنيين الموبايل")}</span><ChevronDown className="compact-ticket-arrow" size={20} aria-hidden="true"/></summary><div className="ticket-details">{ticketAttention(s,o)&&<p className="followup-label">{ticketAttention(s,o)==="service"?t("Service overdue","الخدمة محتاجة متابعة"):t("Pickup overdue","الاستلام محتاج متابعة")}</p>}<div className="ticket-meta"><span><Clock3 size={14}/>{age(o.createdAt)} {t("min since check-in","دقيقة من التسجيل")}</span><b>{o.guestName||o.name||t("Guest","العميل")}</b></div><ServiceSummary services={o.services} t={t}/><section className="ticket-note"><small>{t("Staff notes","ملاحظات الفريق")}</small><p>{o.note||t("No special notes","بدون ملاحظات")}</p></section>{isVehicleBusiness(s)&&<>{!o.phone && o.status==="preparing" && <p className="vehicle-note">{t("Waiting for customer QR details","مستنيين بيانات العميل من الكود")}</p>}{abilities(role,permissions).assign&&o.status === "preparing"?<FeatureGate t={t} feature="assignment"><AssignmentControl state={s} t={t} run={run} busy={busy} kind="ticket" id={o.id}/></FeatureGate>:<p>{s.employees?.find(e=>e.id===o.employeeId)?.name}</p>}{o.loyaltyAward?.note?<p className="vehicle-note">{o.loyaltyAward.note}</p>:<LoyaltyInstruction state={s} memberId={o.memberId} t={t}/>}</>}<RewardRedeem state={s} ticket={o} t={t} run={run} busy={busy}/><div className="order-card-actions">{status === "ready" && <span className={`customer-noted ${o.acknowledgedAt ? "yes" : ""}`}>{o.acknowledgedAt ? <CheckCircle2 size={15}/> : <Clock3 size={15}/>} {o.acknowledgedAt ? t("Customer noted · on their way", "العميل شاف التنبيه · جاي يستلم") : t("Waiting for customer to acknowledge", "منتظرين تأكيد العميل")}</span>}{status === "preparing" && <Button className="primary full" disabled={busy || isVehicleBusiness(s) && !o.phone} onClick={() => run({ action: "ticket.status", id: o.id, status: "ready" }, t(`${code(o.number)} is ready`, `${code(o.number)} جاهز`))}><Check size={17}/>{t("Mark ready", "جاهز للاستلام")}</Button>}{status === "ready" && <><Button className="primary full" disabled={busy} onClick={() => run({ action: "ticket.status", id: o.id, status: "collected" }, t("Order collected", "اتسلّم الطلب"))}><CheckCircle2 size={17}/>{t("Mark collected", "اتسلّم")}</Button><button className="text-link small" disabled={busy} onClick={() => run({ action: "ticket.status", id: o.id, status: "preparing" })}><RotateCcw size={12}/>{t("Back to preparing", "رجوع للتحضير")}</button></>}{status === "collected" && <span className="collected-note"><Check size={16}/>{t("Another happy handoff", "استلام ناجح")}</span>}</div><div className="order-card-bottom"><a href={ticketUrl(o.id)} target="_blank" rel="noreferrer">{t("Customer view", "شاشة العميل")}<ArrowUpRight size={12}/></a>{status === "preparing" && <button disabled={busy} onClick={() => { if (confirm(t(`Cancel ${code(o.number)}?`, `إلغاء الطلب ${code(o.number)}؟`))) run({ action: "ticket.status", id: o.id, status: "cancelled" }); }}>{t("Cancel", "إلغاء")}</button>}</div></div></details>)}{!visible.length && <p className="queue-empty">{filter.trim() ? t("No matching tickets in this stage.", "مفيش تذاكر مطابقة في المرحلة دي.") : t("No tickets in this stage.", "مفيش تذاكر في المرحلة دي.")}</p>}</div><Pagination page={page} total={total} onChange={n=>setPages({...pages,[status]:n})} t={t}/></section>; })}</div><p className="subtle-note">{t("Customers who enable notifications can receive a ready alert on supported devices. “Customer noted” confirms they acknowledged it; mark collected after handoff.", "العميل اللي فعّل الإشعارات ممكن يوصله تنبيه على الأجهزة المدعومة. «العميل شاف التنبيه» معناها إنه أكّد؛ علّم الطلب مستلم بعد التسليم.")}</p></>;
+  const list = s.tickets.filter(o => `${code(o.number)} ${o.name} ${o.reference} ${o.carModel ?? ""} ${o.plate ?? ""} ${o.phone ?? ""}`.toLowerCase().includes(filter.trim().toLowerCase()) || plateKey(filter).length > 1 && plateKey(o.plate).includes(plateKey(filter)));
+  return <><Heading title={t("Service team", "فريق الخدمة")}><input className="search-input" aria-label={t("Find a ticket", "ابحث عن تذكرة")} placeholder={t("Find ticket, phone or vehicle…", "ابحث عن تذكرة أو موبايل أو عربية…")} value={filter} onChange={e => {setFilter(e.target.value);setPages({});}}/></Heading><OperationalAlerts state={s} t={t}/><div className="mobile-counter-tabs" aria-label={t("Filter orders by status", "تصفية الطلبات حسب الحالة")}>{(["preparing","ready","collected"] as const).map(status=><button key={status} aria-pressed={lane===status} onClick={()=>setLane(status)}><span>{status==="preparing"?t("Preparing","التجهيز"):status==="ready"?t("Ready","جاهز"):t("Collected","اتسلّم")}</span><b>{list.filter(o=>o.status===status).length}</b></button>)}</div><div className="counter-board">{(["preparing", "ready", "collected"] as const).map(status => { const orders = list.filter(o => o.status === status); const total=Math.max(1,Math.ceil(orders.length/8));const page=Math.min(pages[status]||1,total);const visible=(status==="collected"?orders.slice().reverse():orders).slice((page-1)*8,page*8); return <section className={`counter-column ${status} ${lane === status ? "mobile-active" : ""}`} key={status}><div className="column-heading"><Status status={status} t={t}/><span>{orders.length}</span></div><div className="order-cards">{visible.map(o => <details className={`order-card service-ticket ${o.status} ${ticketAttention(s,o)?"needs-followup":""}`} key={o.id}><summary><span className="compact-ticket-top"><b dir="ltr">{code(o.number)}</b><Status status={o.status} t={t}/></span><span className="compact-ticket-car"><span><CarFront size={15} aria-hidden="true"/>{o.carModel||t("Awaiting vehicle details","مستنيين بيانات العربية")}</span><span><RectangleEllipsis size={15} aria-hidden="true"/>{o.plate?<PlateNumber plate={o.plate}/>:"—"}</span></span><span className="compact-ticket-phone"><Phone size={14} aria-hidden="true"/>{o.phone?<bdi dir="ltr">{o.phone}</bdi>:t("Awaiting phone","مستنيين الموبايل")}</span><ChevronDown className="compact-ticket-arrow" size={20} aria-hidden="true"/></summary><div className="ticket-details">{ticketAttention(s,o)&&<p className="followup-label">{ticketAttention(s,o)==="service"?t("Service overdue","الخدمة محتاجة متابعة"):t("Pickup overdue","الاستلام محتاج متابعة")}</p>}<div className="ticket-meta"><span><Clock3 size={14}/>{age(o.createdAt)} {t("min since check-in","دقيقة من التسجيل")}</span><b>{o.guestName||o.name||t("Guest","العميل")}</b></div><ServiceSummary services={o.services} t={t}/><section className="ticket-note"><small>{t("Staff notes","ملاحظات الفريق")}</small><p>{o.note||t("No special notes","بدون ملاحظات")}</p></section>{isVehicleBusiness(s)&&<>{!o.phone && o.status==="preparing" && <p className="vehicle-note">{t("Waiting for customer QR details","مستنيين بيانات العميل من الكود")}</p>}{abilities(role,permissions).assign&&o.status === "preparing"?<FeatureGate t={t} feature="assignment"><AssignmentControl state={s} t={t} run={run} busy={busy} kind="ticket" id={o.id}/></FeatureGate>:<p>{s.employees?.find(e=>e.id===o.employeeId)?.name}</p>}{o.loyaltyAward?.note?<p className="vehicle-note">{o.loyaltyAward.note}</p>:<LoyaltyInstruction state={s} memberId={o.memberId} t={t}/>}</>}<RewardRedeem state={s} ticket={o} t={t} run={run} busy={busy}/><div className="order-card-actions">{status === "ready" && <span className={`customer-noted ${o.acknowledgedAt ? "yes" : ""}`}>{o.acknowledgedAt ? <CheckCircle2 size={15}/> : <Clock3 size={15}/>} {o.acknowledgedAt ? t("Customer noted · on their way", "العميل شاف التنبيه · جاي يستلم") : t("Waiting for customer to acknowledge", "منتظرين تأكيد العميل")}</span>}{status === "preparing" && <Button className="primary full" disabled={busy || isVehicleBusiness(s) && !o.phone} onClick={() => run({ action: "ticket.status", id: o.id, status: "ready" }, t(`${code(o.number)} is ready`, `${code(o.number)} جاهز`))}><Check size={17}/>{t("Mark ready", "جاهز للاستلام")}</Button>}{status === "ready" && <><Button className="primary full" disabled={busy} onClick={() => run({ action: "ticket.status", id: o.id, status: "collected" }, t("Order collected", "اتسلّم الطلب"))}><CheckCircle2 size={17}/>{t("Mark collected", "اتسلّم")}</Button><button className="text-link small" disabled={busy} onClick={() => run({ action: "ticket.status", id: o.id, status: "preparing" })}><RotateCcw size={12}/>{t("Back to preparing", "رجوع للتحضير")}</button></>}{status === "collected" && <span className="collected-note"><Check size={16}/>{t("Another happy handoff", "استلام ناجح")}</span>}</div><div className="order-card-bottom"><a href={ticketUrl(o.id)} target="_blank" rel="noreferrer">{t("Customer view", "شاشة العميل")}<ArrowUpRight size={12}/></a>{status === "preparing" && <button disabled={busy} onClick={async () => { if (await ask({ t, title: t(`Cancel ${code(o.number)}?`, `إلغاء الطلب ${code(o.number)}؟`), action: t("Cancel ticket", "إلغاء الطلب"), danger: true })) run({ action: "ticket.status", id: o.id, status: "cancelled" }); }}>{t("Cancel", "إلغاء")}</button>}</div></div></details>)}{!visible.length && <p className="queue-empty">{filter.trim() ? t("No matching tickets in this stage.", "مفيش تذاكر مطابقة في المرحلة دي.") : t("No tickets in this stage.", "مفيش تذاكر في المرحلة دي.")}</p>}</div><Pagination page={page} total={total} onChange={n=>setPages({...pages,[status]:n})} t={t}/></section>; })}</div><p className="subtle-note">{t("Customers who enable notifications can receive a ready alert on supported devices. “Customer noted” confirms they acknowledged it; mark collected after handoff.", "العميل اللي فعّل الإشعارات ممكن يوصله تنبيه على الأجهزة المدعومة. «العميل شاف التنبيه» معناها إنه أكّد؛ علّم الطلب مستلم بعد التسليم.")}</p></>;
 }
 function Waitlist({ state: s, t, run, busy, copy, role }: { role: ApiData["role"]; state: Workspace; t: T; run: Run; busy: boolean; copy: (s: string) => void }) {
   const manage = role === "owner" || role === "admin" || role === "counter" || role === "operator"; const create = role === "owner" || role === "admin" || role === "cashier" || role === "operator";
@@ -397,6 +416,7 @@ function Loyalty({ state: s, t, run, busy, owner }: { owner: boolean; state: Wor
   return <><Heading title={t("Loyalty program", "برنامج الولاء")} text={t(`Customers join from their ticket and earn a reward after ${s.business.target} visits.`, `العملاء بيشتركوا من تذكرتهم بحساب ولاء. مكافأة بعد ${s.business.target} زيارات.`)}/>{!s.business.loyalty && <div className="module-disabled"><Gift size={25}/><div><h3>{t("Loyalty is off by default", "الولاء مغلق في البداية")}</h3><p>{t("Turn it on so signed-in customers earn a visit at each handover.", "فعّله علشان العملاء المسجلين ياخدوا زيارة مع كل تسليم.")}</p></div><a className="btn secondary" href={withBranch("/?view=settings-waiting")}>{t("Waiting & check-in settings","إعدادات الانتظار وتسجيل العملاء")}</a></div>}<LoyaltyActivity state={s} t={t} run={run} busy={busy} owner={owner}/><LoyaltyMembers state={s} t={t} run={run} busy={busy}/></>;
 }
 function CustomerView({ state: s, washPass, id, kind, t, online, run, busy }: { state: Workspace; washPass?:WashPassSummary; id: string; kind: "ticket"|"guest"; t:T; online:boolean; run:Run; busy:boolean }) {
+  const { ask } = useDialogs();
   const install = useGuestInstall();
   const [notificationSetup, setNotificationSetup] = useState(() => typeof location !== "undefined" && new URLSearchParams(location.search).get("setup") === "notifications");
   function setupNotifications() {
@@ -412,11 +432,33 @@ function CustomerView({ state: s, washPass, id, kind, t, online, run, busy }: { 
     if (notificationSetup && entry && !["waiting","preparing","in_service"].includes(entry.status)) finishSetup();
   }, [notificationSetup, entry?.status, finishSetup]);
   const needsPolicy=entry?.policyRequired&&["waiting","called","preparing"].includes(entry.status);
-  if(needsPolicy&&s.business.placePolicy)return <section className="customer-ticket pickup-intake">
-    <p className="guest-business-name">{t(s.business.name,s.business.nameAr||s.business.name)} · {s.business.branch}</p>
+  // Before live tracking, the guest sees the belongings reminder and the center policy together.
+  const reminder=s.business.belongingsReminder;
+  const [seen,setSeen]=useState(()=>reminderSeen(kind,id));
+  const showReminder=Boolean(reminder&&!seen&&entry&&["waiting","called","preparing"].includes(entry.status)&&!ticket?.intakePending&&!notificationSetup);
+  function reminderDone(){markReminderSeen(kind,id);setSeen(true);window.scrollTo({top:0,behavior:"instant"});}
+  const logoUrl=(s as Workspace & {logoUrl?:string}).logoUrl;
+  if(isVehicleBusiness(s)&&(needsPolicy&&s.business.placePolicy||showReminder&&reminder))return <><GuestCenterCard business={s.business} logoUrl={logoUrl} t={t}/>
+    <GuestGate reminder={showReminder&&reminder?reminder:undefined} policy={needsPolicy?s.business.placePolicy:undefined} t={t} busy={busy}
+      onAccept={acceptance=>{
+        // Mark the reminder seen first so it does not flash again after the policy clears.
+        if(showReminder){markReminderSeen(kind,id);setSeen(true);}
+        if(acceptance)void run({action:"policy.acknowledge",id,kind,source:"guest",acceptance});
+        else window.scrollTo({top:0,behavior:"instant"});
+      }}/></>;
+  if(needsPolicy&&s.business.placePolicy)return <><GuestCenterCard business={s.business} logoUrl={logoUrl} t={t}/><section className="customer-ticket pickup-intake belongings-gate">
+    {reminder&&showReminder&&<BelongingsCard reminder={reminder} t={t}/>}
     <PolicyPrompt policy={s.business.placePolicy} t={t} busy={busy}
-      accept={acceptance=>void run({action:"policy.acknowledge",id,kind,source:"guest",acceptance})}/>
-  </section>;
+      accept={acceptance=>{
+        // The reminder was on this same screen; mark it seen first so it does not flash again after the policy clears.
+        if(showReminder){markReminderSeen(kind,id);setSeen(true);}
+        void run({action:"policy.acknowledge",id,kind,source:"guest",acceptance});
+      }}/>
+  </section></>;
+  if(showReminder&&reminder)return <><GuestCenterCard business={s.business} logoUrl={logoUrl} t={t}/><section className="customer-ticket pickup-intake belongings-gate">
+    <BelongingsCard reminder={reminder} t={t}/>
+    <button className="btn primary full" onClick={reminderDone}>{t("Got it, follow my car","تمام، تابع عربيتي")}</button>
+  </section></>;
   if (!entry) return <section className="customer-ticket"><Empty title={t("This ticket isn’t available", "التذكرة مش متاحة")} text={t("Ask the team for a current ticket link.", "اطلب من الفريق رابط التذكرة الحالي.")}/></section>;
   if(ticket?.intakePending) return <PickupIntake t={t} id={ticket.id} run={run} busy={busy} business={s.business} onSaved={setupNotifications}/>;
   if(notificationSetup && isVehicleBusiness(s) && ["waiting","preparing","in_service"].includes(entry.status)) return <GuestNotificationStep withServices={Boolean(entry.services)} t={t} kind={kind} id={id} onDone={finishSetup} install={install}/>;
@@ -427,25 +469,33 @@ function CustomerView({ state: s, washPass, id, kind, t, online, run, busy }: { 
   const readyAt = ticket?.readyAt ?? (guest?.status === "ready" ? guest.readyAt : guest?.calledAt);
   const number = ticket ? code(ticket.number) : waitCode(guest!.number);
   const ahead = (s as Workspace & {ahead?:number}).ahead ?? 0;
-  return <section className={`customer-ticket ${ready ? "is-ready" : ""}`}>
+  const leave=async()=>{ if(guest && await ask({ t, title: t("Leave the waiting list?", "الخروج من قائمة الانتظار؟"), action: t("Leave the list", "اخرج من القائمة"), danger: true })) run({ action:"guest.status", id:guest.id,status:"cancelled" }); };
+  if(isVehicleBusiness(s)) return <><GuestCenterCard business={s.business} logoUrl={logoUrl} online={online} t={t}/><GuestTracking state={s} entry={entry} kind={kind} id={id} washPass={washPass} t={t} online={online} run={run} busy={busy} onLeave={leave}/></>;
+  return <><GuestCenterCard business={s.business} logoUrl={logoUrl} online={online} t={t}/><section className={`customer-ticket ${ready ? "is-ready" : ""}`}>
     <CustomerReward state={s} t={t}/>
     {ready && !complete && <Doodle name="bell" size={88} className="customer-ready-doodle"/>}
-    <TicketSummary queueEstimate={(s as Workspace & {queueEstimate?:{min:number|null;max:number|null;averageMinutes:number}}).queueEstimate} business={s.business} entry={entry} kind={kind} ahead={ahead} online={online} t={t} estimate={(s as Workspace & {estimatedWait?:{min:number;max:number}|null}).estimatedWait} queue={(s as Workspace & {queue?:{position:number;ahead:number;reason:"queue"|"confirmation"|"busy"|"unavailable"}}).queue}/>
-    {complete && isVehicleBusiness(s) && <GuestReviewCard key={`review:${kind}:${id}`} t={t} kind={kind} id={id} state={s}/>}
-    {isVehicleBusiness(s) && guest && ["waiting","called"].includes(status) && <section className={`guest-keys ${guest.keysHandedOver===true?"guest-keys-saved":"panel form-panel"}`}>{guest.keysHandedOver===true?<p role="status"><Check size={16} aria-hidden="true"/>{t("Keys handed to the team","المفتاح متسلّم للفريق")}</p>:<><h2>{t("Your car keys","مفتاح عربيتك")}</h2><p>{t("Have you handed your car keys to the team? Confirm only after handing them over. This does not start service.","سلّمت مفتاح العربية للفريق؟ أكّد بعد التسليم الفعلي. التأكيد مش بيبدأ الخدمة.")}</p><button className="btn primary full" disabled={busy||!online} onClick={()=>run({action:"guest.keys",id:guest.id,handedOver:true},t("Keys handover recorded","اتسجّل تسليم المفتاح"))}>{t("I’ve now handed over my keys","أنا سلّمت المفتاح دلوقتي")}</button>{guest.keysHandedOver===undefined&&s.business.returnEnabled!==false&&<button className="btn secondary full" disabled={busy||!online} onClick={()=>run({action:"guest.keys",id:guest.id,handedOver:false})}>{t("No, I still have my keys","لا، المفتاح لسه معايا")}</button>}{guest.keysHandedOver===false&&<p>{t("You still have your keys. We will call you when it is your turn. Update this after you hand them over.","المفتاح لسه معاك. هنناديك لما ييجي دورك. حدّث الحالة بعد ما تسلّم المفتاح.")}</p>}</>}</section>}
-    {ready && readyAt && <div className="customer-acknowledgement" aria-live="polite">{entry.acknowledgedAt ? <div className="acknowledgement-saved"><CheckCircle2 size={24}/><b>{t("Noted. See you at the counter!", "تمام. مستنيينك!")}</b><p>{guest && status === "called" ? (isVehicleBusiness(s)?t("Reception knows you saw the alert. Please arrive before your deadline.","الاستقبال عرف إنك شفت التنبيه. اتوجّه قبل انتهاء المهلة."):t("The team knows you saw the alert. Please go to the service desk.","الفريق عرف إنك شفت التنبيه. اتوجّه لمكتب الخدمة.")) : t("The team knows you saw the alert. Collect your order when you arrive.", "الفريق عرف إنك شفت التنبيه. استلم طلبك لما توصل.")}</p></div> : <><button className="btn primary full large" disabled={busy || !online} onClick={() => run({ action: "alert.acknowledge", kind, id, readyAt }, t("The team knows you’re on your way.", "الفريق عرف إنك جاي."))}>{busy ? <Loader2 size={18} className="spin"/> : <CheckCircle2 size={18}/>} {t("Noted, on my way", "تمام، جاي")}</button><small>{guest && status === "called" ? t("Acknowledging does not confirm arrival or start service.","التأكيد مش معناه إنك وصلت أو إن الخدمة بدأت.") : t("Let the team know you saw this. They’ll mark it collected at handoff.", "عرّف الفريق إنك شفت التنبيه. هيعلّموا الطلب مستلم عند التسليم.")}</small></>}</div>}
+    <TicketSummary queueEstimate={(s as Workspace & {queueEstimate?:{min:number|null;max:number|null;averageMinutes:number}}).queueEstimate} business={s.business} entry={entry} kind={kind} ahead={ahead} t={t} estimate={(s as Workspace & {estimatedWait?:{min:number;max:number}|null}).estimatedWait} queue={(s as Workspace & {queue?:{position:number;ahead:number;reason:"queue"|"confirmation"|"busy"|"unavailable"}}).queue} stationMode={(s as Workspace & {stationMode?:boolean}).stationMode} serviceSince={(s as Workspace & {serviceSince?:number}).serviceSince}/>
+    {ready && readyAt && <div className="customer-acknowledgement" aria-live="polite">{entry.acknowledgedAt ? <div className="acknowledgement-saved"><CheckCircle2 size={24}/><b>{t("Noted. See you at the counter!", "تمام. مستنيينك!")}</b><p>{guest && status === "called" ? (isVehicleBusiness(s)?t("Reception knows you saw the alert. Please arrive before your deadline.","الاستقبال عرف إنك شفت التنبيه. اتوجّه قبل انتهاء المهلة."):t("The team knows you saw the alert. Please go to the service desk.","الفريق عرف إنك شفت التنبيه. اتوجّه لمكتب الخدمة.")) : t("The team knows you saw the alert. Collect your order when you arrive.", "الفريق عرف إنك شفت التنبيه. استلم طلبك لما توصل.")}</p></div> : <><button className="btn primary full large" disabled={busy || !online} onClick={() => run({ action: "alert.acknowledge", kind, id, readyAt }, t("The team knows you’re on your way.", "الفريق عرف إنك جاي."))}>{busy ? <Loader2 size={18} className="spin"/> : <CheckCircle2 size={18}/>} {t("Noted, on my way", "تمام، جاي")}</button><small>{guest && status === "called" ? t("This doesn’t confirm arrival.","ده مش تأكيد وصول.") : t("Lets the team know you saw the alert.", "بيعرّف الفريق إنك شفت التنبيه.")}</small></>}</div>}
     {guest?.status === "called" && guest.deadlineAt && <p className="vehicle-note">{Date.now() >= guest.deadlineAt ? t("Your arrival allowance expired. Please check with reception.","مهلة الوصول انتهت. راجع الاستقبال.") : t("Please arrive before ","الوصول قبل ")+new Date(guest.deadlineAt).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit",timeZone:"Africa/Cairo"})}</p>}
     <CustomerAlerts key={`alerts:${kind}:${id}`} kind={kind} id={id} readyAt={ready ? readyAt : undefined} acknowledgedAt={entry.acknowledgedAt} active={!complete && !cancelled} t={t}/>
-    <ServiceSummary services={entry.services} t={t} showUnquoted={isVehicleBusiness(s) && !complete && !cancelled} coveredPrice={washPass?.state!=="released"?washPass?.coveredPrice:undefined}/>
+    <GuestServices services={entry.services} t={t}>
+      <ServiceSummary services={entry.services} t={t} showUnquoted={isVehicleBusiness(s) && !complete && !cancelled} coveredPrice={washPass?.state!=="released"?washPass?.coveredPrice:undefined}/>
+    </GuestServices>
     {washPass&&<WashPassStatus pass={washPass} t={t}/>}
     {s.business.payment && (!washPass || washPass.state==="released" || (entry.services?.total??0)>washPass.coveredPrice) && paymentVisible(status) && <PaymentCard payment={s.business.payment} t={t}/>}
     {(s as Workspace & {customerCard?:{stamps:number;target:number;expiresAt?:number;expired:boolean;rewardReady:boolean;countedToday:boolean;redeemed:boolean}}).customerCard && <CustomerCard state={s} visitId={`${kind}:${id}`} t={t}/>}
-    <div className="ticket-dash"/>
-    <p className={`customer-live ${online ? "" : "offline"}`}><i/>{online ? t("Connected · updates automatically", "متصل · تحديث تلقائي") : t("Connection lost · reconnecting", "الاتصال مفقود · بنحاول نرجع")}</p>
-    {guest && ["waiting","called"].includes(status) && <Button className="text" disabled={busy} onClick={() => { if (confirm(t("Leave the waiting list?", "الخروج من قائمة الانتظار؟"))) run({ action:"guest.status", id:guest.id,status:"cancelled" }); }}>{t("Leave the list", "اخرج من القائمة")}</Button>}
+    {guest && ["waiting","called"].includes(status) && <Button className="text" disabled={busy} onClick={async () => { if (await ask({ t, title: t("Leave the waiting list?", "الخروج من قائمة الانتظار؟"), action: t("Leave the list", "اخرج من القائمة"), danger: true })) run({ action:"guest.status", id:guest.id,status:"cancelled" }); }}>{t("Leave the list", "اخرج من القائمة")}</Button>}
     {s.business.promotions && s.business.promotions.length>0 && <aside className="customer-offer"><span className="eyebrow">{t("OFFERS FROM YOUR SERVICE CENTRE","عروض من مركز الخدمة")}</span>{s.business.promotions.map(offer=><div className="customer-offer-row" key={offer.id}><h2>{offer.title}</h2><p>{offer.description}</p>{offer.url ? <a className="btn secondary" href={offer.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{t("Explore this offer","شوف العرض")}</a> : <p>{t("Ask reception about this offer.","اسأل الاستقبال عن العرض.")}</p>}</div>)}</aside>}
-    <small className="customer-footnote">{isVehicleBusiness(s)?t("Your private vehicle tracking link.","رابط متابعة عربيتك الخاص."):t("No phone number needed. Just your ticket.", "من غير رقم موبايل. تذكرتك وبس.")}</small>
-  </section>;
+  </section></>;
+}
+/** Services fold into one summary row; the guest opens it for the itemised list. */
+function GuestServices({services,t,children}:{services?:ServiceSelection;t:T;children:ReactNode}) {
+  if(!services?.items.length) return <>{children}</>;
+  const count=services.items.length;
+  return <details className="guest-services">
+    <summary><span>{t("Services","الخدمات")} <small>· {count.toLocaleString("en-US")}</small></span><b><bdi>{servicePrice(services.total)} {t("EGP","ج.م")}</bdi></b><ChevronDown size={16} aria-hidden="true"/></summary>
+    {children}
+  </details>;
 }
 function CurrentVisit({state,id,kind,t}:{state:Workspace;id:string;kind:"ticket"|"guest";t:T}) {
   const entry=kind==="ticket"?state.tickets.find(o=>o.id===id):state.guests.find(g=>g.id===id);

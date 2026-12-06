@@ -36,29 +36,48 @@
 .guest-car-model { position: relative; }
 .guest-car-options {
   position: absolute;
-  z-index: 2;
+  /* Above the staff screen's sticky tabs and bottom bar while open. */
+  z-index: 40;
   inset: calc(100% + 4px) 0 auto;
-  max-height: 13rem;
+  max-height: min(20rem, 45vh);
   overflow-y: auto;
   overscroll-behavior: contain;
   margin: 0;
-  padding: 4px;
-  list-style: none;
+  padding: 0 4px 4px;
   border: 1px solid #d7ded9;
   border-radius: 12px;
   background: #fff;
   color: #153c32;
   box-shadow: 0 8px 20px #153c3226;
 }
-.guest-car-options li {
-  display: grid;
-  align-content: center;
+/* The make stays in view while its models scroll under it. */
+.guest-car-make {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  background: #fff;
+}
+:is(.guest-car-make, .guest-car-option.with-make-logo) :is(img, .guest-car-letter) { flex: none; width: 28px; height: 28px; object-fit: contain; }
+.guest-car-letter { display: grid; place-items: center; border-radius: 50%; background: #edf3ef; font-weight: 800; }
+/* The English name sits at the far end of the row. A logical margin on it would follow its own ltr direction. */
+.guest-car-make b, .guest-car-option > span { flex: 1; min-width: 0; text-align: start; }
+.guest-car-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-height: 44px;
-  padding: 8px 12px;
+  padding-block: 6px;
+  padding-inline: 44px 12px;
   border-radius: 8px;
   cursor: pointer;
   overflow-wrap: anywhere;
+  scroll-margin-top: 44px;
 }
-.guest-car-options li:is(:hover, [aria-selected=true]) { background: #edf3ef; }
+.guest-car-option.with-make-logo { padding-inline: 8px 12px; scroll-margin-top: 0; }
+.guest-car-option.with-make-logo .guest-car-letter { font-style: normal; }
+.guest-car-option:is(:hover, [aria-selected=true]) { background: #edf3ef; }
 .guest-car-options small, .guest-car-search-status { color: #4f655c; font-size: 12px; }
 .guest-car-search-status:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

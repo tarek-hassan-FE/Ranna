@@ -1,18 +1,24 @@
-import {test,expect,noOverflow, finishSetupAtCounter } from './fixtures';
+import {test,expect,noOverflow,finishSetupAtCounter,openStage} from './fixtures';
 import {customerWorkspace} from '../../lib/access.ts';
 
 test('staff receives keys from a returning guest without needing the guest phone',async({page,t,state})=>{
  const id='00000000-0000-4000-8000-000000000091';state.role='counter';state.workspace.tickets=[];
  state.workspace.guests=[{id,number:1,name:'Guest',size:1,status:'called',createdAt:Date.now()-120000,phone:'+201012345678',carModel:'Corolla',plate:'ABC123',keysHandedOver:false,queueOrder:1,calledAt:Date.now()-30000,deadlineAt:Date.now()+300000,skipMode:'auto'}];
- await page.goto('/?view=shift');await page.getByRole('tab',{name:new RegExp(t('Called','اتنادى'))}).click();
+ await page.goto('/?view=shift');await openStage(page,t,'called');
  const card=page.locator('#shift-visit-'+id),received=card.getByRole('button',{name:t('Keys received','استلمنا المفتاح'),exact:true});
- await expect(card).toContainText(t('Waiting for the guest to return and hand over their keys','مستني العميل يرجع ويسلّم المفتاح'));
- page.once('dialog',dialog=>dialog.dismiss());await received.click();expect(state.posts).toHaveLength(0);
- page.once('dialog',dialog=>dialog.accept());await received.click();
+ await expect(card).toContainText(t('Waiting for guest’s keys','مستني العميل يسلّم المفتاح'));
+ const question=page.getByRole('alertdialog');
+ // Escape, the backdrop and "Go back" all mean no.
+ for(const dismiss of [()=>page.keyboard.press('Escape'),()=>page.mouse.click(4,4),()=>question.getByRole('button',{name:t('Go back','رجوع')}).click()]){
+  await received.click();await expect(question).toBeVisible();await expect(question).toHaveCSS('direction',t('ltr','rtl'));
+  await dismiss();await expect(question).toHaveCount(0);
+ }
+ expect(state.posts).toHaveLength(0);
+ await received.click();await question.getByRole('button',{name:t('Yes, received','أيوه، استلمته')}).click();
  await expect.poll(()=>state.workspace.guests[0].keysHandedOver).toBe(true);
  expect(state.workspace.guests[0].queueOrder).toBe(1);expect(state.workspace.guests[0].deadlineAt).toBeUndefined();
  await expect(received).toHaveCount(0);
- await card.getByRole('button',{name:t('Start service → أحمد','ابدأ الخدمة ← أحمد'),exact:true}).click();
+ await card.getByRole('button',{name:t('Start → أحمد','ابدأ ← أحمد'),exact:true}).click();
  await expect.poll(()=>state.workspace.guests[0].status).toBe('in_service');await noOverflow(page);
 });
 
@@ -47,6 +53,8 @@ test('self-run setup with counter prices opens branch check-in and QR actions', 
  Object.assign(state.workspace.business,{configured:false,name:'Your business',nameAr:'نشاطك',branch:'Egypt',joinEnabled:undefined});
  await page.goto('/?view=overview');
  const setup=page.locator('.onboarding-content');
+ // f579fd9 (PR #106) opens setup on a welcome screen before the name step.
+ await setup.getByRole('button',{name:t('Start setup','ابدأ الإعداد'),exact:true}).click();
  const name=setup.getByLabel(t('Display name','الاسم اللي هيظهر للعملاء'),{exact:true});
  await expect(name).toBeVisible();
  await setup.locator('.onboarding-next').click();
@@ -79,11 +87,12 @@ test('self-run setup with counter prices opens branch check-in and QR actions', 
  await expect(page.locator('#shift-intake')).toBeVisible();
 });
 
-test('first-day setup provisions one priced wash, reception access and the reviewed policy, including retry', async ({page,t,state}) => {
+// f579fd9 (PR #106) moved team assignment to Settings and replaced the review and "Ready for your
+// first car" screens with a single Finish setup step, so setup no longer creates reception staff.
+test('first-day setup provisions one priced wash and the reviewed policy, including retry', async ({page,t,state}) => {
  const primary="00000000-0000-4000-8000-000000000021";
  state.branches=[{id:primary,name:"Cairo"}];
  state.workspace.business.configured=false;
- state.roles[0].name="Check-in";
  let policyAttempts=0;
  await page.route("**/api/place-policy",async route=>{
   if (++policyAttempts === 1) return route.fulfill({status:503,json:{error:"Try publishing again"}});
@@ -94,6 +103,11 @@ test('first-day setup provisions one priced wash, reception access and the revie
  await page.goto("/?view=overview");
  const setup=page.locator(".onboarding-content");
  const next=setup.locator(".onboarding-next");
+ const title=setup.getByRole("heading",{level:1});
+ await expect(title).toHaveText(t("Which branch are you setting up?","بتجهّز أنهي فرع؟"));
+ await next.click();
+ await expect(title).toHaveText(t("Where should customers collect?","العملاء يستلموا منين؟"));
+ await setup.getByRole("radio",{name:t("Reception","الاستقبال"),exact:true}).check();
  await next.click();
  await setup.getByRole("radio",{name:new RegExp(t("In Ranna","في رنّة"))}).check();
  await next.click();
@@ -101,34 +115,31 @@ test('first-day setup provisions one priced wash, reception access and the revie
  await next.click();
  await setup.locator('[name=servicePrice]').fill("١٥٠٫٥٠");
  await next.click();
+ await expect(title).toHaveText(t("Do customers need to accept a center policy before check-in?","هل العميل لازم يأكّد إنه قرأ سياسة المركز قبل التسجيل؟"));
+ // Saved progress survives a reload.
  await page.reload();
- await setup.getByRole("radio",{name:new RegExp(t("My team will handle check-in","فريقي هيمسك الاستقبال"))}).check();
- await next.click();
- await setup.locator('[name=staffEmail]').fill("desk@example.com");
- await next.click();
+ await expect(title).toHaveText(t("Do customers need to accept a center policy before check-in?","هل العميل لازم يأكّد إنه قرأ سياسة المركز قبل التسجيل؟"));
  await setup.getByRole("radio",{name:new RegExp(t("Yes, show our policy","أيوه، اعرض سياسة المركز"))}).check();
  await next.click();
  await setup.locator('[name=policyText]').fill("يرجى تسليم المفتاح للاستقبال.");
  await next.click();
- await expect(setup).toContainText("150.5");
- await expect(setup).toContainText("يرجى تسليم المفتاح للاستقبال.");
+ await expect(title).toHaveText(t("How long does service usually take?","الخدمة عندك بتاخد وقت قد إيه؟"));
+ await next.click();
+ await setup.getByLabel(t("Payment instructions","تعليمات الدفع"),{exact:true}).fill("Pay in cash at reception.");
  expect(state.workspace.business.configured).toBe(false);
  expect(state.workspace.business.services).toBeUndefined();
- await next.click();
+ const finish=setup.getByRole("button",{name:t("Finish setup","خلّص الإعداد"),exact:true});
+ await finish.click();
  await expect(setup.getByRole("alert")).toContainText("Try publishing again");
  expect(state.workspace.business.configured).toBe(false);
- await next.click();
- await expect(setup.getByRole("heading",{name:t("Ready for your first car","جاهز تستقبل أول عربية")})).toBeVisible();
- await expect(setup).toContainText(t("waiting for first sign-in","مستنيين أول تسجيل دخول"));
- await expect(setup.getByRole("link",{name:t("Open reception","افتح الاستقبال")})).toHaveAttribute("href",`/?view=shift&id=check-in&branch=${primary}`);
- await expect(setup.getByRole("link",{name:t("Preview guest check-in","عاين تسجيل العميل")})).toHaveAttribute("href","/join?access=synthetic-join");
- await expect(setup.getByRole("link",{name:t("Print entrance QR","اطبع كود المدخل")})).toHaveAttribute("href",`/?view=reception&branch=${primary}`);
- expect(state.members).toHaveLength(1);
- expect(state.members[0].branchIds).toEqual([primary]);
- expect(state.posts.filter(post=>post.path==="/api/staff")).toHaveLength(1);
+ await finish.click();
+ await expect(page.getByRole("heading",{name:t("You’re all set","كله جاهز")})).toBeVisible();
+ // Retrying after the policy failure must not create the wash twice.
  expect(state.workspace.business.services?.items).toHaveLength(1);
  expect(state.workspace.business.services?.items[0].price).toBe(15050);
  expect(state.workspace.business.placePolicy?.ar).toBe("يرجى تسليم المفتاح للاستقبال.");
  expect(state.workspace.business.configured).toBe(true);
+ expect(state.members).toHaveLength(0);
+ expect(state.posts.filter(post=>post.path==="/api/staff")).toHaveLength(0);
  await noOverflow(page);
 });

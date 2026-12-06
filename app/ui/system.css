@@ -103,6 +103,17 @@
 .settings-help-dialog { padding: var(--rn-space-5); border-radius: var(--rn-radius-dialog); border-color: var(--rn-line); color: var(--rn-ink); }
 .settings-help-dialog h2 { font-size: var(--rn-type-section); line-height: 1.5; }
 .settings-help-dialog p { margin-block: var(--rn-space-5); font-size: var(--rn-type-body); }
+/* Confirm and text questions (confirm-dialog.tsx). Opened above every page, so not scoped to one shell. */
+.confirm-dialog { position: fixed; inset: 0; margin: auto; width: min(420px, calc(100% - 2 * var(--rn-space-4))); max-height: calc(100dvh - 2 * var(--rn-space-4)); padding: 0; overflow: auto; border: 0; border-radius: var(--rn-radius-dialog); background: white; color: var(--rn-ink); font-family: var(--rn-font); box-shadow: 0 24px 60px rgb(21 60 50 / .28); }
+.confirm-dialog:dir(rtl) { font-family: var(--rn-font-ar); }
+.confirm-dialog::backdrop { background: rgb(21 60 50 / .55); }
+.confirm-dialog form { display: grid; gap: var(--rn-space-4); padding: var(--rn-space-5); }
+.confirm-dialog h2 { margin: 0; font-size: var(--rn-type-section); line-height: 1.5; overflow-wrap: anywhere; }
+.confirm-dialog p { margin: 0; font-size: var(--rn-type-body); line-height: 1.7; color: var(--rn-secondary); overflow-wrap: anywhere; }
+.confirm-dialog input { width: 100%; min-height: var(--rn-control-height); padding: var(--rn-space-3); border: 1px solid var(--rn-line-strong); border-radius: var(--rn-radius-control); font-size: var(--rn-type-body); }
+.confirm-dialog-actions { display: flex; flex-wrap: wrap; gap: var(--rn-space-3); margin-block-start: var(--rn-space-2); }
+.confirm-dialog .btn { flex: 1 1 140px; min-height: var(--rn-control-height); font-size: var(--rn-type-body); }
+.confirm-dialog :is(.btn, input):focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
 .app-shell .role-select-field { display: block; }
 .app-shell .role-select { margin-top: var(--rn-space-2); }
 .app-shell .role-select>summary { border-color: var(--rn-line-strong); border-radius: var(--rn-radius-control); padding: var(--rn-space-3); }
@@ -164,24 +175,7 @@
 .customer-page .pickup-intake { display: grid; gap: var(--rn-space-4); }
 .customer-page .pickup-intake .form-row { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--rn-space-4); }
 .customer-page .pickup-intake p,.customer-page .pickup-intake small { margin: 0; color: var(--rn-secondary); font-size: var(--rn-type-small); line-height: 1.8; }
-.customer-page .guest-status-hero { padding: var(--rn-space-5) var(--rn-space-4); border-radius: var(--rn-radius-card); }
-.customer-page .guest-status-hero.ready,.customer-page .guest-status-hero.done { background:#edf8ef; border-color:#add8b7; color:#185c32; }
-.customer-page .guest-status-hero.ready .guest-status-icon,.customer-page .guest-status-hero.done .guest-status-icon { background:#caeacf; color:#185c32; }
- .customer-page .guest-status-hero.done { display:grid;grid-template-columns:36px 1fr;gap:4px 12px;padding:16px;text-align:start; }
-.customer-page .guest-status-hero.done .guest-status-icon { grid-column:1;grid-row:1 / 4;width:36px;height:36px;border-radius:12px;margin:0; }
-.customer-page .guest-status-hero.done .guest-status-icon svg { width:23px;height:23px; }
-.customer-page .guest-status-hero.done .guest-ticket-code { grid-column:2;margin:0;font-size:16px;letter-spacing:1px;text-align:start; }
-.customer-page .guest-status-hero.done>div { grid-column:2; }
-.customer-page .guest-status-hero.done h1 { font-size:20px;margin:0;color:#185c32; }
-.customer-page .guest-status-hero.done p { font-size:12px;margin:3px 0;color:#376549; }
-.customer-page .guest-status-hero.done .guest-car { justify-content:flex-start;padding:6px 0;font-size:12px;background:none; }
-.customer-page .guest-status-hero.ready h1 { color:#185c32; }
-.customer-page .guest-center { display:flex;align-items:center;gap:8px;text-align:start;min-width:0; }
-.customer-page .guest-center>b { min-width:0;flex:1;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
-.customer-page .guest-center>span { min-width:0;max-width:25%;flex-shrink:0;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
-.customer-page .guest-center>small { margin-inline-start:auto;flex-shrink:0;white-space:nowrap;font-size:10px;padding:5px 7px; }
 .customer-page :is(.customer-alerts,.guest-loyalty-invite,.remembered-guest,.customer-offer) { padding: var(--rn-space-4); border-radius: var(--rn-radius-card); margin-block: var(--rn-space-5); }
-.customer-page .guest-journey { padding-block: var(--rn-space-5); }
 .customer-payment { display: grid; gap: var(--rn-space-3); padding: var(--rn-space-4); border: 1px solid var(--color-yellow-300); border-radius: var(--rn-radius-card); background: var(--rn-status-ready-bg); text-align: start; }
 .customer-page .customer-payment { margin-block: var(--rn-space-5); }
 .customer-payment .eyebrow { display: inline-flex; align-items: center; gap: var(--rn-space-2); }
@@ -191,7 +185,6 @@
 .customer-payment .btn[aria-disabled="true"] { pointer-events: none; }
 .app-shell .payment-fields { display: grid; gap: var(--rn-space-4); }
 .app-shell .form-error { margin: 0; color: var(--color-danger-700); font-size: var(--rn-type-small); }
-.customer-page .guest-journey small { font-size: var(--rn-type-caption); }
 .creator-page :is(.creator-panel,.creator-filters,.creator-stats>article) { padding: var(--rn-space-4); border-color: var(--rn-line); border-radius: var(--rn-radius-card); }
 @media(min-width:640px) {
   .app-shell { --rn-card-padding: var(--rn-space-5); }
@@ -212,8 +205,7 @@
 .app-shell .role-select>summary { font-size: var(--rn-type-body); }
 
 /* Native progress rendering otherwise ignores accent-color in some Chromium versions. */
-.customer-page .customer-ticket.is-ready { border-color: var(--color-yellow-300); }
-.customer-page .guest-journey { padding-bottom: var(--rn-space-4); }
+.customer-page .customer-ticket.is-ready { border-color: var(--color-status-yellow-500); }
 .customer-page .customer-acknowledgement { margin: 0 0 var(--rn-space-4); }
 .customer-page .customer-acknowledgement>small { margin: var(--rn-space-3) 0 0; }
 
@@ -248,6 +240,14 @@
 .app-shell .report-toolbar { display: flex; flex-wrap: wrap; align-items: end; }
 .app-shell .report-toolbar label { display: grid; gap: var(--rn-space-2); flex: 1; }
 .app-shell .report-toolbar input { width: 100%; min-height: var(--rn-control-height); }
+.app-shell .report-toolbar select { width: 100%; min-height: var(--rn-control-height); }
+.app-shell .report-kinds { display: flex; flex: 1 1 100%; gap: var(--rn-space-1); padding: var(--rn-space-1); border-radius: var(--rn-radius-card); background: var(--rn-soft); }
+.app-shell .report-kinds button { flex: 1; min-height: var(--rn-target-min); border: 0; border-radius: var(--rn-radius-control); background: none; color: var(--rn-ink); font-weight: 700; }
+.app-shell .report-kinds button[aria-pressed=true] { background: var(--rn-ink); color: #fff; }
+.app-shell .report-services { display: grid; gap: var(--rn-space-3); margin: 0; padding: 0; list-style: none; }
+.app-shell .report-services li { display: grid; grid-template-columns: 1fr auto; gap: var(--rn-space-1) var(--rn-space-3); }
+.app-shell .report-services i { grid-column: 1 / -1; block-size: 6px; border-radius: 3px; background: var(--rn-ink); }
+.app-shell .report-table-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rn-space-2); }
 .app-shell .report-downloads { display: flex; flex-wrap: wrap; gap: var(--rn-space-2); }
 .app-shell .report-email-heading { display: flex; align-items: start; justify-content: space-between; gap: var(--rn-space-4); }
 .app-shell .report-email-heading>div { display: grid; gap: var(--rn-space-2); }
@@ -259,7 +259,22 @@
 .app-shell .report-bars { height: 180px; display: flex; align-items: end; gap: 3px; padding-bottom: 24px; }
 .app-shell .report-bars>div { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: end; position: relative; }
 .app-shell .report-bars i { display: block; background: var(--rn-ink); border-radius: 3px 3px 0 0; }
-.app-shell .report-bars small { position: absolute; top: 100%; font-size: 9px; width: 100%; text-align: center; }
+.app-shell .report-bars>div { border-block-end: 1px solid var(--rn-line-strong); }
+/* 31 day labels can't fit a phone: label day 1 and every fifth day at a readable size. Exact counts stay in the bar title and CSV. */
+.app-shell .report-bars small { position: absolute; top: 100%; inset-inline-start: 50%; translate: -50% 0; padding-block-start: 4px; font-size: var(--rn-type-caption); color: var(--rn-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+[dir=rtl] .app-shell .report-bars small { translate: 50% 0; }
+.app-shell .report-bars:not(.is-quarter)>div:not(:first-child):not(:nth-child(5n)) small { visibility: hidden; }
+.app-shell .report-section .subtle-note { margin: 0; }
+/* Phones: each visit is a small card, so no detail hides behind sideways scrolling. */
+@media(max-width:767px) {
+  .app-shell .report-table table { min-width: 0; display: block; }
+  .app-shell .report-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .app-shell .report-table tbody { display: block; }
+  .app-shell .report-table tbody tr { display: grid; grid-template-columns: 1fr auto; gap: var(--rn-space-1) var(--rn-space-3); padding-block: var(--rn-space-3); border-block-end: 1px solid var(--rn-line); }
+  .app-shell .report-table tbody td { padding: 0; border: 0; }
+  .app-shell .report-table tbody td:nth-child(even) { text-align: end; }
+  .app-shell .report-table tbody td.report-cell-services { text-align: start; }
+}
 @media(max-width:767px) { .app-shell .report-downloads { display: grid; } .app-shell .report-email-heading h2 { font-size: 16px; } }
 .auth-page .auth-preferences { border: 1px solid var(--rn-line); border-radius: var(--rn-radius-control); padding: var(--rn-space-3); }
 .auth-page .auth-preferences summary { cursor: pointer; min-height: 24px; }
@@ -317,7 +332,8 @@
 .app-shell .qr-review[open] > summary { margin-bottom: var(--rn-space-3); }
 .app-shell .qr-review > p { margin: 0 0 var(--rn-space-3); color: var(--rn-secondary); font-size: var(--rn-type-small); line-height: 1.8; }
 .app-shell .qr-review ul { list-style: none; margin: var(--rn-space-3) 0; padding: 0; display: grid; gap: var(--rn-space-2); }
-.app-shell .qr-review li label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rn-space-2) var(--rn-space-3); min-height: 44px; margin: 0; padding: var(--rn-space-2) var(--rn-space-3); border: 1px solid var(--rn-line-strong); border-radius: var(--rn-radius-control); }
+.app-shell .qr-review li { display: flex; align-items: center; gap: var(--rn-space-2); }
+.app-shell .qr-review li label { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--rn-space-2) var(--rn-space-3); min-height: 44px; margin: 0; padding: var(--rn-space-2) var(--rn-space-3); border: 1px solid var(--rn-line-strong); border-radius: var(--rn-radius-control); }
 .app-shell .qr-review li input { width: 20px; height: 20px; margin: 0; flex-shrink: 0; }
 .app-shell .qr-review li span { overflow-wrap: anywhere; }
 .app-shell .qr-review small { display: block; margin-top: var(--rn-space-3); color: var(--rn-secondary); line-height: 1.8; }
@@ -361,6 +377,8 @@
 .workspace-identity small { color: var(--rn-secondary); font-size: var(--rn-type-caption); }
 .settings-page-heading { display: grid; justify-items: start; gap: var(--rn-space-1); margin-block-end: var(--rn-space-5); }
 .settings-page-heading :is(h1,p) { margin: 0; }
+/* Every settings page gets the same title scale as the center profile and services pages. */
+.app-shell .settings-page-heading h1 { font-size: clamp(26px, 3vw, 36px); line-height: 1.4; }
 .settings-page-heading .settings-back { display: inline-flex; align-items: center; gap: var(--rn-space-1); }
 .settings-page-heading .settings-back:dir(ltr) svg { transform: scaleX(-1); }
 .workspace-account { position: relative; }
@@ -529,3 +547,40 @@
   .branch-now-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .overview-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--rn-space-5); }
 }
+
+/* Collapsed "Advanced" section on settings pages; opens by itself when a value inside is not the default. */
+.app-shell .settings-advanced { margin-block: var(--rn-space-3); border: 1px solid var(--rn-line); border-radius: var(--rn-radius-control); background: var(--rn-ground); }
+.app-shell .settings-advanced > summary { display: flex; align-items: center; gap: var(--rn-space-2); min-height: var(--rn-target-min); padding: var(--rn-space-2) var(--rn-space-3); cursor: pointer; font-size: var(--rn-type-body); font-weight: 700; list-style: none; }
+.app-shell .settings-advanced > summary::-webkit-details-marker { display: none; }
+.app-shell .settings-advanced > summary small { padding: 2px var(--rn-space-2); border-radius: 999px; background: var(--rn-lilac, #DCD5F2); color: var(--rn-ink); font-size: var(--rn-type-small); font-weight: 700; }
+.app-shell .settings-advanced > summary svg { margin-inline-start: auto; transition: transform .15s; }
+.app-shell .settings-advanced[open] > summary svg { transform: rotate(180deg); }
+.app-shell .settings-advanced > summary:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
+.app-shell .settings-advanced-body { display: grid; gap: var(--rn-space-3); padding: 0 var(--rn-space-3) var(--rn-space-3); }
+@media (prefers-reduced-motion: reduce) { .app-shell .settings-advanced > summary svg { transition: none; } }
+
+/* Staff car identity: the car first, then the mobile with a call button, then a small ticket number. */
+.app-shell .car-identity { display: grid; gap: var(--rn-space-2); min-inline-size: 0; }
+.app-shell .car-name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--rn-space-1) var(--rn-space-2); min-inline-size: 0; overflow-wrap: anywhere; }
+.app-shell .car-title { display: flex; align-items: center; gap: var(--rn-space-2); margin: 0; color: var(--rn-ink); font-size: clamp(20px, 6vw, 26px); font-weight: 800; line-height: 1.4; letter-spacing: 0; }
+.app-shell .car-title > svg { flex-shrink: 0; }
+.app-shell .car-phone { display: flex; align-items: center; gap: var(--rn-space-3); color: var(--rn-ink); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.app-shell .car-phone > span { color: var(--rn-secondary); font-size: var(--rn-type-small); font-weight: 400; }
+.app-shell .car-call { display: inline-grid; place-items: center; flex: none; inline-size: 48px; block-size: 48px; border-radius: var(--rn-radius-control); background: var(--rn-ink); color: #fff; }
+.app-shell .car-call:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
+.app-shell .car-identity .car-phone-link { display: inline-flex; align-items: center; gap: var(--rn-space-2); min-block-size: var(--rn-target-min); color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.app-shell .car-identity .car-phone-link > svg { flex-shrink: 0; }
+.app-shell .car-identity .car-phone-link:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
+.app-shell .car-number, .app-shell :is(.attention-chip,.overview-attention-item,.visit-activity-identity,.qr-review li) small { margin: 0; color: var(--rn-secondary); font-size: var(--rn-type-caption); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.app-shell .visit-activity-identity .car-phone { gap: var(--rn-space-2); font-size: inherit; }
+
+/* Licence plates wherever staff see a car. Egyptian plates show letters and numbers as on the car; others are plain text. */
+.app-shell .plate { display: inline-flex; align-items: stretch; flex: none; max-inline-size: 100%; border: 2px solid currentColor; border-radius: 8px; background: #fff; color: var(--rn-ink); font-family: var(--rn-font-ar); font-weight: 800; line-height: 1.5; letter-spacing: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.app-shell .plate > span { padding-inline: var(--rn-space-2); }
+.app-shell .plate > span + span { border-left: 0; border-right: 2px solid currentColor; }
+.app-shell .plate-text { font-weight: 800; letter-spacing: .04em; overflow-wrap: anywhere; }
+.app-shell .car-name .plate-text { padding: 0 var(--rn-space-2); border: 2px solid currentColor; border-radius: 8px; }
+.app-shell .wash-pass-plate { display: grid; gap: var(--rn-space-2); color: var(--rn-secondary); }
+
+/* An empty dir="auto" field resolves left-to-right, which strands the Arabic placeholder on the wrong side. */
+[dir="rtl"] :is(input, textarea)[dir="auto"]:placeholder-shown { direction: rtl; }

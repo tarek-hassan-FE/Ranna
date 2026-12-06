@@ -8,7 +8,7 @@ import { plans, type PlanId, type BillingCycle, type PlanChangeRequest } from ".
 type Place = {
   plan_request?: Pick<PlanChangeRequest, "id" | "selected_plan" | "billing_cycle" | "requested_at"> | null;
   id: string; name: string; owner_email: string | null; demo: boolean;
-  selected_plan: PlanId | null; billing_cycle: BillingCycle | null; access_mode: string | null; access_enabled: boolean; access_version: number; trial_ends_at: string | null;
+  selected_plan: PlanId | null; billing_cycle: BillingCycle | null; access_mode: string | null; access_enabled: boolean; access_version: number; trial_ends_at: string | null; paid_until: string | null;
   last_payment_id: string | null; recent_receipt_id: string | null; last_paid_on: string | null; last_paid_plan: PlanId | null;
   last_paid_cycle: BillingCycle | null; last_recorded_at: string | null; last_payment_note: string | null;
 };
@@ -63,7 +63,7 @@ export default function CreatorPlaces() {
         previous_payment: draft.place.recent_receipt_id, paid_on: draft.paid_on, note: draft.note,
       }) });
       const result = await r.json(); if (!r.ok) throw new Error(result.error);
-      setNotice(reviewing ? `تم ${draft.action === "approve" ? "قبول" : "رفض"} طلب تغيير باقة ${draft.place.name}.` : draft.action === "access" ? `ات${draft.place.access_enabled ? "وقف" : "فعّل"} وصول ${draft.place.name}.` : `اتسجّل دفع ${draft.place.name} بتاريخ ${date(draft.paid_on)}.`);
+      setNotice(reviewing ? `تم ${draft.action === "approve" ? "قبول" : "رفض"} طلب تغيير باقة ${draft.place.name}.` : draft.action === "access" ? `ات${draft.place.access_enabled ? "وقف" : "فعّل"} وصول ${draft.place.name}.` : `اتسجّل دفع ${draft.place.name} بتاريخ ${date(draft.paid_on)}.${result.payment?.paid_until ? ` الوصول المدفوع لحد ${date(result.payment.paid_until)}.` : ""}`);
       dialog.current?.close(); setDraft(undefined); trigger.current?.focus(); await load();
     } catch (e) { setError(e instanceof Error ? e.message : "مقدرناش نحفظ التغيير. حاول تاني بنفس البيانات."); }
     finally { inFlight.current = false; setSaving(false); }
@@ -83,7 +83,7 @@ export default function CreatorPlaces() {
         <div className="trial-request-top"><h2>{place.name}</h2><span className="creator-badge">{place.access_enabled ? "الوصول مفعّل" : "الوصول متوقف"}</span>{place.demo && <span className="creator-badge">مركز اختبار</span>}</div>
         <p dir="ltr">{place.owner_email || "مفيش بريد صاحب نشاط مسجّل"}</p>
         <dl><div><dt>الباقة المختارة</dt><dd>{packageName(place.selected_plan)}{place.billing_cycle && ` · ${cycleName(place.billing_cycle)}`}</dd></div>
-          <div><dt>الوصول الحالي</dt><dd>{place.access_mode === "pilot" ? "تشغيل تجريبي مستمر" : place.access_mode === "trial" ? "تجربة محدودة" : "غير متاح"}</dd>{place.trial_ends_at && <small>نهاية التجربة: {date(place.trial_ends_at)}</small>}</div>
+          <div><dt>الوصول الحالي</dt><dd>{place.access_mode === "pilot" ? "تشغيل تجريبي مستمر" : place.paid_until && Date.parse(place.paid_until) > Date.now() ? "مدفوع" : place.paid_until ? "الفترة المدفوعة خلصت" : place.access_mode === "trial" ? (place.trial_ends_at && Date.parse(place.trial_ends_at) > Date.now() ? "تجربة محدودة" : "التجربة خلصت") : "غير متاح"}</dd>{place.paid_until && <small>مدفوع لحد: {date(place.paid_until)}</small>}{place.trial_ends_at && <small>نهاية التجربة: {date(place.trial_ends_at)}</small>}</div>
           <div><dt>آخر تاريخ دفع مسجّل</dt><dd>{place.last_paid_on ? date(place.last_paid_on) : "مفيش دفعات مسجّلة"}</dd>{place.last_paid_plan && <small>{packageName(place.last_paid_plan)} · {cycleName(place.last_paid_cycle)}</small>}</div>
           <div><dt>وقت تسجيل آخر دفعة معروضة</dt><dd>{place.last_recorded_at ? date(place.last_recorded_at) : "—"}</dd></div>
           {place.last_payment_note && <div><dt>ملاحظة الدفعة</dt><dd>{place.last_payment_note}</dd></div>}
@@ -93,7 +93,7 @@ export default function CreatorPlaces() {
       </article>)}
       {data && <Pagination page={page} total={data.pages} onChange={setPage} t={t} />}
     </section>
-    <p className="creator-note">تسجيل الدفع يدوي للتوثيق فقط. مش بيخصم فلوس، ومش بيجدّد التجربة أو يغيّر صلاحية الدخول. اختيار الباقة لوحده مش دليل دفع.</p>
+    <p className="creator-note">تسجيل الدفع يدوي ومش بيخصم فلوس. كل دفعة بتفتح الوصول المدفوع شهر (أو سنة للاشتراك السنوي) من يوم الدفع، ولو فيه فترة مدفوعة لسه شغالة بتتمدّ من آخرها. اختيار الباقة لوحده مش دليل دفع.</p>
     <dialog ref={dialog} className="trial-review-dialog" aria-labelledby="payment-title" onCancel={e => { e.preventDefault(); close(); }} onKeyDown={e => {
       if (e.key !== "Tab") return;
       const elements = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("input:not(:disabled),textarea:not(:disabled),button:not(:disabled)"));
@@ -103,7 +103,7 @@ export default function CreatorPlaces() {
       if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     }}>
       {draft && <form onSubmit={e => { e.preventDefault(); void save(); }}><h2 id="payment-title">{draft.action === "approve" ? "توافق على تغيير الباقة؟" : draft.action === "reject" ? "ترفض طلب تغيير الباقة؟" : draft.action === "payment" ? "تأكيد تسجيل الدفع" : draft.place.access_enabled ? "توقّف وصول المكان؟" : "تفعّل وصول المكان؟"}</h2><p><b>{draft.place.name}</b><br />{packageName(draft.place.selected_plan)} · {cycleName(draft.place.billing_cycle)}</p>
-        {draft.action === "approve" || draft.action === "reject" ? <p>الباقة المطلوبة: <b>{packageName(draft.place.plan_request!.selected_plan)} · {cycleName(draft.place.plan_request!.billing_cycle)}</b><br/>{draft.action === "approve" ? "الموافقة هتطبّق مميزات الباقة وحد حسابات الفريق فورًا. مش هتسجّل دفعة أو تمدّ التجربة." : "الرفض هيحتفظ بالباقة الحالية، وصاحب النشاط يقدر يبعت طلب جديد."}</p> : draft.action === "payment" ? <><p>أكّد إنك استلمت الدفع خارج رنّة. هنحفظ التاريخ والباقة وحسابك في سجل خاص.</p>
+        {draft.action === "approve" || draft.action === "reject" ? <p>الباقة المطلوبة: <b>{packageName(draft.place.plan_request!.selected_plan)} · {cycleName(draft.place.plan_request!.billing_cycle)}</b><br/>{draft.action === "approve" ? "الموافقة هتطبّق مميزات الباقة وحد حسابات الفريق فورًا. مش هتسجّل دفعة أو تمدّ التجربة." : "الرفض هيحتفظ بالباقة الحالية، وصاحب النشاط يقدر يبعت طلب جديد."}</p> : draft.action === "payment" ? <><p>أكّد إنك استلمت الدفع خارج رنّة. هنحفظ التاريخ والباقة وحسابك في سجل خاص، ونمدّ الوصول المدفوع {draft.place.billing_cycle === "annual" ? "سنة" : "شهر"}.</p>
         <label>تاريخ الدفع<input autoFocus type="date" required min="2000-01-01" max={today()} value={draft.paid_on} disabled={saving} onChange={e => setDraft({ ...draft, paid_on: e.target.value })} /></label>
         <label>ملاحظة اختيارية<textarea maxLength={300} value={draft.note} disabled={saving} onChange={e => setDraft({ ...draft, note: e.target.value })} /></label></> : <p>{draft.place.access_enabled ? "هنوقف وصول صاحب النشاط والفريق وروابط العملاء والتسجيل بالـQR والإشعارات والتقارير المجدولة. بيانات المكان هتفضل محفوظة وتقدر تفعّله تاني من هنا." : "هنرجّع وصول المكان بنفس حساباته وروابطه. تاريخ التجربة وحدود الباقة هيفضلوا زي ما هم؛ التفعيل مش بيسجّل دفعة أو يمدّ التجربة."}</p>}
         {error && <p role="alert" className="creator-error">{error}</p>}

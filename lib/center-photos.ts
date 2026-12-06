@@ -1,8 +1,8 @@
 import { z } from "./validation.ts";
 
-export const photoScope = z.enum(["center","branch"]);
+export const photoScope = z.enum(["center","branch","logo"]);
 export type PhotoScope = z.infer<typeof photoScope>;
-export type CenterPhotos = Record<PhotoScope, string | null>;
+export type CenterPhotos = Record<"center"|"branch", string | null> & { logo?: string | null };
 export const photoTypes = ["image/jpeg","image/png","image/webp"] as const;
 export const photoUploadLimit = 3 * 1024 * 1024;
 export const photoStorageLimit = 300 * 1024;

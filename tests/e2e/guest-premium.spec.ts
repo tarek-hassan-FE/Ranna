@@ -5,11 +5,11 @@ test('saved guest details confirm compactly and editing filled steps keeps the k
  await context.addInitScript(()=>localStorage.setItem('ranna-guest-memory-v1',JSON.stringify({last:'+201012345678',profiles:{'+201012345678':{name:'Sam',phone:'+201012345678',carModel:'Corolla',plate:'ABC123',savedAt:Date.now()}}})));
  await page.goto('/join?access=synthetic');
  await confirmEntranceKeys(page,t);
- await expect(page.locator('.guest-confirm-card')).toContainText('Corolla');await expect(page.locator('[name=phone]')).toBeHidden();
+ await expect(page.locator('.guest-confirm-card')).toContainText(t('Corolla','كورولا'));await expect(page.locator('[name=phone]')).toBeHidden();
  await page.screenshot({path:`artifacts/guest-premium/${info.project.name}-saved.png`,fullPage:true});
  await page.getByRole('button',{name:t('Change details','غيّر البيانات')}).click();
  await expect(page.locator('[name=phone]')).toHaveValue('+201012345678');await expect(page.locator('.guest-step-heading h1')).toBeFocused();
- await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();await expect(page.locator('[name=carModel]')).toHaveValue('Toyota Corolla');await expect(page.locator('.guest-step-heading h1')).toBeFocused();
+ await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();await expect(page.locator('[name=carModel]')).toHaveValue(t('Toyota Corolla','تويوتا كورولا'));await expect(page.locator('.guest-step-heading h1')).toBeFocused();
  await noOverflow(page);
 });
 
@@ -24,12 +24,14 @@ test('confirm saved details skips contact and vehicle but still asks about physi
  expect(state.posts).toHaveLength(0);
 });
 
-test('ready is green and completed ticket keeps payment above the fold without progress steps',async({page,state,t},info)=>{
+test('ready is citron and completed ticket keeps payment above the fold without progress steps',async({page,state,t},info)=>{
  state.workspace.tickets[0].status='ready';state.workspace.tickets[0].readyAt=Date.now();
  state.workspace.business.payment={enabled:true,instructions:'Pay at reception',url:''};
  await page.goto(ticket);await expect(page.locator('.guest-status-hero.ready')).toBeVisible();
- expect(await page.locator('.guest-status-icon').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgb(202, 234, 207)');
- const header=await page.locator('.guest-center').evaluate(el=>Array.from(el.children).map(child=>child.getBoundingClientRect().top));expect(Math.max(...header)-Math.min(...header)).toBeLessThan(16);
+ // Ready follows the forest & citron status colours: the hero is citron with dark ink, paired with the "ready" words.
+ expect(await page.locator('.guest-status-hero.ready').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe(await page.evaluate(()=>{const probe=document.createElement('i');probe.style.background='var(--rn-citron)';document.body.append(probe);const value=getComputedStyle(probe).backgroundColor;probe.remove();return value;}));
+ // The center has its own card above the ticket.
+ const [center,ticketCard]=await Promise.all([page.locator('.guest-center').boundingBox(),page.locator('.customer-ticket').boundingBox()]);expect(center!.y+center!.height).toBeLessThanOrEqual(ticketCard!.y);
  state.workspace.tickets[0].status='collected';state.workspace.tickets[0].collectedAt=Date.now();await page.reload();
  await expect(page.locator('.guest-status-hero.done')).toBeVisible();await expect(page.locator('.guest-journey')).toHaveCount(0);await expect(page.locator('.customer-payment')).toBeInViewport();await noOverflow(page);
  await page.screenshot({path:`artifacts/guest-premium/${info.project.name}-completed.png`,fullPage:true});
@@ -39,9 +41,12 @@ test('verified membership shows the owner reward at top and a new car stamp only
  const now=Date.now();state.workspace.members=[{id:'member-one',customerId:'verified-customer',name:'Sam',stamps:2,redeemed:0,program:{version:1,target:3,milestones:[{visit:3,note:'20% off your next wash'}],startAt:null,endAt:null,validityDays:null}}];
  state.workspace.tickets[0].memberId='member-one';await page.goto(ticket);await expect(page.locator('.guest-reward')).toContainText('20% off your next wash');await expect(page.locator('.guest-stamp.earned')).toHaveCount(2);await expect(page.locator('.guest-stamp.new')).toHaveCount(0);
  state.workspace.members[0].stamps=3;state.workspace.tickets[0].status='collected';state.workspace.tickets[0].loyaltyAward={memberId:'member-one',programVersion:1,visit:3,note:'20% off your next wash',at:now};await page.reload();
- await expect(page.locator('.guest-reward')).toContainText(t('Your reward is ready','مكافأتك مستنياك'));await expect(page.locator('.guest-stamp.new')).toHaveCount(1);await expect(page.locator('.guest-stamp.earned')).toHaveCount(3);
- await page.emulateMedia({reducedMotion:'reduce'});expect(await page.locator('.guest-stamp.new').evaluate(el=>getComputedStyle(el).animationName)).toBe('none');await noOverflow(page);await page.screenshot({path:`artifacts/guest-premium/${info.project.name}-reward.png`,fullPage:true});
- await page.reload();await expect(page.locator('.guest-stamp.new')).toHaveCount(0);
+ // Done screen (G): the reward banner stays on top; the stamps sit in the citron rewards card.
+ await expect(page.locator('.guest-reward')).toContainText(t('Your reward is ready','مكافأتك مستنياك'));
+ const rewards=page.locator('details.guest-g-rewards');await expect(rewards.locator('summary')).toContainText('3');
+ await rewards.locator('summary').click();await expect(rewards.locator('.guest-g-rewards-stamps > .on')).toHaveCount(3);
+ await expect(rewards.getByRole('status')).toContainText(t('Reward available','عندك مكافأة متاحة'));
+ await noOverflow(page);await page.screenshot({path:`artifacts/guest-premium/${info.project.name}-reward.png`,fullPage:true});
 });
 
 test('installed app auto-enrolls granted push and skips both setup and the notification card',async({page,context,state,t})=>{

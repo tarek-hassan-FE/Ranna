@@ -9,7 +9,7 @@ type Navigation = { role?: string; go: (view: SettingsView) => void; t: Translat
 
 const groups = [
   { en: "Center and branches", ar: "المركز والفروع", views: ["settings"] },
-  { en: "Check-in and service", ar: "الاستقبال والخدمة", views: ["settings-waiting", "settings-timing", "settings-policy"] },
+  { en: "Check-in and service", ar: "الاستقبال والخدمة", views: ["settings-waiting", "settings-stations", "settings-timing", "settings-policy"] },
   { en: "Services and guest experience", ar: "الخدمات وتجربة العميل", views: ["settings-loyalty", "settings-promotions", "settings-payments"] },
   { en: "Team and account", ar: "الفريق والحساب", views: ["settings-team", "settings-shifts", "settings-roles", "settings-plan"] },
 ] as const;
@@ -25,7 +25,7 @@ export default function SettingsNavigation({ role, view, go, t }: Navigation & {
 
 export function SettingsIndex({ role, t, vehicle }: Omit<Navigation, "go">) {
   const pages = permittedSettings(role).filter(page => page.view !== "settings-home"
-    && (vehicle || page.view !== "settings-policy"));
+    && (vehicle || (page.view !== "settings-policy" && page.view !== "settings-stations")));
   return <div className="settings-index">
     <h1>{t("Settings", "الإعدادات")}</h1>
     <div className="settings-index-grid">

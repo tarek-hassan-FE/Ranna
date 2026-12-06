@@ -35,6 +35,18 @@
   object-fit: cover;
 }
 
+.location-photo-preview.is-logo {
+  aspect-ratio: 1;
+  inline-size: min(100%, 160px);
+  background: #fff;
+  border: 1px solid var(--rn-line);
+}
+
+.location-photo-preview.is-logo img {
+  object-fit: contain;
+  padding: var(--rn-space-3);
+}
+
 .location-photo-preview span {
   display: grid;
   justify-items: center;

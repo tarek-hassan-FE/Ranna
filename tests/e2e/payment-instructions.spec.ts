@@ -1,4 +1,4 @@
-import {test,expect,noOverflow, finishSetupAtCounter } from './fixtures';
+import {test,expect,noOverflow, finishSetupAtCounter, setupPaymentInstructions } from './fixtures';
 const link='https://ipn.eg/S/shine/instapay/abc123';
 test('owner saves payment instructions and guests see them only once the ticket is finished',async({page,t,state},info)=>{
  await page.goto('/?view=settings-payments');
@@ -32,5 +32,6 @@ test('finishing legacy setup retains saved payment instructions',async({page,sta
  await page.locator('.onboarding-next').click();
  await finishSetupAtCounter(page,t);
  await expect(page.locator('.app-shell')).toBeVisible();
- expect(state.workspace.business.payment).toEqual({enabled:true,instructions:'',url:link});
+ // Payment instructions became required in f579fd9 (PR #106), so setup fills them; the saved link is kept.
+ expect(state.workspace.business.payment).toEqual({enabled:true,instructions:setupPaymentInstructions,url:link});
 });

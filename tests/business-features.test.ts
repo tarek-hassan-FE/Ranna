@@ -39,7 +39,7 @@ test('returning guest can acknowledge, then declare keys after a call without lo
 });
 test('handover before call preserves position; skipped turns cannot declare keys',()=>{
  let s=join(workspace(),false);const id=s.guests[0].id,position=s.guests[0].queueOrder;s=run(s,{action:'guest.keys',id,handedOver:true});assert.equal(s.guests[0].queueOrder,position);assert.equal(s.guests[0].status,'waiting');
- s=join(workspace(),false);const other=s.guests[0].id;s=run(s,{action:'guest.status',id:other,status:'called'});s=run(s,{action:'guest.status',id:other,status:'no_show'},time+600000);assert.throws(()=>run(s,{action:'guest.keys',id:other,handedOver:true},time+600001),/no longer/);
+ s=join(workspace(),false);const other=s.guests[0].id;s=run(s,{action:'guest.status',id:other,status:'called'});s=run(s,{action:'guest.status',id:other,status:'no_show'},time+600000);s=run(s,{action:'guest.status',id:other,status:'called'},time+600000);s=run(s,{action:'guest.status',id:other,status:'no_show'},time+1200000);assert.throws(()=>run(s,{action:'guest.keys',id:other,handedOver:true},time+1200001),/no longer/);
 });
 test('disabled features reject new use while existing visits, queue and saved data remain',()=>{
  let s=workspace();s=run(s,{action:'ticket.create'});const ticket=s.tickets[0].id;s=run(s,{action:'feature.toggle',feature:'pickup',enabled:false});assert.throws(()=>run(s,{action:'ticket.create'}),/disabled/);assert.equal(s.tickets[0].id,ticket);

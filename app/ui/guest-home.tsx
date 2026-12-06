@@ -1,4 +1,6 @@
 "use client";
+import { useDialogs } from './confirm-dialog';
+import { vehicleName } from "../../lib/vehicle-catalog";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, Ticket, Compass, ArrowUpRight, LogIn, LayoutDashboard } from 'lucide-react';
 import { guestVisits, finishedVisit, closedVisit, latestFinishedVisit, removeGuestVisit, saveGuestVisit, visitKey, latestGuestVisit, visitHome, type GuestVisit } from '../../lib/guest-visits';
@@ -49,7 +51,7 @@ function VisitCard({visit,initialOpen,rateable,t,onUpdate,onRemove}:{visit:Guest
     <summary><span className="visit-card-heading"><strong>{visit.business?t(visit.business.name,visit.business.nameAr||visit.business.name):t('Saved visit','زيارة محفوظة')}</strong><span>{visit.business?.branch}</span></span><span className="visit-card-number" dir="ltr">{visit.number}</span><span className="visit-card-date">{visit.observedOnly?t("Saved: ","اتحفظت: "):""}{date(visit.visitAt)}</span><span className="visit-card-status">{statusLabel(visit.status,t)}</span><ChevronDown size={18} aria-hidden="true"/></summary>
     {open&&<div className="visit-card-details">
       <p className="visit-saved" role="status">{fresh?t('Updated just now','اتحدّثت دلوقتي'):t('Saved on this device','محفوظة على الجهاز ده')} · {t('Last updated: ','آخر تحديث: ')}{date(visit.updatedAt)}</p>
-      {(visit.carModel||visit.plate)&&<p>{[visit.carModel,visit.plate].filter(Boolean).join(' · ')}</p>}
+      {(visit.carModel||visit.plate)&&<p>{[vehicleName(visit.carModel,t("en","ar")==="ar"),visit.plate].filter(Boolean).join(' · ')}</p>}
       {visit.completedAt&&<p>{t('Finished: ','انتهت: ')}{date(visit.completedAt)}</p>}
       <ServiceSummary services={visit.services} t={t}/>
       {visit.business?.pickup&&<p>{visit.business.pickup}</p>}
@@ -72,6 +74,7 @@ function SessionAction({t}:{t:T}){
   return <button type="button" className="btn secondary guest-session-action" disabled={busy} onClick={async()=>{setBusy(true);try{const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'signout'})});if(r.ok){location.reload();return;}}catch{/* Stay signed in; the button can be retried. */}setBusy(false);}}>{t('Sign out','تسجيل الخروج')}</button>;
 }
 export default function GuestHome(){
+  const { ask } = useDialogs();
   const [visits,setVisits]=useState<GuestVisit[]>([]);
   const [language,setLanguage]=useState('ar');
   const [selected,setSelected]=useState('');
@@ -96,7 +99,7 @@ export default function GuestHome(){
     {tab==='visits'&&<section className="visit-history"><h1>{t('My visits','زياراتي')}</h1><p className="visit-home-intro">{t('Visits opened on this device, kept for 90 days. Clearing browser data removes them.','زيارات فتحتها على الجهاز ده، بتتحفظ لمدة 90 يوم. مسح بيانات المتصفح بيمسحها.')}</p>
     {ready&&visits.length===0&&<section className="visit-empty"><Ticket size={28}/><h2>{t('No saved visits yet','مفيش زيارات محفوظة لسه')}</h2><p>{t('Explore a Ranna center or scan its QR code to start a visit.','اكتشف مركز مع رنّة أو امسح كوده علشان تبدأ زيارة.')}</p><button className="btn primary" onClick={()=>changeTab('centers')}>{t('Explore centers','اكتشف المراكز')}</button></section>}
     {visits.map(v=><VisitCard key={visitKey(v)} visit={v} initialOpen={selected===visitKey(v)} rateable={finishedVisit(v.status)&&Boolean(v.workspaceId)&&v.workspaceId===lastFinished?.workspaceId} t={t} onUpdate={reload} onRemove={()=>{removeGuestVisit(visitKey(v));reload();}}/>)}
-    {visits.length>0&&<button className="text-link visit-clear" onClick={()=>{if(confirm(t('Clear all visits saved on this device?','تمسح كل الزيارات المحفوظة على الجهاز؟'))){removeGuestVisit();reload();}}}>{t('Clear visit history','امسح سجل الزيارات')}</button>}
+    {visits.length>0&&<button className="text-link visit-clear" onClick={async()=>{if(await ask({t,title:t('Clear all visits saved on this device?','تمسح كل الزيارات المحفوظة على الجهاز؟'),action:t('Clear visits','امسح الزيارات'),danger:true})){removeGuestVisit();reload();}}}>{t('Clear visit history','امسح سجل الزيارات')}</button>}
     </section>}
   </main><GuestPrivacyFooter t={t} discovery/></div>;
 }

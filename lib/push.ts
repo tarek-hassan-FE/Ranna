@@ -35,7 +35,7 @@ export function readyEvent(workspace: Workspace, kind: AlertKind, id: string) {
   return { kind, id, readyAt, number: ticket ? code(ticket.number) : waitCode(guest!.number) };
 }
 
-export type StatusEventType = "ready" | "called" | "started" | "next" | "cancelled" | "no_show";
+export type StatusEventType = "ready" | "called" | "started" | "next" | "missed" | "cancelled" | "no_show";
 export type StatusEvent = { kind: AlertKind; id: string; readyAt: number; number: string; type: StatusEventType };
 /** The guest-facing update an entry is currently in, keyed by the time it happened (the outbox key). */
 export function statusEvent(workspace: Workspace, kind: AlertKind, id: string): StatusEvent | null {
@@ -48,8 +48,11 @@ export function statusEvent(workspace: Workspace, kind: AlertKind, id: string): 
     const started = guest.ticketId && workspace.tickets.find(t => t.id === guest.ticketId)?.createdAt;
     return started ? { kind, id, readyAt: started, number, type: "started" } : null;
   }
+  // A guest who is alone in line is also "next" right after a miss; the miss is the news.
+  const missed = guest.status === "waiting" && guest.missedAt ? { kind, id, readyAt: guest.missedAt, number, type: "missed" as const } : null;
+  if (missed && guest.missedAt! >= (guest.nextAt ?? 0)) return missed;
   if (guest.status === "waiting" && guest.nextAt && serviceQueue(workspace).find(g => g.status === "waiting")?.id === id) return { kind, id, readyAt: guest.nextAt, number, type: "next" };
-  return null;
+  return missed;
 }
 export type ClosedEntry = { kind: AlertKind; id: string; number: number; type: "cancelled" | "no_show" };
 /** Updates guests should hear about after a command; marks who just moved to the front of the line. */
@@ -73,6 +76,7 @@ const messages: Record<StatusEventType, { en: [string, string]; ar: [string, str
   called: { en: ["It’s your turn", "Head to reception now, then tap “Noted, on my way”"], ar: ["جه دورك", "اتوجّه للاستقبال دلوقتي واضغط «تمام، جاي»"] },
   started: { en: ["Service started", "We’re on it. We’ll let you know when it’s ready."], ar: ["بدأنا الخدمة", "شغالين عليها، وهنبلغك أول ما تجهز."] },
   next: { en: ["You’re next", "Please stay close. We’ll call you shortly."], ar: ["إنت اللي عليك الدور", "خليك قريب، هننادي عليك كمان شوية."] },
+  missed: { en: ["You missed your turn", "You’re now at the end of the line. Open your ticket to follow it."], ar: ["فاتك الدور", "رجّعناك لآخر الدور. افتح تذكرتك وتابعه."] },
   cancelled: { en: ["Visit cancelled", "If you didn’t expect this, please check with reception."], ar: ["الزيارة اتلغت", "لو ده مش متوقع، راجع الاستقبال."] },
   no_show: { en: ["Turn skipped", "Your arrival time ran out. Please check with reception."], ar: ["الدور اتخطّى", "مهلة وصولك خلصت. راجع الاستقبال."] },
 };

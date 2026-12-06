@@ -1,13 +1,13 @@
-import {test,expect} from './fixtures';
+import {test,expect,openStage} from './fixtures';
 async function emit(page:import('@playwright/test').Page,event:string){
  await page.evaluate(event=>{for(const stream of (window as any).__eventStreams)if(!stream.closed)stream.dispatchEvent(new Event(event));},event);
 }
-test('operational screens refresh on invalidation without idle polling, and coalesce bursts',async({page,state})=>{
+test('operational screens refresh on invalidation without idle polling, and coalesce bursts',async({page,state,t})=>{
  let reads=0;page.on('request',req=>{if(new URL(req.url()).pathname==='/api/workspace'&&req.method()==='GET')reads++;});
- await page.goto('/?view=shift');await page.getByRole('tab',{name:/In service|في الخدمة/}).click();await expect(page.locator('.shift-card')).toHaveCount(1);
+ await page.goto('/?view=shift');const inService=await openStage(page,t,'in_service');await expect(inService.locator('.shift-card')).toHaveCount(1);
  await page.waitForTimeout(400);const before=reads;await page.waitForTimeout(5500);expect(reads).toBe(before);
  state.workspace.tickets[0].plate='NEW-123';await emit(page,'changed');await emit(page,'changed');await emit(page,'changed');
- await expect(page.locator('.shift-card')).toContainText('NEW-123');expect(reads).toBe(before+1);
+ await expect(inService.locator('.shift-card')).toContainText('NEW-123');expect(reads).toBe(before+1);
  await emit(page,'access');await expect.poll(()=>reads).toBe(before+2);
 });
 test('onboarding/settings open no event streams and perform no idle workspace refresh',async({page,state})=>{
@@ -19,9 +19,9 @@ test('onboarding/settings open no event streams and perform no idle workspace re
  expect(await page.evaluate(()=>(window as any).__eventStreams.length)).toBe(0);
 });
 
-test('page-hide blocks late focus refreshes and page-show restores synchronization',async({page})=>{
+test('page-hide blocks late focus refreshes and page-show restores synchronization',async({page,t})=>{
  let reads=0;page.on('request',req=>{if(new URL(req.url()).pathname==='/api/workspace'&&req.method()==='GET')reads++;});
- await page.goto('/?view=shift');await page.getByRole('tab',{name:/In service|في الخدمة/}).click();await expect(page.locator('.shift-card')).toHaveCount(1);await page.waitForTimeout(400);
+ await page.goto('/?view=shift');const inService=await openStage(page,t,'in_service');await expect(inService.locator('.shift-card')).toHaveCount(1);await page.waitForTimeout(400);
  const before=reads;
  await page.evaluate(()=>{window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));window.dispatchEvent(new Event('focus'));});
  await page.waitForTimeout(400);expect(reads).toBe(before);
@@ -30,9 +30,9 @@ test('page-hide blocks late focus refreshes and page-show restores synchronizati
  await expect.poll(()=>reads).toBe(before+1);
 });
 
-test('navigation start cancels a pending invalidation before page-hide',async({page})=>{
+test('navigation start cancels a pending invalidation before page-hide',async({page,t})=>{
  let reads=0;page.on('request',req=>{if(new URL(req.url()).pathname==='/api/workspace'&&req.method()==='GET')reads++;});
- await page.goto('/?view=shift');await page.getByRole('tab',{name:/In service|في الخدمة/}).click();await expect(page.locator('.shift-card')).toHaveCount(1);await page.waitForTimeout(400);
+ await page.goto('/?view=shift');const inService=await openStage(page,t,'in_service');await expect(inService.locator('.shift-card')).toHaveCount(1);await page.waitForTimeout(400);
  const before=reads;
  await page.evaluate(()=>{
   for(const stream of (window as any).__eventStreams)if(!stream.closed)stream.dispatchEvent(new Event('changed'));

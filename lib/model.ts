@@ -4,12 +4,16 @@ import { z } from "./validation.ts";
 import { businessTypeSchema, genericPickupInstruction, vehiclePickupInstruction, type BusinessType } from "./business.ts";
 import { serviceQueue, canStartVisit, joinSchema, vehicleFields, waitPolicySchema, waitingDefaults, keyHandoverRequired, programSchema, promotionsSchema, optionalBusinessPhone, mapUrlSchema, currentPromotions, promotionsEnabled, isVehicleBusiness, activeGuest, guestPosition, employeeAssignment, employeeBusy, employeeOnShift, employeeUsable, currentProgram, programOpen, cardExpired, type WaitPolicy, type Program, type Promotion, type LegacyPromotion, type Employee, type Shift, activeEmployees, activeShifts, suggestedEmployee, employeeQueue } from "./vehicle.ts";
 import { paymentSchema, type PaymentInstructions } from "./payment.ts";
+import { reminderSchema, type BelongingsReminder } from "./belongings-reminder.ts";
+import { pickupPolicySchema, savedPickupPolicy, type PickupPolicy } from "./pickup-policy.ts";
 import { cairoDate } from "./cairo-time.ts";
+import { deviceCreateSchema, deviceLive, pinHashSchema, allStations, type StationDevice } from "./stations.ts";
+import { stationConfigSchema, sectionsOf, stationsOn, stationOf, nextStation, previousStation, routeOf, validateStationConfig, RECEPTION, PICKUP, type StationConfig, type StationSpan, enterStation, leaveStation } from "./stations.ts";
 import { setupAnswers, setupPickupInstruction, setupPreferences, setupQuestion, type SetupAnswers, type SetupPreferences, type SetupQuestion } from "./owner-setup.ts";
 
 export type TicketStatus = "preparing" | "ready" | "collected" | "cancelled";
-export type Ticket = PolicyVisit & { washPassId?:string; services?:ServiceSelection; guestName?:string; detailsConfirmedAt?:number; intakePending?:boolean; id: string; number: number; reference: string; name: string; note: string; status: TicketStatus; createdAt: number; readyAt?: number; acknowledgedAt?: number; collectedAt?: number; memberId?: string; phone?: string; carModel?: string; plate?: string; guestId?: string; employeeId?: string; assignments?: {employeeId:string;at:number;reason:string;prevOrder?:number;movedTo?:number}[]; loyaltyAward?:{memberId:string;programVersion:number;visit:number;note:string;at:number;by?:string;voidedAt?:number;voidedBy?:string;voidReason?:string}; loyaltyRedeem?:{memberId:string;programVersion:number;at:number;by?:string} };
-export type Guest = PolicyVisit & { washPassId?:string; services?:ServiceSelection; keysHandedOver?:boolean; keysUpdatedAt?:number; keysReceivedBy?:string; source?:"qr"; note?:string; reference?:string; id: string; number: number; name: string; size: number; status: "waiting" | "called" | "seated" | "no_show" | "cancelled" | "in_service" | "ready" | "completed"; createdAt: number; calledAt?: number; acknowledgedAt?: number; phone?:string; carModel?:string; plate?:string; queueOrder?:number; nextAt?:number; deadlineAt?:number; skipMode?:"manual"|"auto"; readyAt?:number; completedAt?:number; ticketId?:string; memberId?:string; employeeId?:string; assignments?:{employeeId:string;at:number;reason:string}[] };
+export type Ticket = PolicyVisit & { sectionId?:string; stationId?:string; stations?:StationSpan[]; receivedBy?:string; handedOverBy?:string; washPassId?:string; services?:ServiceSelection; guestName?:string; detailsConfirmedAt?:number; intakePending?:boolean; id: string; number: number; reference: string; name: string; note: string; status: TicketStatus; createdAt: number; readyAt?: number; acknowledgedAt?: number; collectedAt?: number; memberId?: string; phone?: string; carModel?: string; plate?: string; guestId?: string; employeeId?: string; assignments?: {employeeId:string;at:number;reason:string;prevOrder?:number;movedTo?:number}[]; loyaltyAward?:{memberId:string;programVersion:number;visit:number;note:string;at:number;by?:string;voidedAt?:number;voidedBy?:string;voidReason?:string}; loyaltyRedeem?:{memberId:string;programVersion:number;at:number;by?:string} };
+export type Guest = PolicyVisit & { sectionId?:string; washPassId?:string; services?:ServiceSelection; keysHandedOver?:boolean; keysUpdatedAt?:number; keysReceivedBy?:string; source?:"qr"; note?:string; reference?:string; id: string; number: number; name: string; size: number; status: "waiting" | "called" | "seated" | "no_show" | "cancelled" | "in_service" | "ready" | "completed"; createdAt: number; calledAt?: number; acknowledgedAt?: number; phone?:string; carModel?:string; plate?:string; queueOrder?:number; nextAt?:number; deadlineAt?:number; skipMode?:"manual"|"auto"; missedCount?:number; missedAt?:number; readyAt?:number; completedAt?:number; ticketId?:string; memberId?:string; employeeId?:string; assignments?:{employeeId:string;at:number;reason:string}[] };
 export type Member = { lastEarnedDay?:string;customerId?:string;linkRequestId?:string;consentAt?:number; id: string; name: string; stamps: number; redeemed: number; phone?:string; program?:Program; cycleStartedAt?:number; expiresAt?:number; history?:{stamps:number;program:Program;endedAt:number;reason:string}[] };
 export type Activity = { id: string; text: string; textAr: string; time: number; actor?:string };
 const setupName = z.string().trim().min(1).max(60);
@@ -23,7 +27,7 @@ const onboardingSchema = z.strictObject({
   operations:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)}).optional(),
 });
 
-export type Workspace = { business: { placePolicy?: PlacePolicy; servicesEnabled?:boolean; services?:ServiceCatalog; pickupEnabled?:boolean; assignmentEnabled?:boolean; returnEnabled?:boolean; onboarding?:z.infer<typeof onboardingSchema>; setupDraft?:SetupDraft; rotation?:{mode:"round_robin"|"manual";shiftId:string|null}; operations?:{serviceMinutes:number;stalledMinutes:number;pickupMinutes:number}; type?: BusinessType; waitPolicy?:WaitPolicy; program?:Program; promotions?:Promotion[]; promotionsEnabled?:boolean; promotion?:LegacyPromotion; payment?:PaymentInstructions; loyaltyEnrollmentEnabled?:boolean; joinEnabled?:boolean; joinVersion?:number; phone?:string; mapUrl?:string; name: string; nameAr: string; branch: string; pickup: string; waitlist: boolean; loyalty: boolean; target: number; configured: boolean }; shifts?:Shift[]; employees?:Employee[]; tickets: Ticket[]; guests: Guest[]; members: Member[]; activities: Activity[]; nextTicket: number; nextGuest: number; requests: string[] };
+export type Workspace = { stationDevices?: StationDevice[]; business: { stations?: StationConfig; placePolicy?: PlacePolicy; pickupPolicy?: PickupPolicy; belongingsReminder?: BelongingsReminder; servicesEnabled?:boolean; services?:ServiceCatalog; pickupEnabled?:boolean; assignmentEnabled?:boolean; returnEnabled?:boolean; onboarding?:z.infer<typeof onboardingSchema>; setupDraft?:SetupDraft; rotation?:{mode:"round_robin"|"manual";shiftId:string|null}; operations?:{serviceMinutes:number;stalledMinutes:number;pickupMinutes:number}; type?: BusinessType; waitPolicy?:WaitPolicy; program?:Program; promotions?:Promotion[]; promotionsEnabled?:boolean; promotion?:LegacyPromotion; payment?:PaymentInstructions; loyaltyEnrollmentEnabled?:boolean; joinEnabled?:boolean; joinVersion?:number; phone?:string; mapUrl?:string; name: string; nameAr: string; branch: string; pickup: string; waitlist: boolean; loyalty: boolean; target: number; configured: boolean }; shifts?:Shift[]; employees?:Employee[]; tickets: Ticket[]; guests: Guest[]; members: Member[]; activities: Activity[]; nextTicket: number; nextGuest: number; requests: string[] };
 
 export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({action:z.literal("policy.acknowledge"),kind:z.enum(["guest","ticket"]),id:z.string().uuid(),acceptance:policyAcceptance,source:z.enum(["guest","staff"])}),
@@ -39,7 +43,7 @@ export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("alert.acknowledge"), kind: z.enum(["ticket", "guest"]), id: z.string(), readyAt: z.number().int().positive() }),
   z.strictObject({ action: z.literal("ticket.create"), reference: z.string().trim().max(40).default(""), name: z.string().trim().max(50).default(""), note: z.string().trim().max(160).default(""), ...vehicleFields }),
   z.strictObject({ action: z.literal("ticket.status"), id: z.string(), status: z.enum(["preparing", "ready", "collected", "cancelled"]) }),
-  z.strictObject({ action: z.literal("guest.create"), note:z.string().trim().max(160).default(""),reference:z.string().trim().max(40).default(""), name: z.string().trim().max(50), size: z.number().int().min(1).max(20), ...vehicleFields, services:serviceRequestSchema.optional() }),
+  z.strictObject({ action: z.literal("guest.create"), sectionId:z.string().max(40).optional(), note:z.string().trim().max(160).default(""),reference:z.string().trim().max(40).default(""), name: z.string().trim().max(50), size: z.number().int().min(1).max(20), ...vehicleFields, services:serviceRequestSchema.optional() }),
   z.strictObject({ action: z.literal("guest.status"), id: z.string(), status: z.enum(["waiting", "called", "seated", "no_show", "cancelled"]) }),
   // Rewards are redeemed only inside the card owner's own visit; stamps are voided only by the owner.
   z.strictObject({ action: z.literal("visit.redeem"), id: z.string() }),
@@ -63,6 +67,8 @@ export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("member.renew"), id:z.string() }),
   z.strictObject({ action: z.literal("promotions.configure"), promotions: promotionsSchema }),
   z.strictObject({ action: z.literal("payment.configure"), payment:paymentSchema }),
+  z.strictObject({ action: z.literal("reminder.configure"), reminder:reminderSchema }),
+  z.strictObject({ action: z.literal("pickupPolicy.configure"), policy:pickupPolicySchema }),
   z.strictObject({ action: z.literal("employee.create"), name:z.string().trim().min(1).max(50), shiftIds:z.array(z.string().uuid()).max(20).default([]) }),
   z.strictObject({ action: z.literal("employee.update"), id:z.string(), name:z.string().trim().min(1).max(50), availability:z.enum(["available","break","off_duty"]), shiftIds:z.array(z.string().uuid()).max(20).optional() }),
   z.strictObject({ action: z.literal("employee.assign"), kind:z.enum(["ticket","guest"]), id:z.string(), employeeId:z.string(), reason:z.string().trim().max(160).default("") }),
@@ -76,6 +82,16 @@ export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({action:z.literal("shift.activate"),shiftId:z.string().uuid().nullable()}),
   z.strictObject({action:z.literal("rotation.mode"),mode:z.enum(["round_robin","manual"])}),
   z.strictObject({action:z.literal("rotation.configure"),mode:z.enum(["round_robin","manual"]),shiftId:z.string().uuid().nullable()}),
+  z.strictObject({action:z.literal("stations.configure"),config:stationConfigSchema}),
+  // One tap moves a car to its next station. `from` guards against a stale double tap.
+  z.strictObject({action:z.literal("station.advance"),kind:z.enum(["guest","ticket"]),id:z.string(),from:z.string().max(40),by:z.string().max(80).optional()}),
+  // Station phones: created and paired only by the server (codes and PINs are hashed there).
+  z.strictObject({action:z.literal("device.create"),...deviceCreateSchema}),
+  z.strictObject({action:z.literal("device.pair"),id:z.string().uuid()}),
+  z.strictObject({action:z.literal("device.revoke"),id:z.string().uuid()}),
+  z.strictObject({action:z.literal("employee.pin"),id:z.string(),pinHash:pinHashSchema.nullable()}),
+  z.strictObject({action:z.literal("station.back"),id:z.string(),from:z.string().max(40)}),
+  z.strictObject({action:z.literal("visit.section"),kind:z.enum(["guest","ticket"]),id:z.string(),sectionId:z.string().max(40)}),
   z.strictObject({ action: z.literal("demo.reset") }),
 ]);
 export type Command = z.input<typeof commandSchema>;
@@ -109,13 +125,17 @@ export function seed(now = Date.now(), customerId?:string): Workspace {
 }
 
 export function applyCommand(input: Workspace, raw: Command, requestId: string, now = Date.now(), customerId?:string): Workspace {
-  const cmd = commandSchema.parse(raw);
+  const parsed = commandSchema.parse(raw);
   if (input.requests.includes(requestId)) return input;
+  // A station tap is translated into the existing stage command when it crosses a stage.
+  const station = parsed.action === "station.advance" ? planStationAdvance(input, parsed, now) : undefined;
+  const cmd = station?.command ?? parsed;
   let s = structuredClone(input);
   const record = (text: string, textAr: string) => { s.activities.unshift({ id: crypto.randomUUID(), text, textAr, time: now }); s.activities = s.activities.slice(0, 30); };
   // Just-in-time assignment: explicit choice, else a still-usable reservation, else the next worker in rotation.
   const startVisit = (g: Guest, chosenId?: string, reason = "", washPassId?:string) => {
-    if (s.business.assignmentEnabled !== false && activeEmployees(s).length) {
+    // Station mode records who worked each station instead of reserving one worker per car.
+    if (s.business.assignmentEnabled !== false && !stationsOn(s) && activeEmployees(s).length) {
       const suggested = suggestedEmployee(s, g.id);
       const reserved = employeeUsable(s, g.employeeId, g.id) ? g.employeeId : undefined;
       const employeeId = chosenId ?? reserved ?? suggested?.id;
@@ -130,7 +150,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
       }
     }
     if (s.tickets.filter(t => ["preparing","ready"].includes(t.status)).length >= 100) throw new Error("The active service limit is 100.");
-    const ticket:Ticket = {id:crypto.randomUUID(),number:s.nextTicket++,name:g.name,reference:g.reference || g.plate || g.carModel || waitCode(g.number),note:g.note || "",services:g.services,status:"preparing",createdAt:now,guestId:g.id,phone:g.phone,carModel:g.carModel,plate:g.plate,memberId:g.memberId,employeeId:g.employeeId,assignments:g.assignments};
+    const ticket:Ticket = {id:crypto.randomUUID(),number:s.nextTicket++,name:g.name,reference:g.reference || g.plate || g.carModel || waitCode(g.number),note:g.note || "",services:g.services,status:"preparing",createdAt:now,guestId:g.id,...(g.sectionId?{sectionId:g.sectionId}:{}),phone:g.phone,carModel:g.carModel,plate:g.plate,memberId:g.memberId,employeeId:g.employeeId,assignments:g.assignments};
     if(washPassId){ticket.washPassId=washPassId;g.washPassId=washPassId;}
     s.tickets.push(ticket); g.ticketId = ticket.id; g.status = "in_service";
     record(`${waitCode(g.number)} started service`, `بدأت خدمة ${waitCode(g.number)}`);
@@ -146,7 +166,25 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     const last = entry.assignments?.at(-1), employee = s.employees?.find(e => e.id === entry.employeeId);
     if (employee && last?.employeeId === employee.id && last.prevOrder !== undefined && employee.order === last.movedTo) employee.order = last.prevOrder;
   };
-  for (const g of s.guests) if ((cmd.action!=="guest.keys"||g.id===cmd.id) && g.status === "called" && g.skipMode === "auto" && g.deadlineAt !== undefined && g.deadlineAt <= now) { g.status = "no_show"; record(`${waitCode(g.number)} skipped after arrival deadline`, `اتخطى ${waitCode(g.number)} بعد انتهاء المهلة`); }
+  // A called guest who never came: the first miss sends them to the end of the line, the second drops them.
+  const missTurn = (g: Guest) => {
+    restoreTurn(g);
+    g.missedCount = (g.missedCount ?? 0) + 1;
+    if (g.missedCount > 1) {
+      g.status = "no_show";
+      record(`${waitCode(g.number)} skipped after a second missed call`, `اتخطى ${waitCode(g.number)} بعد ما فاته النداء تاني مرة`);
+      return;
+    }
+    backToLine(g); g.missedAt = now;
+    record(`${waitCode(g.number)} missed the call and moved to the end of the line`, `${waitCode(g.number)} فاته النداء ورجع لآخر الدور`);
+  };
+  const backToLine = (g: Guest) => {
+    g.status = "waiting"; g.calledAt = undefined; g.acknowledgedAt = undefined; g.deadlineAt = undefined; g.employeeId = undefined;
+    g.queueOrder = Math.max(0, ...s.guests.map(guestPosition)) + 1;
+  };
+  // Only queue actions move overdue turns. Other saves (keys, policy, handover…) may not change another visit.
+  if (["queue.expire", "guest.status", "guest.start", "guest.extend"].includes(cmd.action))
+    for (const g of s.guests) if (g.status === "called" && g.skipMode === "auto" && g.deadlineAt !== undefined && g.deadlineAt <= now) missTurn(g);
   if (cmd.action === "alert.acknowledge") {
     if(cmd.kind==="guest"&&s.guests.some(g=>g.id===cmd.id&&g.status==="called"&&g.keysHandedOver===true))throw new Error("Keys already handed over; no return acknowledgement needed.");
     const entry = cmd.kind === "ticket" ? s.tickets.find(t => t.id === cmd.id) : s.guests.find(g => g.id === cmd.id);
@@ -190,11 +228,14 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if (!ticket) throw new Error("Ticket not found.");
     const allowed: Record<TicketStatus, TicketStatus[]> = { preparing: ["ready", "cancelled"], ready: ["preparing", "collected", "cancelled"], collected: [], cancelled: [] };
     if (!allowed[ticket.status].includes(cmd.status)) throw new Error("This ticket has already changed. Refresh and try again.");
-    if(ticket.policyRequired && !ticket.policyReceipt && cmd.status === "ready") throw new Error("Acknowledge the center policy before marking this visit ready. أكّد الاطلاع على سياسة المركز الأول.");
-    if(isVehicleBusiness(s) && !ticket.phone && ["ready","collected"].includes(cmd.status)) throw new Error("The customer must scan the QR and enter vehicle details first. العميل لازم يسجّل بيانات العربية من الكود الأول.");
+    // Direct tickets wait for the guest to scan and enter the car; reception-registered visits may have no mobile.
+    if(isVehicleBusiness(s) && !ticket.phone && !ticket.guestId && ["ready","collected"].includes(cmd.status)) throw new Error("The customer must scan the QR and enter vehicle details first. العميل لازم يسجّل بيانات العربية من الكود الأول.");
     if (cmd.status === "cancelled" && ticket.status === "preparing") restoreTurn(ticket);
     ticket.status = cmd.status;
     if (cmd.status === "ready") { ticket.readyAt = now; ticket.acknowledgedAt = undefined; }
+    // Station history stays accurate when My shift changes the stage directly.
+    if (cmd.status === "preparing" && stationsOn(s)) enterStation(s, ticket, stationOf(s, undefined, ticket)!, now);
+    else if (cmd.status !== "preparing") leaveStation(ticket, now);
     if (cmd.status === "preparing") { if(ticket.employeeId && !employeeUsable(s,ticket.employeeId,ticket.id)) ticket.employeeId=undefined; ticket.readyAt = undefined; ticket.acknowledgedAt = undefined; }
     if (cmd.status === "collected") {
       ticket.collectedAt = now;
@@ -218,17 +259,21 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
   if (cmd.action === "guest.create" || cmd.action === "guest.join") {
     if (!isVehicleBusiness(s) && !s.business.waitlist) throw new Error("The waiting list is disabled.");
     if (s.guests.filter(g => activeGuest(g.status)).length >= 100) throw new Error("The waiting list is full.");
-    if (isVehicleBusiness(s) && (!cmd.phone || (!cmd.carModel && !cmd.plate))) throw new Error("Enter a phone number and car model or plate.");
+    // Reception may skip the mobile; a guest checking in by QR always gives one.
+    if (isVehicleBusiness(s) && ((cmd.action === "guest.join" && !cmd.phone) || (!cmd.carModel && !cmd.plate))) throw new Error("Enter a phone number and car model or plate.");
     if (cmd.action === "guest.join" && !cmd.keysHandedOver && s.business.returnEnabled===false) throw new Error(keyHandoverRequired);
     if (cmd.action === "guest.join" && (!s.business.joinEnabled || !s.business.configured || !isVehicleBusiness(s))) throw new Error("Online check-in is unavailable. Please ask reception.");
     if (cmd.phone && (s.guests.some(g => g.phone === cmd.phone && activeGuest(g.status)) || s.tickets.some(t => t.phone === cmd.phone && !t.guestId && ["preparing","ready"].includes(t.status)))) throw new Error("Unable to add this check-in. Please ask reception.");
     if (cmd.action === "guest.create" && cmd.services && !isVehicleBusiness(s)) throw new Error("Service quotes require a vehicle workspace.");
+    // Reception can pick the section in the same step; it must be a configured, visible one.
+    if (cmd.action === "guest.create" && cmd.sectionId && !sectionsOf(s).some(x => x.id === cmd.sectionId)) throw new Error("Section not found. القسم مش موجود.");
     const services = selectServices(s.business, cmd.services);
     const policyVisit = isVehicleBusiness(s) && s.business.placePolicy ? {
       policyRequired: true,
       policyReceipt: cmd.action === "guest.join" ? acceptPolicy(s.business.placePolicy,cmd.acceptance,now,"guest") : undefined,
     } : {};
     s.guests.push({ ...policyVisit, id: cmd.action === "guest.join" ? cmd.id : services ? requestId : crypto.randomUUID(), number: s.nextGuest++, name: cmd.name || "Customer", size: cmd.action === "guest.join" ? 1 : cmd.size, status: "waiting", createdAt: now, phone:cmd.phone, carModel:cmd.carModel, plate:cmd.plate, services, ...cmd.action==="guest.create"?{note:cmd.note,reference:cmd.reference}:{source:"qr" as const,keysHandedOver:cmd.keysHandedOver,keysUpdatedAt:now}, queueOrder: Math.max(0,...s.guests.map(guestPosition)) + 1 });
+    if (cmd.action === "guest.create" && cmd.sectionId) s.guests.at(-1)!.sectionId = cmd.sectionId;
     const registered=s.business.loyalty&&customerId&&s.members.find(m=>m.customerId===customerId);if(registered)s.guests.at(-1)!.memberId=registered.id;
     record(`${cmd.name} joined the waiting list`, `انضم ${cmd.name} لقائمة الانتظار`);
     // Registration never starts service; staff explicitly confirm the start.
@@ -238,6 +283,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     const handedOver=cmd.action==="guest.keysReceived" || cmd.handedOver;
     const g=s.guests.find(g=>g.id===cmd.id);
     if(!isVehicleBusiness(s)||!g||!["waiting","called"].includes(g.status))throw new Error("This visit can no longer change its keys status. الزيارة اتغيّرت؛ حدّث الصفحة.");
+    if(cmd.action==="guest.keys"&&g.status==="called"&&g.skipMode==="auto"&&g.deadlineAt!==undefined&&g.deadlineAt<=now)throw new Error("Your arrival allowance ended. Please check with reception. مهلة الوصول خلصت؛ راجع الاستقبال.");
     if(g.keysHandedOver===true || (!handedOver && g.keysHandedOver!==undefined))throw new Error("Keys status already recorded. حالة المفتاح اتسجلت بالفعل.");
     if(!handedOver && s.business.returnEnabled===false)throw new Error("Hand over your keys before joining. سلّم المفتاح للفريق.");
     g.keysHandedOver=handedOver;g.keysUpdatedAt=now;
@@ -255,7 +301,9 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
       throw new Error("The service menu changed. Review the current menu and try again. قائمة الخدمات اتغيّرت؛ راجعها وحاول تاني.");
     const categories=cmd.categories ?? s.business.services?.categories;
     if(cmd.items.some(item=>item.categoryId&&!categories?.some(category=>category.id===item.categoryId)))throw new Error("Choose a valid service category.");
-    s.business.services={revision:(s.business.services?.revision??0)+1,items:cmd.items,categories};
+    // A branch's own unavailable list (the primary's too) survives menu edits, minus removed services.
+    const hiddenIds=s.business.services?.hiddenIds?.filter(id=>cmd.items.some(item=>item.id===id));
+    s.business.services={revision:(s.business.services?.revision??0)+1,items:cmd.items,categories,...(hiddenIds?{hiddenIds}:{})};
     record("Service packages updated","اتحدّثت باقات الخدمات");
   }
   if(cmd.action==="feature.toggle") {
@@ -297,11 +345,16 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if (cmd.status === "no_show" && guest.deadlineAt && now < guest.deadlineAt) throw new Error("The arrival allowance has not expired. Extend or cancel the turn instead.");
     if (cmd.status === "waiting" && guest.phone && (s.guests.some(g=>g.id!==guest.id && g.phone===guest.phone && activeGuest(g.status)) || s.tickets.some(t=>t.phone===guest.phone && ["preparing","ready"].includes(t.status)))) throw new Error("An active visit already uses this phone. Open it instead.");
     if(isVehicleBusiness(s)&&cmd.status==="called"&&serviceQueue(s).find(g=>g.status==="waiting")?.id!==guest.id)throw new Error("Change queue position with a reason before calling ahead. غيّر الترتيب بالسبب الأول.");
-    if (guest.employeeId && ["cancelled","no_show","waiting"].includes(cmd.status)) restoreTurn(guest);
-    guest.status = cmd.status;
-    if (cmd.status === "called") { if(guest.employeeId && !employeeUsable(s,guest.employeeId,guest.id)) guest.employeeId = undefined; guest.calledAt = now; guest.acknowledgedAt = undefined; guest.deadlineAt = isVehicleBusiness(s) ? now + (s.business.waitPolicy?.graceMinutes ?? waitingDefaults.graceMinutes) * 60000 : undefined; guest.skipMode = isVehicleBusiness(s) ? s.business.waitPolicy?.mode ?? waitingDefaults.mode : undefined; }
-    if (cmd.status === "waiting") { guest.calledAt = undefined; guest.acknowledgedAt = undefined; guest.deadlineAt = undefined; guest.employeeId = undefined; guest.queueOrder = Math.max(0,...s.guests.map(guestPosition)) + 1; }
-    record(`${guest.name}: ${cmd.status.replaceAll("_", " ")}`, `${guest.name}: ${{ waiting: "مستني دوره", called: "الدور جاهز", seated: "تم الدخول", no_show: "مجاش", cancelled: "تم الإلغاء" }[cmd.status]}`);
+    if (cmd.status === "no_show" && isVehicleBusiness(s)) missTurn(guest);
+    else {
+      if (guest.employeeId && ["cancelled","no_show","waiting"].includes(cmd.status)) restoreTurn(guest);
+      // Staff bringing back a dropped guest gives them a fresh start.
+      if (guest.status === "no_show") { guest.missedCount = undefined; guest.missedAt = undefined; }
+      guest.status = cmd.status;
+      if (cmd.status === "called") { guest.missedAt = undefined; if(guest.employeeId && !employeeUsable(s,guest.employeeId,guest.id)) guest.employeeId = undefined; guest.calledAt = now; guest.acknowledgedAt = undefined; guest.deadlineAt = isVehicleBusiness(s) ? now + (s.business.waitPolicy?.graceMinutes ?? waitingDefaults.graceMinutes) * 60000 : undefined; guest.skipMode = isVehicleBusiness(s) ? s.business.waitPolicy?.mode ?? waitingDefaults.mode : undefined; }
+      if (cmd.status === "waiting") backToLine(guest);
+      record(`${guest.name}: ${cmd.status.replaceAll("_", " ")}`, `${guest.name}: ${{ waiting: "مستني دوره", called: "الدور جاهز", seated: "تم الدخول", no_show: "مجاش", cancelled: "تم الإلغاء" }[cmd.status]}`);
+    }
   }
   if(cmd.action==="operations.configure"){s.business.operations=cmd.policy;record("Operational timing updated","اتحدّث مدد الخدمة والتنبيه");}
   if(cmd.action==="member.link"){
@@ -449,6 +502,11 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     record("Customer offers updated", "اتحدّثت عروض العملاء");
   }
   if (cmd.action === "payment.configure") { s.business.payment = cmd.payment; record("Payment instructions updated", "اتحدّثت تعليمات الدفع"); }
+  if (cmd.action === "pickupPolicy.configure") {
+    s.business.pickupPolicy = savedPickupPolicy(cmd.policy);
+    record(s.business.pickupPolicy ? "Pickup policy updated" : "Pickup policy removed", s.business.pickupPolicy ? "اتحدّثت سياسة الاستلام" : "اتشالت سياسة الاستلام");
+  }
+  if (cmd.action === "reminder.configure") { s.business.belongingsReminder = cmd.reminder; record("Belongings reminder updated", "اتحدّث تذكير المتعلقات"); }
   if (cmd.action === "guest.extend") {
     const g = s.guests.find(g => g.id === cmd.id);
     if (!g || g.status !== "called" || g.keysHandedOver===true) throw new Error("This turn is no longer called.");
@@ -458,10 +516,9 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
   if (cmd.action === "guest.start") {
     const g = s.guests.find(g => g.id === cmd.id);
     if (!g || !["waiting","called"].includes(g.status)) throw new Error("Call this customer before starting service.");
-    if(g.status==="waiting" && serviceQueue(s)[0]?.id!==g.id)throw new Error("Follow queue order before starting. اتبع ترتيب الدور.");
+    if(g.status==="waiting" && (stationsOn(s) ? !canStartVisit(s,g.id) && g.keysHandedOver!==false : serviceQueue(s)[0]?.id!==g.id))throw new Error("Follow queue order before starting. اتبع ترتيب الدور.");
     if(g.keysHandedOver===false)throw new Error("The guest must return and confirm handing over their keys. العميل لازم يرجع ويأكّد تسليم المفتاح.");
     if(!canStartVisit(s,g.id))throw new Error("No free employee on this shift. Wait or mark someone available. مفيش موظف فاضي في الوردية دي.");
-    if(g.policyRequired && !g.policyReceipt)throw new Error("Acknowledge the center policy before starting service. أكّد الاطلاع على سياسة المركز قبل بداية الخدمة.");
     if (cmd.washPassId && !g.services?.items.some(item => item.price > 0))
       throw new Error("Record a priced wash before using a pass. سجّل سعر الغسلة قبل استخدام الاشتراك.");
     startVisit(g, cmd.employeeId, cmd.reason, cmd.washPassId);
@@ -549,10 +606,90 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     s.business.rotation={mode:cmd.mode,shiftId:cmd.shiftId};record("Active shift and rotation updated", "اتحدّث الوردية النشطة ونظام الدور");
   }
   if (cmd.action === "module.toggle") { if(cmd.module==="waitlist"&&isVehicleBusiness(s))throw new Error("The internal vehicle queue stays available."); s.business[cmd.module] = cmd.enabled; }
+  if (cmd.action === "stations.configure") {
+    if (!isVehicleBusiness(s)) throw new Error("Stations are for vehicle centers.");
+    validateStationConfig(s, cmd.config);
+    s.business.stations = cmd.config;
+    record(cmd.config.enabled ? "Station mode updated" : "Station mode turned off", cmd.config.enabled ? "اتحدّث نظام المحطات" : "اتقفل نظام المحطات");
+  }
+  if (cmd.action === "visit.section") {
+    if (!sectionsOf(s).some(x => x.id === cmd.sectionId)) throw new Error("Section not found. القسم مش موجود.");
+    const guest = cmd.kind === "guest" ? s.guests.find(g => g.id === cmd.id) : s.guests.find(g => g.ticketId === cmd.id);
+    const ticket = cmd.kind === "ticket" ? s.tickets.find(t => t.id === cmd.id) : guest?.ticketId ? s.tickets.find(t => t.id === guest.ticketId) : undefined;
+    const active = (guest && activeGuest(guest.status)) || (ticket && ["preparing", "ready"].includes(ticket.status));
+    if (!active) throw new Error("This visit is closed. الزيارة اتقفلت.");
+    if (guest) guest.sectionId = cmd.sectionId;
+    if (ticket) ticket.sectionId = cmd.sectionId;
+  }
+  if (cmd.action === "station.back") {
+    const ticket = s.tickets.find(t => t.id === cmd.id);
+    const guest = ticket && s.guests.find(g => g.ticketId === ticket.id);
+    if (!stationsOn(s) || !ticket || stationOf(s, guest, ticket) !== cmd.from) throw new Error("This car already moved. Refresh. العربية اتنقلت؛ حدّث الصفحة.");
+    const back = previousStation(s, ticket, cmd.from);
+    if (!back) throw new Error("This is the first station. دي أول محطة.");
+    leaveStation(ticket, now);
+    enterStation(s, ticket, back, now);
+  }
+  if (cmd.action === "device.create") {
+    if (!stationsOn(s) || !allStations(s).some(x => x.id === cmd.station)) throw new Error("Turn on station mode and pick a station first. شغّل المحطات واختار محطة الأول.");
+    if (cmd.expiresAt <= now || cmd.expiresAt > now + 31 * 86400000) throw new Error("Choose when this pairing ends. اختار ميعاد انتهاء الربط.");
+    const kept = (s.stationDevices ?? []).filter(d => deviceLive(d, now));
+    if (kept.length >= 30) throw new Error("Unpair some phones first. The limit is 30. افصل شوية موبايلات الأول.");
+    s.stationDevices = [...kept, { id: cmd.id, station: cmd.station, label: cmd.label, kind: cmd.kind, createdAt: now, expiresAt: cmd.expiresAt, codeHash: cmd.codeHash, codeExpiresAt: cmd.kind === "phone" ? cmd.codeExpiresAt ?? now + 600000 : undefined }];
+    record(`Station QR created: ${cmd.label}`, `اتعمل كود محطة: ${cmd.label}`);
+  }
+  if (cmd.action === "device.pair") {
+    const device = s.stationDevices?.find(d => d.id === cmd.id);
+    if (!deviceLive(device, now) || !device.codeHash || (device.codeExpiresAt !== undefined && device.codeExpiresAt <= now)) throw new Error("This QR has expired or was used. اطلب كود جديد من المدير.");
+    device.pairedAt = now;
+    // A phone code works once; a printed code stays until it is unpaired.
+    if (device.kind === "phone") { device.codeHash = undefined; device.codeExpiresAt = undefined; }
+  }
+  if (cmd.action === "device.revoke") {
+    const device = s.stationDevices?.find(d => d.id === cmd.id);
+    if (!device) throw new Error("Phone not found.");
+    device.revokedAt = now; device.codeHash = undefined;
+    record(`Station phone unpaired: ${device.label}`, `اتفصل موبايل المحطة: ${device.label}`);
+  }
+  if (cmd.action === "employee.pin") {
+    const employee = s.employees?.find(e => e.id === cmd.id && !e.archivedAt);
+    if (!employee) throw new Error("Employee not found.");
+    if (cmd.pinHash) employee.pinHash = cmd.pinHash; else delete employee.pinHash;
+  }
+  station?.after(s);
   if (cmd.action === "demo.reset") s = seed(now);
   s.requests = [...s.requests, requestId].slice(-100);
   const finished = s.tickets.filter(t => ["collected", "cancelled"].includes(t.status)).slice(-200);
   s.tickets = [...finished, ...s.tickets.filter(t => ["preparing", "ready"].includes(t.status))].sort((a,b) => a.number - b.number);
   s.guests = [...s.guests.filter(g => !activeGuest(g.status)).slice(-100), ...s.guests.filter(g => activeGuest(g.status))].sort((a,b) => guestPosition(a) - guestPosition(b));
   return s;
+}
+
+type Advance = Extract<z.output<typeof commandSchema>, { action: "station.advance" }>;
+// Works out what one station tap means. Crossing reception, the last service
+// station or pickup reuses guest.start / ticket.status so every existing rule
+// (policy, vehicle details, loyalty, alerts) still applies.
+function planStationAdvance(input: Workspace, c: Advance, now: number): { command?: z.output<typeof commandSchema>; after: (s: Workspace) => void } {
+  if (!stationsOn(input)) throw new Error("Station mode is off. نظام المحطات مقفول.");
+  const find = (s: Workspace) => {
+    const guest = c.kind === "guest" ? s.guests.find(g => g.id === c.id) : s.guests.find(g => g.ticketId === c.id);
+    const ticket = c.kind === "ticket" ? s.tickets.find(t => t.id === c.id) : guest?.ticketId ? s.tickets.find(t => t.id === guest.ticketId) : undefined;
+    return { guest, ticket };
+  };
+  const { guest, ticket } = find(input);
+  if (stationOf(input, guest, ticket) !== c.from) throw new Error("This car already moved. Refresh. العربية اتنقلت؛ حدّث الصفحة.");
+  if (c.by && !input.employees?.some(e => e.id === c.by && !e.archivedAt)) throw new Error("Worker not found. الموظف مش موجود.");
+  if (c.from === RECEPTION) return {
+    command: { action: "guest.start", id: guest!.id, reason: "" },
+    after: s => { const t = s.tickets.find(x => x.guestId === guest!.id && x.status === "preparing"); if (!t) return; if (c.by) t.receivedBy = c.by; enterStation(s, t, routeOf(s, t)[0], now); },
+  };
+  if (c.from === PICKUP) return { command: { action: "ticket.status", id: ticket!.id, status: "collected" }, after: s => { const t = find(s).ticket; if (t && c.by) t.handedOverBy = c.by; } };
+  const next = nextStation(input, ticket!, c.from);
+  if (next === PICKUP) return { command: { action: "ticket.status", id: ticket!.id, status: "ready" }, after: s => { const t = find(s).ticket; if (t) leaveStation(t, now, c.by); } };
+  return { after: s => { const t = find(s).ticket!; leaveStation(t, now, c.by); enterStation(s, t, next!, now); } };
+}
+/** The command the database should validate: a station tap that crosses a stage is checked as that stage change. */
+export function effectiveCommand(s: Workspace, raw: Command, now = Date.now()) {
+  const c = commandSchema.parse(raw);
+  return c.action === "station.advance" ? planStationAdvance(s, c, now).command ?? c : c;
 }

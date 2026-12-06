@@ -1,0 +1,15 @@
+/* Guest-facing reminder shown before live tracking; settings form reuses system primitives. */
+.customer-page .belongings-card {
+  display: grid;
+  gap: var(--rn-space-2);
+  padding: var(--rn-space-4);
+  background: var(--rn-lilac, var(--rn-soft));
+  color: var(--rn-ink);
+  border-radius: var(--rn-radius-card);
+}
+.customer-page .belongings-card h2 { margin: 0; font-size: 1.25rem; }
+.customer-page .belongings-card p { margin: 0; line-height: 1.6; }
+.customer-page .belongings-icons { display: flex; gap: var(--rn-space-2); }
+.customer-page .belongings-gate { display: grid; gap: var(--rn-space-4); }
+.app-shell .belongings-settings .belongings-toggle { display: flex; align-items: center; gap: var(--rn-space-2); min-block-size: var(--rn-target-min); }
+.app-shell .belongings-settings .belongings-toggle input { inline-size: 20px; block-size: 20px; margin: 0; }

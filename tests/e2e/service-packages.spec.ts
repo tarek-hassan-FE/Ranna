@@ -1,4 +1,4 @@
-import {test,expect,noOverflow,confirmEntranceKeys} from './fixtures';
+import {test,expect,noOverflow,confirmEntranceKeys,openStage,fillPlate} from './fixtures';
 import {applyCommand} from '../../lib/model';
 import {customerWorkspace} from '../../lib/access';
 import {selectServices} from '../../lib/service-packages';
@@ -27,25 +27,46 @@ test('owner creates a category and adds services in it; the menu is locked on St
  await category.getByRole('button',{name:t('Add service','ضيف خدمة'),exact:true}).click();
  await category.getByLabel(t('Service name','اسم الخدمة')).fill('Steam wash');
  await category.getByLabel(t('Price (EGP)','السعر (جنيه)')).fill('١٨٠.٥٠');
+ // The icon is picked from one grid in the main form; a new service starts on the first icon.
+ const icons=category.getByRole('group',{name:t('Icon','الأيقونة')});
+ await expect(icons.getByRole('radio')).toHaveCount(10);
+ await expect(icons.getByRole('radio',{name:t('Water drops','نقط مية')})).toBeChecked();
+ await icons.getByRole('radio',{name:t('Steam','بخار')}).click();
+ await expect(icons.getByRole('radio',{name:t('Steam','بخار')})).toBeChecked();
+ await noOverflow(page);
+ await page.screenshot({path:`artifacts/service-icons/create-${test.info().project.name}.png`,fullPage:false});
+ // The owner's own cost is optional and sits under the extra options.
  await category.getByText(t('Service options','خيارات الخدمة'),{exact:true}).click();
- await category.getByLabel(t('Icon','الأيقونة')).selectOption('steam');
+ await category.getByLabel(t('Cost to you (EGP, optional)','تكلفتها عليك (جنيه، اختياري)')).fill('60.5');
+ await noOverflow(page);
+ await category.locator('.service-editor').screenshot({path:`artifacts/figma-reports/service-cost-${test.info().project.name}.png`});
  await category.getByRole('button',{name:t('Create service','أنشئ الخدمة'),exact:true}).click();
  await expect(category).toContainText('Steam wash');
  const saved=state.workspace.business.services!;
  expect(saved.items.find(item=>item.title==='Steam wash')).toMatchObject({
-  categoryId:saved.categories![0].id, price:18050, icon:'steam',
+  categoryId:saved.categories![0].id, price:18050, cost:6050, icon:'steam',
  });
  await category.getByRole('button',{name:t('Edit service: Steam wash','عدّل خدمة: Steam wash')}).click();
  await category.getByLabel(t('Price (EGP)','السعر (جنيه)')).fill('200');
+ // Editing shows the saved icon as the selected tile; arrow keys move the choice.
+ await expect(icons.getByRole('radio',{name:t('Steam','بخار')})).toBeChecked();
+ await icons.getByRole('radio',{name:t('Window','شباك')}).click();
+ await icons.getByRole('radio',{name:t('Window','شباك')}).focus();
+ await page.keyboard.press('ArrowDown');
+ await expect(icons.getByRole('radio',{name:t('Steam','بخار')})).toBeChecked();
+ await page.keyboard.press('ArrowUp');
+ await expect(icons.getByRole('radio',{name:t('Window','شباك')})).toBeChecked();
+ await page.screenshot({path:`artifacts/service-icons/edit-${test.info().project.name}.png`,fullPage:false});
  await category.getByRole('button',{name:t('Save service','احفظ الخدمة'),exact:true}).click();
  await expect(category).toContainText(t('200 EGP','200 ج.م'));
+ expect(state.workspace.business.services!.items.find(item=>item.title==='Steam wash')).toMatchObject({price:20000,icon:'glass'});
  await noOverflow(page);
  state.selectedPlan='starter';await page.reload();await expect(page.locator('.feature-lock')).toBeVisible();await expect(page.getByRole('button',{name:t('Upgrade to unlock','رقّي الباقة لفتح الميزة'),exact:true})).toBeVisible();
 });
 test('guest and worker tickets preserve selections and guest instructions when feature pauses',async({page,state,t})=>{
  enable(state);state.workspace.tickets[0].services=selectServices(state.workspace.business,{revision:1,ids:items.map(i=>i.id),note:'Watch the rear seat'});state.workspace.business.servicesEnabled=false;
  await page.goto('/?view=ticket&id=ticket-one&access=synthetic');await expect(page.locator('.service-summary')).toContainText('400.25');await expect(page.locator('.service-summary')).toContainText('Watch the rear seat');
- await page.goto('/?view=shift');await page.getByRole('tab').filter({hasText:t('In service','في الخدمة')}).click();await expect(page.locator('.service-summary')).toContainText('Watch the rear seat');await noOverflow(page);
+ await page.goto('/?view=shift');const inService=await openStage(page,t,'in_service');await expect(inService.locator('.service-summary')).toContainText('Watch the rear seat');await noOverflow(page);
 });
 test('disabled service packages leave guest steps unchanged',async({page,state,t})=>{
  state.workspace.business.servicesEnabled=false;
@@ -71,19 +92,25 @@ test('reception reviews an updated branch quote before checking in a walk-in',as
  state.role='cashier';state.workspace.business.branch='New Cairo';state.workspace.tickets=[];
  enable(state);
  await page.goto('/?view=shift&branch='+branch);
+ await page.getByRole('button',{name:t('More check-in options','طرق تسجيل تانية')}).click();
+ await expect(page.getByRole('menuitem',{name:t('Entrance QR (guest self check-in)','كود المدخل (العميل يسجّل بنفسه)')})).toHaveAttribute('href','/?view=reception&branch='+branch);
+ await page.keyboard.press('Escape');
+ // Reception-led registration is the default: the primary button opens the form directly.
  await page.getByRole('button',{name:t('Check in a guest','سجّل عميل'),exact:true}).click();
- await expect(page.getByRole('menuitem',{name:t('Entrance QR','كود المدخل')})).toHaveAttribute('href','/?view=reception&branch='+branch);
- await page.getByRole('menuitem',{name:t('Check in manually','سجّل يدوي'),exact:true}).click();
  const intake=page.locator('#shift-intake');
  const submit=intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true});
- const phone=intake.locator('[name=phone]');
- await phone.fill('01012345678');
- await intake.locator('[name=plate]').fill('QA123');
- await expect(intake.locator('.service-choice')).toContainText('New Cairo');
+ // The car comes first, then the required services, then the optional mobile and name.
+ await fillPlate(intake,'QA123');
+ await intake.locator('[name=carModel]').fill('Corolla');
+ await intake.getByRole('option').first().click();
  await expect(intake.locator('.service-total')).toContainText(t('No service quote yet','لسه مفيش سعر متسجّل للخدمات'));
  await intake.getByRole('checkbox',{name:/Exterior wash/}).check();
  await intake.getByRole('checkbox',{name:/Interior detail/}).check();
  await expect(intake.locator('.service-total')).toContainText('400.25');
+ await intake.getByRole('button',{name:t('Next','التالي')}).click();
+ const phone=intake.locator('[name=phone]');
+ await expect(phone).toBeFocused();
+ await phone.fill('01012345678');
 
  let changed=false;
  await page.route('**/api/workspace',async route=>{
@@ -97,10 +124,11 @@ test('reception reviews an updated branch quote before checking in a walk-in',as
  const review=intake.getByRole('button',{name:t('Review updated quote','راجع السعر الجديد'),exact:true});
  await expect(review).toBeVisible();
  await expect(submit).toBeDisabled();
- await expect(phone).toHaveValue('01012345678');
- await expect(intake.getByRole('checkbox',{name:/Interior detail/})).toHaveCount(0);
+ await expect(intake.locator('[name=phone]')).toHaveValue('01012345678');
  await review.click();
+ await expect(intake.getByRole('checkbox',{name:/Interior detail/})).toHaveCount(0);
  await expect(intake.locator('.service-total')).toContainText('175');
+ await intake.getByRole('button',{name:t('Next','التالي')}).click();
  await noOverflow(page);
  await submit.click();
  await expect(page.locator('.shift-tracking')).toBeVisible();
@@ -138,4 +166,20 @@ test('guest picks services category by category and can switch categories before
  await page.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();
  await expect.poll(()=>received?.services?.ids.length).toBe(3);
  expect(received.services.ids).toEqual(expect.arrayContaining([items[0].id,items[1].id,'00000000-0000-4000-8000-000000000014']));
+});
+
+test('owner hides VIP services at the primary branch when the business has branches',async({page,state,t},info)=>{
+ enable(state);state.branches=[{id:'00000000-0000-4000-8000-000000000021',name:'Main'},{id:'00000000-0000-4000-8000-000000000022',name:'VIP'}];
+ await page.goto('/?view=services');
+ const local=page.getByRole('region',{name:t('Services at this branch','الخدمات المتاحة في الفرع ده'),exact:true});
+ await expect(local).toBeVisible();
+ await expect(local.getByRole('link',{name:t('Edit the shared menu','عدّل قائمة كل الفروع')})).toHaveCount(0);
+ await local.getByRole('checkbox',{name:'Interior detail'}).uncheck();
+ await local.getByRole('button',{name:t('Save branch availability','احفظ الخدمات المتاحة'),exact:true}).click();
+ await expect.poll(()=>state.workspace.business.services?.hiddenIds).toEqual([items[1].id]);
+ await expect(local.getByRole('checkbox',{name:'Interior detail'})).not.toBeChecked();
+ await noOverflow(page);await page.screenshot({path:`artifacts/service-packages/${info.project.name}-primary-hidden.png`,fullPage:true});
+ // A single-branch business keeps the plain shared-menu page.
+ state.branches=[state.branches[0]];await page.reload();
+ await expect(page.getByRole('region',{name:t('Services at this branch','الخدمات المتاحة في الفرع ده'),exact:true})).toHaveCount(0);
 });
