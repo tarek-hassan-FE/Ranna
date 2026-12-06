@@ -101,6 +101,12 @@ test("vehicle SQL transactions protect join limits, rotation races, expiry and l
   await assert.rejects(commit(cancel,cashier,"guest.cancelQr"),/Membership revoked/);
   assert.equal(current.guests.find(g=>g.id===spam)!.status,"waiting");
   await save({action:"guest.cancelQr",ids:[spam]});assert.equal(current.guests.find(g=>g.id===spam)!.status,"cancelled");
+  // Reception may start any waiting car, but calling still follows queue order.
+  await save({action:"guest.create",name:"Later",size:1,phone:"01012345694",carModel:"Rio",plate:"",note:"",reference:""});const later=current.guests.at(-1)!.id;
+  assert.notEqual(serviceQueue(current)[0].id,later);
+  const skipCall=structuredClone(current);skipCall.guests.find(g=>g.id===later)!.status="called";
+  await assert.rejects(commit(skipCall,owner,"guest.status"),/Follow queue order/);
+  await save({action:"guest.start",id:later});assert.equal(current.guests.find(g=>g.id===later)!.status,"in_service");
   // The database refuses a join that skips cars already waiting.
   const empty=structuredClone(current);for(const g of empty.guests)if(["waiting","called"].includes(g.status))g.status="cancelled";
   const jump=applyCommand(empty,{action:"guest.join",keysHandedOver:true,id:crypto.randomUUID(),name:"Jump",phone:"01012345693",carModel:"X",plate:""},crypto.randomUUID());

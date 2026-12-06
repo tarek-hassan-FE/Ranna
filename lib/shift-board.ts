@@ -2,6 +2,7 @@ import type {Guest,Ticket,Workspace} from "./model.ts";
 import {code,waitCode} from "./model.ts";
 import {ticketAttention,serviceSince} from "./operations.ts";
 import {activeEmployees,canStartVisit,digits,employeeAssignment,employeeOnShift,employeeQueue,serviceQueue,type Employee} from "./vehicle.ts";
+import {stationsOn} from "./stations.ts";
 
 import {plateKey} from "./plate.ts";
 import {canHandOverVehicles} from "./role-presets.ts";
@@ -81,7 +82,7 @@ export function nextAction(s:Workspace,v:Visit,can:Abilities):NextAction{
  if(v.stage==="in_service")return v.ticket?.phone||v.ticket?.guestId?"ready":"await_details";
  const g=v.guest!;
  // Cars already handed over can start directly. Guests keeping their keys are called back.
- if(g.keysHandedOver===true)return canStartVisit(s,g.id)?"start":serviceQueue(s)[0]?.id!==g.id?"await_turn":"await_assignment";
+ if(g.keysHandedOver===true)return canStartVisit(s,g.id)?"start":stationsOn(s)&&serviceQueue(s)[0]?.id!==g.id?"await_turn":"await_assignment";
  if(v.stage==="called"&&g.keysHandedOver===false)return "await_return";
  if(v.stage==="waiting")return serviceQueue(s).find(x=>x.status==="waiting")?.id===g.id?"call":"await_turn";
  if(canStartVisit(s,g.id))return "start";
