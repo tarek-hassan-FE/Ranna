@@ -255,7 +255,7 @@ test('reception cards put the QR icon beside the main button, three parts to nin
   await qr.click();
   const dialog=p.locator('dialog.tracking-dialog');
   await expect(dialog.locator('img')).toBeVisible();
-  await expect(dialog.getByRole('button',{name:t('Copy link','انسخ الرابط')})).toBeVisible();
+  await expect(dialog.getByRole('button',{name:t('Copy link','انسخ الرابط')})).toHaveCount(0);
   await noOverflow(p);await p.screenshot({animations:'disabled',path:shot(name+'-qr')});
   await dialog.getByRole('button',{name:t('Close','اقفل')}).click();
   await expect(dialog).toHaveCount(0);

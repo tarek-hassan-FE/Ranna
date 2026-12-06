@@ -143,3 +143,4 @@
 .app-shell .mvp-car.is-reception .mvp-note-staff { background: #fff; border: 1px solid var(--rn-line); }
 .app-shell .mvp-car.is-reception .mvp-note-staff dt { color: var(--color-danger-700); }
 .app-shell .mvp-car.is-reception .station-go > svg { color: var(--rn-yellow); }
+.app-shell .mvp-car.is-reception .mvp-qr-icon > svg { color: var(--rn-forest); }

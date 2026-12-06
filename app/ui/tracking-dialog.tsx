@@ -1,7 +1,7 @@
 "use client";
 // Showing a customer their tracking QR again is an edge case: a small icon button on the card that opens a dialog.
 import { useEffect, useId, useRef, useState } from "react";
-import { Copy, Loader2, QrCode } from "lucide-react";
+import { Loader2, QrCode } from "lucide-react";
 import { TrackingQR } from "./my-shift";
 import { cycleDialogFocus } from "./dialog-focus";
 
@@ -24,7 +24,6 @@ function TrackingDialog({ t, guestId, car, source, close }: Props & { close: () 
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const [url, setUrl] = useState<string | null>();
-  const [copied, setCopied] = useState(false);
   useEffect(() => {
     const element = dialog.current;
     const overflow = document.body.style.overflow;
@@ -52,8 +51,6 @@ function TrackingDialog({ t, guestId, car, source, close }: Props & { close: () 
         <TrackingQR url={url} t={t} />
       </>}
       <div className="confirm-dialog-actions">
-        {url && <button type="button" className="btn secondary" onClick={async () => { try { await navigator.clipboard.writeText(url); setCopied(true); } catch { setCopied(false); } }}>
-          <Copy size={16} aria-hidden /> {copied ? t("Link copied", "الرابط اتنسخ") : t("Copy link", "انسخ الرابط")}</button>}
         <button type="button" className="btn primary" onClick={close}>{t("Close", "اقفل")}</button>
       </div>
     </div>
