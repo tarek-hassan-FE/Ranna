@@ -71,26 +71,28 @@
   margin-block-start: 3px;
 }
 
-.customer-page .guest-center-text > small {
+.customer-page .guest-center-status {
   display: inline-flex;
+  flex: none;
+  font-weight: 700;
   align-items: center;
   gap: 6px;
   color: var(--rn-muted);
   font-size: var(--rn-type-caption);
 }
 
-.customer-page .guest-center-text > small > i {
+.customer-page .guest-center-status > i {
   inline-size: 7px;
   block-size: 7px;
   border-radius: 50%;
   background: var(--rn-muted);
 }
 
-.customer-page .guest-center-text > small.live {
+.customer-page .guest-center-status.live {
   color: var(--rn-status-done-text);
 }
 
-.customer-page .guest-center-text > small.live > i {
+.customer-page .guest-center-status.live > i {
   background: var(--rn-success);
 }
 
@@ -626,3 +628,9 @@
 .customer-page .belongings-gate .place-policy-prompt .place-policy-copy { white-space: pre-line; }
 .customer-page .belongings-gate > .btn,
 .customer-page .belongings-gate .place-policy-prompt > .btn { position: sticky; inset-block-end: calc(16px + env(safe-area-inset-bottom)); min-block-size: 58px; border-radius: 16px; font-size: 18px; box-shadow: 0 12px 24px -14px rgb(21 60 50 / 70%); }
+
+/* Center header (G): 48px logo tile at the start, name and branch, live status at the end. */
+.customer-page .guest-center { gap: 12px; padding: 10px 12px; border-radius: 18px; }
+.customer-page .guest-center-logo { inline-size: 48px; block-size: 48px; border-radius: 12px; }
+.customer-page .guest-center-text { gap: 0; }
+.customer-page .guest-center-text > b { font-size: 16px; }

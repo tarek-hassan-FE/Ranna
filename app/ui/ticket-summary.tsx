@@ -15,8 +15,8 @@ export function GuestCenterCard({business,logoUrl,online,t}:{business:Workspace[
  const name=t(business.name,business.nameAr||business.name);
  return <header className={`guest-center${logoUrl?" has-logo":""}`}>
   {logoUrl&&<GuestCenterLogo key={logoUrl} src={logoUrl}/>}
-  <div className="guest-center-text"><b dir="auto">{name}</b>{business.branch&&<span dir="auto"><MapPin size={13} aria-hidden="true"/>{business.branch}</span>}
-   {online!==undefined&&<small className={online?"live":""} role="status"><i aria-hidden="true"/>{online?t("Live updates","متابعة مباشرة"):t("Reconnecting","بنرجّع الاتصال")}</small>}</div>
+  <div className="guest-center-text"><b dir="auto">{name}</b>{business.branch&&<span dir="auto"><MapPin size={13} aria-hidden="true"/>{business.branch}</span>}</div>
+  {online!==undefined&&<small className={`guest-center-status${online?" live":""}`} role="status"><i aria-hidden="true"/>{online?t("Live updates","متابعة مباشرة"):t("Reconnecting","بنرجّع الاتصال")}</small>}
  </header>;
 }
 
