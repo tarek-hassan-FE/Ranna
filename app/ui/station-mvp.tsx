@@ -93,7 +93,6 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
       aria-label={`${button.text} ${car}`}>{button.text}</button>;
     return <li key={c.id} className={`mvp-car is-${ready ? "ready" : washing ? "wash" : "waiting"}`}>
       <div className="mvp-top"><span className="mvp-status">{status}</span><CarNumber t={t} number={number} /></div>
-      {reception && <hr className="mvp-rule" />}
       <CarIdentity t={t} carModel={c.carModel} plate={c.plate} phone={c.phone} number={number} hideNumber />
       {Boolean(ordered?.items.length) && <div className="mvp-due">
         <ul className="mvp-items" aria-label={t("Selected services", "الخدمات المختارة")}>

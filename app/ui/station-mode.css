@@ -100,7 +100,6 @@
 .app-shell .mvp-notes { display: grid; gap: var(--rn-space-2); margin: 0; padding: var(--rn-space-2) var(--rn-space-3); border-radius: var(--rn-radius-control); background: var(--rn-soft); font-size: var(--rn-type-small); }
 .app-shell .mvp-notes dt { font-weight: 700; color: var(--rn-secondary); }
 .app-shell .mvp-notes dd { margin: 0; font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; }
-.app-shell .mvp-rule { inline-size: 100%; margin: 0; border: 0; border-top: 1px solid var(--rn-line); }
 /* Main button and QR icon share one row, 9 parts to 3. A car with no QR keeps the full width. */
 .app-shell .mvp-actions { display: grid; grid-template-columns: minmax(0, 9fr) minmax(0, 3fr); gap: var(--rn-space-2); margin-top: var(--rn-space-1); }
 .app-shell .mvp-actions > .station-go { margin: 0; }

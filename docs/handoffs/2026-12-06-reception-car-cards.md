@@ -10,7 +10,7 @@ Branch `codex/reception-car-cards`, PR into `develop`. Design:
   reception phones and signed-out phones stay masked.
 - Tracking QR icon on **reception** cards only (`app/ui/tracking-dialog.tsx`). Paired reception phones use the
   new `/api/station` action `link`, limited by `phoneTrackingGuest`. Pickup cards have no QR button.
-- Reception cards have a divider under the status row; call icon leads the number; no dark outline on ready cards.
+- Call icon leads the number (the Reception status divider was tried and removed); no dark outline on ready cards.
 - Reception cards list the selected services with prices and total, plus guest instructions and staff notes.
   Signed-in paired reception phones now receive those for waiting cars.
 - No migration.

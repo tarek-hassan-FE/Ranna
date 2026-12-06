@@ -227,7 +227,6 @@ test('pickup cards break the price down and carry no QR button',async({page,cont
   await expect(card.locator('.mvp-items li')).toHaveText([`غسيل خارجي150 ${currency}`,`تنظيف داخلي كامل مع تعقيم الفرش200.5 ${currency}`]);
   await expect(card.locator('.mvp-due strong')).toHaveText(`350.5 ${currency}`);
   await expect(card.getByRole('button')).toHaveCount(1);
-  await expect(card.locator('.mvp-rule')).toHaveCount(0);
   await noOverflow(p);await card.screenshot({animations:'disabled',path:shot(name+'-card')});
  };
  await check(await pair(context,t,state,'pickup'),'pickup-phone');
@@ -247,7 +246,6 @@ test('reception cards put the QR icon beside the main button, three parts to nin
  const label=new RegExp(t('Show tracking QR','اعرض كود المتابعة'));
  const check=async(p:import('@playwright/test').Page,name:string)=>{
   const card=p.locator('.mvp-car',{hasText:'KIA111'}),main=card.locator('.station-go').first(),qr=card.getByRole('button',{name:label});
-  await expect(card.locator('.mvp-rule')).toHaveCount(1);
   const a=(await main.boundingBox())!,b=(await qr.boundingBox())!;
   expect(Math.abs(a.y-b.y)).toBeLessThan(1);
   expect(a.width/b.width).toBeGreaterThan(2.8);expect(a.width/b.width).toBeLessThan(3.2);

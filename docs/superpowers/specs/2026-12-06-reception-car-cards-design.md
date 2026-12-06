@@ -8,7 +8,7 @@ show a customer their tracking QR again.
 - The mobile number itself is the call link (the pattern already on Reception cards), on every staff car card.
 - Pickup cards list the selected services with prices, the wash pass cover if any, and the amount to collect.
   When the amount is unknown (reward used, pass coverage unavailable) the services show without prices.
-- Reception cards: a divider under the status row; a QR icon button beside the main button (9:3) opens a dialog
+- Reception cards: a QR icon button beside the main button (9:3) opens a dialog
   with the QR and "Copy link". Pickup cards have no QR button (revised 6 Dec after review).
 - The call link has its phone icon at the start, like the car icon. Ready cards have no dark outline.
 
