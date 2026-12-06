@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { flushSync } from "react-dom";
-import { ArrowLeft, ArrowRight, CarFront, Check, Plus, Sparkles, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, CarFront, Check, Pencil, Phone, RectangleEllipsis, Sparkles, UserRound } from "lucide-react";
 import { joinSchema, phoneSchema } from "../../lib/vehicle";
 import { savedCatalogVehicle, vehicleName } from "../../lib/vehicle-catalog";
 import { guestVehicleDetailsSchema } from "../../lib/guest-vehicle";
@@ -17,7 +16,7 @@ import "./quick-register.css";
 
 type T = (en: string, ar: string) => string;
 type Car = { carModel: string; plate: string };
-type Step = "car" | "services" | "contact";
+type Step = "saved" | "car" | "services" | "contact";
 
 /**
  * The guest's own check-in from the entrance QR, in reception's order and look:
@@ -25,6 +24,8 @@ type Step = "car" | "services" | "contact";
  * Differences from reception: the mobile is required (the ticket and loyalty follow it), there is no
  * section, staff notes or plate lookup (a guest never sees another guest's car), and no QR at the end:
  * the guest goes straight to their own ticket.
+ * Saved details (this phone, or the guest's Ranna account) come first: Continue goes straight to services,
+ * Edit opens every screen with the saved answers filled in.
  */
 export default function GuestSelfRegister({ t, catalog, servicesEnabled, visible = true, busy, error, submitLabel, onBack, onSubmit }: {
   t: T; catalog?: ServiceCatalog; servicesEnabled: boolean; busy: boolean;
@@ -39,10 +40,11 @@ export default function GuestSelfRegister({ t, catalog, servicesEnabled, visible
   const [loaded, setLoaded] = useState(false);
   const [saved, setSaved] = useState<GuestDetails>();
   const [step, setStep] = useState<Step>("car");
+  // Complete saved details shown as one card instead of the car and contact screens.
+  const [quick, setQuick] = useState(false);
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
   const [car, setCar] = useState<Car & { selected: string }>({ carModel: "", plate: "", selected: "" });
-  const [otherCar, setOtherCar] = useState(false);
   const [selection, setSelection] = useState<ServiceRequest>({ revision: catalog?.revision ?? 0, ids: [], note: "" });
   const [problem, setProblem] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -50,12 +52,12 @@ export default function GuestSelfRegister({ t, catalog, servicesEnabled, visible
 
   const menu = publicCatalog(servicesEnabled ? catalog : undefined);
   const hasServices = menu.items.length > 0;
-  const steps: Step[] = ["car", ...(hasServices ? ["services" as const] : []), "contact"];
+  const services: Step[] = hasServices ? ["services"] : [];
+  const steps: Step[] = quick ? ["saved", ...services] : ["car", ...services, "contact"];
   const at = Math.max(0, steps.indexOf(step));
-  const savedCar = saved && (saved.carModel || saved.plate) ? { carModel: saved.carModel, plate: saved.plate } : undefined;
-  const typing = otherCar || !savedCar;
+  const last = at === steps.length - 1;
 
-  // The guest's own details from this phone (or their Ranna account) offer their car and fill the last screen.
+  // The guest's own details from this phone (or their Ranna account) fill every screen.
   useEffect(() => {
     let cancelled = false;
     function restore(details?: GuestDetails) {
@@ -63,8 +65,12 @@ export default function GuestSelfRegister({ t, catalog, servicesEnabled, visible
       const parsed = joinSchema.safeParse(details && { name: details.name || "", phone: details.phone, carModel: details.carModel, plate: details.plate });
       if (parsed.success) {
         const carModel = savedCatalogVehicle(parsed.data.carModel) || parsed.data.carModel;
+        const selected = savedCatalogVehicle(carModel) || "";
         setSaved({ ...parsed.data, carModel });
         setPhone(parsed.data.phone); setName(parsed.data.name);
+        setCar({ carModel, plate: parsed.data.plate, selected });
+        // Reception needs both the plate and the model; anything missing is asked on the full screens.
+        if (parsed.data.plate && carModel) { setQuick(true); setStep("saved"); }
       }
       setLoaded(true);
     }
@@ -76,7 +82,7 @@ export default function GuestSelfRegister({ t, catalog, servicesEnabled, visible
 
   // Each new screen announces itself; typing screens start in their first field.
   function focusScreen() {
-    const field = step === "car" && typing ? `#${CSS.escape(id)}-plate` : step === "contact" ? `#${CSS.escape(id)}-phone` : "";
+    const field = step === "car" ? `#${CSS.escape(id)}-plate` : step === "contact" ? `#${CSS.escape(id)}-phone` : "";
     const target = field ? document.querySelector<HTMLElement>(field) : heading.current;
     target?.focus({ preventScroll: true });
     heading.current?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
@@ -93,11 +99,7 @@ export default function GuestSelfRegister({ t, catalog, servicesEnabled, visible
   function carDone(next: Car & { selected: string }) {
     if (step === "car" && next.selected && next.plate.trim()) go(steps[at + 1]);
   }
-  function pickCar(next: Car) {
-    const selected = savedCatalogVehicle(next.carModel) || "";
-    setOtherCar(false);
-    setCar({ carModel: selected || next.carModel, plate: next.plate, selected });
-  }
+  function edit() { setQuick(false); go("car"); }
   function forward() {
     if (step === "car" && !car.plate.trim()) { setProblem(t("Enter the plate number.", "اكتب رقم اللوحة.")); focusField("plate"); return; }
     if (step === "car" && !car.carModel.trim()) { setProblem(t("Enter the car make and model.", "اكتب ماركة وموديل العربية.")); focusField("model"); return; }
@@ -106,9 +108,10 @@ export default function GuestSelfRegister({ t, catalog, servicesEnabled, visible
   }
   async function register() {
     if (busy) return;
-    if (!car.plate.trim() || !car.carModel.trim()) { setProblem(t("Check the plate and the car make/model.", "راجع رقم اللوحة وماركة وموديل العربية.")); go("car"); return; }
+    if (!car.plate.trim() || !car.carModel.trim()) { setProblem(t("Check the plate and the car make/model.", "راجع رقم اللوحة وماركة وموديل العربية.")); edit(); return; }
     if (hasServices && !selection.ids.length) { go("services"); setProblem(t("Choose at least one service.", "اختار خدمة واحدة على الأقل.")); return; }
     if (!phoneSchema.safeParse(phone).success) {
+      if (quick) edit();
       setProblem(t("Enter an 11-digit mobile starting with 010, 011, 012 or 015. For another country, include +country code.", "اكتب موبايل من 11 رقم يبدأ بـ 010 أو 011 أو 012 أو 015. لرقم من بلد تانية، اكتب + وكود البلد."));
       focusField("phone"); return;
     }
@@ -125,7 +128,7 @@ export default function GuestSelfRegister({ t, catalog, servicesEnabled, visible
   </div>;
   const Back = arabic ? ArrowRight : ArrowLeft;
   const Next = arabic ? ArrowLeft : ArrowRight;
-  const stepName: Record<Step, string> = { car: t("Your car", "عربيتك"), services: t("Services", "الخدمات"), contact: t("Your information", "بياناتك") };
+  const stepName: Record<Step, string> = { saved: t("Your details", "بياناتك"), car: t("Your car", "عربيتك"), services: t("Services", "الخدمات"), contact: t("Your information", "بياناتك") };
   const shown = problem || error;
 
   if (!loaded) return <p role="status">{t("Loading your details…", "بنجهز بياناتك…")}</p>;
@@ -141,28 +144,26 @@ export default function GuestSelfRegister({ t, catalog, servicesEnabled, visible
       </li>)}</ol>
     </header>
 
-    <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (step === "contact") void register(); else forward(); }} noValidate>
+    <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (last) void register(); else forward(); }} noValidate>
       {step === "car" && screen(<CarFront size={36}/>, t("Which car?", "أنهي عربية؟"), <>
-        {savedCar && <div className="qr-tiles" role="group" aria-label={t("Your cars", "عربياتك")}>
-          <button type="button" className="qr-tile" aria-pressed={!otherCar && car.plate === savedCar.plate && car.carModel === (savedCatalogVehicle(savedCar.carModel) || savedCar.carModel)} disabled={busy}
-            onClick={() => {
-              pickCar(savedCar);
-              if (savedCar.plate.trim() && savedCar.carModel.trim()) go(steps[at + 1]);
-              else { setOtherCar(true); setProblem(""); }
-            }}>
-            <CarFront size={28} aria-hidden/><b>{vehicleName(savedCar.carModel, arabic) || t("Car", "عربية")}</b><PlateNumber plate={savedCar.plate}/></button>
-          <button type="button" className="qr-tile qr-tile-add" aria-pressed={otherCar} disabled={busy}
-            // Focus during the tap itself, or phones leave the keyboard closed.
-            onClick={() => { flushSync(() => { setOtherCar(true); setCar({ carModel: "", plate: "", selected: "" }); }); focusField("plate"); }}>
-            <Plus size={28} aria-hidden/><b>{t("Another car", "عربية تانية")}</b></button>
-        </div>}
-        {typing && <div className="qr-car-fields">
+        <div className="qr-car-fields">
           <PlateField id={`${id}-plate`} t={t} value={car.plate} disabled={busy} onComplete={() => { if (car.carModel.trim()) return false; focusField("model"); return true; }}
-            onChange={plate => { setOtherCar(true); setCar({ ...car, plate }); setProblem(""); }}/>
+            onChange={plate => { setCar({ ...car, plate }); setProblem(""); }}/>
           <GuestCarModel id={`${id}-model`} helpId={`${id}-title`} t={t} value={car.carModel} selected={car.selected} error=""
-            onEdit={value => { setOtherCar(true); setCar({ ...car, carModel: value, selected: "" }); setProblem(""); }}
-            onSelect={value => { setOtherCar(true); const next = { ...car, carModel: value, selected: value }; setCar(next); carDone(next); }}/>
-        </div>}
+            onEdit={value => { setCar({ ...car, carModel: value, selected: "" }); setProblem(""); }}
+            onSelect={value => { const next = { ...car, carModel: value, selected: value }; setCar(next); carDone(next); }}/>
+        </div>
+      </>)}
+
+      {step === "saved" && saved && screen(<CarFront size={36}/>, t("Welcome back", "أهلاً برجوعك"), <>
+        <p className="qr-saved-lead">{t("Use your saved details for this visit?", "نستخدم بياناتك المحفوظة للزيارة دي؟")}</p>
+        <dl className="qr-saved">
+          <div><dt><CarFront size={18} aria-hidden/><span className="guest-sr-only">{t("Car", "العربية")}</span></dt><dd>{vehicleName(car.carModel, arabic)}</dd></div>
+          <div><dt><RectangleEllipsis size={18} aria-hidden/><span className="guest-sr-only">{t("Plate", "اللوحة")}</span></dt><dd><PlateNumber plate={car.plate}/></dd></div>
+          <div><dt><Phone size={18} aria-hidden/><span className="guest-sr-only">{t("Mobile", "الموبايل")}</span></dt><dd><bdi dir="ltr">{phone}</bdi></dd></div>
+          {name && <div><dt><UserRound size={18} aria-hidden/><span className="guest-sr-only">{t("Name", "الاسم")}</span></dt><dd>{name}</dd></div>}
+        </dl>
+        <button type="button" className="btn secondary full" disabled={busy} onClick={edit}><Pencil size={18} aria-hidden/>{t("Edit details", "عدّل البيانات")}</button>
       </>)}
 
       {step === "services" && screen(<Sparkles size={36}/>, t("Services", "الخدمات"),
@@ -176,9 +177,9 @@ export default function GuestSelfRegister({ t, catalog, servicesEnabled, visible
       </>)}
 
       {shown && <p role="alert" className="qr-error join-error">{shown}</p>}
-      {step === "contact"
+      {last
         ? <button key="register" className="btn primary full large qr-go" disabled={busy}><Check size={20} aria-hidden/>{busy ? t("Saving…", "بنحفظ…") : submitLabel}</button>
-        : <button key="next" className="btn primary full large qr-go" disabled={busy}>{t("Next", "التالي")}<Next size={20} aria-hidden/></button>}
+        : <button key="next" className="btn primary full large qr-go" disabled={busy}>{step === "saved" ? t("Continue", "كمّل") : t("Next", "التالي")}<Next size={20} aria-hidden/></button>}
     </form>
   </section>;
 }

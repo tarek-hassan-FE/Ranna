@@ -107,3 +107,11 @@
   min-block-size: 44px;
   color: var(--rn-secondary);
 }
+
+/* Entrance-QR check-in: saved details shown as one card before services. */
+.guest-join-page .qr-saved-lead { margin: 0; color: var(--rn-secondary); }
+.guest-join-page .qr-saved { display: grid; gap: var(--rn-space-2); margin: 0; padding: var(--rn-space-4); border: 1px solid var(--rn-line); border-radius: var(--rn-radius-card); background: #fff; text-align: start; }
+.guest-join-page .qr-saved > div { display: flex; align-items: center; gap: var(--rn-space-3); min-block-size: 32px; }
+.guest-join-page .qr-saved dt { display: grid; place-items: center; color: var(--rn-secondary); }
+.guest-join-page .qr-saved dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.guest-join-page .qr-screen .btn svg { margin-inline-end: var(--rn-space-2); }
