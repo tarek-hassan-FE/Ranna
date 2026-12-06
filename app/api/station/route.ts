@@ -8,7 +8,7 @@ import { guestLookup, plateLookup } from "../../../lib/guest-lookup";
 import { phoneSchema, activeGuest } from "../../../lib/vehicle";
 import { plateSearchable } from "../../../lib/plate";
 import { signTicket } from "../../../lib/access";
-import { PICKUP, RECEPTION } from "../../../lib/stations";
+import { PICKUP, RECEPTION, worksAt } from "../../../lib/stations";
 import { commandSchema, type Workspace } from "../../../lib/model";
 import { liveDevice, phoneAmounts, phoneCommand, phoneTrackingGuest, phoneWorkers, phoneWorkspace, shiftEnd, type PhoneSession } from "../../../lib/station-phone";
 import { codeHash, pinHash, readSession, sameHash, splitPair, writeSession } from "../../../lib/station-phone-server";
@@ -46,7 +46,7 @@ function view(s: Workspace, session: PhoneSession) {
 }
 async function viewWithAmounts(s: Workspace, session: PhoneSession) {
   const current = view(s, session), device = liveDevice(s, session.device);
-  return device?.station === PICKUP && !current.needsWorker ? { ...current, amounts: phoneAmounts(s, device, await visitCoverage(session.workspace, s)) } : current;
+  return device && worksAt(device.station, PICKUP) && !current.needsWorker ? { ...current, amounts: phoneAmounts(s, device, await visitCoverage(session.workspace, s)) } : current;
 }
 async function signIn(request: Request, s: Workspace, session: PhoneSession, workerId: string, entered?: string, wall = false) {
   const employee = phoneWorkers(s).find(e => e.id === workerId);
@@ -108,14 +108,14 @@ export async function POST(request: Request) {
     }
     if (data.action === "lookup") {
       // Same exact-number lookup reception staff get, only on a reception phone.
-      if (device.station !== RECEPTION) throw new HttpError(403, "Only the reception phone registers cars. موبايل الاستقبال بس بيسجّل العربيات.");
+      if (!worksAt(device.station, RECEPTION)) throw new HttpError(403, "Only the reception phone registers cars. موبايل الاستقبال بس بيسجّل العربيات.");
       const phone = phoneSchema.safeParse(data.phone);
       if (!phone.success) throw new HttpError(400, "Enter a full mobile number. اكتب رقم الموبايل كامل.");
       await rateLimit(request, "guest-lookup", "device:" + device.id, 60);
       return json(await guestLookup(session.workspace, phone.data));
     }
     if (data.action === "plate") {
-      if (device.station !== RECEPTION) throw new HttpError(403, "Only the reception phone registers cars. موبايل الاستقبال بس بيسجّل العربيات.");
+      if (!worksAt(device.station, RECEPTION)) throw new HttpError(403, "Only the reception phone registers cars. موبايل الاستقبال بس بيسجّل العربيات.");
       if (!plateSearchable(data.plate)) return json({ car: null });
       await rateLimit(request, "plate-lookup", "device:" + device.id, 60);
       // Paired phones never receive a customer's mobile.

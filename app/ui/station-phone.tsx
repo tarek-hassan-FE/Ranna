@@ -119,7 +119,7 @@ export default function StationPhone() {
   };
   return frame(<StationMode state={state} amounts={view.amounts} t={t} run={run} busy={busy} phone={{ station: view.device.station, top }}
     tracking={tracking}
-    registration={view.device.station === "reception" ? { link: id => links[id], lookup, findCar } : undefined} />);
+    registration={(view.device.station === "reception" || view.device.station === "both") ? { link: id => links[id], lookup, findCar } : undefined} />);
 }
 
 function WorkerPicker({ t, busy, workers, title, note, empty, choose }: {

@@ -5,7 +5,7 @@ import { activeEmployees, employeeOnShift } from "./vehicle.ts";
 import { publicCatalog } from "./service-packages.ts";
 import { amountDue, type VisitCoverage } from "./wash-passes.ts";
 import { cairoBoundary, cairoDate, cairoMinutes } from "./cairo-time.ts";
-import { allStations, deviceLive, nextStation, previousStation, stationOf, stationsServedBy, MVP_STATIONS, PICKUP, RECEPTION, WASH, type StationDevice } from "./stations.ts";
+import { allStations, deviceLive, nextStation, previousStation, stationOf, stationsServedBy, MVP_STATIONS, PICKUP, worksAt, RECEPTION, WASH, type StationDevice } from "./stations.ts";
 
 export type PhoneSession = { workspace: string; device: string; exp: number; worker?: string; workerExp?: number };
 export const PAIR_MINUTES = 10;
@@ -47,11 +47,11 @@ const policy = (x: { policyRequired?: boolean; policyReceipt?: unknown }) => x.p
  */
 export function phoneWorkspace(s: Workspace, device: StationDevice, signedIn = true): Workspace {
   const guests: Guest[] = [], tickets: Ticket[] = [];
-  const counter = signedIn && device.station === PICKUP;
+  const counter = signedIn && worksAt(device.station, PICKUP);
   const mobile = (phone?: string) => counter ? phone : masked(phone);
   const add = (g?: Guest, t?: Ticket) => {
     // A car still in the reception line is a card on the reception phone.
-    const desk = Boolean(g && signedIn && device.station === RECEPTION && stationOf(s, g, t) === RECEPTION);
+    const desk = Boolean(g && signedIn && worksAt(device.station, RECEPTION) && stationOf(s, g, t) === RECEPTION);
     if (g && !guests.some(x => x.id === g.id)) guests.push({
       id: g.id, number: g.number, name: "", size: 1, status: g.status, createdAt: g.createdAt, calledAt: g.calledAt, queueOrder: g.queueOrder,
       keysHandedOver: g.keysHandedOver, ticketId: g.ticketId, sectionId: g.sectionId, carModel: g.carModel, plate: g.plate,
@@ -69,17 +69,17 @@ export function phoneWorkspace(s: Workspace, device: StationDevice, signedIn = t
   // MVP: the reception phone also gets the cars in the wash, read only, so it can still show the
   // tracking QR of a car it just registered (registering starts the wash at once).
   const sees = (at?: string) => Boolean(at && (served.includes(at)
-    || (!MVP_STATIONS && at === RECEPTION && device.station !== PICKUP)
-    || (MVP_STATIONS && at === WASH && device.station === RECEPTION)));
+    || (!MVP_STATIONS && at === RECEPTION && !worksAt(device.station, PICKUP))
+    || (MVP_STATIONS && at === WASH && worksAt(device.station, RECEPTION))));
   for (const g of s.guests) { const { ticket } = linked(s, g); if (sees(stationOf(s, g, ticket))) add(g, ticket); }
   for (const t of s.tickets) if (!t.guestId && sees(stationOf(s, undefined, t))) add(undefined, t);
   return {
     business: {
       type: s.business.type, name: s.business.name, nameAr: s.business.nameAr, branch: s.business.branch, pickup: "", waitlist: true, loyalty: false, target: 0, configured: true, stations: s.business.stations,
       // Reception phones register cars, so they get the public menu guests already see at check-in.
-      ...(device.station === RECEPTION && s.business.servicesEnabled ? { servicesEnabled: true, services: publicCatalog(s.business.services) } : {}),
+      ...(worksAt(device.station, RECEPTION) && s.business.servicesEnabled ? { servicesEnabled: true, services: publicCatalog(s.business.services) } : {}),
       // The guest confirms a center policy before the wash can start; reception only needs to know there is one.
-      ...(device.station === RECEPTION && s.business.placePolicy ? { placePolicy: s.business.placePolicy } : {}),
+      ...(worksAt(device.station, RECEPTION) && s.business.placePolicy ? { placePolicy: s.business.placePolicy } : {}),
     },
     employees: phoneWorkers(s).map(e => ({ id: e.id, name: e.name, order: e.order, availability: "available" as const, ...(e.pinHash ? { hasPin: true } : {}) })),
     tickets, guests, members: [], activities: [], requests: [], nextTicket: 0, nextGuest: 0,
@@ -88,14 +88,14 @@ export function phoneWorkspace(s: Workspace, device: StationDevice, signedIn = t
 
 /** Only a reception phone may reopen a private tracking link, and only for a car it can already see. */
 export function phoneTrackingGuest(s: Workspace, device: StationDevice, id: string): Guest {
-  const guest = device.station === RECEPTION && phoneWorkspace(s, device).guests.some(g => g.id === id) ? s.guests.find(g => g.id === id) : undefined;
+  const guest = worksAt(device.station, RECEPTION) && phoneWorkspace(s, device).guests.some(g => g.id === id) ? s.guests.find(g => g.id === id) : undefined;
   if (!guest) throw new Error("This car is not at your station. العربية دي مش في محطتك.");
   return guest;
 }
 
 /** The amount to collect per car (piastres), for the pickup phone alone: it can't see wash pass coverage itself. */
 export function phoneAmounts(s: Workspace, device: StationDevice, coverage: Record<string, VisitCoverage> = {}): Record<string, number | null> {
-  if (device.station !== PICKUP) return {};
+  if (!worksAt(device.station, PICKUP)) return {};
   const seen = new Set(phoneWorkspace(s, device).tickets.map(t => t.id));
   return Object.fromEntries(s.tickets.flatMap(t => {
     const due = seen.has(t.id) ? amountDue(t, coverage[t.id]) : undefined;
@@ -131,17 +131,17 @@ export function phoneCommand(s: Workspace, device: StationDevice, command: Comma
       // Undo of "ready" from the last service station returns the car to this station.
       // MVP: the pickup phone undoes its own "ready" tap, wherever the car was washed.
       const t = s.tickets.find(x => x.id === command.id);
-      if (command.status !== "preparing" || t?.status !== "ready" || !(MVP_STATIONS ? device.station === PICKUP : t.stationId === device.station)) deny();
+      if (command.status !== "preparing" || t?.status !== "ready" || !(MVP_STATIONS ? worksAt(device.station, PICKUP) : t.stationId === device.station)) deny();
       return command;
     }
     case "guest.create": {
       // Reception phones register cars exactly like reception staff do in My shift.
-      if (device.station !== RECEPTION) deny();
+      if (!worksAt(device.station, RECEPTION)) deny();
       return command;
     }
     case "guest.keysReceived": {
       const g = s.guests.find(x => x.id === command.id);
-      if (!g || at(g) !== RECEPTION || (device.station !== RECEPTION && nextStation(s, g, RECEPTION) !== device.station)) deny();
+      if (!g || at(g) !== RECEPTION || (!worksAt(device.station, RECEPTION) && nextStation(s, g, RECEPTION) !== device.station)) deny();
       return command;
     }
     default: throw new Error("Station phones can only move cars. موبايل المحطة بينقل العربيات بس.");
