@@ -5,10 +5,10 @@ import { Bell, Check, Loader2, Smartphone } from "lucide-react";
 import { isStandalone, pairRequest } from "../../lib/alert-pairing";
 import { BrowserPairing } from "./notification-pairing";
 const accessQuery = () => `access=${encodeURIComponent(new URLSearchParams(location.search).get("access") || "")}`;
-type Props = { compact?: boolean; onModeChange?: (mode: Mode) => void; id: string; kind: "ticket" | "guest"; readyAt?: number; acknowledgedAt?: number; active: boolean; t: (en: string, ar: string) => string };
+type Props = { compact?: boolean; vibrationToggle?: boolean; onModeChange?: (mode: Mode) => void; id: string; kind: "ticket" | "guest"; readyAt?: number; acknowledgedAt?: number; active: boolean; t: (en: string, ar: string) => string };
 export type Mode = "checking" | "available" | "enabled" | "blocked" | "unsupported" | "install" | "unavailable" | "error";
 
-export default function CustomerAlerts({ id, kind, readyAt, acknowledgedAt, active, t, compact = false, onModeChange }: Props) {
+export default function CustomerAlerts({ id, kind, readyAt, acknowledgedAt, active, t, compact = false, vibrationToggle = true, onModeChange }: Props) {
   const [mode, setMode] = useState<Mode>("checking");
   const [working, setWorking] = useState(false);
   const [vibration, setVibration] = useState(false);
@@ -172,7 +172,7 @@ export default function CustomerAlerts({ id, kind, readyAt, acknowledgedAt, acti
     {mode === "blocked" && <p className="alert-detail">{t("Notifications are blocked in your browser settings. Allow them there and reload, or keep this page open.", "الإشعارات محظورة في إعدادات المتصفح. اسمح بيها من الإعدادات وحدّث الصفحة، أو خلّي الصفحة مفتوحة.")}</p>}
     {["unsupported", "unavailable"].includes(mode) && <p className="alert-detail">{t("Background alerts aren’t available here. Keep this page open; your ticket will update automatically.", "التنبيهات خارج الصفحة مش متاحة هنا. خلّي الصفحة مفتوحة والتذكرة هتتحدّث لوحدها.")}</p>}
     {mode === "error" && !error && <p className="alert-detail">{t("Couldn’t connect notifications. Keep this page open, or reload to try again.", "مقدرناش نوصّل الإشعارات. خلّي الصفحة مفتوحة أو حدّثها للمحاولة تاني.")}</p>}
-    {!compact && canVibrate && <button className="alert-vibrate" onClick={() => { setVibration(!vibration); if (!vibration) navigator.vibrate?.(120); }}>{vibration ? <Check size={14}/> : <Smartphone size={14}/>} {vibration ? t("Page vibration on", "اهتزاز الصفحة مفعّل") : t("Enable vibration while this page is open", "فعّل الاهتزاز والصفحة مفتوحة")}</button>}
+    {!compact && vibrationToggle && canVibrate && <button className="alert-vibrate" onClick={() => { setVibration(!vibration); if (!vibration) navigator.vibrate?.(120); }}>{vibration ? <Check size={14}/> : <Smartphone size={14}/>} {vibration ? t("Page vibration on", "اهتزاز الصفحة مفعّل") : t("Enable vibration while this page is open", "فعّل الاهتزاز والصفحة مفتوحة")}</button>}
     {error && <p className="alert-error" role="alert">{error}</p>}
   </aside>;
 }

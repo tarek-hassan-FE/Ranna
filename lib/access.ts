@@ -71,7 +71,7 @@ export function verifyTicket(token: string, secret: string, now = Date.now()): C
   } catch { return null; }
 }
 const isVehicleBusinessForProjection = (s:Workspace)=>s.business.type === "car_wash" || s.business.type === "car_detailing";
-export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { queueEstimate?:ReturnType<typeof centerWait>; queue?:ReturnType<typeof queueInfo>; estimatedWait?:{min:number;max:number}|null; ahead: number; customerCard?: GuestLoyaltyCard; stationMode?: boolean; serviceSince?: number } {
+export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { queueEstimate?:ReturnType<typeof centerWait>; queue?:ReturnType<typeof queueInfo>; estimatedWait?:{min:number;max:number}|null; ahead: number; customerCard?: GuestLoyaltyCard; stationMode?: boolean; serviceSince?: number; rewardRedeemed?: true; passLinked?: true } {
   const ticket = claims.kind === "ticket" ? s.tickets.find(t => t.id === claims.id) : undefined;
   const guest = claims.kind === "guest" ? s.guests.find(g => g.id === claims.id) : undefined;
   if (!ticket && !guest) throw new Error("Ticket not found.");
@@ -94,6 +94,9 @@ export function customerWorkspace(s: Workspace, claims: Claims): Workspace & { q
     guests: guest ? [{ id: guest.id, number: guest.number, size: guest.size, name: "", status: guest.status, keysHandedOver:guest.keysHandedOver, createdAt: guest.createdAt, calledAt: guest.calledAt, acknowledgedAt: guest.acknowledgedAt, deadlineAt:guest.deadlineAt, missedAt:guest.missedAt, readyAt:guest.readyAt, completedAt:guest.completedAt, services:guest.services, policyRequired:guest.policyRequired&&!guest.policyReceipt, carModel:guest.carModel, plate:guest.plate }] : [],
     ...(stationMode ? { stationMode: true } : {}),
     ...(serviceTicket?.status === "preparing" && (serviceTicket.phone || serviceTicket.guestId) ? { serviceSince: serviceSince(serviceTicket) } : {}),
+    // Yes/no only, so the guest page never guesses an amount to pay when a reward or pass changes it.
+    ...(serviceTicket?.loyaltyRedeem ? { rewardRedeemed: true as const } : {}),
+    ...((ticket ?? guest)?.washPassId || serviceTicket?.washPassId ? { passLinked: true as const } : {}),
     estimatedWait:guest&&!stationMode?estimatedWait(s,guest.id):undefined,
     queueEstimate:guest&&!stationMode&&isVehicleBusinessForProjection(s)&&["waiting","called"].includes(guest.status)?centerWait(s,Date.now(),guest.id):undefined,
     queue:guest&&!stationMode&&isVehicleBusinessForProjection(s)?queueInfo(s,guest.id):undefined,

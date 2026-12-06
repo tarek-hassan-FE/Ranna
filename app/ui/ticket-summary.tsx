@@ -1,8 +1,11 @@
+"use client";
 import { vehicleName } from "../../lib/vehicle-catalog";
 import {Car,Check,Clock3,Bell,ShieldCheck,X,ReceiptText,MapPin,Users} from "lucide-react";
 import type {Workspace,Ticket,Guest} from "../../lib/model";
 import {code,waitCode} from "../../lib/model";
+import {useEffect,useState} from "react";
 import Elapsed from "./elapsed";
+import {servicePrice} from "../../lib/service-packages";
 import GuestCenterLogo from "./guest-center-logo";
 type Queue={position:number;ahead:number;reason:"queue"|"confirmation"|"busy"|"unavailable"};
 type T=(en:string,ar:string)=>string;
@@ -12,12 +15,12 @@ export function GuestCenterCard({business,logoUrl,online,t}:{business:Workspace[
  const name=t(business.name,business.nameAr||business.name);
  return <header className={`guest-center${logoUrl?" has-logo":""}`}>
   {logoUrl&&<GuestCenterLogo key={logoUrl} src={logoUrl}/>}
-  <div className="guest-center-text"><b dir="auto">{name}</b>{business.branch&&<span dir="auto"><MapPin size={13} aria-hidden="true"/>{business.branch}</span>}
-   {online!==undefined&&<small className={online?"live":""} role="status"><i aria-hidden="true"/>{online?t("Live updates","متابعة مباشرة"):t("Reconnecting","بنرجّع الاتصال")}</small>}</div>
+  <div className="guest-center-text"><b dir="auto">{name}</b>{business.branch&&<span dir="auto"><MapPin size={13} aria-hidden="true"/>{business.branch}</span>}</div>
+  {online!==undefined&&<small className={`guest-center-status${online?" live":""}`} role="status"><i aria-hidden="true"/>{online?t("Live updates","متابعة مباشرة"):t("Reconnecting","بنرجّع الاتصال")}</small>}
  </header>;
 }
 
-export default function TicketSummary({business,entry,kind,ahead,t,estimate,queue,queueEstimate,stationMode,serviceSince}:{business:Workspace["business"];entry:Ticket|Guest;kind:"ticket"|"guest";ahead:number;estimate?:{min:number;max:number}|null;queue?:Queue;queueEstimate?:{min:number|null;max:number|null;averageMinutes:number};stationMode?:boolean;serviceSince?:number;t:T}) {
+export default function TicketSummary({business,entry,kind,ahead,t,estimate,queue,queueEstimate,stationMode,serviceSince,due}:{business:Workspace["business"];entry:Ticket|Guest;kind:"ticket"|"guest";ahead:number;due?:number;estimate?:{min:number;max:number}|null;queue?:Queue;queueEstimate?:{min:number|null;max:number|null;averageMinutes:number};stationMode?:boolean;serviceSince?:number;t:T}) {
  const vehicle=business.type==="car_wash"||business.type==="car_detailing";
  const ar=t("en","ar")==="ar";
  const n=(value:number)=>value.toLocaleString("en-US");
@@ -41,6 +44,24 @@ export default function TicketSummary({business,entry,kind,ahead,t,estimate,queu
  const wait=queueEstimate?.min!==null&&queueEstimate?.min!==undefined?{min:queueEstimate.min,max:queueEstimate.max??queueEstimate.min}:estimate??undefined;
  const car=vehicle&&(entry.carModel||entry.plate)?[vehicleName(entry.carModel,ar),entry.plate].filter(Boolean).join(" · "):"";
  const tone=closed?"closed":complete?"done":ready?"ready":called?"called":service?"service":"waiting";
+ if(vehicle){
+  // Car wash tickets (G): one big title, one big figure, slim progress bars. Never an estimate.
+  const plainCopy=Boolean(plain);
+  const defaultWaiting=waiting&&!lastChance&&!(kind==="guest"&&(entry as Guest).keysHandedOver===false)&&!dropoff&&!(queue&&queue.reason!=="queue");
+  const gTitle=plainCopy||closed||missed?shownTitle:complete?t("Thanks for your visit","شكراً لزيارتك"):ready?t("Your car is ready","عربيتك جاهزة"):called?title:service?t("Your car is being washed","عربيتك بتتغسل"):t("Your car is in line","عربيتك في الدور");
+  const gDescription=plainCopy?shownDescription:complete?t("See you next time.","نشوفك المرة الجاية."):defaultWaiting?t("We’ll start on it as soon as it’s its turn.","هنبدأ فيها أول ما ييجي دورها."):description;
+  const handover=ready;
+  return <>
+   <div className={`guest-status-hero g ${tone}`}>
+    <div className="guest-hero-copy" aria-live="polite" aria-atomic="true"><h1>{gTitle}</h1><p>{gDescription}</p></div>
+    {called&&kind==="guest"&&(entry as Guest).deadlineAt!==undefined&&<ArrivalCountdown until={(entry as Guest).deadlineAt!} t={t}/>}
+    {handover&&due!==undefined&&<p className="guest-due"><span>{t("To pay at the center","هتدفع في المركز")}</span><bdi>{servicePrice(due)} <small>{t("EGP","ج.م")}</small></bdi></p>}
+   </div>
+   {waiting&&!stationMode&&ahead>0&&!missed&&<p className="guest-figure"><b>{n(ahead)}</b><span>{t(ahead===1?"car":"cars",ahead===1?"عربية":"عربيات")}<br/>{t("ahead of you in line","قدامك في الدور")}</span></p>}
+   {service&&serviceSince!==undefined&&<ServiceMinutes since={serviceSince} t={t}/>}
+   {!closed&&!complete&&!stationMode&&<ol className="guest-journey g" aria-label={t("Visit progress","مراحل الزيارة")}>{stages.map((label,i)=><li key={label} className={i<=step?"reached":""} aria-current={i===step?"step":undefined}><span aria-hidden="true"/><small>{label}</small></li>)}</ol>}
+  </>;
+ }
  return <>
   <div className={`guest-status-hero ${tone}`}>
    <div className="guest-hero-head">
@@ -58,4 +79,23 @@ export default function TicketSummary({business,entry,kind,ahead,t,estimate,queu
   {waiting&&wait&&!stationMode&&<p className="guest-stats-note">{t("Estimate only; it can change as the queue moves.","تقدير وممكن يتغيّر مع حركة الطابور.")}</p>}
   {!closed&&!complete&&!stationMode&&<ol className="guest-journey" aria-label={t("Visit progress","مراحل الزيارة")}>{stages.map((label,i)=><li key={label} className={i<=step?"reached":""} aria-current={i===step?"step":undefined}><span>{i<step?<Check size={12} aria-hidden="true"/>:i+1}</span><small>{label}</small></li>)}</ol>}
  </>;
+}
+
+/** Time left to reach reception after the call, as a live mm:ss countdown. A timer, so it is not announced every tick. */
+function ArrivalCountdown({until,t}:{until:number;t:T}) {
+ const [now,setNow]=useState(()=>Date.now());
+ const left=Math.max(0,until-now);
+ useEffect(()=>{if(!left)return;const id=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(id);},[left>0]);
+ if(!left)return <p className="guest-countdown expired" role="status">{t("Your arrival allowance expired. Please check with reception.","مهلة الوصول انتهت. راجع الاستقبال.")}</p>;
+ const total=Math.ceil(left/1000),minutes=Math.floor(total/60),seconds=total%60;
+ return <p className="guest-countdown"><span>{t("Time left to arrive","باقي على المهلة")}</span><bdi dir="ltr" role="timer" aria-label={t(`${minutes} minutes ${seconds} seconds left`,`باقي ${minutes} دقيقة و ${seconds} ثانية`)}>{String(minutes).padStart(2,"0")}:{String(seconds).padStart(2,"0")}</bdi></p>;
+}
+
+/** Minutes since the wash started, as one big number. Counts up on its own; never an estimate. */
+function ServiceMinutes({since,t}:{since:number;t:T}) {
+ const [now,setNow]=useState(()=>Date.now());
+ useEffect(()=>{const id=window.setInterval(()=>setNow(Date.now()),15000);return()=>window.clearInterval(id);},[]);
+ const minutes=Math.max(0,Math.floor((Math.max(now,since)-since)/60000));
+ if(!minutes)return <p className="guest-figure guest-elapsed"><span>{t("Just started","لسه بادئة")}</span></p>;
+ return <p className="guest-figure guest-elapsed"><b>{minutes.toLocaleString("en-US")}</b><span>{t(minutes===1?"minute":"minutes","دقيقة")}<br/>{t("in the wash","في الغسيل")}</span></p>;
 }

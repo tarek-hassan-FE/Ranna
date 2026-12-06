@@ -71,26 +71,28 @@
   margin-block-start: 3px;
 }
 
-.customer-page .guest-center-text > small {
+.customer-page .guest-center-status {
   display: inline-flex;
+  flex: none;
+  font-weight: 700;
   align-items: center;
   gap: 6px;
   color: var(--rn-muted);
   font-size: var(--rn-type-caption);
 }
 
-.customer-page .guest-center-text > small > i {
+.customer-page .guest-center-status > i {
   inline-size: 7px;
   block-size: 7px;
   border-radius: 50%;
   background: var(--rn-muted);
 }
 
-.customer-page .guest-center-text > small.live {
+.customer-page .guest-center-status.live {
   color: var(--rn-status-done-text);
 }
 
-.customer-page .guest-center-text > small.live > i {
+.customer-page .guest-center-status.live > i {
   background: var(--rn-success);
 }
 
@@ -492,3 +494,261 @@
 .customer-page details.guest-pickup-policy[open] > p { padding-bottom: var(--rn-space-3); }
 .customer-page .guest-pickup-policy > p { margin: 0; color: var(--rn-secondary); font-size: var(--rn-type-small); line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .customer-page .guest-pickup-policy > summary > svg { transition: none; } }
+
+/* ───────── Car wash live ticket (variant G) ─────────
+   One big answer per state, detail cards below, one primary action pinned at the bottom.
+   Scoped to .guest-g so café and generic queue tickets keep their layout. */
+.customer-page .customer-ticket.guest-g,
+.customer-page .customer-ticket.guest-g.is-ready {
+  display: grid;
+  gap: var(--rn-space-4);
+  inline-size: 100%;
+  max-inline-size: 460px;
+  padding: var(--rn-space-2) 0 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--rn-ink);
+  text-align: start;
+}
+.customer-page .guest-g-main { display: grid; gap: 14px; min-inline-size: 0; }
+.customer-page .guest-g-main > * { margin: 0; }
+
+/* Hero: the one answer for this state */
+.customer-page .guest-status-hero.g { gap: 14px; padding: 6px 4px 0; border: 0; border-radius: 0; background: transparent; }
+.customer-page .guest-status-hero.g .guest-hero-copy { display: grid; gap: 4px; }
+.customer-page .guest-status-hero.g .guest-hero-copy h1 { margin: 0; font-size: clamp(28px, 8.4vw, 34px); font-weight: 800; line-height: 1.35; }
+.customer-page .guest-status-hero.g .guest-hero-copy p { margin: 0; color: var(--rn-secondary); font-size: 16px; line-height: 1.6; }
+.customer-page .guest-status-hero.g:is(.ready, .called) { padding: 20px; border-radius: 24px; background: var(--rn-citron); }
+.customer-page .guest-status-hero.g:is(.ready, .called) .guest-hero-copy p { color: var(--rn-ink); }
+.customer-page .guest-due { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--rn-space-2); margin: 0; padding-block-start: 14px; border-block-start: 1px dashed rgb(21 60 50 / 35%); }
+.customer-page .guest-due > span { font-size: 14px; font-weight: 700; }
+.customer-page .guest-due > bdi { font-family: var(--rn-font); font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+.customer-page .guest-due small { font-family: var(--rn-font-ar); font-size: 18px; }
+
+/* The one big figure: cars ahead, or minutes in the wash. Never an estimate. */
+.customer-page .guest-figure { display: flex; align-items: center; gap: 12px; margin: 0; padding: 16px 0; border-block: 1px solid rgb(21 60 50 / 12%); }
+.customer-page .guest-figure > b { font-family: var(--rn-font); font-size: 76px; font-weight: 800; letter-spacing: -0.05em; line-height: 0.9; }
+.customer-page .guest-figure > span { font-size: 17px; font-weight: 700; line-height: 1.5; }
+
+/* Slim progress bars */
+.customer-page .guest-journey.g { display: flex; gap: 6px; padding: 0; }
+.customer-page .guest-journey.g li { justify-items: stretch; gap: 8px; text-align: start; }
+.customer-page .guest-journey.g li::after { content: none; }
+.customer-page .guest-journey.g li > span { inline-size: auto; block-size: 4px; border-radius: 2px; background: rgb(21 60 50 / 14%); outline: 0; }
+.customer-page .guest-journey.g li.reached > span { background: var(--rn-ink); }
+.customer-page .guest-journey.g small { font-size: 12px; font-weight: 600; }
+
+/* Cards */
+.customer-page .guest-g :is(.guest-g-card, .customer-payment, .guest-reward, .customer-offer) {
+  margin: 0;
+  border: 0;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: none;
+}
+.customer-page .guest-g-card { display: grid; gap: 12px; padding: 16px; }
+.customer-page .guest-g-card > h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 16px; font-weight: 800; }
+.customer-page .guest-g-card-icon { display: grid; place-items: center; flex: none; inline-size: 36px; block-size: 36px; border-radius: 10px; background: var(--rn-paper); }
+.customer-page details.guest-g-card { gap: 0; padding: 0; }
+.customer-page details.guest-g-card > summary { display: flex; align-items: center; gap: 10px; min-block-size: 60px; padding: 0 16px; cursor: pointer; list-style: none; }
+.customer-page details.guest-g-card > summary::-webkit-details-marker { display: none; }
+.customer-page details.guest-g-card > summary > :is(b, span:not(.guest-g-card-icon)) { flex: 1; font-size: 16px; font-weight: 800; }
+.customer-page details.guest-g-card > summary > .guest-g-card-icon { flex: none; }
+.customer-page details.guest-g-card > summary > small { color: var(--rn-secondary); font-size: 14px; }
+.customer-page details.guest-g-card > summary > strong { font-family: var(--rn-font); font-size: 15px; font-weight: 800; }
+.customer-page details.guest-g-card > summary > svg:last-child { flex: none; transition: transform 160ms ease; }
+.customer-page details.guest-g-card[open] > summary > svg:last-child { transform: rotate(180deg); }
+.customer-page details.guest-g-card > :not(summary) { margin: 0; padding: 0 16px 16px; }
+.customer-page .guest-g .service-summary { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.customer-page .guest-g details.guest-g-card > .service-summary { padding: 0 16px 16px; }
+.customer-page .guest-g .service-summary > h3 { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.customer-page .guest-g .service-summary-row { padding-block: 6px; font-size: 15px; }
+.customer-page .guest-g .service-summary-total { border-block-start-style: dashed; }
+
+/* Pickup policy: the text in a lilac panel once the car is ready */
+.customer-page .guest-g section.guest-pickup-policy > p { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--rn-lilac); color: var(--rn-ink); font-size: 15px; line-height: 1.75; white-space: pre-line; }
+.customer-page .guest-g details.guest-pickup-policy > p { color: var(--rn-secondary); font-size: 15px; line-height: 1.75; white-space: pre-line; }
+
+/* Payment instructions as a plain card */
+.customer-page .guest-g .customer-payment { gap: 12px; padding: 16px; }
+.customer-page .guest-g .customer-payment > h2 { margin: 0; font-size: 16px; font-weight: 800; }
+.customer-page .guest-g .customer-payment .customer-payment-text { margin: 0; font-size: 15px; line-height: 1.7; white-space: pre-line; }
+.customer-page .guest-g .customer-payment > .btn { min-block-size: 48px; border: 1.5px solid var(--rn-ink); border-radius: 14px; background: transparent; color: var(--rn-ink); }
+.customer-page .guest-g .customer-payment > small { color: var(--rn-secondary); }
+
+
+/* Loyalty invite */
+.customer-page .guest-g-join { display: flex; align-items: center; gap: 12px; min-block-size: 60px; padding: 8px 14px 8px 8px; border-radius: 18px; background: var(--rn-citron); color: var(--rn-ink); text-decoration: none; }
+[dir="rtl"] .customer-page .guest-g-join { padding: 8px 8px 8px 14px; }
+.customer-page .guest-g-join-icon { display: grid; place-items: center; flex: none; inline-size: 40px; block-size: 40px; border-radius: 12px; background: rgb(255 255 255 / 55%); }
+.customer-page .guest-g-join-copy { display: grid; flex: 1; min-inline-size: 0; line-height: 1.4; }
+.customer-page .guest-g-join-copy > b { font-size: 15px; font-weight: 800; }
+.customer-page .guest-g-join-copy > span { font-size: 13px; }
+.customer-page .guest-g-join-cta { display: flex; align-items: center; gap: 6px; flex: none; min-block-size: 44px; padding: 0 14px; border-radius: 12px; background: var(--rn-ink); color: var(--rn-paper); font-size: 15px; font-weight: 800; }
+.customer-page .guest-action-bar .guest-g-leave { display: flex; align-items: center; justify-content: center; gap: 8px; inline-size: 100%; min-block-size: 48px; border: 1.5px solid var(--color-danger-700); border-radius: 14px; background: #fff; color: var(--color-danger-700); font-size: 16px; font-weight: 800; }
+
+/* The one primary action, pinned to the bottom of the screen while the ticket scrolls */
+.customer-page .guest-action-bar {
+  display: grid;
+  gap: 12px;
+  padding: 12px 0 calc(16px + env(safe-area-inset-bottom));
+  background: var(--rn-ground);
+  box-shadow: 0 -14px 14px -2px var(--rn-ground);
+}
+.customer-page .guest-action-bar:empty { display: none; }
+.customer-page .guest-action-bar.pinned { position: sticky; inset-block-end: 0; z-index: 2; }
+.customer-page .guest-action-bar > * { margin: 0; }
+.customer-page .guest-action-bar .customer-alerts { display: grid; gap: 12px; margin: 0; padding: 14px; border: 0; border-radius: 20px; background: var(--rn-lilac); color: var(--rn-ink); }
+.customer-page .guest-action-bar .alert-heading { align-items: center; gap: 12px; }
+.customer-page .guest-action-bar .alert-heading > span { display: grid; place-items: center; inline-size: 44px; block-size: 44px; padding: 0; border: 1px solid var(--rn-ink); border-radius: 12px; background: transparent; color: var(--rn-ink); }
+.customer-page .guest-action-bar .alert-heading b { font-size: 16px; font-weight: 800; line-height: 1.45; color: var(--rn-ink); }
+/* The "optional" line sits under the card in G; the page updating on its own is said once, below. */
+.customer-page .guest-action-bar .alert-heading p { margin: 2px 0 0; font-size: 13px; color: var(--rn-secondary); }
+.customer-page .guest-action-bar .customer-alerts .btn { display: flex; align-items: center; justify-content: center; gap: 8px; inline-size: 100%; min-block-size: 52px; margin: 0; border: 0; border-radius: 14px; background: var(--rn-ink); color: var(--rn-paper); font-size: 17px; font-weight: 800; }
+.customer-page .guest-action-bar .customer-alerts .btn:disabled { opacity: 0.6; }
+.customer-page .guest-action-bar :is(.alert-detail, .alert-error) { margin: 0; font-size: 13px; line-height: 1.7; color: var(--rn-secondary); }
+.customer-page .guest-action-bar .alert-vibrate { margin: 0 auto; padding: 4px 0; font-size: 13px; color: var(--rn-ink); }
+.customer-page .guest-action-bar .alert-enabled { min-block-size: 44px; padding: 0 14px; border-radius: 14px; background: var(--rn-success-soft); color: var(--rn-success); font-size: 14px; font-weight: 700; }
+.customer-page .guest-action-bar .customer-acknowledgement { display: grid; gap: 8px; text-align: center; }
+.customer-page .guest-action-bar .customer-acknowledgement > .btn { min-block-size: 60px; border-radius: 16px; font-size: 18px; box-shadow: 0 12px 24px -14px rgb(21 60 50 / 70%); }
+.customer-page .guest-action-bar .customer-acknowledgement > small { margin: 0; color: var(--rn-secondary); font-size: 13px; }
+.customer-page .guest-action-bar .acknowledgement-saved { display: flex; align-items: center; justify-content: center; gap: 10px; min-block-size: 60px; margin: 0; border-radius: 16px; background: var(--rn-success-soft); color: var(--rn-success); font-size: 17px; font-weight: 800; }
+.customer-page .guest-action-bar .guest-review-trigger { display: flex; align-items: center; justify-content: center; gap: 10px; inline-size: 100%; min-block-size: 58px; border: 0; border-radius: 16px; background: var(--rn-ink); color: var(--rn-paper); font: inherit; font-size: 18px; font-weight: 800; box-shadow: 0 12px 24px -14px rgb(21 60 50 / 70%); cursor: pointer; }
+@media (prefers-reduced-motion: reduce) {
+  .customer-page details.guest-g-card > summary > svg:last-child { transition: none; }
+}
+
+/* Before tracking: belongings reminder and the center policy, accepted from the bottom */
+.customer-page .belongings-gate .belongings-card { gap: 12px; padding: 16px; border-radius: 24px; }
+.customer-page .belongings-gate .belongings-card h2 { font-size: 22px; font-weight: 800; line-height: 1.4; }
+.customer-page .belongings-gate .belongings-icons > svg { box-sizing: content-box; padding: 9px; border-radius: 12px; background: var(--rn-ink); color: var(--rn-lilac); }
+.customer-page .belongings-gate .place-policy-prompt { gap: 12px; padding: 16px 18px; border: 0; border-radius: 24px; background: #fff; box-shadow: none; }
+.customer-page .belongings-gate .place-policy-prompt .place-policy-copy { white-space: pre-line; }
+.customer-page .belongings-gate > .btn,
+.customer-page .belongings-gate .place-policy-prompt > .btn { position: sticky; inset-block-end: calc(16px + env(safe-area-inset-bottom)); min-block-size: 58px; border-radius: 16px; font-size: 18px; box-shadow: 0 12px 24px -14px rgb(21 60 50 / 70%); }
+
+/* Center header (G): 96px logo tile at the start, name and branch, live status at the end. */
+.customer-page .guest-center { gap: 14px; padding: 12px; border-radius: 22px; }
+.customer-page .guest-center-logo { inline-size: 96px; block-size: 96px; border-radius: 20px; }
+.customer-page .guest-center-text { gap: 0; }
+.customer-page .guest-center-text > b { font-size: 16px; }
+
+/* Before tracking (G screen 0): belongings, then the policy as a numbered list, one accept at the bottom */
+.customer-page .customer-ticket.guest-gate {
+  display: grid;
+  gap: var(--rn-space-4);
+  inline-size: 100%;
+  max-inline-size: 460px;
+  margin-inline: auto;
+  margin-block-start: var(--rn-space-5);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.customer-page .guest-gate-bag {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 24px;
+  background: var(--rn-lilac);
+  color: var(--rn-ink);
+}
+.customer-page .guest-gate-bag-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 14px;
+  background: var(--rn-ink);
+  color: var(--rn-lilac);
+}
+.customer-page .guest-gate-bag h2 { margin: 0; font-size: 22px; font-weight: 800; line-height: 1.4; letter-spacing: 0; }
+.customer-page .guest-gate-bag p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--rn-ink); }
+.customer-page .guest-gate-policy {
+  overflow: hidden;
+  border-radius: 24px;
+  background: #fff;
+  color: var(--rn-ink);
+}
+.customer-page .guest-gate-policy header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 18px 12px;
+  border-block-end: 1px solid rgb(21 60 50 / 12%);
+}
+.customer-page .guest-gate-policy h2 { flex: 1; margin: 0; font-size: 20px; font-weight: 800; line-height: 1.4; letter-spacing: 0; }
+.customer-page .guest-gate-policy small { font-size: 12px; font-weight: 700; color: var(--rn-secondary); }
+.customer-page .guest-gate-policy ol {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 16px 18px;
+  list-style: none;
+}
+.customer-page .guest-gate-policy li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; }
+.customer-page .guest-gate-policy li > b {
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  margin-block-start: 2px;
+  border-radius: 999px;
+  background: var(--rn-paper);
+  font-family: "Figtree", sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+}
+.customer-page .guest-gate-policy li > span { font-size: 18px; font-weight: 600; line-height: 1.7; overflow-wrap: anywhere; }
+.customer-page .guest-gate-actions {
+  position: sticky;
+  inset-block-end: 0;
+  display: grid;
+  gap: 12px;
+  padding: 12px 0 calc(20px + env(safe-area-inset-bottom));
+  background: linear-gradient(rgb(250 247 239 / 0%), var(--rn-ground) 24px);
+}
+.customer-page .guest-gate-actions .btn { min-block-size: 58px; border-radius: 16px; font-size: 18px; font-weight: 800; gap: 10px; }
+.customer-page .guest-gate-actions p { margin: 0; text-align: center; font-size: 13px; color: var(--rn-secondary); }
+
+/* Called: the arrival allowance counts down inside the citron card */
+.customer-page .guest-countdown { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--rn-space-2); margin: 0; padding-block-start: 14px; border-block-start: 1px dashed rgb(21 60 50 / 35%); }
+.customer-page .guest-countdown > span { font-size: 15px; font-weight: 700; }
+.customer-page .guest-countdown > bdi { font-family: var(--rn-font); font-size: 40px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.customer-page .guest-countdown.expired { font-size: 16px; font-weight: 800; color: var(--color-danger-700); }
+
+/* Done (G screen 5): stars in a dark card, citron rewards, receipt, send pinned at the bottom. No shadows. */
+.customer-page .guest-action-bar:empty { display: none; }
+.customer-page .guest-g-rate { display: grid; justify-items: center; gap: 8px; padding: 20px 16px; border-radius: 24px; background: var(--rn-ink); color: var(--rn-paper); text-align: center; }
+.customer-page .guest-g-rate h2 { margin: 0; font-size: 18px; font-weight: 800; line-height: 1.4; letter-spacing: 0; color: inherit; }
+.customer-page .guest-g-rate-stars { display: flex; gap: 2px; }
+.customer-page .guest-g-rate-stars button { display: grid; place-items: center; inline-size: 48px; block-size: 48px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--rn-citron); cursor: pointer; }
+.customer-page .guest-g-rate-stars button.selected svg { fill: var(--rn-citron); }
+.customer-page .guest-g-rate-stars button:focus-visible { outline: 3px solid var(--rn-citron); outline-offset: 0; }
+.customer-page .guest-g-rate .guest-g-rate-send { min-block-size: 52px; margin-block-start: 6px; border: 0; border-radius: 14px; background: var(--rn-citron); color: var(--rn-ink); font-size: 17px; font-weight: 800; }
+.customer-page .guest-g-rate .guest-g-rate-send:disabled { background: rgb(216 238 131 / 35%); color: var(--rn-ink); opacity: 1; }
+.customer-page .guest-g-rate [role=alert] { margin: 0; padding: 6px 10px; border-radius: 10px; background: #fff; font-size: 14px; font-weight: 700; color: var(--color-danger-700); }
+.customer-page .guest-g-main > .guest-review-success { padding: 16px; border-radius: 20px; background: var(--rn-success-soft); color: var(--rn-success); font-weight: 800; }
+.customer-page .guest-g-rewards { border-radius: 20px; background: var(--rn-citron); color: var(--rn-ink); }
+.customer-page .guest-g-rewards summary { display: flex; align-items: center; gap: 12px; min-block-size: 64px; padding: 10px 16px; list-style: none; cursor: pointer; }
+.customer-page .guest-g-rewards summary::-webkit-details-marker { display: none; }
+.customer-page .guest-g-rewards-head { display: grid; flex: 1; gap: 6px; }
+.customer-page .guest-g-rewards-head > span:first-child { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 800; }
+.customer-page .guest-g-rewards-head b { font-size: 15px; font-weight: 800; }
+.customer-page .guest-g-rewards-head bdi { font-family: "Figtree", sans-serif; }
+.customer-page .guest-g-rewards-bar { display: grid; gap: 4px; }
+.customer-page .guest-g-rewards-bar > i { block-size: 6px; border-radius: 3px; background: rgb(21 60 50 / 18%); }
+.customer-page .guest-g-rewards-bar > i.on { background: var(--rn-ink); }
+.customer-page .guest-g-rewards-chevron { flex: none; transition: transform .2s; }
+.customer-page .guest-g-rewards[open] .guest-g-rewards-chevron { transform: rotate(180deg); }
+.customer-page .guest-g-rewards-body { display: grid; gap: 10px; padding: 0 16px 16px; }
+.customer-page .guest-g-rewards-stamps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.customer-page .guest-g-rewards-stamps > span { display: grid; place-items: center; aspect-ratio: 1; border: 2px dashed rgb(21 60 50 / 30%); border-radius: 999px; }
+.customer-page .guest-g-rewards-stamps > span.on { border: 0; background: var(--rn-ink); color: var(--rn-citron); }
+.customer-page .guest-g-rewards-body p { margin: 0; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { .customer-page .guest-g-rewards-chevron { transition: none; } }

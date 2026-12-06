@@ -8,7 +8,7 @@ test('after reception registers the car, the guest sees the belongings reminder 
  await expect(page.getByText(t('Before you leave your car','قبل ما تسيب عربيتك'),{exact:false})).toBeVisible();
  await noOverflow(page);
  await page.getByRole('button',{name:t('Got it, follow my car','تمام، تابع عربيتي')}).click();
- const number=page.locator('.customer-ticket').getByText('A-001',{exact:true});
+ const number=page.locator('.customer-ticket .guest-status-hero h1');
  await expect(number).toBeVisible();
  await page.reload();await expect(number).toBeVisible();
  await expect(page.getByRole('heading',{name:t('Take your belongings','خد حاجاتك المهمة')})).toHaveCount(0);

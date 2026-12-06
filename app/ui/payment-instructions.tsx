@@ -35,7 +35,7 @@ export function PaymentSettings({state:s,t,run,busy}:{state:Workspace;t:T;run:(c
   return <div className="payment-settings-layout"><section className="panel form-panel"><SettingsTitle title={t("Message on the ticket","الرسالة على التذكرة")} topic="payments" t={t}/><form onSubmit={submit} noValidate>
     <PaymentFields value={payment} onChange={v=>{setPayment(v);setError("");}} t={t}/>
     {error&&<p className="form-error" role="alert">{error}</p>}
-    <p>{t("Shown only after a ticket is marked ready, and kept after handover. No amount is shown, and Ranna doesn’t take or confirm payments.","بتظهر بس بعد ما التذكرة تتعلّم جاهزة، وبتفضل بعد الاستلام. مفيش مبلغ بيظهر، ورنّة مش بتستلم ولا بتأكد الدفع.")}</p>
+    <p>{t("Shown only after a ticket is marked ready, and kept after handover. Car wash tickets also show the quoted services total to pay. Ranna doesn’t take or confirm payments.","بتظهر بس بعد ما التذكرة تتعلّم جاهزة، وبتفضل بعد الاستلام. تذاكر المغسلة بتعرض كمان إجمالي الخدمات المسعّرة المطلوب دفعه. رنّة مش بتستلم ولا بتأكد الدفع.")}</p>
     <button className="btn primary" disabled={busy}>{t("Save payment instructions","احفظ تعليمات الدفع")}</button>
   </form></section>
     <section className="panel payment-preview" aria-label={t("Guest preview","معاينة للعميل")}>

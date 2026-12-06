@@ -26,7 +26,7 @@ await page.route('**/api/staff',route=>route.fulfill({json:{members:[]}}));
 await page.route('**/api/guests?*',route=>route.fulfill({json:{guests:[],total:1}}));
 async function check(name){assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+' overflow');checks.push(name);}
 try{
- for(const [status,title] of [['preparing','شغالين على عربيتك'],['ready','عربيتك جاهزة للاستلام'],['collected','تم التسليم. نشوفك قريب!'],['cancelled','الزيارة اتلغت']]){
+ for(const [status,title] of [['preparing','عربيتك بتتغسل'],['ready','عربيتك جاهزة'],['collected','شكراً لزيارتك'],['cancelled','الزيارة اتلغت']]){
   const ticket=state.tickets[0];ticket.status=status;if(status==='ready')ticket.readyAt=Date.now();version++;
   await page.goto(base+`/?view=ticket&id=${ticket.id}&access=fixture-${ticket.id}`,{waitUntil:'networkidle'});await page.getByRole('heading',{name:title,exact:true}).waitFor();await check('Guest '+status+' status at 320px');if(status==='ready')await page.screenshot({path:'artifacts/customer-browser/ready-320.png',fullPage:true});
  }
