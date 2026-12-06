@@ -44,7 +44,7 @@ function ReceptionCar({ car, number, t }: { car: PickupCar; number: string; t: T
       <PlateNumber plate={car.plate}/>
     </div>
     <p className="car-title">
-      {logo ? <img src={logo} width={28} height={28} alt=""/> : null}
+      {logo ? <img src={logo} width={20} height={20} alt=""/> : null}
       <bdi dir="auto">{vehicleName(model, t("en", "ar") === "ar") || t("No car details", "من غير بيانات عربية")}</bdi>
     </p>
     <div className="car-phone">

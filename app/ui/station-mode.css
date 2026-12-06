@@ -129,7 +129,11 @@
 .app-shell .reception-car-top .plate > span + span { border-right: 1px solid var(--rn-line); }
 .app-shell .reception-car-top .plate-text { padding-inline: var(--rn-space-3); }
 .app-shell .reception-car-identity :is(.car-title, .car-phone) { margin-inline: var(--rn-space-4); }
-.app-shell .reception-car-identity .car-title > img { flex: none; object-fit: contain; }
+.app-shell .reception-car-identity .car-title { font-size: 20px; }
+.app-shell .reception-car-identity .car-title > img {
+  flex: none; inline-size: 20px; block-size: 20px; object-fit: contain;
+}
+.app-shell .reception-car-identity .car-title > bdi { min-inline-size: 0; overflow-wrap: anywhere; }
 .app-shell .reception-car-identity .car-phone { color: #626762; }
 .app-shell .reception-car-action { margin: 0 var(--rn-space-4) var(--rn-space-4); }
 .app-shell .reception-car-action:has(.station-hint) { background: #fff9e8; border-radius: var(--rn-radius-control); }
