@@ -96,7 +96,7 @@ export default function AuthPage() {
       <span className="eyebrow">RANNA · رنّة</span>
       <Doodle name="bell" size={64} className="auth-doodle" />
       <h1>{signup ? t("Start with Ranna", "ابدأ مع رنّة") : mode === "recover" ? t("Recover your account", "استرجع حسابك") : mode === "password" ? t("Choose a new password", "اختار كلمة مرور جديدة") : t("Welcome back.", "أهلًا بيك.")}</h1>
-      <p>{signup ? t("A few details now. Set up the rest after confirming your email.", "شوية بيانات دلوقتي، وتكمّل الإعدادات بعد تأكيد إيميلك.") : t("A clearer queue starts here. Owners and invited team members sign in below.", "طابور أوضح بيبدأ هنا. الدخول لأصحاب الأنشطة وأعضاء الفريق المدعوين.")}</p>
+      <p>{signup ? t("A few details now. Set up the rest after confirming your email.", "شوية بيانات دلوقتي، وتكمّل الإعدادات بعد تأكيد إيميلك.") : t("Sign in with your email. Center teams go to their workspace; guests return to explore centers.", "سجّل دخولك بإيميلك. فريق المركز بيدخل على مساحة الشغل، والعملاء بيرجعوا يكتشفوا المراكز.")}</p>
       {signup && !message && <ol className="registration-progress" aria-label={t("Registration progress", "خطوات التسجيل")}>
         {labels.map((label, index) => <li key={label} aria-current={index === step ? "step" : undefined} data-complete={index < step}><span aria-hidden="true">{index < step ? <Check size={16} /> : index + 1}</span><b>{label}</b></li>)}
       </ol>}
@@ -130,7 +130,7 @@ export default function AuthPage() {
       {message && !signup && <p role="status">{message}</p>}
       <div className="auth-links">{mode !== "signin" ? <button disabled={busy} onClick={() => changeMode("signin")}>{t("Back to sign in", "رجوع لتسجيل الدخول")}</button> : <><button onClick={() => changeMode("signup")}>{t("New here? Create an account", "جديد هنا؟ اعمل حسابك")}</button><button onClick={() => changeMode("recover")}>{t("Forgot password?", "نسيت كلمة السر؟")}</button></>}</div>
       <LegalLinks t={t} />
-      <small>{t("Customers do not need an account. Open the link provided with your ticket.", "العميل مش محتاج حساب. افتح الرابط اللي وصلك مع تذكرتك.")}</small>
+      <small>{t("Customers don’t need an account to follow a ticket. Open the link provided with your ticket.", "العميل مش محتاج حساب علشان يتابع تذكرته. افتح الرابط اللي وصلك مع تذكرتك.")}</small>
     </section>
   </main>;
 }
