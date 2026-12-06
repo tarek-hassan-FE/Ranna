@@ -79,26 +79,30 @@ test('a returning car is offered by its plate and never fills anything by itself
  state.workspace.tickets=[];state.workspace.guests=[];
  state.knownCar={plate:'أ ن ب 1234',carModel:'Toyota Corolla',name:'Mona',phone:'+201012345678'};
  const intake=await openCar(page,t),model=intake.locator('[name=carModel]');
- const offer=intake.locator('.qr-known'),letters=intake.locator('[name=plateLetters]'),numbers=intake.locator('[name=plateDigits]');
+ const offer=page.getByRole('dialog',{name:t('This car came before','العربية دي جت قبل كده')}),letters=intake.locator('[name=plateLetters]'),numbers=intake.locator('[name=plateDigits]');
  await letters.fill('انب');await numbers.fill('1234');
- await expect(offer).toContainText('Mona');await expect(model).toHaveValue('');
- await noOverflow(page);await offer.scrollIntoViewIfNeeded();await page.screenshot({path:shot('4-returning')});
+ // A modal, not a card: it asks before anything is filled, with focus on its heading rather than a button.
+ await expect(offer).toBeVisible();await expect(offer).toContainText('Mona');await expect(model).toHaveValue('');
+ await expect(offer.getByRole('heading')).toBeFocused();
+ await noOverflow(page);await page.screenshot({path:shot('4-returning')});
  // Dismissed for this plate, it stays away.
- await offer.getByRole('button',{name:t('Ignore','تجاهل')}).click();await expect(offer).toHaveCount(0);
+ await offer.getByRole('button',{name:t('Enter new details','ادخل بيانات جديدة')}).click();await expect(offer).toHaveCount(0);
  await numbers.fill('123');await numbers.fill('1234');await page.waitForTimeout(600);await expect(offer).toHaveCount(0);
- // Use: the model and the customer's mobile and name are offered, and the car moves on.
+ // A plate still being typed never interrupts, even when it already matches a car.
  state.knownCar={plate:'س ط 77',carModel:'Toyota Corolla',name:'Mona',phone:'+201012345678'};
- await letters.fill('سط');await numbers.fill('77');
+ await letters.fill('سط');await numbers.fill('77');await page.waitForTimeout(600);await expect(offer).toHaveCount(0);
+ // Finished with Enter, it asks. Escape is the same as entering new details.
+ await numbers.press('Enter');await expect(offer).toBeVisible();
+ await page.keyboard.press('Escape');await expect(offer).toHaveCount(0);await expect(model).toHaveValue('');
+ // Use: the model, mobile and name are filled and only the services are left, checked in from that screen.
+ state.knownCar={plate:'س ط 78',carModel:'Toyota Corolla',name:'Mona',phone:'+201012345678'};
+ await numbers.fill('78');await numbers.press('Enter');
  await offer.getByRole('button',{name:t('Use these details','استخدم البيانات')}).click();
  await expect(intake.getByRole('heading',{name:t('Services','الخدمات'),exact:true})).toBeVisible();
- await intake.getByRole('button',{name:t('Next','التالي')}).click();
- const name=intake.locator('.qr-name input[name=name]');
- await expect(intake.locator('[name=phone]')).toHaveValue('+201012345678');
- await expect(name).toHaveValue('Mona');
- await name.fill('Omar');
- await noOverflow(page);await page.screenshot({path:shot('6-contact'),fullPage:false});
+ await expect(intake.getByRole('button',{name:t('Next','التالي')})).toHaveCount(0);
+ await noOverflow(page);await page.screenshot({path:shot('6-services'),fullPage:false});
  await intake.getByRole('button',{name:t('Check in guest','سجّل العميل'),exact:true}).click();
- await expect.poll(()=>created(state)[0]).toMatchObject({name:'Omar',phone:'+201012345678',carModel:'Toyota Corolla',plate:'س ط 77'});
+ await expect.poll(()=>created(state)[0]).toMatchObject({name:'Mona',phone:'+201012345678',carModel:'Toyota Corolla',plate:'س ط 78'});
 });
 
 test('keyboard keys move between the plate boxes and on to the car model',async({page,t,state})=>{

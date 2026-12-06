@@ -15,6 +15,7 @@ import { ServiceChoices } from "./service-packages";
 import { PlateField } from "./plate-field";
 import { PlateNumber } from "./plate-number";
 import { branchFetch } from "./branch-navigation";
+import { cycleDialogFocus } from "./dialog-focus";
 import BrandedQR from "./branded-qr";
 import "./guest-fields.css";
 import "./quick-register.css";
@@ -30,7 +31,8 @@ const sameCar = (a: Car, b: Car) => samePlate(a.plate, b.plate) && a.carModel ==
 /**
  * Reception registers every car, so registration is one big question per screen:
  * car (plate and make/model, both required) → section (station mode only) → services (required) → mobile and name
- * (both optional), where the car is registered. A returning car is offered by its plate on the first screen.
+ * (both optional), where the car is registered. A returning car is offered by its plate on the first screen, in a
+ * dialog once the plate is finished; using it fills the car and customer, so only the services are left to choose.
  * Services always start empty and nothing from earlier visits is suggested: each visit is chosen fresh.
  * Screens move on by themselves after a fresh answer (a catalog model with its plate, a section tile);
  * arriving at a screen by going back never moves on, so editing an earlier answer stays on that screen.
@@ -70,6 +72,10 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
   // A car already known by the plate being typed. It is only offered; staff use it or dismiss it.
   const [knownCar, setKnownCar] = useState<KnownCar & { key: string }>();
   const dismissed = useRef("");
+  // The plate is finished (left, or completed with Enter or its last digit), so a match may interrupt with a dialog.
+  const [plateSettled, setPlateSettled] = useState(false);
+  // The plate whose saved car and customer were used: the customer screen is skipped while the plate stays the same.
+  const [usedKey, setUsedKey] = useState("");
   // The name in the field came from a mobile lookup, so it goes when the mobile changes.
   const lookupName = useRef(false);
   const edited = useRef({ name: false, car: false, section: false, services: false });
@@ -87,8 +93,11 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
   const hasSelection = Boolean(selection?.ids.length);
   const needsReview = Boolean(hasSelection && (!hasServices || selection?.revision !== menu.revision));
   const sections = stationsOn(s) ? sectionsOf(s) : [];
-  // Contact is always the last screen, even without a mobile, so every car is registered from the same place.
-  const steps: Step[] = ["car", ...(sections.length > 1 ? ["section" as const] : []), "services", "contact"];
+  // Contact is the last screen, even without a mobile, so every car is registered from the same place. A car whose
+  // saved customer was just used already has them, so it is registered from the services screen.
+  const known = Boolean(usedKey) && plateKey(car.plate) === usedKey;
+  const steps: Step[] = ["car", ...(sections.length > 1 ? ["section" as const] : []), "services", ...(known ? [] : ["contact" as const])];
+  const last = steps[steps.length - 1];
   const at = Math.max(0, steps.indexOf(step));
   const parsedPhone = phoneSchema.safeParse(phone);
   const fullPhone = parsedPhone.success ? parsedPhone.data : "";
@@ -161,6 +170,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
   const focusField = (field: "plate" | "model") => document.getElementById(`${id}-${field}`)?.focus();
   // A finished plate moves on to the model while it is still empty; a filled one is never taken over.
   function plateDone() {
+    setPlateSettled(true);
     if (car.carModel.trim()) return false;
     focusField("model");
     return true;
@@ -177,7 +187,8 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
     const selected = savedCatalogVehicle(next.carModel) || "";
     setCar({ carModel: selected || next.carModel, plate: next.plate, selected });
   }
-  // "Use": the car's model, plus the name and mobile only where those are still empty.
+  // "Use": the car's model, plus the name and mobile only where those are still empty. With a saved mobile the
+  // customer is known, so only the services are left; without one (paired phones) the customer screen stays.
   function acceptCar(found: KnownCar & { key: string }) {
     const selected = savedCatalogVehicle(found.carModel) || "";
     const next = found.carModel ? { ...car, carModel: selected || found.carModel, selected } : car;
@@ -185,7 +196,12 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
     setOtherCar(true); setCar(next); setKnownCar(undefined);
     if (found.name && !name.trim()) { edited.current.name = true; setName(found.name); }
     if (found.phone && !phone.trim()) setPhone(found.phone);
-    carDone(next);
+    if (found.phone || phone.trim()) setUsedKey(found.key);
+    if (next.plate.trim() && next.carModel.trim()) go(steps[at + 1]);
+    else focusField("model");
+  }
+  function ignoreCar(found: KnownCar & { key: string }) {
+    dismissed.current = found.key; setKnownCar(undefined);
   }
   function reviewMenu() {
     const ids = selection?.ids.filter(x => menu.items.some(item => item.id === x)) ?? [];
@@ -195,7 +211,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
   }
   function reset() {
     setPhone(""); setName(""); setNote(""); lookupName.current = false; setCar({ carModel: "", plate: "", selected: "" }); setOtherCar(false); setSectionId(undefined); setSelection(undefined);
-    setError(""); setKnownCar(undefined); dismissed.current = ""; edited.current = { name: false, car: false, section: false, services: false }; moved.current = false; setStep("car");
+    setError(""); setKnownCar(undefined); dismissed.current = ""; setPlateSettled(false); setUsedKey(""); edited.current = { name: false, car: false, section: false, services: false }; moved.current = false; setStep("car");
   }
 
   async function register() {
@@ -241,7 +257,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
       </li>)}</ol>
     </header>
 
-    <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (step === "contact") void register(); else forward(); }} noValidate>
+    <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (step === last) void register(); else forward(); }} noValidate>
       {step === "contact" && screen(<UserRound size={36}/>, t("Customer information", "بيانات العميل"), <>
         <div className="qr-field">
           <label>{t("Mobile (optional)", "الموبايل (اختياري)")}<input id={`${id}-phone`} name="phone" type="tel" inputMode="tel" dir="ltr" autoComplete="off" autoFocus maxLength={40}
@@ -274,21 +290,15 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
         </div>}
         {(otherCar || !cars.length) && <div className="qr-car-fields">
           <div onBlur={e => {
+            // Leaving the plate boxes (not moving between them) finishes the plate.
+            if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setPlateSettled(true);
             // Moving to another field (model, name, Next) stays here; leaving the form (keyboard closed) moves on.
             if (!plateChanged.current || (e.relatedTarget instanceof Node && root.current?.contains(e.relatedTarget)) || Date.now() - pressedAt.current < 600) return;
             plateChanged.current = false; carDone(car);
           }}>
             <PlateField id={`${id}-plate`} t={t} value={car.plate} disabled={busy} autoFocus={!stationLayout} onComplete={plateDone}
-              onChange={plate => { edited.current.car = true; plateChanged.current = true; setOtherCar(true); setCar({ ...car, plate }); setError(""); }}/>
+              onChange={plate => { edited.current.car = true; plateChanged.current = true; setPlateSettled(false); setOtherCar(true); setCar({ ...car, plate }); setError(""); }}/>
           </div>
-          <div role="status">{offer && <div className="qr-known">
-            <p><UserCheck size={20} aria-hidden/><b>{t("This car came before", "العربية دي جت قبل كده")}</b></p>
-            <p className="qr-known-who">{[carLabel(offer), offer.name, offer.phone].filter(Boolean).map((x, i) => <span key={i}>{i > 0 && <i aria-hidden>· </i>}<bdi dir={x === offer.phone ? "ltr" : "auto"}>{x}</bdi></span>)}</p>
-            <div>
-              <button type="button" className="btn primary" disabled={busy} onClick={() => acceptCar(offer)}><Check size={18} aria-hidden/>{t("Use these details", "استخدم البيانات")}</button>
-              <button type="button" className="btn secondary" disabled={busy} onClick={() => { dismissed.current = offer.key; setKnownCar(undefined); }}>{t("Ignore", "تجاهل")}</button>
-            </div>
-          </div>}</div>
           <GuestCarModel id={`${id}-model`} helpId={`${id}-title`} t={t} stationLayout={stationLayout} value={car.carModel} selected={car.selected} error=""
             onEdit={value => { edited.current.car = true; setOtherCar(true); setCar({ ...car, carModel: value, selected: "" }); setError(""); }}
             onSelect={value => { edited.current.car = true; setOtherCar(true); const next = { ...car, carModel: value, selected: value }; setCar(next); carDone(next); }}/>
@@ -307,6 +317,10 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
             selection={hasSelection && selection ? selection : { revision: menu.revision, ids: [], note: "" }}
             onChange={next => { edited.current.services = true; setSelection(next); }} disabled={busy || needsReview}/>
         </> : <p className="qr-no-menu">{t("No service menu. Check the guest in without services.", "مفيش قائمة خدمات. سجّل العميل من غير خدمات.")}</p>}
+        {known && <p className={`qr-who qr-who-${queued ? "queued" : "returning"}`} role="status">
+          {queued ? t("Already in the queue", "موجود في الطابور")
+            : <><UserCheck size={18} aria-hidden/><bdi dir="auto">{name.trim() || t("Returning customer", "عميل راجع")}</bdi><bdi dir="ltr">{phone}</bdi></>}
+        </p>}
         <label className="qr-field">{t("Staff notes (optional)", "ملاحظات الفريق (اختياري)")}<textarea name="note" rows={2} maxLength={160} value={note} disabled={busy} onChange={e => setNote(e.target.value)}/></label>
       </>)}
 
@@ -317,7 +331,7 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
         <button type="button" className="btn secondary" disabled={busy} onClick={reviewMenu}>{hasServices ? t("Review updated quote", "راجع السعر الجديد") : t("Clear quote", "امسح السعر")}</button>
       </div>}
       {error && <p role="alert" className="qr-error">{error}</p>}
-      {step === "contact"
+      {step === last
         ? <button key="register" className="btn primary full large qr-go" disabled={busy || needsReview || naming} aria-busy={naming || undefined}><Check size={20} aria-hidden/>{t("Check in guest", "سجّل العميل")}</button>
         : <button key="next" className="btn primary full large qr-go" disabled={busy || (step === "services" && needsReview)}>{t("Next", "التالي")}<Next size={20} aria-hidden/></button>}
     </form>
@@ -335,5 +349,47 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
       {direct && <><BrandedQR value={link(direct)} caption="CHECK IN" label={t("Scan to enter vehicle details", "امسح الكود لتسجيل بيانات العربية")} loading={t("Preparing QR…", "بنجهّز الكود…")} error={t("Use the ticket link", "استخدم رابط التذكرة")}/>
         <a href={link(direct)} target="_blank" rel="noopener noreferrer">{t("Open customer ticket", "افتح تذكرة العميل")}</a></>}
     </details>}
+    {offer && plateSettled && step === "car" && <KnownCarDialog key={offer.key} car={offer} t={t} busy={busy} label={carLabel(offer)}
+      onUse={() => acceptCar(offer)} onIgnore={() => ignoreCar(offer)}/>}
   </section>;
+}
+
+/** Asks before a returning car's saved details replace what reception typed. Esc and the backdrop ignore it. */
+function KnownCarDialog({ car, label, t, busy, onUse, onIgnore }: { car: KnownCar; label: string; t: T; busy: boolean; onUse: () => void; onIgnore: () => void }) {
+  const id = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const pressedOutside = useRef(false);
+  useEffect(() => {
+    const element = dialog.current;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    element?.showModal();
+    // The heading takes focus, not a button, so a key still being typed never answers the question.
+    element?.querySelector<HTMLElement>("h2")?.focus();
+    return () => { element?.close(); document.body.style.overflow = overflow; };
+  }, []);
+  const rows: [string, ReactNode][] = [
+    [t("Plate", "اللوحة"), <PlateNumber key="plate" plate={car.plate}/>],
+    ...(label ? [[t("Car", "العربية"), <bdi key="car" dir="auto">{label}</bdi>] as [string, ReactNode]] : []),
+    ...(car.name ? [[t("Name", "الاسم"), <bdi key="name" dir="auto">{car.name}</bdi>] as [string, ReactNode]] : []),
+    ...(car.phone ? [[t("Mobile", "الموبايل"), <bdi key="phone" dir="ltr">{car.phone}</bdi>] as [string, ReactNode]] : []),
+  ];
+  return <dialog ref={dialog} className="confirm-dialog qr-known-dialog" aria-labelledby={`${id}-title`} aria-describedby={`${id}-text`}
+    onKeyDown={cycleDialogFocus}
+    onCancel={event => { event.preventDefault(); onIgnore(); }}
+    onPointerDown={event => { pressedOutside.current = event.target === event.currentTarget; }}
+    onClick={event => { if (pressedOutside.current && event.target === event.currentTarget) onIgnore(); }}>
+    <div className="qr-known-body">
+      <span className="qr-known-icon" aria-hidden><UserCheck size={24}/></span>
+      <h2 id={`${id}-title`} tabIndex={-1}>{t("This car came before", "العربية دي جت قبل كده")}</h2>
+      <p id={`${id}-text`}>{car.phone
+        ? t("Use the saved details? Then only today's services are left.", "نستخدم البيانات المحفوظة؟ بعدها فاضل تختار خدمات النهارده بس.")
+        : t("Use the saved details for this car?", "نستخدم البيانات المحفوظة للعربية دي؟")}</p>
+      <dl className="qr-known-details">{rows.map(([term, value]) => <div key={term}><dt>{term}</dt><dd>{value}</dd></div>)}</dl>
+      <div className="confirm-dialog-actions">
+        <button type="button" className="btn primary" disabled={busy} onClick={onUse}><Check size={18} aria-hidden/>{t("Use these details", "استخدم البيانات")}</button>
+        <button type="button" className="btn secondary" disabled={busy} onClick={onIgnore}>{t("Enter new details", "ادخل بيانات جديدة")}</button>
+      </div>
+    </div>
+  </dialog>;
 }
