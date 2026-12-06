@@ -57,7 +57,9 @@ test('the overview, reception tools and visit log lead with the car',async({page
 test('station cards put the ticket number on top; the paired pickup phone shows the full number to call',async({page,context,t,state})=>{
  state.workspace.business.stations=defaultStationConfig();state.role='operator';
  await page.goto('/?view=stations');
- await inOrder(page.locator('.mvp-car',{hasText:'KIA111'}),'W-03','KIA111','+201055500011');
+ // Reception leads with the car; the mobile is one call button, not a printed number.
+ await inOrder(page.locator('.mvp-car',{hasText:'KIA111'}),'W-03','KIA111');
+ await expect(page.locator('.mvp-car',{hasText:'KIA111'}).locator('.car-call')).toHaveAttribute('href','tel:+201055500011');
  await noOverflow(page);await shot(page.locator('.mvp-car',{hasText:'KIA111'}),'stations-reception');
  await page.getByRole('button',{name:new RegExp(t('Pickup','التسليم'))}).first().click();
  const ready=page.locator('.mvp-car',{hasText:'RDY222'});
