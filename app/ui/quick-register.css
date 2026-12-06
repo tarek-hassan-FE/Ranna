@@ -1,42 +1,42 @@
 /* Reception registration: one big question per screen, icons over text, thumb-sized targets. */
-.app-shell .quick-register { display: grid; gap: var(--rn-space-4); }
-.app-shell .quick-register form { display: grid; gap: var(--rn-space-4); }
-.app-shell .qr-head { display: grid; grid-template-columns: var(--rn-target-min) 1fr auto; align-items: center; gap: var(--rn-space-2); }
-.app-shell .qr-head h2 { margin: 0; font-size: 1rem; color: var(--rn-muted); font-weight: 700; }
-.app-shell .qr-back { inline-size: var(--rn-target-min); block-size: var(--rn-target-min); }
-.app-shell .qr-head h2 { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.app-shell .qr-dots { display: flex; align-items: center; margin: 0; padding: 0; list-style: none; }
+:is(.app-shell, .guest-join-page) .quick-register { display: grid; gap: var(--rn-space-4); }
+:is(.app-shell, .guest-join-page) .quick-register form { display: grid; gap: var(--rn-space-4); }
+:is(.app-shell, .guest-join-page) .qr-head { display: grid; grid-template-columns: var(--rn-target-min) 1fr auto; align-items: center; gap: var(--rn-space-2); }
+:is(.app-shell, .guest-join-page) .qr-head h2 { margin: 0; font-size: 1rem; color: var(--rn-muted); font-weight: 700; }
+:is(.app-shell, .guest-join-page) .qr-back { inline-size: var(--rn-target-min); block-size: var(--rn-target-min); }
+:is(.app-shell, .guest-join-page) .qr-head h2 { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.app-shell, .guest-join-page) .qr-dots { display: flex; align-items: center; margin: 0; padding: 0; list-style: none; }
 /* Each dot sits in its own box; done dots are 44px buttons that jump back to that screen. */
-.app-shell .qr-dot { display: grid; place-items: center; min-inline-size: 14px; block-size: var(--rn-target-min); padding: 0; border: 0; background: none; color: inherit; font: inherit; }
-.app-shell button.qr-dot { inline-size: var(--rn-target-min); cursor: pointer; border-radius: 999px; }
-.app-shell button.qr-dot:hover > span { box-shadow: 0 0 0 4px var(--rn-line); }
-.app-shell button.qr-dot:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: -4px; }
-.app-shell .qr-dot > span { display: block; inline-size: 8px; block-size: 8px; border-radius: 999px; background: var(--rn-line-strong); }
-.app-shell .qr-dots li[data-done] .qr-dot > span { inline-size: 10px; block-size: 10px; background: var(--rn-ink); }
-.app-shell .qr-dots li[data-on] .qr-dot { padding-inline: 4px; }
-.app-shell .qr-dots li[data-on] .qr-dot > span { inline-size: 22px; background: var(--rn-ink); }
+:is(.app-shell, .guest-join-page) .qr-dot { display: grid; place-items: center; min-inline-size: 14px; block-size: var(--rn-target-min); padding: 0; border: 0; background: none; color: inherit; font: inherit; }
+:is(.app-shell, .guest-join-page) button.qr-dot { inline-size: var(--rn-target-min); cursor: pointer; border-radius: 999px; }
+:is(.app-shell, .guest-join-page) button.qr-dot:hover > span { box-shadow: 0 0 0 4px var(--rn-line); }
+:is(.app-shell, .guest-join-page) button.qr-dot:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: -4px; }
+:is(.app-shell, .guest-join-page) .qr-dot > span { display: block; inline-size: 8px; block-size: 8px; border-radius: 999px; background: var(--rn-line-strong); }
+:is(.app-shell, .guest-join-page) .qr-dots li[data-done] .qr-dot > span { inline-size: 10px; block-size: 10px; background: var(--rn-ink); }
+:is(.app-shell, .guest-join-page) .qr-dots li[data-on] .qr-dot { padding-inline: 4px; }
+:is(.app-shell, .guest-join-page) .qr-dots li[data-on] .qr-dot > span { inline-size: 22px; background: var(--rn-ink); }
 
-.app-shell .qr-screen { display: grid; justify-items: center; gap: var(--rn-space-4); text-align: center; }
-.app-shell .qr-screen > * { inline-size: 100%; }
-.app-shell .qr-art { display: grid; place-items: center; inline-size: 72px !important; block-size: 72px; border-radius: 999px; background: #D8EE83; color: #153C32; }
-.app-shell .qr-screen h3 { margin: 0; font-size: 1.5rem; font-weight: 800; }
-.app-shell .qr-screen h3:focus { outline: none; }
-.app-shell .qr-who { display: flex; align-items: center; gap: var(--rn-space-2); min-block-size: 24px; margin: 0; font-weight: 700; color: var(--rn-muted); }
-.app-shell .qr-who-returning { color: var(--rn-success); }
-.app-shell .qr-who-queued { color: var(--color-danger-800); }
+:is(.app-shell, .guest-join-page) .qr-screen { display: grid; justify-items: center; gap: var(--rn-space-4); text-align: center; }
+:is(.app-shell, .guest-join-page) .qr-screen > * { inline-size: 100%; }
+:is(.app-shell, .guest-join-page) .qr-art { display: grid; place-items: center; inline-size: 72px !important; block-size: 72px; border-radius: 999px; background: #D8EE83; color: #153C32; }
+:is(.app-shell, .guest-join-page) .qr-screen h3 { margin: 0; font-size: 1.5rem; font-weight: 800; }
+:is(.app-shell, .guest-join-page) .qr-screen h3:focus { outline: none; }
+:is(.app-shell, .guest-join-page) .qr-who { display: flex; align-items: center; gap: var(--rn-space-2); min-block-size: 24px; margin: 0; font-weight: 700; color: var(--rn-muted); }
+:is(.app-shell, .guest-join-page) .qr-who-returning { color: var(--rn-success); }
+:is(.app-shell, .guest-join-page) .qr-who-queued { color: var(--color-danger-800); }
 
-.app-shell .qr-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--rn-space-3); }
-.app-shell .qr-tiles-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.app-shell .qr-tile {
+:is(.app-shell, .guest-join-page) .qr-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--rn-space-3); }
+:is(.app-shell, .guest-join-page) .qr-tiles-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+:is(.app-shell, .guest-join-page) .qr-tile {
   display: grid; justify-items: center; align-content: center; gap: var(--rn-space-2); min-block-size: 120px; padding: var(--rn-space-3);
   border: 2px solid var(--rn-line); border-radius: var(--rn-radius-card); background: #fff; color: var(--rn-ink); font: inherit; cursor: pointer;
 }
-.app-shell .qr-tile b { font-size: 1rem; line-height: 1.4; overflow-wrap: anywhere; }
-.app-shell .qr-tile bdi { font-weight: 800; letter-spacing: 0.04em; }
-.app-shell .qr-tile[aria-pressed="true"] { border-color: #153C32; background: #F7FBE6; box-shadow: inset 0 0 0 1px #153C32; }
-.app-shell .qr-tile-add { border-style: dashed; color: var(--rn-secondary); }
-.app-shell .qr-tile:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
-.app-shell .qr-car-fields { display: grid; gap: var(--rn-space-3); text-align: start; }
+:is(.app-shell, .guest-join-page) .qr-tile b { font-size: 1rem; line-height: 1.4; overflow-wrap: anywhere; }
+:is(.app-shell, .guest-join-page) .qr-tile bdi { font-weight: 800; letter-spacing: 0.04em; }
+:is(.app-shell, .guest-join-page) .qr-tile[aria-pressed="true"] { border-color: #153C32; background: #F7FBE6; box-shadow: inset 0 0 0 1px #153C32; }
+:is(.app-shell, .guest-join-page) .qr-tile-add { border-style: dashed; color: var(--rn-secondary); }
+:is(.app-shell, .guest-join-page) .qr-tile:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
+:is(.app-shell, .guest-join-page) .qr-car-fields { display: grid; gap: var(--rn-space-3); text-align: start; }
 
 /* A returning car found by its plate: offered, never filled in by itself. */
 /* A returning car's saved details, offered in a dialog once the plate is finished. */
@@ -53,61 +53,61 @@
 /* An example, not a value: the make/model hint reads lighter than anything typed. */
 .app-shell .guest-car-model input::placeholder { color: var(--color-neutral-400); opacity: 1; }
 
-.app-shell .qr-screen .service-choice { text-align: start; }
+:is(.app-shell, .guest-join-page) .qr-screen .service-choice { text-align: start; }
 /* Category and service tiles in the registration services screen. */
-.app-shell .service-choice-tiles { display: grid; gap: var(--rn-space-3); }
-.app-shell .service-choice-tiles .service-category-card, .app-shell .service-choice-tiles .service-choice-card { min-block-size: 120px; }
+:is(.app-shell, .guest-join-page) .service-choice-tiles { display: grid; gap: var(--rn-space-3); }
+:is(.app-shell, .guest-join-page) .service-choice-tiles .service-category-card, :is(.app-shell, .guest-join-page) .service-choice-tiles .service-choice-card { min-block-size: 120px; }
 
 /* Labelled fields share one weight: no entry on a screen looks more important than its neighbour. */
-.app-shell .qr-field { display: grid; gap: var(--rn-space-2); text-align: start; }
-.app-shell .qr-field label { display: grid; gap: var(--rn-space-2); }
-.app-shell .qr-field :is(input, textarea) { margin: 0; }
+:is(.app-shell, .guest-join-page) .qr-field { display: grid; gap: var(--rn-space-2); text-align: start; }
+:is(.app-shell, .guest-join-page) .qr-field label { display: grid; gap: var(--rn-space-2); }
+:is(.app-shell, .guest-join-page) .qr-field :is(input, textarea) { margin: 0; }
 /* A mobile number reads left to right but sits under its label in Arabic. */
-[dir=rtl] .app-shell .qr-field input[type=tel] { text-align: right; }
-.app-shell .qr-error { margin: 0; color: var(--color-danger-800); font-weight: 700; text-align: center; }
-.app-shell .qr-go { min-block-size: 56px; font-size: 1.125rem; gap: var(--rn-space-2); }
-.app-shell .qr-more > summary { min-block-size: var(--rn-target-min); align-content: center; cursor: pointer; font-weight: 650; }
-.app-shell .qr-more[open] { display: grid; gap: var(--rn-space-3); }
-.app-shell .qr-more form { display: grid; gap: var(--rn-space-3); }
-.app-shell .qr-no-menu { margin: 0; padding: var(--rn-space-3) var(--rn-space-4); border-radius: var(--rn-radius-control); background: #FAF7EF; color: var(--rn-secondary); font-weight: 650; }
-.app-shell .qr-more { text-align: start; }
-.app-shell .qr-more label { display: grid; gap: var(--rn-space-2); }
+[dir=rtl] :is(.app-shell, .guest-join-page) .qr-field input[type=tel] { text-align: right; }
+:is(.app-shell, .guest-join-page) .qr-error { margin: 0; color: var(--color-danger-800); font-weight: 700; text-align: center; }
+:is(.app-shell, .guest-join-page) .qr-go { min-block-size: 56px; font-size: 1.125rem; gap: var(--rn-space-2); }
+:is(.app-shell, .guest-join-page) .qr-more > summary { min-block-size: var(--rn-target-min); align-content: center; cursor: pointer; font-weight: 650; }
+:is(.app-shell, .guest-join-page) .qr-more[open] { display: grid; gap: var(--rn-space-3); }
+:is(.app-shell, .guest-join-page) .qr-more form { display: grid; gap: var(--rn-space-3); }
+:is(.app-shell, .guest-join-page) .qr-no-menu { margin: 0; padding: var(--rn-space-3) var(--rn-space-4); border-radius: var(--rn-radius-control); background: #FAF7EF; color: var(--rn-secondary); font-weight: 650; }
+:is(.app-shell, .guest-join-page) .qr-more { text-align: start; }
+:is(.app-shell, .guest-join-page) .qr-more label { display: grid; gap: var(--rn-space-2); }
 
 /* The panel hides overflow, which cut the car suggestions off at its edge. */
-.app-shell .quick-register:has(.guest-car-options) { overflow: visible; }
+:is(.app-shell, .guest-join-page) .quick-register:has(.guest-car-options) { overflow: visible; }
 
 /* The Reception entry screen follows the Egyptian plate and compact card in the design. */
-.app-shell .quick-register[data-station-vehicle] { gap: var(--rn-space-3); }
-.app-shell .quick-register[data-station-vehicle] .qr-head { grid-template-columns: 1fr auto; }
-.app-shell .quick-register[data-station-vehicle] .qr-head h2 { font-size: var(--rn-type-small); }
-.app-shell .quick-register[data-station-vehicle] .qr-screen h3 { color: #262626; font-size: 1.125rem; font-weight: 600; }
-.app-shell .quick-register[data-station-vehicle] .qr-screen { gap: var(--rn-space-2); }
-.app-shell .quick-register[data-station-vehicle] .qr-screen .plate-boxes { max-inline-size: 254px; background: #858681; border-radius: var(--rn-radius-card); overflow: hidden; }
-.app-shell .quick-register[data-station-vehicle] .qr-screen .plate-band { margin-inline: -3px; background: #2454e6; border: 2px solid #38465c; border-radius: var(--rn-radius-card) var(--rn-radius-card) 0 0; font-weight: 650; line-height: 2.6; }
-.app-shell .quick-register[data-station-vehicle] .qr-screen .plate-boxes input.plate-input[name] { min-block-size: 82px; color: #161916; }
-.app-shell .quick-register[data-station-vehicle] .plate-other { color: #262626; }
-.app-shell .quick-register[data-station-vehicle] .qr-go { min-block-size: 50px; font-size: 1rem; font-weight: 650; }
-.app-shell .station-mode:has(.quick-register[data-station-vehicle] .qr-screen) .station-head h1 { font-size: clamp(23px, 6.5vw, 28px); }
-.app-shell .station-mode:has(.quick-register[data-station-vehicle] .qr-screen) .station-tabs button[aria-pressed="true"] { background: var(--rn-line); color: var(--rn-ink); }
-.app-shell .station-mode:has(.quick-register[data-station-vehicle] .qr-screen) .station-tabs button[aria-pressed="true"] b { color: var(--rn-ink); }
+:is(.app-shell, .guest-join-page) .quick-register[data-station-vehicle] { gap: var(--rn-space-3); }
+:is(.app-shell, .guest-join-page) .quick-register[data-station-vehicle] .qr-head { grid-template-columns: 1fr auto; }
+:is(.app-shell, .guest-join-page) .quick-register[data-station-vehicle] .qr-head h2 { font-size: var(--rn-type-small); }
+:is(.app-shell, .guest-join-page) .quick-register[data-station-vehicle] .qr-screen h3 { color: #262626; font-size: 1.125rem; font-weight: 600; }
+:is(.app-shell, .guest-join-page) .quick-register[data-station-vehicle] .qr-screen { gap: var(--rn-space-2); }
+:is(.app-shell, .guest-join-page) .quick-register[data-station-vehicle] .qr-screen .plate-boxes { max-inline-size: 254px; background: #858681; border-radius: var(--rn-radius-card); overflow: hidden; }
+:is(.app-shell, .guest-join-page) .quick-register[data-station-vehicle] .qr-screen .plate-band { margin-inline: -3px; background: #2454e6; border: 2px solid #38465c; border-radius: var(--rn-radius-card) var(--rn-radius-card) 0 0; font-weight: 650; line-height: 2.6; }
+:is(.app-shell, .guest-join-page) .quick-register[data-station-vehicle] .qr-screen .plate-boxes input.plate-input[name] { min-block-size: 82px; color: #161916; }
+:is(.app-shell, .guest-join-page) .quick-register[data-station-vehicle] .plate-other { color: #262626; }
+:is(.app-shell, .guest-join-page) .quick-register[data-station-vehicle] .qr-go { min-block-size: 50px; font-size: 1rem; font-weight: 650; }
+:is(.app-shell, .guest-join-page) .station-mode:has(.quick-register[data-station-vehicle] .qr-screen) .station-head h1 { font-size: clamp(23px, 6.5vw, 28px); }
+:is(.app-shell, .guest-join-page) .station-mode:has(.quick-register[data-station-vehicle] .qr-screen) .station-tabs button[aria-pressed="true"] { background: var(--rn-line); color: var(--rn-ink); }
+:is(.app-shell, .guest-join-page) .station-mode:has(.quick-register[data-station-vehicle] .qr-screen) .station-tabs button[aria-pressed="true"] b { color: var(--rn-ink); }
 
-.app-shell .quick-register[data-station-vehicle] .qr-car-fields { gap: var(--rn-space-4); }
-.app-shell .quick-register[data-station-vehicle] .guest-car-model input {
+:is(.app-shell, .guest-join-page) .quick-register[data-station-vehicle] .qr-car-fields { gap: var(--rn-space-4); }
+:is(.app-shell, .guest-join-page) .quick-register[data-station-vehicle] .guest-car-model input {
   min-block-size: 44px;
   padding-inline: 44px;
 }
-.app-shell .quick-register[data-station-vehicle] .guest-car-input-logo,
-.app-shell .quick-register[data-station-vehicle] .guest-car-toggle {
+:is(.app-shell, .guest-join-page) .quick-register[data-station-vehicle] .guest-car-input-logo,
+:is(.app-shell, .guest-join-page) .quick-register[data-station-vehicle] .guest-car-toggle {
   position: absolute;
   inset-block-start: 50%;
   transform: translateY(-50%);
 }
-.app-shell .quick-register[data-station-vehicle] .guest-car-input-logo {
+:is(.app-shell, .guest-join-page) .quick-register[data-station-vehicle] .guest-car-input-logo {
   inset-inline-start: 12px;
   object-fit: contain;
   pointer-events: none;
 }
-.app-shell .quick-register[data-station-vehicle] .guest-car-toggle {
+:is(.app-shell, .guest-join-page) .quick-register[data-station-vehicle] .guest-car-toggle {
   display: grid;
   place-items: center;
   inset-inline-end: 0;
@@ -115,3 +115,11 @@
   min-block-size: 44px;
   color: var(--rn-secondary);
 }
+
+/* Entrance-QR check-in: saved details shown as one card before services. */
+.guest-join-page .qr-saved-lead { margin: 0; color: var(--rn-secondary); }
+.guest-join-page .qr-saved { display: grid; gap: var(--rn-space-2); margin: 0; padding: var(--rn-space-4); border: 1px solid var(--rn-line); border-radius: var(--rn-radius-card); background: #fff; text-align: start; }
+.guest-join-page .qr-saved > div { display: flex; align-items: center; gap: var(--rn-space-3); min-block-size: 32px; }
+.guest-join-page .qr-saved dt { display: grid; place-items: center; color: var(--rn-secondary); }
+.guest-join-page .qr-saved dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.guest-join-page .qr-screen .btn svg { margin-inline-end: var(--rn-space-2); }

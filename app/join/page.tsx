@@ -6,7 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Workspace } from "../../lib/model";
 import GuestPrivacyFooter from "../ui/guest-privacy-footer";
 import Brand from "../ui/ranna-brand";
-import GuestIntakeSteps, { GuestStepProgress } from "../ui/guest-intake-steps";
+import { GuestStepProgress } from "../ui/guest-intake-steps";
+import GuestSelfRegister from "../ui/guest-self-register";
 import { KeyChoice } from "../ui/guest-fields";
 import { rememberGuest, type GuestDetails } from "../../lib/guest-memory";
 import "../auth/auth.css";
@@ -119,7 +120,7 @@ export default function JoinPage() {
           {policyPending && business.placePolicy && <PolicyPrompt key={business.placePolicy.version} policy={business.placePolicy}
             accept={choice => { setError(""); setAcceptance(choice); }} t={t} busy={busy}/>}
           {showKeys && <section className="guest-key-step">
-            <GuestStepProgress step={0} withKeys withServices={withServices} t={t}/>
+            <GuestStepProgress step={0} withKeys carFirst withServices={withServices} t={t}/>
             <div className="guest-step-heading">
               <h1 ref={keyHeading} tabIndex={-1}>{canKeepKeys
                 ? t("Who has your keys?", "المفتاح مع مين؟")
@@ -138,7 +139,7 @@ export default function JoinPage() {
             </>}
           </section>}
           {intakeStarted && <div hidden={!showIntake}>
-            <GuestIntakeSteps servicesEnabled={withServices} catalog={business.services} t={t} withKeys visible={showIntake}
+            <GuestSelfRegister servicesEnabled={withServices} catalog={business.services} t={t} visible={showIntake}
               onBack={() => { setKeysConfirmed(false); setError(""); }} busy={busy} error={error} submitLabel={keys === "no" ? t("Join the queue", "احجز دورك") : t("Check in", "سجّل وصولي")}
               onSubmit={submit}/>
           </div>}

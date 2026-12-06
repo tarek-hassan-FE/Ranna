@@ -238,3 +238,12 @@ export async function fillPlate(form: Page | Locator, plate: string) {
   if (!await free.count()) await form.getByRole("button", { name: /Type a different plate|اكتب لوحة مش مصرية/ }).click();
   await free.fill(plate);
 }
+
+/** The entrance-QR check-in (after the keys question): car screen in reception's order. */
+export const selfNext = (page: Page, t: T) => page.getByRole("button", { name: t("Next", "التالي"), exact: true });
+export async function selfCheckInCar(page: Page, t: T, { plate = "ABC123", model = "Lada 2107 Classic" } = {}) {
+  const form = page.locator(".guest-self-register");
+  await fillPlate(form, plate);
+  await form.getByRole("combobox").fill(model);
+  await selfNext(page, t).click();
+}

@@ -1,26 +1,46 @@
-import {test,expect,noOverflow,confirmEntranceKeys} from './fixtures';
+import {test,expect,noOverflow,confirmEntranceKeys,selfNext} from './fixtures';
 const ticket='/?view=ticket&id=ticket-one&access=synthetic-capability';
 
-test('saved guest details confirm compactly and editing filled steps keeps the keyboard closed',async({page,context,t},info)=>{
+test('saved details come first; Edit opens every screen filled in',async({page,context,t,state},info)=>{
  await context.addInitScript(()=>localStorage.setItem('ranna-guest-memory-v1',JSON.stringify({last:'+201012345678',profiles:{'+201012345678':{name:'Sam',phone:'+201012345678',carModel:'Corolla',plate:'ABC123',savedAt:Date.now()}}})));
  await page.goto('/join?access=synthetic');
  await confirmEntranceKeys(page,t);
- await expect(page.locator('.guest-confirm-card')).toContainText(t('Corolla','كورولا'));await expect(page.locator('[name=phone]')).toBeHidden();
- await page.screenshot({path:`artifacts/guest-premium/${info.project.name}-saved.png`,fullPage:true});
- await page.getByRole('button',{name:t('Change details','غيّر البيانات')}).click();
- await expect(page.locator('[name=phone]')).toHaveValue('+201012345678');await expect(page.locator('.guest-step-heading h1')).toBeFocused();
- await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();await expect(page.locator('[name=carModel]')).toHaveValue(t('Toyota Corolla','تويوتا كورولا'));await expect(page.locator('.guest-step-heading h1')).toBeFocused();
- await noOverflow(page);
+ const form=page.locator('.guest-self-register'),card=form.locator('.qr-saved');
+ await expect(form.locator('.qr-screen h3')).toBeFocused();
+ await expect(card).toContainText(t('Toyota Corolla','تويوتا كورولا'));await expect(card).toContainText('ABC123');await expect(card).toContainText('+201012345678');await expect(card).toContainText('Sam');
+ await expect(form.getByRole('combobox')).toHaveCount(0);await expect(form.locator('[name=phone]')).toHaveCount(0);
+ await noOverflow(page);await page.screenshot({path:`artifacts/guest-premium/${info.project.name}-saved.png`,fullPage:true});
+ await form.getByRole('button',{name:t('Edit details','عدّل البيانات')}).click();
+ await expect(form.getByRole('combobox')).toHaveValue(t('Toyota Corolla','تويوتا كورولا'));await expect(form.locator('input[name=plate]')).toHaveValue('ABC123');
+ await selfNext(page,t).click();
+ await expect(form.locator('[name=phone]')).toHaveValue('+201012345678');await expect(form.locator('[name=name]')).toHaveValue('Sam');
+ expect(state.posts).toHaveLength(0);
 });
 
-test('confirm saved details skips contact and vehicle but still asks about physical key handover',async({page,context,t,state})=>{
+test('Continue on saved details goes straight to services, then checks in with the saved car',async({page,context,t,state})=>{
+ await context.addInitScript(()=>localStorage.setItem('ranna-guest-memory-v1',JSON.stringify({last:'+201012345678',profiles:{'+201012345678':{name:'Sam',phone:'+201012345678',carModel:'Corolla',plate:'ABC123',savedAt:Date.now()}}})));
+ Object.assign(state.workspace.business,{servicesEnabled:true,services:{revision:1,items:[{id:'00000000-0000-4000-8000-000000000011',title:'Exterior wash',icon:'wash',price:15025,active:true}]}});
+ await page.goto('/join?access=synthetic');await confirmEntranceKeys(page,t);
+ const form=page.locator('.guest-self-register');
+ await form.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();
+ await expect(form.locator('.qr-screen h3')).toHaveText(t('Services','الخدمات'));
+ await form.getByRole('button',{name:t('Back','رجوع'),exact:true}).click();await expect(form.locator('.qr-saved')).toBeVisible();
+ await form.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();
+ await page.getByRole('checkbox',{name:/Exterior wash/}).check();
+ let received:any;await page.route('**/api/join?*',async route=>{if(route.request().method()!=='POST')return route.fallback();received=route.request().postDataJSON();return route.fulfill({status:409,json:{error:'Captured'}});});
+ await form.getByRole('button',{name:t('Check in','سجّل وصولي'),exact:true}).click();
+ await expect.poll(()=>received?.details).toMatchObject({phone:'+201012345678',name:'Sam',carModel:'Toyota Corolla',plate:'ABC123'});expect(received.services.ids).toHaveLength(1);
+});
+
+test('saved details without a plate open the full screens, filled in, after the physical key handover',async({page,context,t,state})=>{
  await context.addInitScript(()=>localStorage.setItem('ranna-guest-memory-v1',JSON.stringify({last:'+201012345678',profiles:{'+201012345678':{phone:'+201012345678',carModel:'Corolla',plate:'',savedAt:Date.now()}}})));
  await page.goto('/join?access=synthetic');
  await expect(page.locator('[name=keys]').first()).toBeVisible();
  await expect(page.locator('[name=keys]:checked')).toHaveCount(0);
  await confirmEntranceKeys(page,t);
- await expect(page.locator('.guest-confirm-card')).toBeVisible();
- await expect(page.locator('[name=phone]')).toBeHidden();
+ const form=page.locator('.guest-self-register');
+ await expect(form.locator('.qr-saved')).toHaveCount(0);
+ await expect(form.getByRole('combobox')).toHaveValue(t('Toyota Corolla','تويوتا كورولا'));await expect(form.locator('.plate-field')).toBeVisible();
  expect(state.posts).toHaveLength(0);
 });
 
