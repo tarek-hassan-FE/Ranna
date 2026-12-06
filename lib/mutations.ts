@@ -57,6 +57,7 @@ export async function mutate(wid: string, command: Command, requestId: string, a
     if (saveError) {
       if(saveError.message.includes("Business access disabled"))throw new HttpError(403,"This place is deactivated. Contact Ranna. المكان متوقف حاليًا. تواصل مع رنّة.");
       if(saveError.message.includes("Plan feature unavailable"))throw new HttpError(403,"Upgrade to Growth to use this feature. رقّي لباقة النمو لاستخدام الميزة.");
+      if(saveError.message.includes("Business paid access expired"))throw new HttpError(403,"Your paid period has ended. New check-ins are paused; existing tickets can still be completed. Contact Ranna to renew. الفترة المدفوعة خلصت. التسجيلات الجديدة واقفة؛ تقدر تكمّل التذاكر الحالية. كلّم رنّة عشان تجدّد.");
       if(saveError.message.includes("Business trial expired"))throw new HttpError(403,"Your 7-day trial has ended. New check-ins are paused; existing tickets can still be completed. انتهت تجربة الـ7 أيام. التسجيلات الجديدة واقفة؛ تقدر تكمّل التذاكر الحالية.");
       if(saveError.message.includes("Link request"))throw new HttpError(409,"طلب الربط اتغيّر. حدّث الصفحة وراجع حالة الكارت.");
       if (saveError.message.includes("Check-in rate limit")) throw new HttpError(429,"Check-in is busy. Please wait a minute or ask reception. التسجيل مشغول؛ استنى دقيقة أو اسأل الاستقبال.");

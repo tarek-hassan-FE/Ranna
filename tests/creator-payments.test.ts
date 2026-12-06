@@ -114,10 +114,10 @@ test('recorded payment reopens check-ins after an expired trial until the paid d
     const days = (until.getTime() - Date.now()) / 86400000;
     assert.ok(days > 27 && days < 33, `monthly payment covers about a month, got ${days}`);
     await create();
-    // Lapsed paid access pauses intake again, with the same guard as an ended trial.
+    // Lapsed paid access pauses intake again, with its own renewal error.
     await db.exec('reset role');
     await db.query("update public.ranna_business_plans set paid_until=now()-interval '1 minute' where workspace_id=$1", [owner]);
-    await assert.rejects(create(), /Business trial expired/);
+    await assert.rejects(create(), /Business paid access expired/);
     // An annual receipt after a lapse starts from the payment day and covers a year.
     await db.query("update public.ranna_business_plans set billing_cycle='annual' where workspace_id=$1", [owner]);
     await db.exec('set role service_role');
@@ -126,5 +126,27 @@ test('recorded payment reopens check-ins after an expired trial until the paid d
     const year = ((await plan()).paid_until!.getTime() - Date.now()) / 86400000;
     assert.ok(year > 363 && year < 368, `annual payment covers about a year, got ${year}`);
     await create();
+  } finally { await db.close(); }
+});
+
+test('migration backfills paid access from receipts recorded before it', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec('create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);create role anon;create role authenticated;create role service_role bypassrls;grant usage on schema public to anon,authenticated,service_role;');
+    const files = readdirSync('supabase/migrations').filter(f => f.endsWith('.sql')).sort();
+    const paid = files.indexOf('20261206120000_paid_access_until.sql'); assert.ok(paid > 0);
+    for (const file of files.slice(0, paid)) await db.exec(readFileSync('supabase/migrations/' + file, 'utf8'));
+    const creator = crypto.randomUUID(), owner = crypto.randomUUID(), other = crypto.randomUUID();
+    await db.query('insert into auth.users(id) values($1),($2),($3)', [creator, owner, other]);
+    for (const [id, email] of [[owner, 'a@example.test'], [other, 'b@example.test']]) await db.query('select public.ranna_provision_owner($1,$2,$3)', [id, email, JSON.stringify(emptyWorkspace('car_wash'))]);
+    const receipt = (wid: string, paidOn: string, cycle: string, at: string) => db.query('insert into public.ranna_manual_payments(id,workspace_id,selected_plan,billing_cycle,paid_on,recorded_by,recorded_at) values($1,$2,$3,$4,$5,$6,$7)', [crypto.randomUUID(), wid, 'growth', cycle, paidOn, creator, at]);
+    // Two monthly receipts: the second, recorded while the first runs, stacks.
+    await receipt(owner, '2026-11-20', 'monthly', '2026-11-20T10:00:00Z');
+    await receipt(owner, '2026-12-05', 'monthly', '2026-12-05T10:00:00Z');
+    await receipt(other, '2026-12-01', 'annual', '2026-12-01T10:00:00Z');
+    for (const file of files.slice(paid)) await db.exec(readFileSync('supabase/migrations/' + file, 'utf8'));
+    const until = async (wid: string) => (await db.query<{ paid_until: Date }>('select paid_until from public.ranna_business_plans where workspace_id=$1', [wid])).rows[0].paid_until.toISOString();
+    assert.equal(await until(owner), '2027-01-20T22:00:00.000Z');
+    assert.equal(await until(other), '2027-12-01T22:00:00.000Z');
   } finally { await db.close(); }
 });

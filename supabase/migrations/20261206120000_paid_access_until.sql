@@ -6,6 +6,23 @@
 -- an extra grant checked alongside them.
 alter table public.ranna_business_plans add column paid_until timestamptz;
 
+-- Backfill: replay receipts recorded before this migration, in recording order,
+-- with the same rule as ranna_record_manual_payment below.
+do $$
+declare r record; current_until timestamptz; last_workspace uuid; paid_start timestamptz;
+begin
+ for r in select workspace_id,paid_on,billing_cycle from public.ranna_manual_payments order by workspace_id,recorded_at,id loop
+   if last_workspace is distinct from r.workspace_id then
+     if last_workspace is not null then update public.ranna_business_plans set paid_until=current_until where workspace_id=last_workspace; end if;
+     last_workspace := r.workspace_id; current_until := null;
+   end if;
+   paid_start := (r.paid_on+1)::timestamp at time zone 'Africa/Cairo';
+   if current_until is not null and current_until>paid_start-interval '1 day' then paid_start := current_until; end if;
+   current_until := paid_start+case when r.billing_cycle='annual' then interval '1 year' else interval '1 month' end;
+ end loop;
+ if last_workspace is not null then update public.ranna_business_plans set paid_until=current_until where workspace_id=last_workspace; end if;
+end $$;
+
 create or replace function public.ranna_record_manual_payment(payment_id uuid,wid uuid,actor uuid,plan_id text,cycle text,payment_date date,previous_payment uuid,payment_note text default '')
 returns jsonb language plpgsql set search_path='' as $$
 declare p public.ranna_business_plans%rowtype; previous uuid; receipt public.ranna_manual_payments%rowtype; paid_start timestamptz;
@@ -40,7 +57,10 @@ declare p public.ranna_business_plans%rowtype;
 begin
   select * into strict p from public.ranna_business_plans where workspace_id=public.ranna_business_workspace(new.workspace_id) for share;
   if new.action in ('ticket.create','guest.create','guest.join') then
-    if p.access_mode='trial' and clock_timestamp()>=p.trial_ends_at and (p.paid_until is null or clock_timestamp()>=p.paid_until) then raise exception 'Business trial expired'; end if;
+    if p.access_mode='trial' and clock_timestamp()>=p.trial_ends_at then
+      if p.paid_until is null then raise exception 'Business trial expired'; end if;
+      if clock_timestamp()>=p.paid_until then raise exception 'Business paid access expired'; end if;
+    end if;
   end if;
   if p.selected_plan='starter' and (new.action like 'employee.%' or new.action like 'shift.%' or new.action like 'rotation.%' or new.action like 'member.%'
     or new.action in ('visit.redeem','loyalty.void','loyalty.configure','promotion.configure','promotions.configure','guest.member')) then raise exception 'Plan feature unavailable'; end if;
