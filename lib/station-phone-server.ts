@@ -1,5 +1,5 @@
 import "server-only";
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { z } from "./validation.ts";
 import { ticketSecret, HttpError } from "./server";
@@ -31,6 +31,22 @@ export function verifySession(token: string | undefined, now = Date.now()): Phon
 export const codeHash = (device: string, code: string) => mac("ranna-station-pair", device + ":" + code).toString("base64url");
 export const pinHash = (employee: string, pin: string) => mac("ranna-station-pin", employee + ":" + pin).toString("base64url");
 export const passwordHash = (device: string, password: string) => mac("ranna-station-password", device + ":" + password).toString("base64url");
+/** Managers may view a station password, so it is also kept encrypted (AES-GCM, server key). Never sent to browsers except by the manager-only reveal route. */
+const sealKey = () => mac("ranna-station-seal-key", "v1");
+export function sealPassword(station: string, password: string) {
+  const iv = randomBytes(12), cipher = createCipheriv("aes-256-gcm", sealKey(), iv);
+  cipher.setAAD(Buffer.from(station));
+  const data = Buffer.concat([cipher.update(password, "utf8"), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), data]).toString("base64url");
+}
+export function openPassword(station: string, sealed: string | undefined) {
+  try {
+    if (!sealed) return undefined;
+    const raw = Buffer.from(sealed, "base64url"), decipher = createDecipheriv("aes-256-gcm", sealKey(), raw.subarray(0, 12));
+    decipher.setAAD(Buffer.from(station)); decipher.setAuthTag(raw.subarray(12, 28));
+    return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8");
+  } catch { return undefined; }
+}
 export const sameHash = (a: string | undefined, b: string) => Boolean(a) && a!.length === b.length && timingSafeEqual(Buffer.from(a!), Buffer.from(b));
 export const newCode = () => randomBytes(18).toString("base64url");
 
