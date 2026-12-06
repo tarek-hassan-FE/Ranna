@@ -228,7 +228,6 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if (!ticket) throw new Error("Ticket not found.");
     const allowed: Record<TicketStatus, TicketStatus[]> = { preparing: ["ready", "cancelled"], ready: ["preparing", "collected", "cancelled"], collected: [], cancelled: [] };
     if (!allowed[ticket.status].includes(cmd.status)) throw new Error("This ticket has already changed. Refresh and try again.");
-    if(ticket.policyRequired && !ticket.policyReceipt && cmd.status === "ready") throw new Error("Acknowledge the center policy before marking this visit ready. أكّد الاطلاع على سياسة المركز الأول.");
     // Direct tickets wait for the guest to scan and enter the car; reception-registered visits may have no mobile.
     if(isVehicleBusiness(s) && !ticket.phone && !ticket.guestId && ["ready","collected"].includes(cmd.status)) throw new Error("The customer must scan the QR and enter vehicle details first. العميل لازم يسجّل بيانات العربية من الكود الأول.");
     if (cmd.status === "cancelled" && ticket.status === "preparing") restoreTurn(ticket);
@@ -520,7 +519,6 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if(g.status==="waiting" && (stationsOn(s) ? !canStartVisit(s,g.id) && g.keysHandedOver!==false : serviceQueue(s)[0]?.id!==g.id))throw new Error("Follow queue order before starting. اتبع ترتيب الدور.");
     if(g.keysHandedOver===false)throw new Error("The guest must return and confirm handing over their keys. العميل لازم يرجع ويأكّد تسليم المفتاح.");
     if(!canStartVisit(s,g.id))throw new Error("No free employee on this shift. Wait or mark someone available. مفيش موظف فاضي في الوردية دي.");
-    if(g.policyRequired && !g.policyReceipt)throw new Error("Acknowledge the center policy before starting service. أكّد الاطلاع على سياسة المركز قبل بداية الخدمة.");
     if (cmd.washPassId && !g.services?.items.some(item => item.price > 0))
       throw new Error("Record a priced wash before using a pass. سجّل سعر الغسلة قبل استخدام الاشتراك.");
     startVisit(g, cmd.employeeId, cmd.reason, cmd.washPassId);

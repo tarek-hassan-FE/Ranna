@@ -60,8 +60,7 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
     const number = station === PICKUP ? pickupNumber(c) : c.number, car = carRef(t, { ...c, number });
     let button: { text: string; tone: string; onClick?: () => void; hint?: string };
     if (washing && ticket) {
-      const blocked = ticket.policyRequired && !ticket.policyReceipt ? t("Waiting for the center policy to be confirmed.", "مستنية تأكيد سياسة المركز.")
-        : !ticket.phone && !ticket.guestId ? t("The customer still needs to scan the QR.", "العميل لسه محتاج يسجّل من الكود.") : undefined;
+      const blocked = !ticket.phone && !ticket.guestId ? t("The customer still needs to scan the QR.", "العميل لسه محتاج يسجّل من الكود.") : undefined;
       button = { text: t("Ready for pickup", "جاهزة للتسليم"), tone: "lime", hint: blocked, onClick: blocked ? undefined : () => void tap(c,
         { action: "station.advance", kind: "ticket", id: ticket.id, from: WASH }, t(`${car} is ready`, `${car} جاهزة`),
         { label: t(`Undo: ${car} back to the wash`, `تراجع: ${car} ترجع للغسيل`), command: { action: "ticket.status", id: ticket.id, status: "preparing" } }) };
@@ -69,9 +68,8 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
       button = { text: t("Handed off", "تم التسليم"), tone: "primary", onClick: () => void tap(c,
         { action: "station.advance", kind: "ticket", id: ticket.id, from: PICKUP }, t(`${car} handed off`, `${car} اتسلّمت`)).then(handed => { if (handed) setQuery(""); }) };
     } else if (g) {
-      // Reception: cars that were not started at registration (a QR check-in, or a center policy still to confirm).
+      // Reception: cars that were not started at registration (a QR check-in, or keys still with the customer).
       const hint = g.keysHandedOver === false ? t("The customer still has the car and keys.", "العربية والمفتاح لسه مع العميل.")
-        : g.policyRequired && !g.policyReceipt ? t("The customer confirms the center policy on their phone first.", "العميل يأكّد سياسة المركز من موبايله الأول.")
         : !canStartVisit(state, g.id) ? t("Start the car ahead first.", "ابدأ العربية اللي قبلها الأول.") : undefined;
       button = { text: t("Start the wash", "ابدأ الغسيل"), tone: "primary", hint, onClick: hint ? undefined : () => void tap(c,
         { action: "station.advance", kind: "guest", id: g.id, from: RECEPTION }, t(`${car} is in the wash`, `${car} دخلت الغسيل`)) };

@@ -129,11 +129,17 @@ test("branches share the menu, policy revisions, and a transactional prepaid bal
     await assert.rejects(db.query("select public.ranna_commit($1,$2,$3,$4,$5,'guest.start',null)",
       [branch,snapshot.version,JSON.stringify(forged),forgedId,owner]),/quoted service/);
     await commit(branch,{action:"guest.status",id:unquotedId,status:"cancelled"});
+    // The center policy never blocks staff: a guest without an acknowledgement can still start.
+    const unread=(await commit(branch,{action:"guest.create",name:"Guest",size:1,phone:"01000000077",carModel:"Hatchback"})).guests.at(-1)!.id;
+    const started=await commit(branch,{action:"guest.start",id:unread});
+    const unreadGuest=started.guests.find(g=>g.id===unread)!;
+    assert.equal(unreadGuest.status,"in_service");
+    assert.equal(unreadGuest.policyReceipt,undefined);
+    await commit(branch,{action:"ticket.status",id:unreadGuest.ticketId!,status:"cancelled"});
 
     const catalogRevision=(await get(branch)).data.business.services!.revision;
     const staffed=await commit(branch,{...manual,services:{revision:catalogRevision,ids:[wash],note:""}},crypto.randomUUID(),receptionist);
     const staffedId=staffed.guests.at(-1)!.id;
-    await assert.rejects(commit(branch,{action:"guest.start",id:staffedId}),/Acknowledge the center policy/);
     await commit(branch,{action:"policy.acknowledge",kind:"guest",id:staffedId,acceptance:{version:second.version,language:"ar"},source:"staff"});
     assert.equal((await get(owner)).data.guests[0].policyReceipt?.version,first.version);
     assert.equal((await get(branch)).data.guests.find(g=>g.id===staffedId)?.policyReceipt?.by,owner);
@@ -149,10 +155,10 @@ test("branches share the menu, policy revisions, and a transactional prepaid bal
     assert.match(String(results.find(result=>result.status==="rejected")?.reason),/Wash pass unavailable/);
     const inService=(await get(owner)).data.tickets.find(ticket=>ticket.washPassId);
     const winner=inService?owner:branch, loser=winner===owner?branch:owner, waiting=loser===owner?a:staffedId;
-    const firstTicket=(await get(winner)).data.tickets[0];
+    const firstTicket=(await get(winner)).data.tickets.find(ticket=>ticket.washPassId)!;
     await commit(winner,{action:"ticket.status",id:firstTicket.id,status:"cancelled"});
     const service=await start(loser,waiting);
-    const ticket=service.tickets[0];
+    const ticket=service.tickets.find(ticket=>ticket.washPassId)!;
     const ready=await commit(loser,{action:"ticket.status",id:ticket.id,status:"ready"});
     const handover={action:"ticket.status",id:ticket.id,status:"collected"} as const;
     const rid=crypto.randomUUID();

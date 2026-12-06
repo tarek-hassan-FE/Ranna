@@ -111,11 +111,12 @@ export function PickupPolicySettings({ business, t, run, busy }: { business: Wor
 }
 
 export function StaffPolicy({ entry, kind, policy, link, run, busy, t }: {
-  entry: PolicyVisit & { id:string }; kind: "guest"|"ticket"; policy?: PlacePolicy;
+  entry: PolicyVisit & { id:string; status?:string }; kind: "guest"|"ticket"; policy?: PlacePolicy;
   link:string; run:Run; busy:boolean; t:Translate;
 }) {
   const { ask } = useDialogs();
-  if (!entry.policyRequired || entry.policyReceipt || !policy) return null;
+  // Acknowledgement is optional and only recordable before service starts; it never blocks staff.
+  if (!entry.policyRequired || entry.policyReceipt || !policy || (entry.status && !["waiting","called","preparing"].includes(entry.status))) return null;
   const language = policy.en && t("en", "ar") === "en" ? "en" : "ar";
   return <details className="policy-reception">
     <summary>{t("Policy acknowledgement pending", "مستنيين تأكيد الاطلاع على السياسة")}</summary>

@@ -164,13 +164,11 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
  const action=nextAction(s,v,can),assignment=assignmentLabel(s,v);
  const priority=canManageQueue(role,permissions);
  const expired=flags.includes("arrival_expired");
- const pendingPolicy = Boolean((g ?? ticket)?.policyRequired && !(g ?? ticket)?.policyReceipt);
  const position=g&&(v.stage==="waiting"||v.stage==="called")?queueInfo(s,g.id).position:0;
  const linkId=g?g.id:v.id,linkKind=g?"guest":"ticket";
  const nextFree=g&&!assignment?.assigned&&activeEmployees(s).length?suggestedEmployee(s,g.id)?.name:undefined;
  const cancel=async()=>{if(await ask({ t, title: t("Cancel this vehicle?","إلغاء العربية دي؟"), action: t("Cancel visit","إلغاء الزيارة"), danger: true }))void act(v,ticket?{action:"ticket.status",id:ticket.id,status:"cancelled"}:{action:"guest.status",id:g!.id,status:"cancelled"},t("Visit cancelled","اتلغت الزيارة"));};
- const primary=(text:string,command:Command,message:string)=><button type="button" className="btn primary shift-primary" disabled={busy||(command.action==="ticket.status"&&command.status==="ready"&&ticket?.policyRequired&&!ticket.policyReceipt)} onClick={()=>void act(v,command,message)}>{working?<><Loader2 className="spin" size={17} aria-hidden/>{t("Saving…","بنحفظ…")}</>:text}</button>;
- const policyBlocks=pendingPolicy&&["start","ready"].includes(action);
+ const primary=(text:string,command:Command,message:string)=><button type="button" className="btn primary shift-primary" disabled={busy} onClick={()=>void act(v,command,message)}>{working?<><Loader2 className="spin" size={17} aria-hidden/>{t("Saving…","بنحفظ…")}</>:text}</button>;
  return <article id={"shift-visit-"+v.id} tabIndex={-1} className={`shift-card stage-${v.stage}${flags.length?" has-attention":""}`} aria-labelledby={"shift-car-"+v.id}>
   {/* Status band: colour plus one word, readable at a distance. The stage name is the label, never colour alone. */}
   <header className="shift-band"><span className="shift-status">{flags.length?<TriangleAlert size={18} aria-hidden/>:null}{label}</span><span className="shift-time"><Clock3 size={16} aria-hidden/>{v.stage==="waiting"?t(`#${position} · ${minutes(v.since)} min`,`#${position} · ${minutes(v.since)} د`):v.stage==="in_service"&&(v.phone||v.guest)?<Elapsed since={v.since} t={t}/>:t(`${minutes(v.since)} min`,`${minutes(v.since)} د`)}</span></header>
@@ -187,9 +185,7 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
   {v.stage==="called"&&g?.deadlineAt&&!expired&&<p className="shift-hint">{t("Arrive before ","الوصول قبل ")}<bdi dir="ltr">{clock(t,g.deadlineAt)}</bdi></p>}
   {((v.stage==="called"&&g?.keysHandedOver!==true)||v.stage==="ready")&&<p className="shift-hint">{(g?.acknowledgedAt??ticket?.acknowledgedAt)?t("Guest saw alert · arrival not confirmed","العميل شاف التنبيه · الوصول مش مؤكد"):t("Guest hasn’t acknowledged alert","العميل لسه ماأكّدش التنبيه")}</p>}
   {v.stage==="ready"&&ticket&&!ticket.washPassId&&role!=="handover"&&<RewardRedeem state={s} ticket={ticket} t={t} run={run} busy={busy}/>}
-  {policyBlocks&&(g||ticket)&&<StaffPolicy entry={(g||ticket)!} kind={linkKind} policy={s.business.placePolicy} link={link(linkId,linkKind)} run={run} busy={busy} t={t}/>}
   <div className="shift-actions">
-   {pendingPolicy && ["start","ready"].includes(action) && <p className="shift-waiting-note">{t("Guest must acknowledge policy first","العميل لازم يأكّد قراءة السياسة الأول")}</p>}
    {action==="call"&&primary(t("Call","نادي"),{action:"guest.status",id:g!.id,status:"called"},t("Customer called","اتنادى العميل"))}
    {action==="start"&&g&&<StartService state={s} t={t} guest={g} can={can} busy={busy} working={working} act={(command,message)=>act(v,command,message)}/>}
    {action==="ready"&&primary(t("Mark ready","جاهزة"),{action:"ticket.status",id:ticket!.id,status:"ready"},t("Marked ready","العربية جاهزة"))}
@@ -204,7 +200,7 @@ function ShiftCard({visit:v,state:s,t,run,act,busy,can,role,permissions,link,lab
   {result===true&&!working&&<p className="shift-saved" role="status"><CheckCircle2 size={15} aria-hidden/>{t("Saved","اتحفظ")}</p>}
   {result===false&&!working&&<p className="shift-failed" role="alert">{t("Not saved · check and retry","ماتحفظش · راجع وجرّب تاني")}</p>}
   <details className="shift-details"><summary><span><MoreHorizontal size={18} aria-hidden/>{t("More","المزيد")}</span><ChevronDown size={16} aria-hidden/></summary><div>
-   {!policyBlocks&&(g||ticket)&&<StaffPolicy entry={(g||ticket)!} kind={linkKind} policy={s.business.placePolicy} link={link(linkId,linkKind)} run={run} busy={busy} t={t}/>}
+   {(g||ticket)&&<StaffPolicy entry={(g||ticket)!} kind={linkKind} policy={s.business.placePolicy} link={link(linkId,linkKind)} run={run} busy={busy} t={t}/>}
    {v.name&&v.name!=="Customer"&&<p>{t("Name: ","الاسم: ")}{v.name}</p>}
    {(g?.note||ticket?.note)&&<p>{t("Staff notes: ","ملاحظات الفريق: ")}{g?.note||ticket?.note}</p>}
    {(g?.reference||(!g&&ticket?.reference))&&<p>{t("Reference: ","المرجع: ")}{g?.reference||ticket?.reference}</p>}

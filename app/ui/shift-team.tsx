@@ -33,7 +33,7 @@ export function StartService({state:s,t,guest:g,can,busy,working,act}:{state:Wor
    const command:Command={action:"guest.start",id:g.id,washPassId,...chosen&&chosen!==fallback?{employeeId:chosen,reason}:{reason:""}};
    if(await act(command,employee?t(`Service started with ${employee.name}`,`بدأت الخدمة مع ${employee.name}`):t("Service started","بدأت الخدمة")))setChosen("");}}>
   {canUsePass && <WashPassChoice visit={g.id} selected={pass} choose={setPass} disabled={busy} t={t}/>}
-  <button type="submit" className="btn primary shift-primary" disabled={busy||(roster&&!employee)||(g.policyRequired&&!g.policyReceipt)}>{working?<><Loader2 className="spin" size={17} aria-hidden/>{t("Saving…","بنحفظ…")}</>:label}</button>
+  <button type="submit" className="btn primary shift-primary" disabled={busy||(roster&&!employee)}>{working?<><Loader2 className="spin" size={17} aria-hidden/>{t("Saving…","بنحفظ…")}</>:label}</button>
   {roster&&can.assign&&<details className="start-change"><summary><ArrowLeftRight size={15} aria-hidden/>{t("Change employee","غيّر الموظف")}</summary>
    <label>{t("Employee in rotation order","الموظف حسب ترتيب الدور")}<select value={employeeId??""} onChange={e=>setChosen(e.target.value)}>{employeeQueue(s).map((e,i)=>{const usable=employeeUsable(s,e.id,g.id);return <option key={e.id} value={e.id} disabled={!usable}>{i+1}. {e.name}{e.id===suggested?.id?t(" · next"," · عليه الدور"):usable?"":t(" · not free"," · مش فاضي")}</option>;})}</select></label>
    {outOfTurn&&<label>{t("Reason for out-of-turn choice","سبب الاختيار خارج الدور")}<input name="reason" required maxLength={160}/></label>}
