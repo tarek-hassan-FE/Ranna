@@ -5,6 +5,8 @@ import type {ServiceSelection} from '../../lib/service-packages.ts';
 // Car wash live ticket (variant G): every card is gated by the center's own settings.
 const ticket='/?view=ticket&id=ticket-one&access=synthetic-capability';
 const services={items:[{id:'00000000-0000-4000-8000-000000000031',title:'Exterior wash',price:15000,icon:'wash'},{id:'00000000-0000-4000-8000-000000000032',title:'Interior clean',price:12000,icon:'vacuum'}],total:27000,currency:'EGP',note:''} as ServiceSelection;
+// Class names of the main cards, in the order they appear.
+const order=(page:any)=>page.locator('.guest-g-main > *').evaluateAll((els:Element[])=>els.map(el=>['guest-pickup-policy','guest-services','customer-payment','guest-g-rate','guest-g-rewards','guest-receipt'].find(c=>el.classList.contains(c))).filter(Boolean));
 const shot=(name:string,project:string)=>`artifacts/guest-g/${name}-${project}.png`;
 
 test('in line: one figure for the cars ahead, no estimate, and the loyalty invite only when loyalty is on',async({page,t,state},info)=>{
@@ -55,6 +57,9 @@ test('ready: amount, payment and pickup policy appear only when set, and the ack
  await expect(page.locator('.guest-due')).toContainText('270');
  await expect(page.locator('.customer-payment')).toContainText('shine@instapay');
  await expect(page.locator('section.guest-pickup-policy')).toContainText(t('Check your car','افحص العربية'));
+ // Pickup rules first, then what was done, then how to pay.
+ expect(await order(page)).toEqual(['guest-pickup-policy','guest-services','customer-payment']);
+ await expect(page.locator('.other-ticket')).toHaveCount(0);
  await expect(ack).toBeInViewport();
  await noOverflow(page);await page.screenshot({path:shot('ready',info.project.name),fullPage:true});
  Object.assign(state.workspace.tickets[0],{acknowledgedAt:Date.now()});await page.reload();
@@ -69,15 +74,23 @@ test('a redeemed reward leaves the amount to staff, so no amount is shown',async
  await expect(page.locator('.guest-status-hero.ready')).toBeVisible();await expect(page.locator('.guest-due')).toHaveCount(0);
 });
 
-test('done: payment first, then a plain receipt card',async({page,t,state},info)=>{
+test('done: rating card with its own send button, rewards, then a plain receipt card',async({page,t,state},info)=>{
  Object.assign(state.workspace.tickets[0],{status:'collected',readyAt:Date.now()-60000,collectedAt:Date.now(),services});
  state.workspace.business.payment={enabled:true,instructions:'Pay at reception',url:''};
- await page.goto(ticket);
+ state.workspace.members=[{id:'member-one',customerId:'verified-customer',name:'Sam',stamps:4,redeemed:0,program:{version:1,target:6,milestones:[],startAt:null,endAt:null,validityDays:null}}];state.workspace.tickets[0].memberId='member-one';
+ // A decodable capability: the review needs to know which center this visit belongs to.
+ const access=btoa(JSON.stringify({workspace:'00000000-0000-4000-8000-000000000010',id:'ticket-one',kind:'ticket'})).replace(/=+$/,'')+'.synthetic';
+ await page.route('**/api/customer/reviews',route=>route.fulfill({json:{ok:true}}));
+ await page.goto('/?view=ticket&id=ticket-one&access='+access);
  await expect(page.locator('.guest-status-hero h1')).toHaveText(t('Thanks for your visit','شكراً لزيارتك'));
- await expect(page.locator('.customer-payment')).toBeInViewport();
+ expect(await order(page)).toEqual(['guest-g-rate','guest-g-rewards','guest-receipt','customer-payment']);
+ await expect(page.locator('.other-ticket')).toHaveCount(0);
+ const send=page.locator('.guest-g-rate').getByRole('button',{name:t('Send rating','ابعت التقييم')});await expect(send).toBeDisabled();
+ await page.locator('.guest-g-rate-stars button').nth(3).click();await expect(send).toBeEnabled();
  await expect(page.locator('section.guest-receipt')).toContainText('270');await expect(page.locator('details.guest-receipt')).toHaveCount(0);
- await expect(page.locator('.guest-journey')).toHaveCount(0);
  await noOverflow(page);await page.screenshot({path:shot('done',info.project.name),fullPage:true});
+ await send.click();await expect(page.locator('.guest-review-success')).toContainText(t('Thank you.','شكرًا ليك.'));
+ await expect(page.locator('.guest-journey')).toHaveCount(0);
 });
 
 test('before tracking: the belongings reminder and center policy share one screen with the accept button at the bottom',async({page,t,state},info)=>{

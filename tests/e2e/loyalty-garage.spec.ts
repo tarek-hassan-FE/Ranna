@@ -9,7 +9,8 @@ test('a guest joins loyalty from the ticket with name, mobile, email and passwor
   return route.fulfill({json:{...visit,account:null,member:null}});
  });
  await page.goto(ticket);
- const join=page.getByRole('link',{name:t('Join','اشترك'),exact:true});
+ // The whole invite row is the link, so its name carries the reason as well as the action.
+ const join=page.getByRole('link',{name:t('Earn rewards on visits Join','اكسب مكافآت على زياراتك اشترك')});
  await expect(join).toHaveAttribute('href','/loyalty?access=synthetic-capability');
  await join.click();await expect(page).toHaveURL('/loyalty?access=synthetic-capability');
  await page.getByLabel(t('Full name','اسمك بالكامل')).fill('Mona');

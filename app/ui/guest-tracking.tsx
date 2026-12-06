@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Briefcase, Check, CheckCircle2, FileText, Gift, KeyRound, Loader2, LogOut, ReceiptText, ArrowLeft, ArrowRight } from "lucide-react";
+import { Briefcase, Check, CheckCircle2, ChevronDown, FileText, Gift, KeyRound, Loader2, LogOut, ReceiptText, ArrowLeft, ArrowRight } from "lucide-react";
 import type { PlacePolicy, PolicyAcceptance } from "../../lib/place-policy";
 import type { Command, Guest, Ticket, Workspace } from "../../lib/model";
 import { paymentVisible } from "../../lib/payment";
@@ -10,6 +10,7 @@ import { amountDue, type WashPassSummary } from "../../lib/wash-passes";
 import TicketSummary from "./ticket-summary";
 import CustomerAlerts, { type Mode } from "./customer-alerts";
 import CustomerCard, { CustomerReward } from "./customer-loyalty";
+import type { GuestLoyaltyCard } from "../../lib/guest-loyalty";
 import GuestReviewCard from "./guest-review";
 import { PaymentCard } from "./payment-instructions";
 import { ServiceSummary } from "./service-packages";
@@ -68,29 +69,29 @@ export default function GuestTracking({ state, entry, kind, id, washPass, t, onl
     <div className="guest-g-main">
       <CustomerReward state={s} t={t}/>
       <TicketSummary queueEstimate={s.queueEstimate} business={s.business} entry={entry} kind={kind} ahead={s.ahead ?? 0} t={t} estimate={s.estimatedWait} queue={s.queue} stationMode={s.stationMode} serviceSince={s.serviceSince} due={due}/>
-      {complete ? <>
-        {/* Done: what to pay first, then rewards, then the receipt. */}
-        {payment}{card}
+      {complete ? <GuestReviewCard key={`review:${kind}:${id}`} t={t} kind={kind} id={id} state={s} layout="g">
+        {/* Done (G screen 5): rate first, then rewards, the receipt, and anything still to pay. */}
+        {s.customerCard && <GuestRewardsCard card={s.customerCard} t={t}/>}
         {services && <section className="guest-g-card guest-receipt" aria-labelledby="guest-receipt-title">
           <h2 id="guest-receipt-title"><span className="guest-g-card-icon" aria-hidden="true"><ReceiptText size={18}/></span>{t("Visit receipt", "إيصال الزيارة")}</h2>
           <ServiceSummary services={services} t={t} coveredPrice={coveredPrice}/>
         </section>}
-        {pass}
-      </> : pickup ? <>
-        {/* Ready: what to pay and how, then the pickup rules. */}
-        {payment}{policy}
+        {payment}{pass}{offers}
+      </GuestReviewCard> : pickup ? <>
+        {/* Ready: the pickup rules first, then what was done, then how to pay. */}
+        {policy}
         {services && <GuestServicesCard services={services} coveredPrice={coveredPrice} t={t}/>}
-        {pass}{card}
+        {payment}{pass}{card}
       </> : <>
         {keys}
         {services ? <GuestServicesCard services={services} coveredPrice={coveredPrice} t={t}/> : active && <ServiceSummary t={t} showUnquoted coveredPrice={coveredPrice}/>}
         {pass}
         {card}{join}
       </>}
-      {offers}
+      {!complete && offers}
     </div>
     {/* Pinned to the bottom only while it holds the one action; status-only notes stay in the flow. */}
-    <div className={`guest-action-bar${ready && readyAt || complete || active && (alertMode === "available" || alertMode === "error" || guest && ["waiting", "called"].includes(status)) ? " pinned" : ""}`}>
+    <div className={`guest-action-bar${ready && readyAt || active && (alertMode === "available" || alertMode === "error" || guest && ["waiting", "called"].includes(status)) ? " pinned" : ""}`}>
       <CustomerAlerts key={`alerts:${kind}:${id}`} kind={kind} id={id} readyAt={ready ? readyAt : undefined} acknowledgedAt={entry.acknowledgedAt} active={active} t={t} vibrationToggle={false} onModeChange={setAlertMode}/>
       {ready && readyAt && <div className="customer-acknowledgement" aria-live="polite">{entry.acknowledgedAt
         ? <><p className="acknowledgement-saved" role="status"><CheckCircle2 size={20} aria-hidden="true"/>{t("The team knows you’re on your way", "الفريق عرف إنك جاي")}</p>
@@ -99,9 +100,31 @@ export default function GuestTracking({ state, entry, kind, id, washPass, t, onl
           <small>{t("Lets the team know you saw the alert. This doesn’t confirm arrival.", "بيعرّف الفريق إنك شفت التنبيه. ده مش تأكيد وصول.")}</small></>}</div>}
       {/* Last in the bar: leaving is destructive, so it is red and asks for confirmation first. */}
       {guest && ["waiting", "called"].includes(status) && <button type="button" className="btn danger full guest-g-leave" disabled={busy} onClick={onLeave}><LogOut size={18} aria-hidden="true"/>{t("Leave the list", "اخرج من القائمة")}</button>}
-      {complete && <GuestReviewCard key={`review:${kind}:${id}`} t={t} kind={kind} id={id} state={s}/>}
     </div>
   </section>;
+}
+
+/** Done screen rewards (G): a citron row with the progress bar; opens to the stamps and what is left. */
+function GuestRewardsCard({ card, t }: { card: GuestLoyaltyCard; t: T }) {
+  const target = Math.min(30, Math.max(1, card.target)), left = Math.max(0, target - card.stamps);
+  const note = card.expired ? t("This cycle has expired. Ask reception to renew it.", "الدورة دي انتهت. اسأل الاستقبال لتجديدها.")
+    : card.redeemed ? t("Your reward was used on this visit.", "مكافأتك اتصرفت في الزيارة دي.")
+    : card.rewardReady ? t("Reward available. Tell the team on your next visit.", "عندك مكافأة متاحة. قول للفريق في الزيارة الجاية.")
+    : t(`${left} ${left === 1 ? "visit" : "visits"} to your reward.`, left === 1 ? "باقي زيارة واحدة على المكافأة." : left === 2 ? "باقي زيارتين على المكافأة." : `باقي ${left} زيارات على المكافأة.`);
+  return <details className={`guest-g-rewards${card.expired ? " expired" : ""}`}>
+    <summary>
+      <Gift size={20} aria-hidden="true"/>
+      <span className="guest-g-rewards-head">
+        <span><b>{t("Rewards card", "كارت المكافآت")}</b><span><bdi>{card.stamps}</bdi> {t("of", "من")} <bdi>{target}</bdi></span></span>
+        <span className="guest-g-rewards-bar" aria-hidden="true" style={{ gridTemplateColumns: `repeat(${target}, minmax(0, 1fr))` }}>{Array.from({ length: target }, (_, i) => <i key={i} className={i < card.stamps ? "on" : ""}/>)}</span>
+      </span>
+      <ChevronDown size={18} aria-hidden="true" className="guest-g-rewards-chevron"/>
+    </summary>
+    <div className="guest-g-rewards-body">
+      <div className="guest-g-rewards-stamps" aria-hidden="true">{Array.from({ length: target }, (_, i) => <span key={i} className={i < card.stamps ? "on" : ""}>{i < card.stamps && <Check size={16} strokeWidth={3}/>}</span>)}</div>
+      <p role="status">{note}</p>
+    </div>
+  </details>;
 }
 
 /** The services and their prices, always open: a plain card, no folding. */

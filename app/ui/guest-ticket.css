@@ -629,9 +629,9 @@
 .customer-page .belongings-gate > .btn,
 .customer-page .belongings-gate .place-policy-prompt > .btn { position: sticky; inset-block-end: calc(16px + env(safe-area-inset-bottom)); min-block-size: 58px; border-radius: 16px; font-size: 18px; box-shadow: 0 12px 24px -14px rgb(21 60 50 / 70%); }
 
-/* Center header (G): 48px logo tile at the start, name and branch, live status at the end. */
-.customer-page .guest-center { gap: 12px; padding: 10px 12px; border-radius: 18px; }
-.customer-page .guest-center-logo { inline-size: 48px; block-size: 48px; border-radius: 12px; }
+/* Center header (G): 96px logo tile at the start, name and branch, live status at the end. */
+.customer-page .guest-center { gap: 14px; padding: 12px; border-radius: 22px; }
+.customer-page .guest-center-logo { inline-size: 96px; block-size: 96px; border-radius: 20px; }
 .customer-page .guest-center-text { gap: 0; }
 .customer-page .guest-center-text > b { font-size: 16px; }
 
@@ -721,3 +721,34 @@
 .customer-page .guest-countdown > span { font-size: 15px; font-weight: 700; }
 .customer-page .guest-countdown > bdi { font-family: var(--rn-font); font-size: 40px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
 .customer-page .guest-countdown.expired { font-size: 16px; font-weight: 800; color: var(--color-danger-700); }
+
+/* Done (G screen 5): stars in a dark card, citron rewards, receipt, send pinned at the bottom. No shadows. */
+.customer-page .guest-action-bar:empty { display: none; }
+.customer-page .guest-g-rate { display: grid; justify-items: center; gap: 8px; padding: 20px 16px; border-radius: 24px; background: var(--rn-ink); color: var(--rn-paper); text-align: center; }
+.customer-page .guest-g-rate h2 { margin: 0; font-size: 18px; font-weight: 800; line-height: 1.4; letter-spacing: 0; color: inherit; }
+.customer-page .guest-g-rate-stars { display: flex; gap: 2px; }
+.customer-page .guest-g-rate-stars button { display: grid; place-items: center; inline-size: 48px; block-size: 48px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--rn-citron); cursor: pointer; }
+.customer-page .guest-g-rate-stars button.selected svg { fill: var(--rn-citron); }
+.customer-page .guest-g-rate-stars button:focus-visible { outline: 3px solid var(--rn-citron); outline-offset: 0; }
+.customer-page .guest-g-rate .guest-g-rate-send { min-block-size: 52px; margin-block-start: 6px; border: 0; border-radius: 14px; background: var(--rn-citron); color: var(--rn-ink); font-size: 17px; font-weight: 800; }
+.customer-page .guest-g-rate .guest-g-rate-send:disabled { background: rgb(216 238 131 / 35%); color: var(--rn-ink); opacity: 1; }
+.customer-page .guest-g-rate [role=alert] { margin: 0; padding: 6px 10px; border-radius: 10px; background: #fff; font-size: 14px; font-weight: 700; color: var(--color-danger-700); }
+.customer-page .guest-g-main > .guest-review-success { padding: 16px; border-radius: 20px; background: var(--rn-success-soft); color: var(--rn-success); font-weight: 800; }
+.customer-page .guest-g-rewards { border-radius: 20px; background: var(--rn-citron); color: var(--rn-ink); }
+.customer-page .guest-g-rewards summary { display: flex; align-items: center; gap: 12px; min-block-size: 64px; padding: 10px 16px; list-style: none; cursor: pointer; }
+.customer-page .guest-g-rewards summary::-webkit-details-marker { display: none; }
+.customer-page .guest-g-rewards-head { display: grid; flex: 1; gap: 6px; }
+.customer-page .guest-g-rewards-head > span:first-child { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 800; }
+.customer-page .guest-g-rewards-head b { font-size: 15px; font-weight: 800; }
+.customer-page .guest-g-rewards-head bdi { font-family: "Figtree", sans-serif; }
+.customer-page .guest-g-rewards-bar { display: grid; gap: 4px; }
+.customer-page .guest-g-rewards-bar > i { block-size: 6px; border-radius: 3px; background: rgb(21 60 50 / 18%); }
+.customer-page .guest-g-rewards-bar > i.on { background: var(--rn-ink); }
+.customer-page .guest-g-rewards-chevron { flex: none; transition: transform .2s; }
+.customer-page .guest-g-rewards[open] .guest-g-rewards-chevron { transform: rotate(180deg); }
+.customer-page .guest-g-rewards-body { display: grid; gap: 10px; padding: 0 16px 16px; }
+.customer-page .guest-g-rewards-stamps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.customer-page .guest-g-rewards-stamps > span { display: grid; place-items: center; aspect-ratio: 1; border: 2px dashed rgb(21 60 50 / 30%); border-radius: 999px; }
+.customer-page .guest-g-rewards-stamps > span.on { border: 0; background: var(--rn-ink); color: var(--rn-citron); }
+.customer-page .guest-g-rewards-body p { margin: 0; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { .customer-page .guest-g-rewards-chevron { transition: none; } }
