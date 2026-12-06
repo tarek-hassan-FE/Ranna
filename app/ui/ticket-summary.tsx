@@ -50,7 +50,7 @@ export default function TicketSummary({business,entry,kind,ahead,t,estimate,queu
   const defaultWaiting=waiting&&!lastChance&&!(kind==="guest"&&(entry as Guest).keysHandedOver===false)&&!dropoff&&!(queue&&queue.reason!=="queue");
   const gTitle=plainCopy||closed||missed?shownTitle:complete?t("Thanks for your visit","شكراً لزيارتك"):ready?t("Your car is ready","عربيتك جاهزة"):called?title:service?t("Your car is being washed","عربيتك بتتغسل"):t("Your car is in line","عربيتك في الدور");
   const gDescription=plainCopy?shownDescription:complete?t("See you next time.","نشوفك المرة الجاية."):defaultWaiting?t("We’ll start on it as soon as it’s its turn.","هنبدأ فيها أول ما ييجي دورها."):description;
-  const handover=ready||called;
+  const handover=ready;
   return <>
    <div className={`guest-status-hero g ${tone}`}>
     <div className="guest-hero-copy" aria-live="polite" aria-atomic="true"><h1>{gTitle}</h1><p>{gDescription}</p></div>

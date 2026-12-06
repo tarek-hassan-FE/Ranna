@@ -88,3 +88,18 @@ test('before tracking: the belongings reminder and center policy share one scree
  await expect(page.getByRole('button',{name:t('I’ve read the policy. Continue','قرأت سياسة المركز، كمّل')})).toBeInViewport();
  await noOverflow(page);await page.screenshot({path:shot('before-tracking',info.project.name)});
 });
+
+test('called to bring the car in: no pickup screen yet, ticket number visible, acknowledgement at the bottom',async({page,t,state})=>{
+ const id='00000000-0000-4000-8000-000000000095';state.workspace.tickets=[];
+ state.workspace.guests=[{id,number:4,name:'',size:1,status:'called',createdAt:Date.now()-60000,calledAt:Date.now(),phone:'+201012345670',carModel:'Toyota Corolla',plate:'ABC123',services}];
+ state.workspace.business.payment={enabled:true,instructions:'Pay at reception',url:''};
+ state.workspace.business.pickupPolicy={ar:'افحص العربية قبل ما تمشي.',en:'Check your car before you leave.'} as typeof state.workspace.business.pickupPolicy;
+ let version=1;
+ await page.route('**/api/ticket?*',route=>route.fulfill({json:{version:version++,workspace:customerWorkspace(state.workspace,{workspace:'synthetic',id,kind:'guest',exp:Date.now()+60000})}}));
+ await page.goto('/?view=guest&id='+id+'&access=synthetic');
+ await expect(page.locator('.guest-status-hero.called')).toBeVisible();
+ await expect(page.locator('.guest-pickup-policy, .guest-due, .guest-handover, .customer-payment')).toHaveCount(0);
+ await expect(page.locator('.customer-ticket').getByText('W-04',{exact:true})).toBeVisible();
+ await expect(page.locator('.guest-action-bar').getByRole('button',{name:t('Noted, on my way','تمام، جاي')})).toBeVisible();
+ await noOverflow(page);
+});

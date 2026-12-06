@@ -44,7 +44,9 @@ export default function GuestTracking({ state, entry, kind, id, washPass, t, onl
   const readyAt = kind === "ticket" ? (entry as Ticket).readyAt : guest?.status === "ready" ? guest.readyAt : guest?.calledAt;
   const number = kind === "ticket" ? code(entry.number) : waitCode(entry.number);
   // The projection only says whether a reward or pass applies; amountDue then hides any amount staff must confirm.
-  const due = ready ? amountDue({ services: entry.services, loyaltyRedeem: s.rewardRedeemed, washPassId: s.passLinked ? "linked" : undefined }, washPass) ?? undefined : undefined;
+  // Pickup screen only once the car is actually ready; a called guest still has to bring the car in.
+  const pickup = status === "ready";
+  const due = pickup ? amountDue({ services: entry.services, loyaltyRedeem: s.rewardRedeemed, washPassId: s.passLinked ? "linked" : undefined }, washPass) ?? undefined : undefined;
   const coveredPrice = washPass && washPass.state !== "released" ? washPass.coveredPrice : undefined;
   // Same rule as before: instructions only once payment is relevant, and not when a pass covers the whole visit.
   const payment = s.business.payment && (!washPass || washPass.state === "released" || (entry.services?.total ?? 0) > washPass.coveredPrice) && paymentVisible(status)
@@ -77,9 +79,9 @@ export default function GuestTracking({ state, entry, kind, id, washPass, t, onl
           <ServiceSummary services={services} t={t} coveredPrice={coveredPrice}/>
         </section>}
         {pass}
-      </> : ready ? <>
+      </> : pickup ? <>
         {/* Ready: what to pay and how, the pickup rules, then what to say at the counter. */}
-        {keys}{deadline}{payment}{policy}
+        {payment}{policy}
         <section className="guest-g-card guest-handover" aria-label={t("Your ticket", "تذكرتك")}>
           <span><small>{t("Say this number at pickup", "قول الرقم ده عند الاستلام")}</small><b dir="ltr">{number}</b></span>
           <Vehicle entry={entry} t={t}/>
@@ -87,7 +89,7 @@ export default function GuestTracking({ state, entry, kind, id, washPass, t, onl
         {services && <GuestServicesCard services={services} coveredPrice={coveredPrice} t={t}/>}
         {pass}{card}
       </> : <>
-        {keys}
+        {keys}{deadline}
         {services ? <GuestServicesCard services={services} coveredPrice={coveredPrice} t={t}/> : active && <ServiceSummary t={t} showUnquoted coveredPrice={coveredPrice}/>}
         {pass}
         {["preparing", "in_service"].includes(status) && policy}
