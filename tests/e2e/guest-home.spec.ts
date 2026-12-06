@@ -66,3 +66,19 @@ test('offline refresh keeps saved guidance and clearing history leaves an empty 
  await page.goto(ticket);await expect(page.locator('.customer-ticket')).toBeVisible();await page.goto('/guest?visit=ticket%3Aticket-one');await expect(page.getByText('Offline guidance')).toBeVisible();state.failNext='/api/ticket';await page.reload();await expect(page.getByText('Offline guidance')).toBeVisible();await expect(page.locator('.visit-saved').first()).toContainText(t('Saved on this device','محفوظة على الجهاز ده'));
  await page.getByRole('button',{name:t('Clear visit history','امسح سجل الزيارات')}).click();await page.getByRole('alertdialog').getByRole('button',{name:t('Clear visits','امسح الزيارات')}).click();await expect(page.getByRole('alertdialog')).toHaveCount(0);await page.reload();await expect(page.locator('.visit-card')).toHaveCount(0);
 });
+
+test('installed app offers sign-in from the guest home when signed out',async({page,context,t})=>{
+ await context.addInitScript(standalone);await page.goto('/');await expect(page).toHaveURL('/guest');
+ const signIn=page.locator('.guest-session-action');await expect(signIn).toHaveText(t('Sign in','تسجيل الدخول'));await expect(signIn).toHaveAttribute('href','/auth');
+ await noOverflow(page);
+});
+
+test('installed app opens a center team member straight into the workspace',async({page,state,context})=>{
+ await context.addInitScript(standalone);state.session={signedIn:true,destination:'/?view=overview'};
+ await page.goto('/');await expect(page).toHaveURL(/\/\?view=overview/);
+});
+
+test('installed app keeps a signed-in guest on the guest home with sign-out',async({page,state,context,t})=>{
+ await context.addInitScript(standalone);state.session={signedIn:true,destination:'/guest'};
+ await page.goto('/');await expect(page).toHaveURL('/guest');await expect(page.locator('.guest-session-action')).toHaveText(t('Sign out','تسجيل الخروج'));
+});

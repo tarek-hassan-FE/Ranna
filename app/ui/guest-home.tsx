@@ -2,7 +2,7 @@
 import { useDialogs } from './confirm-dialog';
 import { vehicleName } from "../../lib/vehicle-catalog";
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronDown, Ticket, Compass, ArrowUpRight } from 'lucide-react';
+import { ChevronDown, Ticket, Compass, ArrowUpRight, LogIn, LayoutDashboard } from 'lucide-react';
 import { guestVisits, finishedVisit, closedVisit, latestFinishedVisit, removeGuestVisit, saveGuestVisit, visitKey, latestGuestVisit, visitHome, type GuestVisit } from '../../lib/guest-visits';
 import { ticketPath } from '../../lib/guest-tickets';
 import type { Workspace } from '../../lib/model';
@@ -14,6 +14,7 @@ import GuestCenterDiscovery from './guest-center-discovery';
 import GuestReviewCard from './guest-review';
 import { AppPairing } from './notification-pairing';
 import { useStandalone } from './guest-tickets';
+import { accountRoute, type AccountRoute } from './account-route';
 import './guest-home.css';
 type T=(en:string,ar:string)=>string;
 function statusLabel(status:GuestVisit['status'],t:T){
@@ -62,6 +63,16 @@ function VisitCard({visit,initialOpen,rateable,t,onUpdate,onRemove}:{visit:Guest
     </div>}
   </details>;
 }
+/** Sign-in entry for the guest home, which is the installed app's only home screen. */
+function SessionAction({t}:{t:T}){
+  const [account,setAccount]=useState<AccountRoute>();
+  const [busy,setBusy]=useState(false);
+  useEffect(()=>{const controller=new AbortController();void accountRoute(controller.signal).then(route=>{if(!controller.signal.aborted)setAccount(route);});return()=>controller.abort();},[]);
+  if(!account)return null;
+  if(!account.signedIn)return <a className="btn secondary guest-session-action" href="/auth"><LogIn size={16} aria-hidden="true"/>{t('Sign in','تسجيل الدخول')}</a>;
+  if(account.destination!=='/guest')return <a className="btn secondary guest-session-action" href={account.destination}><LayoutDashboard size={16} aria-hidden="true"/>{t('My workspace','مساحة عملي')}</a>;
+  return <button type="button" className="btn secondary guest-session-action" disabled={busy} onClick={async()=>{setBusy(true);try{const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'signout'})});if(r.ok){location.reload();return;}}catch{/* Stay signed in; the button can be retried. */}setBusy(false);}}>{t('Sign out','تسجيل الخروج')}</button>;
+}
 export default function GuestHome(){
   const { ask } = useDialogs();
   const [visits,setVisits]=useState<GuestVisit[]>([]);
@@ -77,7 +88,7 @@ export default function GuestHome(){
   useEffect(()=>{reload();const params=new URLSearchParams(location.search);setSelected(params.get('visit')||'');if(params.has('visit')||params.get('tab')==='visits')setTab('visits');try{setLanguage(localStorage.getItem('ranna-language-v2')||'ar');}catch{}setReady(true);window.addEventListener('storage',reload);return()=>window.removeEventListener('storage',reload);},[reload]);
   useEffect(()=>{if(!ready)return;document.documentElement.lang=language;document.documentElement.dir=language==='ar'?'rtl':'ltr';try{localStorage.setItem('ranna-language-v2',language);}catch{}},[language,ready]);
   function changeTab(next:'centers'|'visits'){setTab(next);history.replaceState({},'',next==='visits'?'/guest?tab=visits':'/guest');}
-  return <div className="customer-page guest-home"><header><Brand onClick={()=>changeTab('centers')}/><div className="customer-header-actions">{standalone&&<AppPairing t={t}/>}<button className="language-button" onClick={()=>setLanguage(language==='ar'?'en':'ar')}>{t('العربية','English')}</button></div></header><main>
+  return <div className="customer-page guest-home"><header><Brand onClick={()=>changeTab('centers')}/><div className="customer-header-actions">{standalone&&<AppPairing t={t}/>}{ready&&<SessionAction t={t}/>}<button className="language-button" onClick={()=>setLanguage(language==='ar'?'en':'ar')}>{t('العربية','English')}</button></div></header><main>
     <nav className="guest-home-tabs" aria-label={t('Guest navigation','تنقّل العميل')}><button type="button" aria-pressed={tab==='centers'} onClick={()=>changeTab('centers')}><Compass size={18} aria-hidden="true"/>{t('Explore centers','اكتشف المراكز')}</button><button type="button" aria-pressed={tab==='visits'} onClick={()=>changeTab('visits')}><Ticket size={18} aria-hidden="true"/>{t('Previous visits','الزيارات السابقة')}</button></nav>
     {ready&&tab==='centers'&&latest&&<a className="latest-visit-card" data-finished={finishedVisit(latest.status)} data-closed={closedVisit(latest.status)} href={latest.link?ticketPath({...latest,access:latest.link.access}):visitHome(latest)}>
       <span className="latest-visit-icon"><Ticket size={22} aria-hidden="true"/></span>
