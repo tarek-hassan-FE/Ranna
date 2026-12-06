@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Check, CheckCircle2, FileText, Gift, KeyRound, Loader2, ReceiptText, ArrowLeft, ArrowRight } from "lucide-react";
+import { Check, CheckCircle2, FileText, Gift, KeyRound, Loader2, LogOut, ReceiptText, ArrowLeft, ArrowRight } from "lucide-react";
 import type { Command, Guest, Ticket, Workspace } from "../../lib/model";
 import { code, waitCode } from "../../lib/model";
 import { paymentVisible } from "../../lib/payment";
@@ -96,17 +96,18 @@ export default function GuestTracking({ state, entry, kind, id, washPass, t, onl
         {pass}
         {card}{join}
       </>}
-      {guest && ["waiting", "called"].includes(status) && <button type="button" className="btn text guest-g-leave" disabled={busy} onClick={onLeave}>{t("Leave the list", "اخرج من القائمة")}</button>}
       {offers}
     </div>
     {/* Pinned to the bottom only while it holds the one action; status-only notes stay in the flow. */}
-    <div className={`guest-action-bar${ready && readyAt || complete || active && (alertMode === "available" || alertMode === "error") ? " pinned" : ""}`}>
-      <CustomerAlerts key={`alerts:${kind}:${id}`} kind={kind} id={id} readyAt={ready ? readyAt : undefined} acknowledgedAt={entry.acknowledgedAt} active={active} t={t} onModeChange={setAlertMode}/>
+    <div className={`guest-action-bar${ready && readyAt || complete || active && (alertMode === "available" || alertMode === "error" || guest && ["waiting", "called"].includes(status)) ? " pinned" : ""}`}>
+      <CustomerAlerts key={`alerts:${kind}:${id}`} kind={kind} id={id} readyAt={ready ? readyAt : undefined} acknowledgedAt={entry.acknowledgedAt} active={active} t={t} vibrationToggle={false} onModeChange={setAlertMode}/>
       {ready && readyAt && <div className="customer-acknowledgement" aria-live="polite">{entry.acknowledgedAt
         ? <><p className="acknowledgement-saved" role="status"><CheckCircle2 size={20} aria-hidden="true"/>{t("The team knows you’re on your way", "الفريق عرف إنك جاي")}</p>
           <small>{guest && status === "called" ? t("Please arrive before your deadline.", "اتوجّه قبل انتهاء المهلة.") : t("Show this number at pickup.", "اعرض الرقم ده عند الاستلام.")}</small></>
         : <><button className="btn primary full large" disabled={busy || !online} onClick={() => run({ action: "alert.acknowledge", kind, id, readyAt }, t("The team knows you’re on your way.", "الفريق عرف إنك جاي."))}>{busy ? <Loader2 size={18} className="spin"/> : <CheckCircle2 size={18}/>} {t("Noted, on my way", "تمام، جاي")}</button>
           <small>{t("Lets the team know you saw the alert. This doesn’t confirm arrival.", "بيعرّف الفريق إنك شفت التنبيه. ده مش تأكيد وصول.")}</small></>}</div>}
+      {/* Last in the bar: leaving is destructive, so it is red and asks for confirmation first. */}
+      {guest && ["waiting", "called"].includes(status) && <button type="button" className="btn danger full guest-g-leave" disabled={busy} onClick={onLeave}><LogOut size={18} aria-hidden="true"/>{t("Leave the list", "اخرج من القائمة")}</button>}
       {complete && <GuestReviewCard key={`review:${kind}:${id}`} t={t} kind={kind} id={id} state={s}/>}
     </div>
   </section>;

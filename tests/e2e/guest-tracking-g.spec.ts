@@ -101,6 +101,11 @@ test('called to bring the car in: no pickup screen yet, ticket number visible, a
  await expect(page.locator('.guest-pickup-policy, .guest-due, .guest-handover, .customer-payment')).toHaveCount(0);
  await expect(page.locator('.customer-ticket').getByText('W-04',{exact:true})).toBeVisible();
  await expect(page.locator('.guest-action-bar').getByRole('button',{name:t('Noted, on my way','تمام، جاي')})).toBeVisible();
+ // Leaving sits last in the bottom bar, in red, and asks before it does anything.
+ const leave=page.locator('.guest-action-bar .btn.danger').getByText(t('Leave the list','اخرج من القائمة'));await expect(leave).toBeInViewport();
+ await leave.click();const dialog=page.getByRole('alertdialog');await expect(dialog).toBeVisible();
+ await dialog.getByRole('button',{name:t('Go back','رجوع')}).click();await expect(dialog).toHaveCount(0);
+ expect(state.posts.some(p=>p.body?.command?.action==='guest.status')).toBe(false);
  await noOverflow(page);
 });
 
@@ -119,5 +124,6 @@ test('the notification card is one row and a full-width dark button, pinned at t
  const [card,box]=await Promise.all([bar.locator('.customer-alerts').boundingBox(),button.boundingBox()]);
  expect(box!.width).toBeGreaterThan(card!.width-40);
  expect(await button.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe(await page.evaluate(()=>{const probe=document.createElement('i');probe.style.background='var(--rn-ink)';document.body.append(probe);const value=getComputedStyle(probe).backgroundColor;probe.remove();return value;}));
+ await expect(bar.getByRole('button',{name:t('Enable vibration while this page is open','فعّل الاهتزاز والصفحة مفتوحة')})).toHaveCount(0);
  await noOverflow(page);await page.screenshot({path:shot('notifications',info.project.name)});
 });

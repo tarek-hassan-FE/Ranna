@@ -595,7 +595,7 @@
 .customer-page .guest-g-join-copy > b { font-size: 15px; font-weight: 800; }
 .customer-page .guest-g-join-copy > span { font-size: 13px; }
 .customer-page .guest-g-join-cta { display: flex; align-items: center; gap: 6px; flex: none; min-block-size: 44px; padding: 0 14px; border-radius: 12px; background: var(--rn-ink); color: var(--rn-paper); font-size: 15px; font-weight: 800; }
-.customer-page .guest-g-leave { justify-self: center; }
+.customer-page .guest-action-bar .guest-g-leave { display: flex; align-items: center; justify-content: center; gap: 8px; inline-size: 100%; min-block-size: 48px; border: 1.5px solid var(--color-danger-700); border-radius: 14px; background: #fff; color: var(--color-danger-700); font-size: 16px; font-weight: 800; }
 
 /* The one primary action, pinned to the bottom of the screen while the ticket scrolls */
 .customer-page .guest-action-bar {
