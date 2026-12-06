@@ -18,8 +18,11 @@ const contact: readonly GuestField[] = ["phone", "name"];
 const vehicle: readonly GuestField[] = ["carModel", "plate"];
 const all: readonly GuestField[] = [...contact, ...vehicle];
 
-export function GuestStepProgress({ step, withKeys, withServices=false, t }: { step: number; withKeys: boolean; withServices?:boolean; t: T }) {
-  const labels = [...(withKeys ? [t("Keys", "المفتاح")] : []), t("Your details", "بياناتك"), t("Your vehicle", "عربيتك"), ...(withServices ? [t("Services", "الخدمات")] : []), t("Notifications", "التنبيهات")];
+/** `carFirst`: the entrance-QR check-in, in reception's order (car, services, then the guest's details). */
+export function GuestStepProgress({ step, withKeys, withServices=false, carFirst=false, t }: { step: number; withKeys: boolean; withServices?:boolean; carFirst?:boolean; t: T }) {
+  const services = withServices ? [t("Services", "الخدمات")] : [];
+  const middle = carFirst ? [t("Your vehicle", "عربيتك"), ...services, t("Your details", "بياناتك")] : [t("Your details", "بياناتك"), t("Your vehicle", "عربيتك"), ...services];
+  const labels = [...(withKeys ? [t("Keys", "المفتاح")] : []), ...middle, t("Notifications", "التنبيهات")];
   return <nav className="guest-step-progress" aria-label={t("Check-in progress", "خطوات التسجيل")}>
     <span className="guest-step-counter" aria-hidden="true">{step + 1} / {labels.length}</span>
     <ol>{labels.map((label, index) => <li key={label} aria-current={index === step ? "step" : undefined} data-complete={index < step}>

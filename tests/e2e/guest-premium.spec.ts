@@ -1,26 +1,27 @@
 import {test,expect,noOverflow,confirmEntranceKeys} from './fixtures';
 const ticket='/?view=ticket&id=ticket-one&access=synthetic-capability';
 
-test('saved guest details confirm compactly and editing filled steps keeps the keyboard closed',async({page,context,t},info)=>{
+test('a returning guest picks their saved car like reception, and their mobile and name are already filled',async({page,context,t},info)=>{
  await context.addInitScript(()=>localStorage.setItem('ranna-guest-memory-v1',JSON.stringify({last:'+201012345678',profiles:{'+201012345678':{name:'Sam',phone:'+201012345678',carModel:'Corolla',plate:'ABC123',savedAt:Date.now()}}})));
  await page.goto('/join?access=synthetic');
  await confirmEntranceKeys(page,t);
- await expect(page.locator('.guest-confirm-card')).toContainText(t('Corolla','كورولا'));await expect(page.locator('[name=phone]')).toBeHidden();
+ const form=page.locator('.guest-self-register'),saved=form.locator('.qr-tile').first();
+ await expect(saved).toContainText(t('Toyota Corolla','تويوتا كورولا'));await expect(form.getByRole('button',{name:t('Another car','عربية تانية')})).toBeVisible();await expect(form.getByRole('combobox')).toHaveCount(0);
  await page.screenshot({path:`artifacts/guest-premium/${info.project.name}-saved.png`,fullPage:true});
- await page.getByRole('button',{name:t('Change details','غيّر البيانات')}).click();
- await expect(page.locator('[name=phone]')).toHaveValue('+201012345678');await expect(page.locator('.guest-step-heading h1')).toBeFocused();
- await page.getByRole('button',{name:t('Continue','كمّل'),exact:true}).click();await expect(page.locator('[name=carModel]')).toHaveValue(t('Toyota Corolla','تويوتا كورولا'));await expect(page.locator('.guest-step-heading h1')).toBeFocused();
+ await saved.click();
+ await expect(form.locator('[name=phone]')).toHaveValue('+201012345678');await expect(form.locator('[name=name]')).toHaveValue('Sam');await expect(form.locator('[name=phone]')).toBeFocused();
  await noOverflow(page);
 });
 
-test('confirm saved details skips contact and vehicle but still asks about physical key handover',async({page,context,t,state})=>{
+test('a saved car without a plate still asks for the plate, after the physical key handover',async({page,context,t,state})=>{
  await context.addInitScript(()=>localStorage.setItem('ranna-guest-memory-v1',JSON.stringify({last:'+201012345678',profiles:{'+201012345678':{phone:'+201012345678',carModel:'Corolla',plate:'',savedAt:Date.now()}}})));
  await page.goto('/join?access=synthetic');
  await expect(page.locator('[name=keys]').first()).toBeVisible();
  await expect(page.locator('[name=keys]:checked')).toHaveCount(0);
  await confirmEntranceKeys(page,t);
- await expect(page.locator('.guest-confirm-card')).toBeVisible();
- await expect(page.locator('[name=phone]')).toBeHidden();
+ const form=page.locator('.guest-self-register');
+ await form.locator('.qr-tile').first().click();
+ await expect(form.getByRole('combobox')).toHaveValue(t('Toyota Corolla','تويوتا كورولا'));await expect(form.locator('.plate-field')).toBeVisible();
  expect(state.posts).toHaveLength(0);
 });
 
