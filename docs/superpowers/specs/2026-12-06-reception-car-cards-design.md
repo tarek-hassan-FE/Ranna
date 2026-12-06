@@ -15,7 +15,8 @@ show a customer their tracking QR again.
 ## Privacy change
 Paired **pickup** phones, once a worker is signed in, now receive full mobile numbers (shown as the call link) and
 the prices of the services chosen for cars they show. They still get no price list, costs, names or notes.
-Paired reception phones keep masked numbers and get no car prices.
+Paired reception phones keep masked numbers. For cars waiting to start, a signed-in reception phone gets the
+selected services with prices and the staff note and guest instructions, which its cards now show.
 Only a paired reception phone can request a tracking link (`/api/station` `link`), for a car it can see.
 
 ## Approaches considered (QR)

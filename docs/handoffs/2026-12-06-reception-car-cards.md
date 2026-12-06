@@ -11,6 +11,8 @@ Branch `codex/reception-car-cards`, PR into `develop`. Design:
 - Tracking QR icon on **reception** cards only (`app/ui/tracking-dialog.tsx`). Paired reception phones use the
   new `/api/station` action `link`, limited by `phoneTrackingGuest`. Pickup cards have no QR button.
 - Reception cards have a divider under the status row; call icon leads the number; no dark outline on ready cards.
+- Reception cards list the selected services with prices and total, plus guest instructions and staff notes.
+  Signed-in paired reception phones now receive those for waiting cars.
 - No migration.
 - Open: a car whose wash already started is listed only on Pickup, so its QR cannot be reopened from a
   station screen (My Shift still has it under More). Not tested on a physical phone or against hosted Supabase.

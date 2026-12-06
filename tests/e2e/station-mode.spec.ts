@@ -267,6 +267,23 @@ test('reception cards put the QR icon beside the main button, three parts to nin
  await check(page,'reception-staff');
 });
 
+test('reception cards list the selected services and the notes',async({page,context,t,state})=>{
+ seed(state);
+ const item=(title:string,price:number)=>({id:crypto.randomUUID(),title,icon:'wash' as const,price});
+ Object.assign(state.workspace.guests[0],{note:'خدش في الباب الأيمن',services:{items:[item('غسيل خارجي',15000),item('تلميع',20050)],total:35050,currency:'EGP',note:'من غير معطر'}});
+ const currency=t('EGP','ج.م');
+ const check=async(p:import('@playwright/test').Page,name:string)=>{
+  const card=p.locator('.mvp-car',{hasText:'KIA111'});
+  await expect(card.locator('.mvp-items li')).toHaveText([`غسيل خارجي150 ${currency}`,`تلميع200.5 ${currency}`]);
+  await expect(card.locator('.mvp-due strong')).toHaveText(`350.5 ${currency}`);
+  await expect(card.locator('.mvp-notes dd')).toHaveText(['من غير معطر','خدش في الباب الأيمن']);
+  await noOverflow(p);await card.screenshot({animations:'disabled',path:shot(name+'-services')});
+ };
+ await check(await pair(context,t,state,'reception'),'reception-phone');
+ state.role='operator';await page.goto('/?view=stations');
+ await check(page,'reception-staff');
+});
+
 test('the guest sees three plain states: being washed, ready, collected',async({page,t,state})=>{
  seed(state);
  const check=async(title:string,name:string)=>{

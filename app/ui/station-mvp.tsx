@@ -79,6 +79,12 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
     const quote = ticket && (ready || washing) && amounts && ticket.services?.items.length && ticket.services.total > 0 ? ticket.services : undefined;
     const due = quote && ticket ? (amounts?.[ticket.id] === undefined ? 0 : amounts[ticket.id]) : undefined;
     const source = tracking ?? registration?.link;
+    // Reception checks what was ordered, and any notes, before starting the wash.
+    const ordered = c.at === RECEPTION ? g?.services : undefined;
+    const notes = c.at === RECEPTION ? [
+      { id: "guest", label: t("Guest instructions", "تعليمات العميل"), text: ordered?.note },
+      { id: "staff", label: t("Staff notes", "ملاحظات الفريق"), text: g?.note },
+    ].filter(note => note.text) : [];
     const money = (piastres: number) => <bdi>{servicePrice(piastres)} {t("EGP", "ج.م")}</bdi>;
     // Only reception shows the tracking QR again, as an icon beside the main button.
     const reception = c.at === RECEPTION;
@@ -89,6 +95,13 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
       <div className="mvp-top"><span className="mvp-status">{status}</span><CarNumber t={t} number={number} /></div>
       {reception && <hr className="mvp-rule" />}
       <CarIdentity t={t} carModel={c.carModel} plate={c.plate} phone={c.phone} number={number} hideNumber />
+      {Boolean(ordered?.items.length) && <div className="mvp-due">
+        <ul className="mvp-items" aria-label={t("Selected services", "الخدمات المختارة")}>
+          {ordered!.items.map(item => <li key={item.id}><span dir="auto">{item.title}</span>{ordered!.total > 0 && money(item.price)}</li>)}
+        </ul>
+        {ordered!.total > 0 && <><span>{t("Total", "الإجمالي")}</span><strong>{money(ordered!.total)}</strong></>}
+      </div>}
+      {notes.length > 0 && <dl className="mvp-notes">{notes.map(note => <div key={note.id}><dt>{note.label}</dt><dd dir="auto">{note.text}</dd></div>)}</dl>}
       {quote && due !== undefined && <div className="mvp-due">
         {/* With an unknown amount, list the services without prices so the full price is never collected by mistake. */}
         <ul className="mvp-items" aria-label={t("Selected services", "الخدمات المختارة")}>

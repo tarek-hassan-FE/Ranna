@@ -202,3 +202,22 @@ mvp("only the reception phone can reopen a tracking link, and only for a car it 
   assert.throws(() => phoneTrackingGuest(s, reception, "unknown"), /not at your station/);
   for (const id of [ready.guestId!, washing.guestId!]) assert.throws(() => phoneTrackingGuest(s, pickup, id), /not at your station/);
 });
+
+mvp("the signed-in reception phone sees the services, prices and notes of cars waiting to start, and no others", () => {
+  const { s, reception, pickup, washing, waiting } = mvpSetup();
+  const quote = (note: string) => ({ items: [{ id: crypto.randomUUID(), title: "Full wash", icon: "wash" as const, price: 22222 }], total: 22222, currency: "EGP" as const, note });
+  const guest = s.guests.find(g => g.id === waiting)!;
+  Object.assign(guest, { note: "Scratch on door", services: quote("No perfume") });
+  const inWash = s.guests.find(g => g.id === washing.guestId)!;
+  Object.assign(inWash, { note: "Washing note", services: quote("Washing instructions") });
+  const seen = (signedIn = true) => phoneWorkspace(s, reception, signedIn).guests;
+  const card = seen().find(g => g.id === waiting)!;
+  assert.equal(card.note, "Scratch on door");
+  assert.equal(card.services!.note, "No perfume");
+  assert.equal(card.services!.items[0].price, 22222);
+  assert.equal(card.services!.total, 22222);
+  const other = JSON.stringify(seen().find(g => g.id === washing.guestId));
+  for (const secret of ["Washing note", "Washing instructions", "22222"]) assert.ok(!other.includes(secret), secret);
+  for (const view of [JSON.stringify(seen(false)), JSON.stringify(phoneWorkspace(s, pickup))])
+    for (const secret of ["Scratch on door", "No perfume"]) assert.ok(!view.includes(secret), secret);
+});
