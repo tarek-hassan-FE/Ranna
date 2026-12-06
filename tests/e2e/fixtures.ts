@@ -5,7 +5,7 @@ import {rolePresets} from '../../lib/role-presets.ts';
 import {test as base,expect,type Locator,type Page} from '@playwright/test';
 import {emptyWorkspace,customerWorkspace} from '../../lib/access.ts';
 import {applyCommand,type Workspace} from '../../lib/model.ts';
-import {liveDevice,phoneAmounts,phoneCommand,phoneWorkers,phoneWorkspace} from '../../lib/station-phone.ts';
+import {liveDevice,phoneAmounts,phoneCommand,phoneTrackingGuest,phoneWorkers,phoneWorkspace} from '../../lib/station-phone.ts';
 const withPins=(s:Workspace):Workspace=>({...s,employees:s.employees?.map(e=>e.pinHash?{...e,hasPin:true}:e)});
 import {periodRange,periodTotals,reportMonth,summarize,performanceCsv} from '../../lib/reports.ts';
 import {weekWindow,weeklyInsights,type InsightVisit} from '../../lib/insights.ts';
@@ -61,7 +61,7 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
    if(url.pathname==='/api/station'){
     const view=()=>{const device=liveDevice(state.workspace,state.phone!.device);if(!device)return json({error:'This phone is no longer paired.'},401);
      const worker=state.workspace.employees?.find(e=>e.id===state.phone!.worker);
-     return json({device:{station:device.station,label:device.label,kind:device.kind,expiresAt:device.expiresAt},worker:worker&&{id:worker.id,name:worker.name},needsWorker:!worker&&(device.kind==='wall'||phoneWorkers(state.workspace).length>0),workspace:phoneWorkspace(state.workspace,device),amounts:phoneAmounts(state.workspace,device,state.coverage)});};
+     return json({device:{station:device.station,label:device.label,kind:device.kind,expiresAt:device.expiresAt},worker:worker&&{id:worker.id,name:worker.name},needsWorker:!worker&&(device.kind==='wall'||phoneWorkers(state.workspace).length>0),workspace:phoneWorkspace(state.workspace,device,Boolean(worker)||(device.kind!=='wall'&&!phoneWorkers(state.workspace).length)),amounts:phoneAmounts(state.workspace,device,state.coverage)});};
     const pinOk=(worker:string,pin?:string)=>{const e=state.workspace.employees?.find(x=>x.id===worker);return !e?.pinHash||pin==='1234';};
     if(input?.action==='pair'){const device=input.pair.split('.')[1];const d=liveDevice(state.workspace,device);if(!d?.codeHash)return json({error:'This QR has expired or was already used.'},410);
      if(d.kind==='wall'&&!input.worker)return json({needsPin:true,workers:phoneWorkers(state.workspace).filter(e=>e.pinHash).map(e=>({id:e.id,name:e.name}))},428);
@@ -72,6 +72,8 @@ export const test=base.extend<{state:State;ar:boolean;t:(en:string,ar:string)=>s
     if(input?.action==='signout')state.phone.worker=undefined;
     if(input?.action==='plate'){const known=state.knownCar&&samePlate(state.knownCar.plate,input.plate)?state.knownCar:null;return json({car:known&&{plate:known.plate,carModel:known.carModel,name:known.name}});}
     if(input?.action==='lookup')return json({guest:state.lookup??null});
+    if(input?.action==='link'){const device=liveDevice(state.workspace,state.phone.device);if(!device)return view();
+     try{const guest=phoneTrackingGuest(state.workspace,device,input.id);return json({url:new URL(baseURL!).origin+'/?view=guest&id='+guest.id+'&access=synthetic'});}catch(e){return json({error:(e as Error).message},403);}}
     if(input?.action==='command'){const device=liveDevice(state.workspace,state.phone.device);if(!device)return view();
      try{state.workspace=applyCommand(state.workspace,phoneCommand(state.workspace,device,input.command,state.phone.worker),input.requestId);version++;}catch(e){return json({error:(e as Error).message},403);}
      if(input.command.action==='guest.create'){const guest=state.workspace.guests.at(-1)!;

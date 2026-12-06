@@ -10,7 +10,7 @@ import { plateSearchable } from "../../../lib/plate";
 import { signTicket } from "../../../lib/access";
 import { PICKUP, RECEPTION } from "../../../lib/stations";
 import { commandSchema, type Workspace } from "../../../lib/model";
-import { liveDevice, phoneAmounts, phoneCommand, phoneWorkers, phoneWorkspace, shiftEnd, type PhoneSession } from "../../../lib/station-phone";
+import { liveDevice, phoneAmounts, phoneCommand, phoneTrackingGuest, phoneWorkers, phoneWorkspace, shiftEnd, type PhoneSession } from "../../../lib/station-phone";
 import { codeHash, pinHash, readSession, sameHash, splitPair, writeSession } from "../../../lib/station-phone-server";
 export const dynamic = "force-dynamic";
 
@@ -22,18 +22,26 @@ const input = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("lookup"), phone: z.string().max(40) }),
   z.strictObject({ action: z.literal("plate"), plate: z.string().max(24) }),
   z.strictObject({ action: z.literal("unpair") }),
+  z.strictObject({ action: z.literal("link"), id: z.string().max(80) }),
   z.strictObject({ action: z.literal("command"), command: commandSchema, requestId: z.string().uuid() }),
 ]);
 
+/** The guest's private ticket link: a bearer capability, valid for seven days from check-in. */
+function trackingUrl(request: Request, workspace: string, guest: { id: string; createdAt: number }) {
+  const origin = process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin;
+  const access = signTicket({ workspace, kind: "guest", id: guest.id, exp: guest.createdAt + 7 * 86400000 }, ticketSecret());
+  return `${origin}/?view=guest&id=${encodeURIComponent(guest.id)}&access=${encodeURIComponent(access)}`;
+}
 function view(s: Workspace, session: PhoneSession) {
   const device = liveDevice(s, session.device);
   if (!device) throw new HttpError(401, "This phone is no longer paired. Ask the manager for a new QR. الموبايل اتفصل؛ اطلب كود جديد من المدير.");
   const worker = s.employees?.find(e => e.id === session.worker && !e.archivedAt);
+  const needsWorker = !worker && (device.kind === "wall" || phoneWorkers(s).length > 0);
   return {
     device: { station: device.station, label: device.label, kind: device.kind, expiresAt: device.expiresAt },
     worker: worker ? { id: worker.id, name: worker.name } : undefined,
-    needsWorker: !worker && (device.kind === "wall" || phoneWorkers(s).length > 0),
-    workspace: phoneWorkspace(s, device),
+    needsWorker,
+    workspace: phoneWorkspace(s, device, !needsWorker),
   };
 }
 async function viewWithAmounts(s: Workspace, session: PhoneSession) {
@@ -92,6 +100,12 @@ export async function POST(request: Request) {
     if (data.action === "signout") { const next = { ...session, worker: undefined, workerExp: undefined }; await writeSession(next); return json(await viewWithAmounts(s, next)); }
     if (data.action === "worker") { const next = await signIn(request, s, session, data.worker, data.pin, device.kind === "wall"); await writeSession(next); return json(await viewWithAmounts(s, next)); }
     if (view(s, session).needsWorker) throw new HttpError(403, "Tap your name first. اضغط على اسمك الأول.");
+    if (data.action === "link") {
+      let guest;
+      try { guest = phoneTrackingGuest(s, device, data.id); }
+      catch (error) { throw new HttpError(403, error instanceof Error ? error.message : "Not allowed."); }
+      return json({ url: trackingUrl(request, session.workspace, guest) });
+    }
     if (data.action === "lookup") {
       // Same exact-number lookup reception staff get, only on a reception phone.
       if (device.station !== RECEPTION) throw new HttpError(403, "Only the reception phone registers cars. موبايل الاستقبال بس بيسجّل العربيات.");
@@ -116,11 +130,7 @@ export async function POST(request: Request) {
     let issued: { id: string; url: string } | undefined;
     if (command.action === "guest.create") {
       const guest = saved.workspace.guests.find(g => g.phone === command.phone && activeGuest(g.status));
-      if (guest) {
-        const origin = process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin;
-        const access = signTicket({ workspace: session.workspace, kind: "guest", id: guest.id, exp: guest.createdAt + 7 * 86400000 }, ticketSecret());
-        issued = { id: guest.id, url: `${origin}/?view=guest&id=${encodeURIComponent(guest.id)}&access=${encodeURIComponent(access)}` };
-      }
+      if (guest) issued = { id: guest.id, url: trackingUrl(request, session.workspace, guest) };
     }
     return json({ ...await viewWithAmounts(saved.workspace, session), issued });
   } catch (e) { return failure(e, { workspaceId: monitoringWorkspace, route: "/api/station" }); }

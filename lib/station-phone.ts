@@ -36,22 +36,31 @@ const linked = (s: Workspace, g?: Guest, t?: Ticket) => ({
   ticket: t ?? (g?.ticketId ? s.tickets.find(x => x.id === g.ticketId) : undefined),
 });
 const masked = (phone?: string) => phone ? "•••" + phone.slice(-3) : undefined;
-const services = (x?: Ticket["services"]) => x ? { items: x.items.map(i => ({ id: i.id, title: i.title, icon: i.icon, price: 0 })), total: 0, currency: x.currency, note: "" } : undefined;
+// The services chosen for a car. Prices and the guest's instructions are kept only where a card shows them.
+const services = (x: Ticket["services"], priced: boolean, noted = false) => x ? { items: x.items.map(i => ({ id: i.id, title: i.title, icon: i.icon, price: priced ? i.price : 0 })), total: priced ? x.total : 0, currency: x.currency, note: noted ? x.note : "" } : undefined;
 const policy = (x: { policyRequired?: boolean; policyReceipt?: unknown }) => x.policyRequired && !x.policyReceipt ? { policyRequired: true } : {};
 
-/** Only the cars at this phone's station: no names, notes, prices, members or full phone numbers. */
-export function phoneWorkspace(s: Workspace, device: StationDevice): Workspace {
+/**
+ * Only the cars at this phone's station: no names or members. Once a worker is signed in, the pickup phone
+ * (which hands cars over and collects payment) gets full mobiles and service prices, and the reception phone
+ * gets the service prices and notes of the cars still waiting to start.
+ */
+export function phoneWorkspace(s: Workspace, device: StationDevice, signedIn = true): Workspace {
   const guests: Guest[] = [], tickets: Ticket[] = [];
+  const counter = signedIn && device.station === PICKUP;
+  const mobile = (phone?: string) => counter ? phone : masked(phone);
   const add = (g?: Guest, t?: Ticket) => {
+    // A car still in the reception line is a card on the reception phone.
+    const desk = Boolean(g && signedIn && device.station === RECEPTION && stationOf(s, g, t) === RECEPTION);
     if (g && !guests.some(x => x.id === g.id)) guests.push({
       id: g.id, number: g.number, name: "", size: 1, status: g.status, createdAt: g.createdAt, calledAt: g.calledAt, queueOrder: g.queueOrder,
       keysHandedOver: g.keysHandedOver, ticketId: g.ticketId, sectionId: g.sectionId, carModel: g.carModel, plate: g.plate,
-      phone: masked(g.phone), services: services(g.services), readyAt: g.readyAt, ...policy(g),
+      phone: mobile(g.phone), services: services(g.services, counter || desk, desk), ...(desk && g.note ? { note: g.note } : {}), readyAt: g.readyAt, ...policy(g),
     });
     if (t && !tickets.some(x => x.id === t.id)) tickets.push({
       id: t.id, number: t.number, name: "", reference: "", note: "", status: t.status, createdAt: t.createdAt, detailsConfirmedAt: t.detailsConfirmedAt, readyAt: t.readyAt, guestId: t.guestId,
       sectionId: t.sectionId, stationId: t.stationId, stations: t.stations?.map(({ by: _by, ...x }) => x), carModel: t.carModel, plate: t.plate,
-      phone: masked(t.phone), services: services(t.services), acknowledgedAt: t.acknowledgedAt, ...policy(t),
+      phone: mobile(t.phone), services: services(t.services, counter), acknowledgedAt: t.acknowledgedAt, ...policy(t),
     });
   };
   // Registered cars wait at reception; service stations see that line because the first
@@ -77,7 +86,14 @@ export function phoneWorkspace(s: Workspace, device: StationDevice): Workspace {
   };
 }
 
-/** Pickup phones collect payment, so they get one amount per car (piastres). Prices and totals stay hidden. */
+/** Only a reception phone may reopen a private tracking link, and only for a car it can already see. */
+export function phoneTrackingGuest(s: Workspace, device: StationDevice, id: string): Guest {
+  const guest = device.station === RECEPTION && phoneWorkspace(s, device).guests.some(g => g.id === id) ? s.guests.find(g => g.id === id) : undefined;
+  if (!guest) throw new Error("This car is not at your station. العربية دي مش في محطتك.");
+  return guest;
+}
+
+/** The amount to collect per car (piastres), for the pickup phone alone: it can't see wash pass coverage itself. */
 export function phoneAmounts(s: Workspace, device: StationDevice, coverage: Record<string, VisitCoverage> = {}): Record<string, number | null> {
   if (device.station !== PICKUP) return {};
   const seen = new Set(phoneWorkspace(s, device).tickets.map(t => t.id));

@@ -150,7 +150,7 @@ export function TrackingCard({visit:v,url,t,done}:{visit:Visit;url:string;t:T;do
   </div>
  </section>;
 }
-function TrackingQR({url,t}:{url:string;t:T}){
+export function TrackingQR({url,t}:{url:string;t:T}){
  return <BrandedQR value={url} caption="TRACK" label={t("Scan to follow your car","امسح الكود وتابع عربيتك")} loading={t("Preparing QR…","بنجهّز الكود…")} error={t("QR unavailable. Copy the link instead.","الكود مش متاح. انسخ الرابط بدله.")}/>;
 }
 

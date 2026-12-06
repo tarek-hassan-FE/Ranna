@@ -28,7 +28,7 @@ export function searchPickup(cars: readonly PickupCar[], query: string) {
   const found = new Set(searchVisits(cars.map(c => ({ ...c, guest: undefined, number: pickupNumber(c) })), query).map(v => v.id));
   // Models are stored in English and shown in Arabic; both are searched, spelling marks ignored.
   const model = vehicleQuery(query);
-  // Paired phones only get the last 3 digits ("•••877"), so a whole mobile is matched by its end.
+  // A masked mobile (a paired phone that isn't the signed-in pickup phone) has only the last 3 digits ("•••877"), so a whole mobile is matched by its end.
   const typed = digits(query).replace(/[\s\-()+]/g, ""), mobile = /^\d{10,}$/.test(typed);
   return cars.filter(c => found.has(c.id) || (mobile && c.phone?.startsWith("•") && typed.endsWith(c.phone.slice(-3))) || (model.length >= 2
     && [c.carModel, vehicleName(c.carModel, true)].some(name => name && vehicleQuery(name).includes(model))));

@@ -4,7 +4,7 @@ import { emptyWorkspace, staffWorkspace, canCommand } from "../lib/access.ts";
 import { applyCommand, type Command, type Workspace } from "../lib/model.ts";
 import { defaultStationConfig, setMvpStations, RECEPTION, PICKUP, WASH } from "../lib/stations.ts";
 import { amountDue } from "../lib/wash-passes.ts";
-import { liveDevice, pairingEnd, phoneAmounts, phoneCommand, phoneWorkspace, shiftEnd } from "../lib/station-phone.ts";
+import { liveDevice, pairingEnd, phoneAmounts, phoneCommand, phoneTrackingGuest, phoneWorkspace, shiftEnd } from "../lib/station-phone.ts";
 
 // Most tests here cover the middle-station flow, which MVP_STATIONS hides (not deletes).
 // The MVP tests at the end of the file switch it back on.
@@ -128,7 +128,12 @@ mvp("the pickup phone sees cars in the wash and ready ones; reception sees its l
   assert.ok(!phoneWorkspace(s, pickup).guests.some(g => g.id === waiting), "no reception line on the pickup phone");
   assert.ok(phoneWorkspace(s, reception).guests.some(g => g.id === waiting));
   assert.ok(!phoneWorkspace(s, reception).tickets.some(t => t.id === ready.id), "ready cars are pickup's");
-  assert.ok(!JSON.stringify(phoneWorkspace(s, pickup)).includes("01012345671"));
+  // The pickup phone calls the customer; reception phones and a phone with no worker signed in stay masked.
+  assert.equal(phoneWorkspace(s, pickup).tickets.find(t => t.id === ready.id)!.phone, "+201012345672");
+  assert.equal(phoneWorkspace(s, reception).guests.find(g => g.id === waiting)!.phone, "•••673");
+  assert.ok(!JSON.stringify(phoneWorkspace(s, reception)).includes("+2010"));
+  const signedOut = JSON.stringify(phoneWorkspace(s, pickup, false));
+  assert.ok(!signedOut.includes("+2010") && signedOut.includes("•••672"));
 });
 
 mvp("the pickup phone may only mark ready, hand off and undo ready; reception only registers and starts", () => {
@@ -171,13 +176,48 @@ test("amount due is the quote minus pass coverage, and never the full price when
   assert.equal(amountDue({ services: { items: [], total: 0 } }), undefined);
 });
 
-mvp("only the pickup phone gets the amount to collect, and never the price list", () => {
+mvp("only the pickup phone gets the amount and the prices of the selected services", () => {
   const { s, reception, pickup, ready, washing } = mvpSetup();
-  const id = crypto.randomUUID();
-  ready.services = { items: [{ id, title: "Full wash", icon: "wash", price: 22222 }, { id: crypto.randomUUID(), title: "Wax", icon: "polish", price: 11111 }], total: 33333, currency: "EGP", note: "" };
-  assert.deepEqual(phoneAmounts(s, pickup), { [ready.id]: 33333 });
-  assert.equal(washing.services, undefined);
+  const services = () => ({ items: [{ id: crypto.randomUUID(), title: "Full wash", icon: "wash" as const, price: 22222 }, { id: crypto.randomUUID(), title: "Wax", icon: "polish" as const, price: 11111 }], total: 33333, currency: "EGP" as const, note: "Secret note" });
+  ready.services = services();
+  washing.services = services();
+  s.business.services = { revision: 1, items: [{ id: crypto.randomUUID(), title: "Not chosen", icon: "wash", price: 99999, cost: 44444, active: true }] };
+  assert.deepEqual(phoneAmounts(s, pickup), { [ready.id]: 33333, [washing.id]: 33333 });
   assert.deepEqual(phoneAmounts(s, reception), {});
-  const text = JSON.stringify(phoneWorkspace(s, pickup));
-  for (const price of ["22222", "11111", "33333"]) assert.ok(!text.includes(price), price);
+  const seen = phoneWorkspace(s, pickup).tickets.find(t => t.id === ready.id)!.services!;
+  assert.deepEqual(seen.items.map(i => i.price), [22222, 11111]);
+  assert.equal(seen.total, 33333);
+  const atPickup = JSON.stringify(phoneWorkspace(s, pickup));
+  for (const secret of ["99999", "44444", "Secret note"]) assert.ok(!atPickup.includes(secret), secret);
+  // Reception does not collect payment, so it still gets no prices for a car.
+  const atReception = JSON.stringify(phoneWorkspace(s, reception).tickets);
+  for (const price of ["22222", "11111", "33333"]) assert.ok(!atReception.includes(price), price);
+});
+
+mvp("only the reception phone can reopen a tracking link, and only for a car it can see", () => {
+  const { s, reception, pickup, ready, washing, waiting } = mvpSetup();
+  assert.equal(phoneTrackingGuest(s, reception, waiting).id, waiting);
+  assert.equal(phoneTrackingGuest(s, reception, washing.guestId!).id, washing.guestId);
+  assert.throws(() => phoneTrackingGuest(s, reception, ready.guestId!), /not at your station/);
+  assert.throws(() => phoneTrackingGuest(s, reception, "unknown"), /not at your station/);
+  for (const id of [ready.guestId!, washing.guestId!]) assert.throws(() => phoneTrackingGuest(s, pickup, id), /not at your station/);
+});
+
+mvp("the signed-in reception phone sees the services, prices and notes of cars waiting to start, and no others", () => {
+  const { s, reception, pickup, washing, waiting } = mvpSetup();
+  const quote = (note: string) => ({ items: [{ id: crypto.randomUUID(), title: "Full wash", icon: "wash" as const, price: 22222 }], total: 22222, currency: "EGP" as const, note });
+  const guest = s.guests.find(g => g.id === waiting)!;
+  Object.assign(guest, { note: "Scratch on door", services: quote("No perfume") });
+  const inWash = s.guests.find(g => g.id === washing.guestId)!;
+  Object.assign(inWash, { note: "Washing note", services: quote("Washing instructions") });
+  const seen = (signedIn = true) => phoneWorkspace(s, reception, signedIn).guests;
+  const card = seen().find(g => g.id === waiting)!;
+  assert.equal(card.note, "Scratch on door");
+  assert.equal(card.services!.note, "No perfume");
+  assert.equal(card.services!.items[0].price, 22222);
+  assert.equal(card.services!.total, 22222);
+  const other = JSON.stringify(seen().find(g => g.id === washing.guestId));
+  for (const secret of ["Washing note", "Washing instructions", "22222"]) assert.ok(!other.includes(secret), secret);
+  for (const view of [JSON.stringify(seen(false)), JSON.stringify(phoneWorkspace(s, pickup))])
+    for (const secret of ["Scratch on door", "No perfume"]) assert.ok(!view.includes(secret), secret);
 });

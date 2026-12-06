@@ -16,7 +16,7 @@ type Screen = { kind: "loading" } | { kind: "pair"; pair: string } | { kind: "pi
 
 const post = async (body: unknown) => {
   const response = await fetch("/api/station", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" });
-  return { status: response.status, data: await response.json() as View & { error?: string; workers?: Worker[]; issued?: { id: string; url: string } } };
+  return { status: response.status, data: await response.json() as View & { error?: string; workers?: Worker[]; issued?: { id: string; url: string }; url?: string } };
 };
 
 export default function StationPhone() {
@@ -67,6 +67,13 @@ export default function StationPhone() {
     } catch { say(t("No connection. Try again.", "مفيش اتصال. جرّب تاني."), true); return null; }
     finally { setBusy(false); }
   };
+  // Reopening a car's QR: the server signs the link only for a car this station shows.
+  const tracking = async (id: string) => {
+    const { status, data } = await post({ action: "link", id });
+    if (status === 401) setScreen({ kind: "unpaired", message: data.error ?? "" });
+    else if (status >= 400) say(data.error ?? t("Could not save. Try again.", "ماتحفظش. جرّب تاني."), true);
+    return status < 400 ? data.url as string : undefined;
+  };
   const run = (command: Command, success?: string) => send({ action: "command", command, requestId: crypto.randomUUID() }, success);
 
   const langButton = <button type="button" className="btn secondary station-phone-lang" onClick={() => setAr(!ar)}>{ar ? "English" : "عربي"}</button>;
@@ -111,6 +118,7 @@ export default function StationPhone() {
     return status === 200 ? (data as unknown as { car: Awaited<ReturnType<CarLookup>> }).car : null;
   };
   return frame(<StationMode state={state} amounts={view.amounts} t={t} run={run} busy={busy} phone={{ station: view.device.station, top }}
+    tracking={tracking}
     registration={view.device.station === "reception" ? { link: id => links[id], lookup, findCar } : undefined} />);
 }
 

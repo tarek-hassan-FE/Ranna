@@ -1,6 +1,7 @@
 "use client";
 // How staff recognise a car, in one fixed order on every staff ticket: the car (make, model, plate),
-// then the customer's mobile with a call button, then the ticket number, small.
+// then the customer's mobile (tap the number to call), then the ticket number, small.
+// Station cards show the ticket number in their top row instead.
 // Customer tickets and the public display lead with the number and do not use this.
 import { CarFront, Phone } from "lucide-react";
 import { PlateNumber } from "./plate-number";
@@ -21,31 +22,37 @@ export function CarName({ t, carModel, plate }: Car & { t: T }) {
   </span>;
 }
 
-/** Nothing when the number is missing or masked (paired station phones), so there is never a dead link. */
+/** Nothing when the number is missing or masked (some paired station phones), so there is never a dead link. */
 export function CallCustomer({ t, phone, car }: { t: T; phone?: string; car: string }) {
   const href = telHref(phone);
   return href ? <a className="car-call" href={href} aria-label={`${t("Call customer", "اتصل بالعميل")} · ${car}`}><Phone size={20} aria-hidden /></a> : null;
 }
 
-export default function CarIdentity({ t, carModel, plate, phone, number, also, titleId, inlineCall = false }: Car & {
-  t: T; phone?: string; number: string; inlineCall?: boolean;
+export function CarNumber({ t, number, also }: { t: T; number: string; also?: string }) {
+  return <p className="car-number">{t("Ticket", "تذكرة")} <bdi dir="ltr">{number}{also && ` · ${also}`}</bdi></p>;
+}
+
+export default function CarIdentity({ t, carModel, plate, phone, number, also, titleId, hideNumber = false }: Car & {
+  t: T; phone?: string; number: string;
+  /** The card already shows the ticket number elsewhere. */
+  hideNumber?: boolean;
   /** A second number for the same visit. */
   also?: string;
   /** Makes the car the card's heading. */
   titleId?: string;
 }) {
-  const phoneHref = inlineCall ? telHref(phone) : null;
+  // Nothing to tap when the number is missing or masked (paired station phones).
+  const href = telHref(phone);
   const Title = titleId ? "h3" : "p";
   return <div className="car-identity">
     <Title className="car-title" id={titleId}><CarFront size={22} aria-hidden /><CarName t={t} carModel={carModel} plate={plate} /></Title>
     <div className="car-phone">
-      {phoneHref
-        ? <a className="car-phone-link" href={phoneHref}>
-            <bdi dir="ltr">{phone}</bdi><Phone size="1em" aria-hidden />
+      {href
+        ? <a className="car-phone-link" href={href} aria-label={`${t("Call customer", "اتصل بالعميل")} · ${carRef(t, { carModel, plate, number })} · ${phone}`}>
+            <Phone size={22} aria-hidden /><bdi dir="ltr">{phone}</bdi>
           </a>
         : phone ? <bdi dir="ltr">{phone}</bdi> : <span>{t("No mobile", "من غير موبايل")}</span>}
-      {!inlineCall && <CallCustomer t={t} phone={phone} car={carRef(t, { carModel, plate, number })} />}
     </div>
-    <p className="car-number">{t("Ticket", "تذكرة")} <bdi dir="ltr">{number}{also && ` · ${also}`}</bdi></p>
+    {!hideNumber && <CarNumber t={t} number={number} also={also} />}
   </div>;
 }

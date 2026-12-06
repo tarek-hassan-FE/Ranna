@@ -568,6 +568,9 @@
 .app-shell .car-phone > span { color: var(--rn-secondary); font-size: var(--rn-type-small); font-weight: 400; }
 .app-shell .car-call { display: inline-grid; place-items: center; flex: none; inline-size: 48px; block-size: 48px; border-radius: var(--rn-radius-control); background: var(--rn-ink); color: #fff; }
 .app-shell .car-call:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
+.app-shell .car-identity .car-phone-link { display: inline-flex; align-items: center; gap: var(--rn-space-2); min-block-size: var(--rn-target-min); color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.app-shell .car-identity .car-phone-link > svg { flex-shrink: 0; }
+.app-shell .car-identity .car-phone-link:focus-visible { outline: 3px solid var(--rn-focus); outline-offset: 2px; }
 .app-shell .car-number, .app-shell :is(.attention-chip,.overview-attention-item,.visit-activity-identity,.qr-review li) small { margin: 0; color: var(--rn-secondary); font-size: var(--rn-type-caption); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .app-shell .visit-activity-identity .car-phone { gap: var(--rn-space-2); font-size: inherit; }
 

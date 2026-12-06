@@ -122,14 +122,16 @@ test('the pickup phone marks a car ready, then handed off, in two taps with undo
  await expect(phone.getByRole('heading',{level:1})).toHaveText(t('Pickup','التسليم'));
  const cards=phone.locator('.mvp-car');
  await expect(cards).toHaveCount(2);
- // Ready first, then the wash; each card has exactly one button and no full phone number.
+ // Ready first, then the wash; each card has exactly one button, and the mobile is a call link.
  await expect(cards.nth(0)).toContainText('A-002');
  await expect(cards.nth(0)).toContainText(t('Customer saw the alert','العميل شاف التنبيه'));
  await expect(cards.nth(1)).toContainText('A-001');
  await expect(cards.nth(1)).toContainText(t('In the wash','في الغسيل'));
  await expect(cards.nth(1).locator('.mvp-elapsed')).toHaveText(t('Started 12 min ago','بقالها 12 دقيقة'));
+ // These two tickets have no guest record, so there is no QR to reopen.
  for(const i of [0,1])await expect(cards.nth(i).getByRole('button')).toHaveCount(1);
- await expect(phone.locator('.mvp-list')).not.toContainText('+20');
+ await expect(cards.nth(0).locator('.mvp-top')).toContainText('A-002');
+ await expect(cards.nth(0).locator('a.car-phone-link')).toHaveAttribute('href','tel:+201099988877');
  await expect(phone.locator('.station-filters, .station-search, select')).toHaveCount(0);
  await phone.screenshot({path:shot('pickup-phone')});
  await phone.screenshot({path:`artifacts/elapsed-time/pickup-phone-${test.info().project.name}.png`});
@@ -210,6 +212,74 @@ test('pickup cards show the amount to collect, on the paired phone and the staff
  await page.reload();
  await expect(page.locator('.mvp-car',{hasText:'A-002'})).toBeVisible();
  await expect(page.locator('.mvp-car',{hasText:'A-002'}).locator('.mvp-due')).toHaveCount(0);
+});
+
+test('pickup cards break the price down and carry no QR button',async({page,context,t,state})=>{
+ seed(state);readyCar(state);
+ const ready=state.workspace.tickets.find(x=>x.id==='ticket-ready')!;
+ state.workspace.guests.push({id:'guest-ready',number:2,name:'',size:1,status:'ready',createdAt:Date.now()-900000,phone:'+201099988877',carModel:'Hyundai Elantra',plate:'RDY222',ticketId:ready.id} as Guest);
+ ready.guestId='guest-ready';state.workspace.nextGuest=3;
+ const item=(title:string,price:number)=>({id:crypto.randomUUID(),title,icon:'wash' as const,price});
+ ready.services={items:[item('غسيل خارجي',15000),item('تنظيف داخلي كامل مع تعقيم الفرش',20050)],total:35050,currency:'EGP',note:''};
+ const currency=t('EGP','ج.م');
+ const check=async(p:import('@playwright/test').Page,name:string)=>{
+  const card=p.locator('.mvp-car',{hasText:'RDY222'});
+  await expect(card.locator('.mvp-items li')).toHaveText([`غسيل خارجي150 ${currency}`,`تنظيف داخلي كامل مع تعقيم الفرش200.5 ${currency}`]);
+  await expect(card.locator('.mvp-due strong')).toHaveText(`350.5 ${currency}`);
+  await expect(card.getByRole('button')).toHaveCount(1);
+  await noOverflow(p);await card.screenshot({animations:'disabled',path:shot(name+'-card')});
+ };
+ await check(await pair(context,t,state,'pickup'),'pickup-phone');
+ await page.addInitScript(()=>localStorage.setItem('ranna:station','pickup'));
+ state.role='operator';await page.goto('/?view=stations');
+ await check(page,'pickup-staff');
+ // A wash pass paying for everything leaves nothing to collect.
+ ready.washPassId='synthetic-pass';state.coverage={'ticket-ready':{coveredPrice:35050,state:'redeemed'}};
+ await page.reload();
+ const card=page.locator('.mvp-car',{hasText:'RDY222'});
+ await expect(card.locator('.mvp-covered')).toContainText(`350.5 ${currency}`);
+ await expect(card.locator('.mvp-due strong')).toHaveText(`0 ${currency}`);
+});
+
+test('reception cards put the QR icon beside the main button, three parts to nine',async({page,context,t,state})=>{
+ seed(state);
+ const label=new RegExp(t('Show tracking QR','اعرض كود المتابعة'));
+ const check=async(p:import('@playwright/test').Page,name:string)=>{
+  const card=p.locator('.mvp-car',{hasText:'KIA111'}),main=card.locator('.station-go').first(),qr=card.getByRole('button',{name:label});
+  const a=(await main.boundingBox())!,b=(await qr.boundingBox())!;
+  expect(Math.abs(a.y-b.y)).toBeLessThan(1);
+  expect(a.width/b.width).toBeGreaterThan(2.8);expect(a.width/b.width).toBeLessThan(3.2);
+  expect(b.width).toBeGreaterThanOrEqual(44);
+  await noOverflow(p);await card.screenshot({animations:'disabled',path:shot(name+'-card')});
+  await qr.click();
+  const dialog=p.locator('dialog.tracking-dialog');
+  await expect(dialog.locator('img')).toBeVisible();
+  await expect(dialog.getByRole('button',{name:t('Copy link','انسخ الرابط')})).toBeVisible();
+  await noOverflow(p);await p.screenshot({animations:'disabled',path:shot(name+'-qr')});
+  await dialog.getByRole('button',{name:t('Close','اقفل')}).click();
+  await expect(dialog).toHaveCount(0);
+ };
+ // The paired phone did not register this car, so the server signs the link on request.
+ await check(await pair(context,t,state,'reception'),'reception-phone');
+ state.role='operator';await page.goto('/?view=stations');
+ await check(page,'reception-staff');
+});
+
+test('reception cards list the selected services and the notes',async({page,context,t,state})=>{
+ seed(state);
+ const item=(title:string,price:number)=>({id:crypto.randomUUID(),title,icon:'wash' as const,price});
+ Object.assign(state.workspace.guests[0],{note:'خدش في الباب الأيمن',services:{items:[item('غسيل خارجي',15000),item('تلميع',20050)],total:35050,currency:'EGP',note:'من غير معطر'}});
+ const currency=t('EGP','ج.م');
+ const check=async(p:import('@playwright/test').Page,name:string)=>{
+  const card=p.locator('.mvp-car',{hasText:'KIA111'});
+  await expect(card.locator('.mvp-items li')).toHaveText([`غسيل خارجي150 ${currency}`,`تلميع200.5 ${currency}`]);
+  await expect(card.locator('.mvp-due strong')).toHaveText(`350.5 ${currency}`);
+  await expect(card.locator('.mvp-notes dd')).toHaveText(['من غير معطر','خدش في الباب الأيمن']);
+  await noOverflow(p);await card.screenshot({animations:'disabled',path:shot(name+'-services')});
+ };
+ await check(await pair(context,t,state,'reception'),'reception-phone');
+ state.role='operator';await page.goto('/?view=stations');
+ await check(page,'reception-staff');
 });
 
 test('the guest sees three plain states: being washed, ready, collected',async({page,t,state})=>{
