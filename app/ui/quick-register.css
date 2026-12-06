@@ -39,11 +39,19 @@
 .app-shell .qr-car-fields { display: grid; gap: var(--rn-space-3); text-align: start; }
 
 /* A returning car found by its plate: offered, never filled in by itself. */
-.app-shell .qr-known { display: grid; gap: var(--rn-space-2); padding: var(--rn-space-3); border: 2px solid #153C32; border-radius: var(--rn-radius-card); background: #F7FBE6; text-align: start; }
-.app-shell .qr-known p { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rn-space-1) var(--rn-space-2); margin: 0; color: var(--rn-ink); font-size: 1rem; }
-.app-shell .qr-known-who bdi { font-weight: 700; overflow-wrap: anywhere; }
-.app-shell .qr-known > div { display: flex; flex-wrap: wrap; gap: var(--rn-space-2); }
-.app-shell .qr-known .btn { flex: 1 1 auto; }
+/* A returning car's saved details, offered in a dialog once the plate is finished. */
+.app-shell .qr-known-body { display: grid; gap: var(--rn-space-4); padding: var(--rn-space-5); text-align: start; }
+.app-shell .qr-known-icon { display: grid; place-items: center; inline-size: 48px; block-size: 48px; border-radius: 50%; background: var(--rn-citron); color: var(--rn-ink); }
+/* The heading holds focus only so a key still being typed answers nothing; it is not a control, so no ring. */
+.app-shell .qr-known-body h2:focus { outline: none; }
+.app-shell .qr-known-details { display: grid; gap: var(--rn-space-2); margin: 0; padding: var(--rn-space-3); border: 1px solid var(--rn-line); border-radius: var(--rn-radius-control); background: var(--rn-ground); }
+.app-shell .qr-known-details > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rn-space-1) var(--rn-space-3); min-block-size: 32px; }
+.app-shell .qr-known-details dt { color: var(--rn-secondary); font-size: .875rem; }
+.app-shell .qr-known-details dd { margin: 0; color: var(--rn-ink); font-weight: 700; overflow-wrap: anywhere; }
+.app-shell .qr-known-body .confirm-dialog-actions { margin-block-start: 0; }
+
+/* An example, not a value: the make/model hint reads lighter than anything typed. */
+.app-shell .guest-car-model input::placeholder { color: var(--color-neutral-400); opacity: 1; }
 
 .app-shell .qr-screen .service-choice { text-align: start; }
 /* Category and service tiles in the registration services screen. */
