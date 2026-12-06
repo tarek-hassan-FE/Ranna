@@ -3,7 +3,7 @@ import { withBranch } from "./branch-navigation";
 import { useEffect, useRef, useState } from "react";
 import {SettingsTitle} from "./settings-help";
 import { CircleCheck, CircleX, Clock3, RefreshCw, TriangleAlert, X } from "lucide-react";
-import { plans, trialState, type BusinessPlan as Plan, type BillingCycle, type PlanId } from "../../lib/plans";
+import { plans, accessState, type BusinessPlan as Plan, type BillingCycle, type PlanId } from "../../lib/plans";
 import Pricing from "./pricing";
 import "./pricing.css";
 import "./business-plan.css";
@@ -52,11 +52,17 @@ export default function BusinessPlan({ t, compact = false }: { t: T; compact?: b
   const pending = request?.status === "pending";
   const packageName = (id: PlanId) => { const item = plans.find(value => value.id === id)!; return t(item.name, item.ar); };
   const cycleName = (cycle: BillingCycle) => cycle === "annual" ? t("Annual", "سنوي") : t("Monthly", "شهري");
-  const state = plan && trialState(plan);
-  const trialEnding = plan?.access_mode === "trial" && !!state && (state.expired || (state.daysLeft ?? 0) <= TRIAL_REMINDER_DAYS);
-  const trialText = state?.expired
-    ? t("Your trial has ended. New check-ins are paused; you can finish current tickets. Contact Ranna to continue.", "التجربة خلصت. التسجيلات الجديدة واقفة، وتقدر تكمّل التذاكر الحالية. كلّم رنّة عشان تكمّل.")
-    : state?.daysLeft === 1 ? t("Your trial ends in 1 day.", "التجربة بتخلص بعد يوم واحد.") : t(`Your trial ends in ${state?.daysLeft} days.`, `التجربة بتخلص بعد ${state?.daysLeft} أيام.`);
+  const state = plan ? accessState(plan) : undefined;
+  const paid = state?.kind === "paid";
+  const endDate = state?.endsAt ? new Date(state.endsAt).toLocaleString(t("en-GB", "ar-EG-u-nu-latn"), { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" }) : "";
+  const trialEnding = !!state && state.kind !== "pilot" && (state.expired || (state.daysLeft ?? 0) <= TRIAL_REMINDER_DAYS);
+  const trialText = paid
+    ? state?.expired
+      ? t("Your paid period has ended. New check-ins are paused; you can finish current tickets. Contact Ranna to renew.", "الفترة المدفوعة خلصت. التسجيلات الجديدة واقفة، وتقدر تكمّل التذاكر الحالية. كلّم رنّة عشان تجدّد.")
+      : state?.daysLeft === 1 ? t("Your paid period ends in 1 day. Contact Ranna to renew.", "الفترة المدفوعة بتخلص بعد يوم واحد. كلّم رنّة عشان تجدّد.") : t(`Your paid period ends in ${state?.daysLeft} days. Contact Ranna to renew.`, `الفترة المدفوعة بتخلص بعد ${state?.daysLeft} أيام. كلّم رنّة عشان تجدّد.`)
+    : state?.expired
+      ? t("Your trial has ended. New check-ins are paused; you can finish current tickets. Contact Ranna to continue.", "التجربة خلصت. التسجيلات الجديدة واقفة، وتقدر تكمّل التذاكر الحالية. كلّم رنّة عشان تكمّل.")
+      : state?.daysLeft === 1 ? t("Your trial ends in 1 day.", "التجربة بتخلص بعد يوم واحد.") : t(`Your trial ends in ${state?.daysLeft} days.`, `التجربة بتخلص بعد ${state?.daysLeft} أيام.`);
 
   const requestNotice = request && (pending
     ? <div className="plan-notice is-pending" role="status"><Clock3 size={20} aria-hidden="true"/><div><b>{t("Change requested: ", "طلبت تغيير الباقة: ")}{packageName(request.selected_plan)} · {cycleName(request.billing_cycle)}</b><p>{t("Waiting for approval. Your current package stays active.", "في انتظار الموافقة. باقتك الحالية شغالة لحد ما يتوافق.")}</p></div><button type="button" className="plan-notice-action" disabled={refreshing} onClick={refresh}><RefreshCw size={16} aria-hidden="true"/>{t("Check status", "حدّث الحالة")}</button></div>
@@ -79,9 +85,9 @@ export default function BusinessPlan({ t, compact = false }: { t: T; compact?: b
     {!plan ? !error && <p>{t("Loading your package…", "بنحمّل تفاصيل الباقة…")}</p> : <>
       <div className="plan-summary">
         <div><strong>{packageName(plan.selected_plan)}</strong><span>{cycleName(plan.billing_cycle)}</span></div>
-        <span className={`plan-badge${state?.expired ? " is-ended" : ""}`}>{plan.access_mode === "pilot" ? t("Pilot active", "تجربة مفتوحة") : state?.expired ? t("Trial ended", "التجربة خلصت") : state?.daysLeft === 1 ? t("Trial · 1 day left", "تجربة · فاضل يوم") : t(`Trial · ${state?.daysLeft} days left`, `تجربة · فاضل ${state?.daysLeft} أيام`)}</span>
+        <span className={`plan-badge${state?.expired ? " is-ended" : ""}`}>{state?.kind === "pilot" ? t("Pilot active", "تجربة مفتوحة") : paid ? (state?.expired ? t("Paid period ended", "الفترة المدفوعة خلصت") : t("Paid · active", "مدفوع · شغّال")) : state?.expired ? t("Trial ended", "التجربة خلصت") : state?.daysLeft === 1 ? t("Trial · 1 day left", "تجربة · فاضل يوم") : t(`Trial · ${state?.daysLeft} days left`, `تجربة · فاضل ${state?.daysLeft} أيام`)}</span>
       </div>
-      {plan.trial_ends_at && plan.access_mode === "trial" && <p className="plan-trial-end">{state?.expired ? trialText : <>{t("Trial ends ", "التجربة بتخلص ")}{new Date(plan.trial_ends_at).toLocaleString(t("en-GB", "ar-EG-u-nu-latn"), { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" })} {t("Cairo time", "بتوقيت القاهرة")}</>}</p>}
+      {state?.endsAt && state.kind !== "pilot" && <p className="plan-trial-end">{state.expired ? trialText : <>{paid ? t("Paid until ", "مدفوع لحد ") : t("Trial ends ", "التجربة بتخلص ")}{endDate} {t("Cairo time", "بتوقيت القاهرة")}</>}</p>}
       {requestNotice}
       <h3 className="plan-change-title">{t("Change package", "غيّر الباقة")}</h3>
       <Pricing key={plan.billing_cycle} t={t} selected={plan.selected_plan} cycle={plan.billing_cycle} onSelect={select} busy={busy || pending}/>

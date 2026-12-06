@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { annualPrice, trialState, validPlan, type BusinessPlan } from "../lib/plans.ts";
+import { accessState, annualPrice, trialState, validPlan, type BusinessPlan } from "../lib/plans.ts";
 import { emptyWorkspace } from "../lib/access.ts";
 import { applyCommand } from "../lib/model.ts";
 
@@ -66,4 +66,14 @@ test("database trials preserve existing pilots, reject expired intake atomically
       await db.exec("reset role");
     }
   } finally { await db.close(); }
+});
+
+test("paid access keeps an ended trial open until paid_until, then asks to renew", () => {
+  const plan: BusinessPlan = { selected_plan: "growth", billing_cycle: "monthly", access_mode: "trial", trial_started_at: "2026-10-01T10:00:00Z", trial_ends_at: "2026-10-08T10:00:00Z" };
+  const now = Date.parse("2026-12-06T10:00:00Z");
+  assert.deepEqual(accessState(plan, now), { kind: "trial", expired: true, daysLeft: 0, endsAt: plan.trial_ends_at });
+  const paid = { ...plan, paid_until: "2027-01-06T22:00:00Z" };
+  assert.deepEqual(accessState(paid, now), { kind: "paid", expired: false, daysLeft: 32, endsAt: paid.paid_until });
+  assert.deepEqual(accessState(paid, Date.parse(paid.paid_until)), { kind: "paid", expired: true, daysLeft: 0, endsAt: paid.paid_until });
+  assert.equal(accessState({ ...paid, access_mode: "pilot", trial_started_at: null, trial_ends_at: null }, now).kind, "pilot");
 });
