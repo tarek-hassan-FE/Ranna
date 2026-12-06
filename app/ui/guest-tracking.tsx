@@ -61,9 +61,6 @@ export default function GuestTracking({ state, entry, kind, id, washPass, t, onl
       <span className="guest-g-join-cta">{t("Join", "اشترك")}{t("en", "ar") === "ar" ? <ArrowLeft size={16} aria-hidden="true"/> : <ArrowRight size={16} aria-hidden="true"/>}</span>
     </a> : null;
   const keys = guest && ["waiting", "called"].includes(status) ? <KeysCard guest={guest} returnEnabled={s.business.returnEnabled !== false} t={t} online={online} run={run} busy={busy}/> : null;
-  const deadline = guest?.status === "called" && guest.deadlineAt ? <p className="vehicle-note">{Date.now() >= guest.deadlineAt
-    ? t("Your arrival allowance expired. Please check with reception.", "مهلة الوصول انتهت. راجع الاستقبال.")
-    : t("Please arrive before ", "الوصول قبل ") + new Date(guest.deadlineAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Cairo" })}</p> : null;
   const offers = s.business.promotions && s.business.promotions.length > 0 ? <aside className="customer-offer"><span className="eyebrow">{t("OFFERS FROM YOUR SERVICE CENTRE", "عروض من مركز الخدمة")}</span>{s.business.promotions.map(offer => <div className="customer-offer-row" key={offer.id}><h2>{offer.title}</h2><p>{offer.description}</p>{offer.url ? <a className="btn secondary" href={offer.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{t("Explore this offer", "شوف العرض")}</a> : <p>{t("Ask reception about this offer.", "اسأل الاستقبال عن العرض.")}</p>}</div>)}</aside> : null;
   const pass = washPass ? <WashPassStatus pass={washPass} t={t}/> : null;
 
@@ -85,7 +82,7 @@ export default function GuestTracking({ state, entry, kind, id, washPass, t, onl
         {services && <GuestServicesCard services={services} coveredPrice={coveredPrice} t={t}/>}
         {pass}{card}
       </> : <>
-        {keys}{deadline}
+        {keys}
         {services ? <GuestServicesCard services={services} coveredPrice={coveredPrice} t={t}/> : active && <ServiceSummary t={t} showUnquoted coveredPrice={coveredPrice}/>}
         {pass}
         {card}{join}

@@ -715,3 +715,9 @@
 }
 .customer-page .guest-gate-actions .btn { min-block-size: 58px; border-radius: 16px; font-size: 18px; font-weight: 800; gap: 10px; }
 .customer-page .guest-gate-actions p { margin: 0; text-align: center; font-size: 13px; color: var(--rn-secondary); }
+
+/* Called: the arrival allowance counts down inside the citron card */
+.customer-page .guest-countdown { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--rn-space-2); margin: 0; padding-block-start: 14px; border-block-start: 1px dashed rgb(21 60 50 / 35%); }
+.customer-page .guest-countdown > span { font-size: 15px; font-weight: 700; }
+.customer-page .guest-countdown > bdi { font-family: var(--rn-font); font-size: 40px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.customer-page .guest-countdown.expired { font-size: 16px; font-weight: 800; color: var(--color-danger-700); }

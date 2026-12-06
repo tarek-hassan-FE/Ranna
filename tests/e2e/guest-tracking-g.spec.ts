@@ -95,7 +95,7 @@ test('before tracking: the belongings reminder and center policy share one scree
 
 test('called to bring the car in: no pickup screen yet, acknowledgement at the bottom',async({page,t,state})=>{
  const id='00000000-0000-4000-8000-000000000095';state.workspace.tickets=[];
- state.workspace.guests=[{id,number:4,name:'',size:1,status:'called',createdAt:Date.now()-60000,calledAt:Date.now(),phone:'+201012345670',carModel:'Toyota Corolla',plate:'ABC123',services}];
+ state.workspace.guests=[{id,number:4,name:'',size:1,status:'called',createdAt:Date.now()-60000,calledAt:Date.now(),deadlineAt:Date.now()+10*60000,phone:'+201012345670',carModel:'Toyota Corolla',plate:'ABC123',services}];
  state.workspace.business.payment={enabled:true,instructions:'Pay at reception',url:''};
  state.workspace.business.pickupPolicy={ar:'افحص العربية قبل ما تمشي.',en:'Check your car before you leave.'} as typeof state.workspace.business.pickupPolicy;
  let version=1;
@@ -104,6 +104,11 @@ test('called to bring the car in: no pickup screen yet, acknowledgement at the b
  await expect(page.locator('.guest-status-hero.called')).toBeVisible();
  await expect(page.locator('.guest-pickup-policy, .guest-due, .guest-handover, .customer-payment')).toHaveCount(0);
  await expect(page.locator('.guest-ticket-code, .guest-handover')).toHaveCount(0);
+ // The arrival allowance counts down inside the called card; no fixed clock time anywhere.
+ const timer=page.locator('.guest-status-hero.called .guest-countdown [role=timer]');
+ await expect(timer).toHaveText(/^(10:00|09:[0-5]\d)$/);
+ const first=await timer.textContent();await expect(timer).not.toHaveText(first!);
+ await expect(page.getByText(t('Please arrive before','الوصول قبل'))).toHaveCount(0);
  await expect(page.locator('.guest-action-bar').getByRole('button',{name:t('Noted, on my way','تمام، جاي')})).toBeVisible();
  // Leaving sits last in the bottom bar, in red, and asks before it does anything.
  const leave=page.locator('.guest-action-bar .btn.danger').getByText(t('Leave the list','اخرج من القائمة'));await expect(leave).toBeInViewport();

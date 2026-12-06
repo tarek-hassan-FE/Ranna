@@ -54,6 +54,7 @@ export default function TicketSummary({business,entry,kind,ahead,t,estimate,queu
   return <>
    <div className={`guest-status-hero g ${tone}`}>
     <div className="guest-hero-copy" aria-live="polite" aria-atomic="true"><h1>{gTitle}</h1><p>{gDescription}</p></div>
+    {called&&kind==="guest"&&(entry as Guest).deadlineAt!==undefined&&<ArrivalCountdown until={(entry as Guest).deadlineAt!} t={t}/>}
     {handover&&due!==undefined&&<p className="guest-due"><span>{t("To pay at the center","هتدفع في المركز")}</span><bdi>{servicePrice(due)} <small>{t("EGP","ج.م")}</small></bdi></p>}
    </div>
    {waiting&&!stationMode&&ahead>0&&!missed&&<p className="guest-figure"><b>{n(ahead)}</b><span>{t(ahead===1?"car":"cars",ahead===1?"عربية":"عربيات")}<br/>{t("ahead of you in line","قدامك في الدور")}</span></p>}
@@ -78,6 +79,16 @@ export default function TicketSummary({business,entry,kind,ahead,t,estimate,queu
   {waiting&&wait&&!stationMode&&<p className="guest-stats-note">{t("Estimate only; it can change as the queue moves.","تقدير وممكن يتغيّر مع حركة الطابور.")}</p>}
   {!closed&&!complete&&!stationMode&&<ol className="guest-journey" aria-label={t("Visit progress","مراحل الزيارة")}>{stages.map((label,i)=><li key={label} className={i<=step?"reached":""} aria-current={i===step?"step":undefined}><span>{i<step?<Check size={12} aria-hidden="true"/>:i+1}</span><small>{label}</small></li>)}</ol>}
  </>;
+}
+
+/** Time left to reach reception after the call, as a live mm:ss countdown. A timer, so it is not announced every tick. */
+function ArrivalCountdown({until,t}:{until:number;t:T}) {
+ const [now,setNow]=useState(()=>Date.now());
+ const left=Math.max(0,until-now);
+ useEffect(()=>{if(!left)return;const id=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(id);},[left>0]);
+ if(!left)return <p className="guest-countdown expired" role="status">{t("Your arrival allowance expired. Please check with reception.","مهلة الوصول انتهت. راجع الاستقبال.")}</p>;
+ const total=Math.ceil(left/1000),minutes=Math.floor(total/60),seconds=total%60;
+ return <p className="guest-countdown"><span>{t("Time left to arrive","باقي على المهلة")}</span><bdi dir="ltr" role="timer" aria-label={t(`${minutes} minutes ${seconds} seconds left`,`باقي ${minutes} دقيقة و ${seconds} ثانية`)}>{String(minutes).padStart(2,"0")}:{String(seconds).padStart(2,"0")}</bdi></p>;
 }
 
 /** Minutes since the wash started, as one big number. Counts up on its own; never an estimate. */
