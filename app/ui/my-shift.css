@@ -67,6 +67,9 @@
 .app-shell .shift-card .service-summary:not(:has(.service-summary-row, .service-summary-note)) h3 { margin: 0; font-size: var(--rn-type-small); color: var(--rn-ink); }
 .app-shell .shift-card .service-summary:not(:has(.service-summary-row, .service-summary-note)) p { margin: 0; }
 .app-shell .shift-card .service-summary { margin-block: 0; }
+/* Requested services are secondary on the car card: muted text (not opacity, to keep it readable). */
+.app-shell .shift-card .service-summary:has(.service-summary-row, .service-summary-note) { background: transparent; color: var(--rn-muted); }
+.app-shell .shift-card .service-summary :is(h3, b, strong, .service-summary-row > svg) { color: var(--rn-muted); }
 .app-shell .shift-details { border-top: 1px solid var(--rn-line); padding-top: var(--rn-space-2); }
 .app-shell .shift-details>summary { display: flex; align-items: center; justify-content: space-between; min-height: 48px; cursor: pointer; font-weight: 700; font-size: var(--rn-type-body); list-style: none; }
 .app-shell .shift-details>summary>span { display: inline-flex; align-items: center; gap: var(--rn-space-2); }
