@@ -51,7 +51,7 @@ test("a missed call moves the guest to the end of the line once, then drops them
  const before=s;s=run(s,{action:"queue.expire"},now+300000);
  const me=()=>s.guests.find(g=>g.id===id)!;
  assert.equal(me().status,"waiting");assert.equal(me().missedCount,1);assert.equal(me().calledAt,undefined);
- assert.deepEqual(serviceQueue(s).map(g=>g.id),[other,id]);assert.equal(canStartVisit(s,id),false);
+ assert.deepEqual(serviceQueue(s).map(g=>g.id),[other,id]);assert.equal(canStartVisit(s,id),true,"reception may start a car out of queue order");
  assert.ok(s.activities[0].text.includes("end of the line"));assert.ok(s.activities[0].textAr.includes("لآخر الدور"));
  assert.equal(customerWorkspace(s,claims).guests[0].missedAt,now+300000);
  assert.deepEqual(statusChanges(before,structuredClone(s),"system:queue",now+300000).events.filter(e=>e.id===id).map(e=>e.type),["missed"]);
@@ -68,11 +68,21 @@ test("an overdue turn cannot be saved by handing over keys late, and other saves
  const after=run(s,{action:"queue.expire"},now+310000);
  assert.deepEqual(statusChanges(s,after,"system:queue",now+310000).events.map(e=>e.type),["missed"]);
 });
-test("automatic expiry prevents late service start and does not call another customer",()=>{
+test("automatic expiry returns a late car to the line without calling another customer",()=>{
  let s=joined();const id=s.guests[0].id;s=run(s,{action:"waiting.configure",policy:{graceMinutes:1,mode:"auto"},joinEnabled:true});s=run(s,{action:"guest.status",id,status:"called"});
  s=run(s,{action:"guest.create",size:1,note:"",reference:"",...details,phone:"01012345679"});
- assert.throws(()=>run(s,{action:"guest.start",id},now+60000),/queue order/);
  s=run(s,{action:"queue.expire"},now+60000);assert.deepEqual(s.guests.map(g=>g.status),["waiting","waiting"]);assert.equal(s.tickets.length,0);
+ // Reception still decides: the late car can be started even though it is now behind another.
+ assert.equal(run(s,{action:"guest.start",id},now+61000).guests.find(g=>g.id===id)!.status,"in_service");
+});
+test("reception starts any waiting car out of queue order",()=>{
+ let s=joined();const first=s.guests[0].id;
+ s=run(s,{action:"guest.create",size:1,note:"",reference:"",...details,phone:"01012345679"});
+ const second=s.guests[1].id;
+ assert.equal(canStartVisit(s,second),true);
+ s=run(s,{action:"guest.start",id:second});
+ assert.deepEqual(s.guests.map(g=>g.status),["waiting","in_service"]);
+ assert.equal(canStartVisit(s,first),true);
 });
 test("manager rotation maps employee to vehicle, rejects busy/out-of-order assignments and releases at ready",()=>{
  let s=joined();s=run(s,{action:"employee.create",name:"Ali"});s=run(s,{action:"employee.create",name:"Mona"});

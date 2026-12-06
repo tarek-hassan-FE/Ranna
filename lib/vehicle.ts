@@ -108,8 +108,8 @@ export function canStartVisit(s: Workspace, id: string) {
   const g=s.guests.find(g=>g.id===id);
   if(!g || !["waiting","called"].includes(g.status))return false;
   // With stations each section keeps its own line and no worker is reserved per car.
-  const line=stationsOn(s)?serviceQueue(s).filter(x=>sectionOf(s,x)===sectionOf(s,g)):serviceQueue(s);
-  if(g.status==="waiting" && line[0]?.id!==id)return false;
+  // Without stations reception decides which car starts next, so queue order does not block.
+  if(stationsOn(s) && g.status==="waiting" && serviceQueue(s).filter(x=>sectionOf(s,x)===sectionOf(s,g))[0]?.id!==id)return false;
   if(g.keysHandedOver===false)return false;
   if(stationsOn(s)||s.business.assignmentEnabled===false||!activeEmployees(s).length)return true;
   // Assignment happens at start: a usable reservation, or any free worker on shift.

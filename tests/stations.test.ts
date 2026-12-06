@@ -74,6 +74,7 @@ test("a stale double tap is rejected instead of skipping a station", () => {
 test("each section keeps its own line and the recorded worker must exist", () => {
   let first = checkIn(workspace(), "01012345678", [full]);
   const second = checkIn(first.s, "01198765432", [full]);
+  assert.equal(canStartVisit(second.s, second.id), false, "the same section keeps its line order");
   let s = run(second.s, { action: "visit.section", kind: "guest", id: second.id, sectionId: "trucks" });
   assert.equal(canStartVisit(s, second.id), true, "a truck does not wait behind a car in the other line");
   s = run(s, { action: "employee.create", name: "Mostafa", shiftIds: [] });
