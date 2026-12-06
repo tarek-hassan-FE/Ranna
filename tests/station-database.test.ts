@@ -41,6 +41,12 @@ test("station moves commit for service staff and paired phones only", async t =>
   };
   const normal = await checkIn("01012345600"), vip = await checkIn("01012345601");
 
+  await t.test("reception can start a later car in the same queue", async () => {
+    const later = await checkIn("01012345602");
+    await save({ action: "station.advance", kind: "guest", id: later, from: RECEPTION }, counter);
+    assert.equal(current.guests.find(g => g.id === later)!.status, "in_service");
+    assert.equal(current.guests.find(g => g.id === normal)!.status, "waiting");
+  });
   await t.test("a truck starts ahead of a waiting car in the other line (one line per section)", async () => {
     await save({ action: "visit.section", kind: "guest", id: vip, sectionId: "trucks" }, counter);
     await save({ action: "station.advance", kind: "guest", id: vip, from: RECEPTION }, counter);

@@ -371,3 +371,18 @@
 .service-icon-option:has(> input:checked) .service-icon-check { display: grid; }
 /* Only keyboard focus draws a ring, as on the service tiles. */
 .service-icon-option:has(> input:focus-visible) { outline: 2px solid var(--rn-ink); outline-offset: 2px; }
+
+.service-total.station-service-total {
+  background: var(--rn-soft);
+  color: var(--rn-ink);
+}
+.service-choice .station-service-total :is(small, strong) { color: var(--rn-ink); }
+.app-shell .station-price-notice {
+  display: grid;
+  gap: var(--rn-space-1);
+  padding: var(--rn-space-4);
+  border-radius: var(--rn-radius-card);
+  background: #FFFBEB;
+  color: #78350F;
+  text-align: start;
+}

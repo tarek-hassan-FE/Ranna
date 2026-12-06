@@ -516,7 +516,7 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
   if (cmd.action === "guest.start") {
     const g = s.guests.find(g => g.id === cmd.id);
     if (!g || !["waiting","called"].includes(g.status)) throw new Error("Call this customer before starting service.");
-    if(g.status==="waiting" && (stationsOn(s) ? !canStartVisit(s,g.id) && g.keysHandedOver!==false : serviceQueue(s)[0]?.id!==g.id))throw new Error("Follow queue order before starting. اتبع ترتيب الدور.");
+    if(g.status==="waiting" && !stationsOn(s) && serviceQueue(s)[0]?.id!==g.id)throw new Error("Follow queue order before starting. اتبع ترتيب الدور.");
     if(g.keysHandedOver===false)throw new Error("The guest must return and confirm handing over their keys. العميل لازم يرجع ويأكّد تسليم المفتاح.");
     if(!canStartVisit(s,g.id))throw new Error("No free employee on this shift. Wait or mark someone available. مفيش موظف فاضي في الوردية دي.");
     if (cmd.washPassId && !g.services?.items.some(item => item.price > 0))
