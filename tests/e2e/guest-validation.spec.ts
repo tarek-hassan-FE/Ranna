@@ -118,7 +118,7 @@ test('iPhone setup uses existing Home Screen pairing and remains optional',async
 });
 
 test('ready tickets bypass optional setup so collection stays prominent',async({page,state,t})=>{
- state.workspace.tickets[0].status='ready';state.workspace.tickets[0].readyAt=Date.now();await page.goto('/?view=ticket&id=ticket-one&access=synthetic&setup=notifications');await expect(page.locator('.guest-notification-step')).toHaveCount(0);await expect(page.locator('.guest-status-hero h1')).toHaveText(t('Your vehicle is ready','عربيتك جاهزة للاستلام'));await expect(page).not.toHaveURL(/setup=/);
+ state.workspace.tickets[0].status='ready';state.workspace.tickets[0].readyAt=Date.now();await page.goto('/?view=ticket&id=ticket-one&access=synthetic&setup=notifications');await expect(page.locator('.guest-notification-step')).toHaveCount(0);await expect(page.locator('.guest-status-hero h1')).toHaveText(t('Your car is ready','عربيتك جاهزة'));await expect(page).not.toHaveURL(/setup=/);
 });
 
 test('step transitions respect reduced motion and preserve the draft through language changes',async({page,t},info)=>{

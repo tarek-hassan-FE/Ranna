@@ -5,10 +5,10 @@ test('the guest ticket counts up from the start of the service, without an estim
  await page.clock.install();Object.assign(state.workspace.tickets[0],{createdAt:Date.now()-12*60000,detailsConfirmedAt:undefined,phone:'+201012345678'});
  await page.goto('/?view=ticket&id=ticket-one&access=synthetic-capability');
  if(info.project.name==='chromium-en-desktop')await page.setViewportSize({width:1440,height:900});
- const elapsed=page.locator('.guest-elapsed');await expect(elapsed).toHaveText(t('Started 12 min ago','بقالها 12 دقيقة'));
+ const elapsed=page.locator('.guest-elapsed');await expect(elapsed.locator('b')).toHaveText('12');await expect(elapsed).toContainText(t('in the wash','في الغسيل'));
  await expect(page.locator('.wait-estimate')).toHaveCount(0);await noOverflow(page);
  await page.screenshot({animations:'disabled',path:`artifacts/elapsed-time/guest-${info.project.name}.png`});
- await page.clock.runFor(60000);await expect(elapsed).toHaveText(t('Started 13 min ago','بقالها 13 دقيقة'));
+ await page.clock.runFor(60000);await expect(elapsed.locator('b')).toHaveText('13');
 });
 test('staff service timer excludes time spent waiting for pickup QR intake',async({page,t,state})=>{
  state.role='operator';state.workspace.guests=[];
@@ -23,7 +23,7 @@ test('staff service timer excludes time spent waiting for pickup QR intake',asyn
  await noOverflow(page);
 });
 
-test('waiting vehicle guests see a hedged approximate queue wait before and after key handover',async({page,t,state})=>{
+test('waiting vehicle guests see how many cars are ahead and no wait estimate, before and after key handover',async({page,t,state})=>{
  const id='00000000-0000-4000-8000-000000000093';state.workspace.tickets=[];
  state.workspace.guests=[{id,number:1,name:'Synthetic guest',size:1,status:'waiting',createdAt:Date.now(),keysHandedOver:false,phone:'+12025550100',carModel:'Sedan',plate:'TEST'}];
  let version=1;
@@ -35,8 +35,9 @@ test('waiting vehicle guests see a hedged approximate queue wait before and afte
   // let in-flight reads finish first, as journeys.spec.ts does, keeping the strict error check.
   await page.waitForLoadState('networkidle');
   state.workspace.guests[0].keysHandedOver=keys;await page.reload();
-  await expect(estimate).toContainText(t('Approx. wait','انتظار تقريبي'));
-  await expect(page.locator('.guest-stats-note')).toContainText(t('it can change','ممكن يتغيّر'));
+  // The car wash ticket never shows an expected time; the line position is the one figure.
+  await expect(page.locator('.guest-status-hero h1')).toHaveText(t('Your car is in line','عربيتك في الدور'));
+  await expect(estimate).toHaveCount(0);await expect(page.locator('.guest-stats-note')).toHaveCount(0);
  }
  await noOverflow(page);
 });

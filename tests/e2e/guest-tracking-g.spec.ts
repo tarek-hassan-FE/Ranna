@@ -1,0 +1,90 @@
+import {test,expect,noOverflow} from './fixtures';
+import {customerWorkspace} from '../../lib/access.ts';
+import type {ServiceSelection} from '../../lib/service-packages.ts';
+
+// Car wash live ticket (variant G): every card is gated by the center's own settings.
+const ticket='/?view=ticket&id=ticket-one&access=synthetic-capability';
+const services={items:[{id:'00000000-0000-4000-8000-000000000031',title:'Exterior wash',price:15000,icon:'wash'},{id:'00000000-0000-4000-8000-000000000032',title:'Interior clean',price:12000,icon:'vacuum'}],total:27000,currency:'EGP',note:''} as ServiceSelection;
+const shot=(name:string,project:string)=>`artifacts/guest-g/${name}-${project}.png`;
+
+test('in line: one figure for the cars ahead, no estimate, and the loyalty invite only when loyalty is on',async({page,t,state},info)=>{
+ const id='00000000-0000-4000-8000-000000000094';state.workspace.tickets=[];
+ const ahead=(n:number)=>({id:'00000000-0000-4000-8000-00000000009'+n,number:n,name:'',size:1,status:'waiting' as const,createdAt:Date.now()-600000,queueOrder:n,keysHandedOver:true,phone:'+20101234567'+n,carModel:'Sedan',plate:'AHEAD'+n});
+ state.workspace.guests=[ahead(1),ahead(2),{id,number:3,name:'',size:1,status:'waiting',createdAt:Date.now(),queueOrder:3,keysHandedOver:true,phone:'+201012345670',carModel:'Toyota Corolla',plate:'ABC123',services}];
+ let version=1;
+ await page.route('**/api/ticket?*',route=>route.fulfill({json:{version:version++,workspace:customerWorkspace(state.workspace,{workspace:'synthetic',id,kind:'guest',exp:Date.now()+60000})}}));
+ state.workspace.business.loyalty=false;
+ await page.goto('/?view=guest&id='+id+'&access=synthetic');
+ await expect(page.locator('.guest-status-hero h1')).toHaveText(t('Your car is in line','عربيتك في الدور'));
+ await expect(page.locator('.guest-figure b')).toHaveText(/^[1-9]\d*$/);
+ await expect(page.locator('.wait-estimate, .guest-stats')).toHaveCount(0);
+ await expect(page.locator('.customer-ticket').getByText('W-03',{exact:true})).toBeVisible();
+ await expect(page.locator('details.guest-services')).toContainText('270');
+ await expect(page.locator('.guest-g-join')).toHaveCount(0);
+ state.workspace.business.loyalty=true;await page.waitForLoadState('networkidle');await page.reload();
+ await expect(page.locator('.guest-g-join')).toBeVisible();
+ await noOverflow(page);await page.screenshot({path:shot('waiting',info.project.name),fullPage:true});
+});
+
+test('in the wash: minutes figure, folded services and folded pickup policy only when the center wrote one',async({page,t,state},info)=>{
+ await page.clock.install();Object.assign(state.workspace.tickets[0],{createdAt:Date.now()-12*60000,detailsConfirmedAt:undefined,services});
+ await page.goto(ticket);
+ await expect(page.locator('.guest-status-hero h1')).toHaveText(t('Your car is being washed','عربيتك بتتغسل'));
+ await expect(page.locator('.guest-elapsed b')).toHaveText('12');
+ await expect(page.locator('.guest-pickup-policy')).toHaveCount(0);
+ await expect(page.locator('details.guest-services')).not.toHaveAttribute('open','');
+ state.workspace.business.pickupPolicy={ar:'افحص العربية قبل ما تمشي.',en:'Check your car before you leave.'} as typeof state.workspace.business.pickupPolicy;
+ await page.reload();await expect(page.locator('details.guest-pickup-policy')).toBeVisible();
+ await noOverflow(page);await page.screenshot({path:shot('washing',info.project.name),fullPage:true});
+});
+
+test('ready: amount, payment and pickup policy appear only when set, and the acknowledgement stays at the bottom',async({page,t,state},info)=>{
+ Object.assign(state.workspace.tickets[0],{status:'ready',readyAt:Date.now()});
+ await page.goto(ticket);
+ await expect(page.locator('.guest-status-hero.ready h1')).toHaveText(t('Your car is ready','عربيتك جاهزة'));
+ // A center with nothing configured: no amount, no payment card, no policy. The ticket number is still there.
+ await expect(page.locator('.guest-due, .customer-payment, .guest-pickup-policy')).toHaveCount(0);
+ await expect(page.locator('.guest-handover')).toContainText('A-001');
+ const ack=page.locator('.guest-action-bar').getByRole('button',{name:t('Noted, on my way','تمام، جاي')});await expect(ack).toBeInViewport();
+ Object.assign(state.workspace.tickets[0],{services});
+ state.workspace.business.payment={enabled:true,instructions:'InstaPay to shine@instapay or cash at reception',url:'https://ipn.eg/S/shine/instapay/abc123'};
+ state.workspace.business.pickupPolicy={ar:'افحص العربية قبل ما تمشي. أي ملاحظة بعد الاستلام مش هتتقبل.',en:'Check your car before you leave.'} as typeof state.workspace.business.pickupPolicy;
+ await page.reload();
+ await expect(page.locator('.guest-due')).toContainText('270');
+ await expect(page.locator('.customer-payment')).toContainText('shine@instapay');
+ await expect(page.locator('section.guest-pickup-policy')).toContainText(t('Check your car','افحص العربية'));
+ await expect(ack).toBeInViewport();
+ await noOverflow(page);await page.screenshot({path:shot('ready',info.project.name),fullPage:true});
+ Object.assign(state.workspace.tickets[0],{acknowledgedAt:Date.now()});await page.reload();
+ await expect(page.locator('.guest-action-bar .acknowledgement-saved')).toHaveText(t('The team knows you’re on your way','الفريق عرف إنك جاي'));
+ await page.screenshot({path:shot('on-the-way',info.project.name),fullPage:true});
+});
+
+test('a redeemed reward leaves the amount to staff, so no amount is shown',async({page,state})=>{
+ Object.assign(state.workspace.tickets[0],{status:'ready',readyAt:Date.now(),services,loyaltyRedeem:{memberId:'m',programVersion:1,at:Date.now()}});
+ await page.goto(ticket);
+ // A redeemed reward means staff confirm the amount, so the ticket does not guess one.
+ await expect(page.locator('.guest-status-hero.ready')).toBeVisible();await expect(page.locator('.guest-due')).toHaveCount(0);
+});
+
+test('done: payment first, then a plain receipt card',async({page,t,state},info)=>{
+ Object.assign(state.workspace.tickets[0],{status:'collected',readyAt:Date.now()-60000,collectedAt:Date.now(),services});
+ state.workspace.business.payment={enabled:true,instructions:'Pay at reception',url:''};
+ await page.goto(ticket);
+ await expect(page.locator('.guest-status-hero h1')).toHaveText(t('Thanks for your visit','شكراً لزيارتك'));
+ await expect(page.locator('.customer-payment')).toBeInViewport();
+ await expect(page.locator('section.guest-receipt')).toContainText('270');await expect(page.locator('details.guest-receipt')).toHaveCount(0);
+ await expect(page.locator('.guest-journey')).toHaveCount(0);
+ await noOverflow(page);await page.screenshot({path:shot('done',info.project.name),fullPage:true});
+});
+
+test('before tracking: the belongings reminder and center policy share one screen with the accept button at the bottom',async({page,t,state},info)=>{
+ state.workspace.business.belongingsReminder={enabled:true,ar:'قبل ما تسيب عربيتك خد الموبايل والمحفظة.',en:'Before you leave your car, take your phone and wallet.'};
+ state.workspace.business.placePolicy={ar:'المركز مش مسؤول عن الحاجات اللي بتتساب جوّه العربية.\nالخدش القديم بيتسجّل قبل الغسيل.',en:'The center is not responsible for items left in the car.\nExisting scratches are noted before the wash.',assisted:false,version:'00000000-0000-4000-8000-0000000000ab'};
+ Object.assign(state.workspace.tickets[0],{policyRequired:true});
+ await page.goto(ticket);
+ await expect(page.getByRole('heading',{name:t('Take your belongings','خد حاجاتك المهمة')})).toBeVisible();
+ await expect(page.getByRole('heading',{name:t('Center policy','سياسة المركز')})).toBeVisible();
+ await expect(page.getByRole('button',{name:t('I’ve read the policy. Continue','قرأت سياسة المركز، كمّل')})).toBeInViewport();
+ await noOverflow(page);await page.screenshot({path:shot('before-tracking',info.project.name)});
+});

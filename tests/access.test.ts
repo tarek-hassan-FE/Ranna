@@ -21,6 +21,15 @@ test('public projection contains only its own ticket and no private fields',()=>
  for(const value of ['PRIVATE','OTHER','SECRET','LOYALTY','INTERNAL'])assert.ok(!text.includes(value));
  assert.equal(result.tickets.length,1);assert.equal(result.tickets[0].number,1);assert.equal(result.tickets[0].readyAt,2);
 });
+test('guest projection flags a redeemed reward or linked pass as yes/no only, so no amount is guessed',()=>{
+ const s=emptyWorkspace();const id=randomUUID();
+ s.tickets=[{id,number:1,status:'ready',name:'',note:'',reference:'',createdAt:1,readyAt:2}];
+ const claims={workspace:randomUUID(),id,kind:'ticket' as const,exp:100};
+ let result=customerWorkspace(s,claims);assert.equal(result.rewardRedeemed,undefined);assert.equal(result.passLinked,undefined);
+ s.tickets[0].loyaltyRedeem={memberId:'PRIVATE MEMBER',programVersion:1,at:3};s.tickets[0].washPassId='PRIVATE-PASS';
+ result=customerWorkspace(s,claims);assert.equal(result.rewardRedeemed,true);assert.equal(result.passLinked,true);
+ const text=JSON.stringify(result);assert.ok(!text.includes('PRIVATE'));
+});
 test('waiting customers receive a count, not other customer records',()=>{
  const s=emptyWorkspace();const id=randomUUID();s.guests=[{id:randomUUID(),number:1,name:'Other person',size:2,status:'waiting',createdAt:1},{id,number:2,name:'Self',size:3,status:'waiting',createdAt:2}];
  const result=customerWorkspace(s,{workspace:randomUUID(),id,kind:'guest',exp:100});assert.equal(result.ahead,1);assert.equal(result.guests.length,1);assert.equal(result.guests[0].name,'');

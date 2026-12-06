@@ -28,8 +28,8 @@ test('ready is citron and completed ticket keeps payment above the fold without 
  state.workspace.tickets[0].status='ready';state.workspace.tickets[0].readyAt=Date.now();
  state.workspace.business.payment={enabled:true,instructions:'Pay at reception',url:''};
  await page.goto(ticket);await expect(page.locator('.guest-status-hero.ready')).toBeVisible();
- // Ready follows the forest & citron status colours: citron with dark ink, paired with the "ready" words.
- expect(await page.locator('.guest-status-icon').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe(await page.evaluate(()=>{const probe=document.createElement('i');probe.style.background='var(--rn-citron)';document.body.append(probe);const value=getComputedStyle(probe).backgroundColor;probe.remove();return value;}));
+ // Ready follows the forest & citron status colours: the hero is citron with dark ink, paired with the "ready" words.
+ expect(await page.locator('.guest-status-hero.ready').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe(await page.evaluate(()=>{const probe=document.createElement('i');probe.style.background='var(--rn-citron)';document.body.append(probe);const value=getComputedStyle(probe).backgroundColor;probe.remove();return value;}));
  // The center has its own card above the ticket.
  const [center,ticketCard]=await Promise.all([page.locator('.guest-center').boundingBox(),page.locator('.customer-ticket').boundingBox()]);expect(center!.y+center!.height).toBeLessThanOrEqual(ticketCard!.y);
  state.workspace.tickets[0].status='collected';state.workspace.tickets[0].collectedAt=Date.now();await page.reload();
