@@ -115,14 +115,14 @@
 .app-shell .mvp-car.is-reception-card { gap: var(--rn-space-4); padding: 0; }
 .app-shell .reception-car-identity { display: grid; gap: var(--rn-space-1); min-inline-size: 0; }
 .app-shell .reception-car-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rn-space-3); }
-.app-shell .reception-car-top .car-number { background: #f0efe9; padding: var(--rn-space-2); }
+.app-shell .reception-car-top .car-number { background: #f0efe9; padding: var(--rn-space-2); padding-inline-start: 16px; }
 .app-shell .reception-car-top .mvp-status {
   display: inline-flex; align-items: center; gap: var(--rn-space-1);
   background: #e1eafa; color: #315285; font-weight: 650;
 }
 .app-shell .reception-car-top :is(.plate, .plate-text) {
   margin-inline-start: auto; min-block-size: 56px; border: 0;
-  border-radius: 0 0 var(--rn-radius-control) var(--rn-radius-control);
+  border-radius: 16px 0 var(--rn-radius-control) 0;
   background: #f0efe9; color: #262626; font-size: clamp(17px, 5.5vw, 24px); line-height: 2.3;
 }
 .app-shell .reception-car-top .plate > span { padding-inline: var(--rn-space-3); }
@@ -132,10 +132,11 @@
 .app-shell .reception-car-identity .car-title > img { flex: none; object-fit: contain; }
 .app-shell .reception-car-identity .car-phone { color: #626762; }
 .app-shell .reception-car-action { margin: 0 var(--rn-space-4) var(--rn-space-4); }
+.app-shell .reception-car-action:has(.station-hint) { background: #fff9e8; border-radius: var(--rn-radius-control); }
 .app-shell .reception-car-action .station-hint {
   display: flex; align-items: center; justify-content: center; gap: var(--rn-space-2);
-  min-block-size: 36px; padding: var(--rn-space-2); border-radius: 12px 12px 0 0;
-  background: #fff9e8; color: #85520d; text-align: center;
+  min-block-size: 36px; padding: var(--rn-space-2);
+  color: #85520d; text-align: center;
 }
 .app-shell .reception-car-action .station-hint svg { flex: none; }
 .app-shell .reception-car-action .station-go.btn.primary {

@@ -16,7 +16,7 @@ import { serviceSince } from "../../lib/operations";
 import { shiftVisits } from "../../lib/shift-board";
 import { pickupNumber, searchPickup, sortPickup, type PickupCar } from "../../lib/pickup-list";
 import { canStartVisit, telHref } from "../../lib/vehicle";
-import { savedCatalogVehicle, vehicleMakes, vehicleName, vehicleQuery } from "../../lib/vehicle-catalog";
+import { savedCatalogVehicle, vehicleLogoSource, vehicleMakes, vehicleName, vehicleQuery } from "../../lib/vehicle-catalog";
 import { servicePrice } from "../../lib/service-packages";
 import { allStations, stationOf, PICKUP, RECEPTION, WASH } from "../../lib/stations";
 
@@ -34,7 +34,7 @@ function ReceptionCar({ car, number, t }: { car: PickupCar; number: string; t: T
   const query = vehicleQuery(canonical);
   const make = vehicleMakes.find(({ make, makeArabic }) =>
     [make, makeArabic].some(name => query === vehicleQuery(name) || query.startsWith(vehicleQuery(name) + " ")));
-  const logo = make?.logo === "nissan" ? "/car-logos/reception/nissan-2001.png" : make?.logo && `/car-logos/${make.logo}.webp`;
+  const logo = make?.logo && vehicleLogoSource(make.logo, true);
   const href = telHref(car.phone);
 
   return <div className="reception-car-identity">
@@ -44,7 +44,7 @@ function ReceptionCar({ car, number, t }: { car: PickupCar; number: string; t: T
       <PlateNumber plate={car.plate}/>
     </div>
     <p className="car-title">
-      {logo ? <img src={logo} width={28} height={28} alt=""/> : <CarFront size={22} aria-hidden/>}
+      {logo ? <img src={logo} width={28} height={28} alt=""/> : null}
       <bdi dir="auto">{vehicleName(model, t("en", "ar") === "ar") || t("No car details", "من غير بيانات عربية")}</bdi>
     </p>
     <div className="car-phone">

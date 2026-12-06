@@ -2,14 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronDown } from "lucide-react";
-import { groupVehicleSearch, MIN_VEHICLE_QUERY, vehicleBrowseGroups, vehicleMakes, vehicleName, vehicleQuery } from "../../lib/vehicle-catalog";
-
-const receptionLogos = new Set([
-  "alfa-romeo", "audi", "bmw", "byd", "chery", "chevrolet",
-  "citroen", "fiat", "hyundai", "jac", "jeep", "kia",
-  "mazda", "mercedes-benz", "mg", "mitsubishi", "nissan", "opel",
-  "proton", "renault", "seat", "skoda", "suzuki", "toyota",
-]);
+import { groupVehicleSearch, MIN_VEHICLE_QUERY, vehicleBrowseGroups, vehicleLogoSource, vehicleMakes, vehicleName, vehicleQuery } from "../../lib/vehicle-catalog";
 
 type Props = {
   id: string;
@@ -40,9 +33,6 @@ export function GuestCarModel({ id, value, selected, error, helpId, t, onEdit, o
   // Arrow keys and ids run over the models only; make headings are not selectable.
   const options = groups.flatMap(group => group.models);
   const expanded = options.length > 0;
-  const logoSource = (slug: string) => stationLayout && receptionLogos.has(slug)
-    ? `/car-logos/reception/${slug}.png`
-    : `/car-logos/${slug}.webp`;
   const listId = `${id}-options`;
   const arabic = t("en", "ar") === "ar";
 
@@ -111,7 +101,7 @@ export function GuestCarModel({ id, value, selected, error, helpId, t, onEdit, o
         onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
         onChange={event => { onEdit(event.target.value); setOpen(true); setActive(-1); }}
         onKeyDown={handleKey}/>
-      {stationLayout && inputLogo && <img className="guest-car-input-logo" src={logoSource(inputLogo)} width={22} height={22} alt=""/>}
+      {stationLayout && inputLogo && <img className="guest-car-input-logo" src={vehicleLogoSource(inputLogo, stationLayout)} width={22} height={22} alt=""/>}
       {stationLayout && <button className="guest-car-toggle" type="button" aria-expanded={expanded}
         aria-label={t("Browse car makes and models", "اعرض ماركات وموديلات العربيات")}
         onClick={() => { input.current?.focus(); setOpen(!open); setActive(-1); }}>
@@ -122,7 +112,7 @@ export function GuestCarModel({ id, value, selected, error, helpId, t, onEdit, o
         {groups.map(group => <div key={group.make} role={stationLayout ? "presentation" : "group"} aria-labelledby={stationLayout ? undefined : `${listId}-${group.logo || "other"}`}>
           {!stationLayout && <div className="guest-car-make" id={`${listId}-${group.logo || "other"}`} role="presentation">
             {group.logo
-              ? <img src={logoSource(group.logo)} alt="" width={28} height={28} loading="lazy"/>
+              ? <img src={vehicleLogoSource(group.logo, stationLayout)} alt="" width={28} height={28} loading="lazy"/>
               : <span className="guest-car-letter" aria-hidden>{group.make[0]}</span>}
             <b dir="auto">{t(group.make, group.makeArabic)}</b>{arabic && <small dir="ltr">{group.make}</small>}
           </div>}
@@ -136,7 +126,7 @@ export function GuestCarModel({ id, value, selected, error, helpId, t, onEdit, o
               // No pointerdown preventDefault: WebKit then drops the tap's click event.
               onClick={() => choose(model.label)}>
               {stationLayout && (group.logo
-                ? <img src={logoSource(group.logo)} alt="" width={28} height={28} loading="lazy"/>
+                ? <img src={vehicleLogoSource(group.logo, stationLayout)} alt="" width={28} height={28} loading="lazy"/>
                 : <i className="guest-car-letter" aria-hidden>{t(group.make, group.makeArabic)[0]}</i>)}
               <span><bdi>{label}</bdi></span>{arabic && label !== english && <small dir="ltr">{english}</small>}
             </div>;

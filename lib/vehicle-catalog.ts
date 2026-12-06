@@ -86,6 +86,19 @@ export const vehicleMakes = makes.map(([make, makeArabic]) => ({
   logo: logoSlugs[make] ?? make.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replaceAll(" ", "-"),
 }));
 
+const receptionLogos = new Set([
+  "alfa-romeo", "audi", "bmw", "byd", "chery", "chevrolet",
+  "citroen", "fiat", "hyundai", "jac", "jeep", "kia",
+  "mazda", "mercedes-benz", "mg", "mitsubishi", "nissan", "opel",
+  "proton", "renault", "seat", "skoda", "suzuki", "toyota",
+]);
+
+export function vehicleLogoSource(slug: string, reception = false) {
+  return reception && receptionLogos.has(slug)
+    ? `/car-logos/reception/${slug}.png`
+    : `/car-logos/${slug}.webp`;
+}
+
 const catalog = makes.flatMap(([make, makeAr, models, makeAliases = ""]) => models.split("|").map(entry => {
   const [model, modelAr, ...modelAliases] = entry.split(":");
   const label = `${make} ${model}`;
