@@ -90,8 +90,9 @@ test('reception registers a car and its wash starts at once, on staff screens an
  // The QR check-in that was not started waits here with one button.
  const waiting = page.locator('.mvp-car',{hasText:'W-01'});
  await expect(waiting).toContainText(t('Waiting to start','مستنية تبدأ'));
- await expect(waiting.getByRole('link',{name:'+201055500011'})).toHaveAttribute('href','tel:+201055500011');
- await expect(waiting.locator('.car-call')).toHaveCount(0);
+ // Reception leads with the car; the mobile is one call button beside it.
+ await expect(waiting.locator('.car-call')).toHaveAttribute('href','tel:+201055500011');
+ await expect(waiting.getByRole('link',{name:new RegExp(t('Call customer','اتصل بالعميل'))})).toHaveCount(1);
  await register(page,t,'01022223333','RNA12');
  await expect(page.locator('.shift-tracking')).toBeVisible();
  const guest=state.workspace.guests.find(g=>g.plate==='RNA12')!;
