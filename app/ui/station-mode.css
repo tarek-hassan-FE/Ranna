@@ -143,3 +143,44 @@
 .app-shell .mvp-car.is-reception .mvp-note-staff { background: #fff; border: 1px solid var(--rn-line); }
 .app-shell .mvp-car.is-reception .mvp-note-staff dt { color: var(--color-danger-700); }
 .app-shell .mvp-car.is-reception .station-go > svg { color: var(--rn-yellow); }
+
+.app-shell .station-car-identity { display: grid; gap: var(--rn-space-1); min-inline-size: 0; }
+.app-shell .station-car-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rn-space-3); }
+.app-shell .station-car-top .car-number { background: #f0efe9; padding: var(--rn-space-2); padding-inline-start: 16px; }
+.app-shell .station-car-top .mvp-status {
+  display: inline-flex; align-items: center; gap: var(--rn-space-1);
+  background: #e1eafa; color: #315285; font-weight: 650;
+}
+.app-shell .station-car-top :is(.plate, .plate-text) {
+  min-block-size: 56px; border: 0;
+  border-radius: 16px 0 var(--rn-radius-control) 0;
+  background: #f0efe9; color: #262626; font-size: clamp(17px, 5.5vw, 24px); line-height: 2.3;
+}
+/* Align to the card's direction, since the plate isolates its own text direction. */
+.app-shell .station-car-top:dir(rtl) > :is(.plate, .plate-text) { margin-right: auto; }
+.app-shell .station-car-top:dir(ltr) > :is(.plate, .plate-text) { margin-left: auto; }
+.app-shell .station-car-top .plate > span { padding-inline: var(--rn-space-3); }
+.app-shell .station-car-top .plate > span + span { border-right: 1px solid var(--rn-line); }
+.app-shell .station-car-top .plate-text {
+  padding-inline: var(--rn-space-3);
+  border-radius: 16px 0 8px 0;
+}
+.app-shell .station-car-identity :is(.car-title, .car-phone) { margin-inline: var(--rn-space-4); }
+.app-shell .station-car-identity .car-title { font-size: 20px; }
+.app-shell .station-car-identity .car-title > img {
+  flex: none; inline-size: 20px; block-size: 20px; object-fit: contain;
+}
+.app-shell .station-car-identity .car-title > bdi { min-inline-size: 0; overflow-wrap: anywhere; }
+.app-shell .station-car-identity .car-phone { color: #626762; }
+
+.app-shell .is-delivery-card .station-car-identity { margin: calc(-1 * var(--rn-space-4)) calc(-1 * var(--rn-space-4)) 0; }
+.app-shell .is-delivery-card .station-car-identity .car-title { color: #050505; }
+.app-shell .is-delivery-card .car-phone-link { display: inline-flex; align-items: center; gap: var(--rn-space-2); min-block-size: var(--rn-target-min); }
+.app-shell .is-delivery-card .car-phone-link:dir(rtl) > svg { order: -1; }
+.app-shell .mvp-car.is-delivery-card.is-ready .mvp-status { background: #e0f8e7; color: #2c5841; }
+.app-shell .mvp-car.is-delivery-card.is-wash .mvp-status { background: #d8f7f0; color: #275954; }
+.app-shell .is-delivery-card .mvp-due { border-top: 0; }
+.app-shell .is-delivery-card .mvp-items { padding-bottom: var(--rn-space-2); border-bottom: 1px dashed var(--rn-line); }
+.app-shell .is-delivery-card .mvp-due strong { font-size: var(--rn-type-small); }
+.app-shell .is-delivery-card .station-go.btn.primary { min-height: 56px; background: #a2c9b8; color: #1e392f; }
+.app-shell .is-delivery-card .station-go.btn.primary:disabled { opacity: 1; background: #d4d9d7; color: #a5aca9; }

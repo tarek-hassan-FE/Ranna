@@ -303,10 +303,13 @@ export default function QuickRegister({ state: s, t, run, busy, link, onQueued, 
 
       {step === "services" && screen(<Sparkles size={36}/>, t("Services", "الخدمات"), <>
         {hasServices ? <>
-          <ServiceChoices catalog={catalog} receptionBranch={s.business.branch} t={t} tiles
+          <ServiceChoices catalog={catalog} receptionBranch={s.business.branch} t={t} tiles stationReception={stationLayout}
             selection={hasSelection && selection ? selection : { revision: menu.revision, ids: [], note: "" }}
             onChange={next => { edited.current.services = true; setSelection(next); }} disabled={busy || needsReview}/>
-        </> : <p className="qr-no-menu">{t("No service menu. Check the guest in without services.", "مفيش قائمة خدمات. سجّل العميل من غير خدمات.")}</p>}
+        </> : stationLayout ? <div className="station-price-notice" role="status">
+          <strong>{t("No service prices are available.", "مفيش أسعار خدمات متاحة.")}</strong>
+          <span>{t("Ask your manager to set up and confirm service prices. You can still check in the guest.", "اطلب من مديرك يضيف أسعار الخدمات ويأكّدها. تقدر تسجّل العميل دلوقتي.")}</span>
+        </div> : <p className="qr-no-menu">{t("No service menu. Check the guest in without services.", "مفيش قائمة خدمات. سجّل العميل من غير خدمات.")}</p>}
         <label className="qr-field">{t("Staff notes (optional)", "ملاحظات الفريق (اختياري)")}<textarea name="note" rows={2} maxLength={160} value={note} disabled={busy} onChange={e => setNote(e.target.value)}/></label>
       </>)}
 

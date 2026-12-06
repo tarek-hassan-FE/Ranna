@@ -5,19 +5,19 @@
 import "./station-mode.css";
 import "./my-shift.css";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { CarFront, CheckCircle2, Clock3, MessageSquare, Play, Search, Ticket, TriangleAlert, Undo2, X } from "lucide-react";
+import { Bubbles, CarFront, CheckCheck, CheckCircle2, Clock3, MessageSquare, Phone, Play, Search, Ticket, TriangleAlert, Undo2, X } from "lucide-react";
 import QuickRegister, { type CarLookup, type GuestLookup } from "./quick-register";
 import { TrackingCard } from "./my-shift";
-import CarIdentity, { CallCustomer, CarNumber, carRef } from "./car-identity";
+import { CallCustomer, carRef } from "./car-identity";
 import { PlateNumber } from "./plate-number";
-import { vehicleName } from "../../lib/vehicle-catalog";
+import { savedCatalogVehicle, vehicleLogoSource, vehicleMakes, vehicleName, vehicleQuery } from "../../lib/vehicle-catalog";
 import TrackingLink, { type TrackingSource } from "./tracking-dialog";
 import type { Command, Workspace } from "../../lib/model";
 import Elapsed from "./elapsed";
 import { serviceSince } from "../../lib/operations";
 import { shiftVisits } from "../../lib/shift-board";
 import { pickupNumber, searchPickup, sortPickup, type PickupCar } from "../../lib/pickup-list";
-import { canStartVisit } from "../../lib/vehicle";
+import { telHref } from "../../lib/vehicle";
 import { servicePrice } from "../../lib/service-packages";
 import { allStations, stationOf, PICKUP, RECEPTION, WASH } from "../../lib/stations";
 
@@ -30,6 +30,35 @@ type Props = { state: Workspace;
   registration?: { link: (guestId: string) => string | undefined; lookup?: GuestLookup; findCar?: CarLookup };
   /** Paired phones ask the server for a car's link; signed-in staff already have it. */
   tracking?: TrackingSource };
+
+function StationCarIdentity({ car, number, t }: { car: PickupCar; number: string; t: T }) {
+  const StatusIcon = car.at === PICKUP ? CheckCheck : car.at === WASH ? Bubbles : Clock3;
+  const status = car.at === PICKUP ? t("Ready for pickup", "جاهزة للتسليم")
+    : car.at === WASH ? t("In the wash", "في الغسيل") : t("Not started yet", "لم تبدأ بعد");
+  const model = car.carModel || "";
+  const canonical = savedCatalogVehicle(model) || model;
+  const query = vehicleQuery(canonical);
+  const make = vehicleMakes.find(({ make, makeArabic }) =>
+    [make, makeArabic].some(name => query === vehicleQuery(name) || query.startsWith(vehicleQuery(name) + " ")));
+  const logo = make?.logo && vehicleLogoSource(make.logo, true);
+  const href = telHref(car.phone);
+
+  return <div className="station-car-identity">
+    <div className="station-car-top">
+      <span className="car-number">{t("Ticket", "تذكرة")} <bdi dir="ltr">{number}</bdi></span>
+      <span className="mvp-status"><StatusIcon size={14} aria-hidden/>{status}</span>
+      <PlateNumber plate={car.plate}/>
+    </div>
+    <p className="car-title">
+      {logo ? <img src={logo} width={20} height={20} alt=""/> : null}
+      <bdi dir="auto">{vehicleName(model, t("en", "ar") === "ar") || t("No car details", "من غير بيانات عربية")}</bdi>
+    </p>
+    <div className="car-phone">
+      {href ? <a className="car-phone-link" href={href}><bdi dir="ltr">{car.phone}</bdi><Phone size="1em" aria-hidden/></a>
+        : car.phone ? <bdi dir="ltr">{car.phone}</bdi> : <span>{t("No mobile", "من غير موبايل")}</span>}
+    </div>
+  </div>;
+}
 
 export default function MvpStations({ state, t, run, busy, role, phone, registration, amounts, tracking }: Props) {
   const [chosen, setChosen] = useState(RECEPTION);
@@ -61,16 +90,15 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
     let button: { text: string; tone: string; onClick?: () => void; hint?: string };
     if (washing && ticket) {
       const blocked = !ticket.phone && !ticket.guestId ? t("The customer still needs to scan the QR.", "العميل لسه محتاج يسجّل من الكود.") : undefined;
-      button = { text: t("Ready for pickup", "جاهزة للتسليم"), tone: "lime", hint: blocked, onClick: blocked ? undefined : () => void tap(c,
+      button = { text: t("Confirm service completion", "أكّد انتهاء الخدمة"), tone: "primary", hint: blocked, onClick: blocked ? undefined : () => void tap(c,
         { action: "station.advance", kind: "ticket", id: ticket.id, from: WASH }, t(`${car} is ready`, `${car} جاهزة`),
         { label: t(`Undo: ${car} back to the wash`, `تراجع: ${car} ترجع للغسيل`), command: { action: "ticket.status", id: ticket.id, status: "preparing" } }) };
     } else if (ready && ticket) {
-      button = { text: t("Handed off", "تم التسليم"), tone: "primary", onClick: () => void tap(c,
+      button = { text: t("Confirm handover", "أكّد التسليم للعميل"), tone: "primary", onClick: () => void tap(c,
         { action: "station.advance", kind: "ticket", id: ticket.id, from: PICKUP }, t(`${car} handed off`, `${car} اتسلّمت`)).then(handed => { if (handed) setQuery(""); }) };
     } else if (g) {
       // Reception: cars that were not started at registration (a QR check-in, or keys still with the customer).
-      const hint = g.keysHandedOver === false ? t("The customer still has the car and keys.", "العربية والمفتاح لسه مع العميل.")
-        : !canStartVisit(state, g.id) ? t("Start the car ahead first.", "ابدأ العربية اللي قبلها الأول.") : undefined;
+      const hint = g.keysHandedOver === false ? t("The customer still has the car and keys.", "العربية والمفتاح لسه مع العميل.") : undefined;
       button = { text: t("Start the wash", "ابدأ الغسيل"), tone: "primary", hint, onClick: hint ? undefined : () => void tap(c,
         { action: "station.advance", kind: "guest", id: g.id, from: RECEPTION }, t(`${car} is in the wash`, `${car} دخلت الغسيل`)) };
     } else return null;
@@ -93,7 +121,7 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
       aria-label={`${button.text} ${car}`}>{reception && <Play size={18} aria-hidden />}{button.text}</button>;
     const model = vehicleName(c.carModel, t("en", "ar") === "ar");
     const count = ordered?.items.length ?? 0;
-    return <li key={c.id} className={`mvp-car is-${ready ? "ready" : washing ? "wash" : "waiting"}${reception ? " is-reception" : ""}`}>
+    return <li key={c.id} className={`mvp-car is-${ready ? "ready" : washing ? "wash" : "waiting"}${reception ? " is-reception" : " is-delivery-card"}`}>
       {reception
         ? <>
           {/* Reception recognises the car first: the model leads, the plate sits under it, the call button beside them. */}
@@ -109,8 +137,7 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
           {count > 0 && <p className="mvp-services-head"><span>{t("Selected services", "الخدمات المطلوبة")}</span>
             <span>{count === 1 ? t("1 service", "خدمة واحدة") : count === 2 ? t("2 services", "خدمتان") : t(`${count} services`, count <= 10 ? `${count} خدمات` : `${count} خدمة`)}</span></p>}
         </>
-        : <><div className="mvp-top"><span className="mvp-status">{status}</span><CarNumber t={t} number={number} /></div>
-          <CarIdentity t={t} carModel={c.carModel} plate={c.plate} phone={c.phone} number={number} hideNumber /></>}
+        : <StationCarIdentity car={c} number={number} t={t}/>}
       {Boolean(ordered?.items.length) && <div className="mvp-due">
         <ul className="mvp-items" aria-label={t("Selected services", "الخدمات المختارة")}>
           {ordered!.items.map(item => <li key={item.id}><span dir="auto">{item.title}</span>{ordered!.total > 0 && money(item.price)}</li>)}
@@ -124,7 +151,7 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
           {quote.items.map(item => <li key={item.id}><span dir="auto">{item.title}</span>{due !== null && money(item.price)}</li>)}
           {due !== null && due < quote.total && <li className="mvp-covered"><span>{t("Covered by wash pass", "الاشتراك بيغطّي")}</span><bdi>−{servicePrice(quote.total - due)} {t("EGP", "ج.م")}</bdi></li>}
         </ul>
-        <span>{t("To collect", "المطلوب تحصيله")}</span>
+        <span>{t("Amount to collect", "مبلغ التحصيل")}</span>
         {due === null ? <b className="mvp-due-check">{t("Check the amount with reception", "أكّد المبلغ مع الاستقبال")}</b>
           : <strong><bdi>{servicePrice(due)}</bdi> {t("EGP", "ج.م")}</strong>}
       </div>}
