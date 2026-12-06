@@ -54,10 +54,10 @@ test('the overview, reception tools and visit log lead with the car',async({page
  await inOrder(row,'DON555','+201012300045','W-01');
  await noOverflow(page);await shot(row,'visit-log');
 });
-test('station cards lead with the car; paired phones keep the masked number and no call button',async({page,context,t,state})=>{
+test('station cards show vehicle and ticket details; paired phones keep the masked number and no call button',async({page,context,t,state})=>{
  state.workspace.business.stations=defaultStationConfig();state.role='operator';
  await page.goto('/?view=stations');
- await inOrder(page.locator('.mvp-car',{hasText:'KIA111'}),'KIA111','+201055500011','W-03');
+ await inOrder(page.locator('.mvp-car',{hasText:'KIA111'}),'W-03','KIA111','+201055500011');
  await noOverflow(page);await shot(page.locator('.mvp-car',{hasText:'KIA111'}),'stations-reception');
  await page.getByRole('button',{name:new RegExp(t('Pickup','التسليم'))}).first().click();
  const ready=page.locator('.mvp-car',{hasText:'RDY222'});

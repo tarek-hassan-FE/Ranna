@@ -89,9 +89,10 @@ test('reception registers a car and its wash starts at once, on staff screens an
  await page.goto('/?view=stations');
  // The QR check-in that was not started waits here with one button.
  const waiting = page.locator('.mvp-car',{hasText:'W-01'});
- await expect(waiting).toContainText(t('Waiting to start','مستنية تبدأ'));
+ await expect(waiting).toContainText(t('Not started yet','لم تبدأ بعد'));
  await expect(waiting.getByRole('link',{name:'+201055500011'})).toHaveAttribute('href','tel:+201055500011');
  await expect(waiting.locator('.car-call')).toHaveCount(0);
+ await expect(waiting.getByRole('button',{name:/^(Start the wash|ابدأ الغسيل)/})).toBeEnabled();
  await register(page,t,'01022223333','RNA12');
  await expect(page.locator('.shift-tracking')).toBeVisible();
  const guest=state.workspace.guests.find(g=>g.plate==='RNA12')!;
@@ -113,6 +114,18 @@ test('reception registers a car and its wash starts at once, on staff screens an
  await expect.poll(()=>state.workspace.guests.find(g=>g.id===walkIn.id)!.status).toBe('in_service');
  await phone.screenshot({path:shot('reception-phone-tracking')});
  await noOverflow(phone);
+});
+
+test('reception shows the policy warning and disables Start wash until confirmation',async({page,t,state})=>{
+ seed(state);state.role='operator';
+ state.workspace.guests[0].policyRequired=true;
+ await page.goto('/?view=stations');
+ const card=page.locator('.is-reception-card',{hasText:'W-01'});
+ await expect(card.locator('.station-hint')).toHaveText(t(
+  'The customer must confirm the center policy on their phone first.',
+  'العميل لازم يأكّد سياسة المركز من موبايله الأول.',
+ ));
+ await expect(card.getByRole('button',{name:/^(Start the wash|ابدأ الغسيل)/})).toBeDisabled();
 });
 
 test('the pickup phone marks a car ready, then handed off, in two taps with undo',async({context,t,state})=>{

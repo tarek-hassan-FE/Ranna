@@ -5,16 +5,18 @@
 import "./station-mode.css";
 import "./my-shift.css";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { CarFront, CheckCircle2, Clock3, Search, Undo2, X } from "lucide-react";
+import { CarFront, CheckCircle2, Clock3, Phone, Search, TriangleAlert, Undo2, X } from "lucide-react";
 import QuickRegister, { type CarLookup, type GuestLookup } from "./quick-register";
 import { TrackingCard } from "./my-shift";
 import CarIdentity, { carRef } from "./car-identity";
+import { PlateNumber } from "./plate-number";
 import type { Command, Workspace } from "../../lib/model";
 import Elapsed from "./elapsed";
 import { serviceSince } from "../../lib/operations";
 import { shiftVisits } from "../../lib/shift-board";
 import { pickupNumber, searchPickup, sortPickup, type PickupCar } from "../../lib/pickup-list";
-import { canStartVisit } from "../../lib/vehicle";
+import { canStartVisit, telHref } from "../../lib/vehicle";
+import { savedCatalogVehicle, vehicleMakes, vehicleName, vehicleQuery } from "../../lib/vehicle-catalog";
 import { servicePrice } from "../../lib/service-packages";
 import { allStations, stationOf, PICKUP, RECEPTION, WASH } from "../../lib/stations";
 
@@ -25,6 +27,32 @@ type Props = { state: Workspace;
   /** Piastres to collect at handover, by ticket id; null = check with reception (pass coverage unknown). */
   amounts?: Record<string, number | null>; t: T; run: Run; busy: boolean; role?: string; phone?: { station: string; top?: ReactNode };
   registration?: { link: (guestId: string) => string | undefined; lookup?: GuestLookup; findCar?: CarLookup } };
+
+function ReceptionCar({ car, number, t }: { car: PickupCar; number: string; t: T }) {
+  const model = car.carModel || "";
+  const canonical = savedCatalogVehicle(model) || model;
+  const query = vehicleQuery(canonical);
+  const make = vehicleMakes.find(({ make, makeArabic }) =>
+    [make, makeArabic].some(name => query === vehicleQuery(name) || query.startsWith(vehicleQuery(name) + " ")));
+  const logo = make?.logo === "nissan" ? "/car-logos/reception/nissan-2001.png" : make?.logo && `/car-logos/${make.logo}.webp`;
+  const href = telHref(car.phone);
+
+  return <div className="reception-car-identity">
+    <div className="reception-car-top">
+      <span className="car-number">{t("Ticket", "تذكرة")} <bdi dir="ltr">{number}</bdi></span>
+      <span className="mvp-status"><Clock3 size={14} aria-hidden/>{t("Not started yet", "لم تبدأ بعد")}</span>
+      <PlateNumber plate={car.plate}/>
+    </div>
+    <p className="car-title">
+      {logo ? <img src={logo} width={28} height={28} alt=""/> : <CarFront size={22} aria-hidden/>}
+      <bdi dir="auto">{vehicleName(model, t("en", "ar") === "ar") || t("No car details", "من غير بيانات عربية")}</bdi>
+    </p>
+    <div className="car-phone">
+      {href ? <a className="car-phone-link" href={href}><bdi dir="ltr">{car.phone}</bdi><Phone size="1em" aria-hidden/></a>
+        : car.phone ? <bdi dir="ltr">{car.phone}</bdi> : <span>{t("No mobile", "من غير موبايل")}</span>}
+    </div>
+  </div>;
+}
 
 export default function MvpStations({ state, t, run, busy, role, phone, registration, amounts }: Props) {
   const [chosen, setChosen] = useState(RECEPTION);
@@ -53,6 +81,7 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
     const g = c.guest, ticket = c.ticket, ready = c.at === PICKUP, washing = c.at === WASH;
     // Pickup shows the number on the customer's phone.
     const number = station === PICKUP ? pickupNumber(c) : c.number, car = carRef(t, { ...c, number });
+    const reception = c.at === RECEPTION;
     let button: { text: string; tone: string; onClick?: () => void; hint?: string };
     if (washing && ticket) {
       const blocked = ticket.policyRequired && !ticket.policyReceipt ? t("Waiting for the center policy to be confirmed.", "مستنية تأكيد سياسة المركز.")
@@ -66,16 +95,25 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
     } else if (g) {
       // Reception: cars that were not started at registration (a QR check-in, or a center policy still to confirm).
       const hint = g.keysHandedOver === false ? t("The customer still has the car and keys.", "العربية والمفتاح لسه مع العميل.")
-        : g.policyRequired && !g.policyReceipt ? t("The customer confirms the center policy on their phone first.", "العميل يأكّد سياسة المركز من موبايله الأول.")
+        : g.policyRequired && !g.policyReceipt ? t("The customer must confirm the center policy on their phone first.", "العميل لازم يأكّد سياسة المركز من موبايله الأول.")
         : !canStartVisit(state, g.id) ? t("Start the car ahead first.", "ابدأ العربية اللي قبلها الأول.") : undefined;
       button = { text: t("Start the wash", "ابدأ الغسيل"), tone: "primary", hint, onClick: hint ? undefined : () => void tap(c,
         { action: "station.advance", kind: "guest", id: g.id, from: RECEPTION }, t(`${car} is in the wash`, `${car} دخلت الغسيل`)) };
     } else return null;
     const status = ready ? t("Ready", "جاهزة") : washing ? t("In the wash", "في الغسيل") : t("Waiting to start", "مستنية تبدأ");
     const due = ticket && (ready || washing) ? amounts?.[ticket.id] : undefined;
+    const action = <button type="button" className={`btn ${button.tone} station-go`} disabled={busy || !button.onClick} onClick={button.onClick}
+      aria-label={`${button.text} ${car}`}>{button.text}</button>;
+    if (reception) return <li key={c.id} className="mvp-car is-reception-card">
+      <ReceptionCar car={c} number={number} t={t}/>
+      <div className="reception-car-action">
+        {button.hint && <p className="station-hint"><TriangleAlert size={16} aria-hidden/>{button.hint}</p>}
+        {action}
+      </div>
+    </li>;
     return <li key={c.id} className={`mvp-car is-${ready ? "ready" : washing ? "wash" : "waiting"}`}>
       <span className="mvp-status">{status}</span>
-      <CarIdentity t={t} carModel={c.carModel} plate={c.plate} phone={c.phone} number={number} inlineCall={c.at === RECEPTION} />
+      <CarIdentity t={t} carModel={c.carModel} plate={c.plate} phone={c.phone} number={number} />
       {due !== undefined && <div className="mvp-due">
         <span>{t("To collect", "المطلوب تحصيله")}</span>
         {due === null ? <b className="mvp-due-check">{t("Check the amount with reception", "أكّد المبلغ مع الاستقبال")}</b>
@@ -84,8 +122,7 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
       {washing && ticket && (ticket.phone || ticket.guestId) && <p className="mvp-elapsed"><Clock3 size={16} aria-hidden /> <Elapsed since={serviceSince(ticket)} t={t} /></p>}
       {ready && ticket?.acknowledgedAt && <p className="mvp-ack"><CheckCircle2 size={16} aria-hidden /> {t("Customer saw the alert", "العميل شاف التنبيه")}</p>}
       {button.hint && <p className="station-hint">{button.hint}</p>}
-      <button type="button" className={`btn ${button.tone} station-go`} disabled={busy || !button.onClick} onClick={button.onClick}
-        aria-label={`${button.text} ${car}`}>{button.text}</button>
+      {action}
     </li>;
   };
 

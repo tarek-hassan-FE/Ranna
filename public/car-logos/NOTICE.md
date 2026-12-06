@@ -6,3 +6,4 @@ The logos are trademarks of their respective owners and are used here only
 to identify a car make. No endorsement is implied.
 
 The 24 PNGs in reception/ were exported at 2× from the Maghsala Concept Figma design.
+The Reception card uses the Nissan 2001 mark exported from the same Figma file.
