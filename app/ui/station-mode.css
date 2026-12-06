@@ -114,3 +114,32 @@
 .tracking-dialog .ranna-qr-card { width: min(100%, 300px, max(220px, 38dvh)); }
 .tracking-dialog .confirm-dialog-actions { justify-self: stretch; }
 .tracking-dialog .confirm-dialog-actions .btn { flex: 1 1 100px; }
+
+/* Reception card, 12 Nov forest & citron: the car model leads, the plate sits under it, then services, notes and one forest action. */
+.app-shell .mvp-car.is-reception { gap: var(--rn-space-3); border-width: 1px; border-radius: 20px; }
+.app-shell .mvp-car.is-reception .mvp-top { padding-bottom: var(--rn-space-3); border-bottom: 1px solid var(--rn-line); }
+.app-shell .mvp-car.is-reception .mvp-top .car-number { display: inline-flex; align-items: center; gap: var(--rn-space-1); margin-inline-start: 0; font-size: var(--rn-type-body); }
+.app-shell .mvp-car.is-reception .mvp-status { display: inline-flex; align-items: center; gap: var(--rn-space-1); margin-inline-start: auto; color: var(--rn-secondary); }
+.app-shell .mvp-car.is-reception .mvp-status::before { content: ""; inline-size: 7px; block-size: 7px; border-radius: 50%; background: currentColor; }
+.app-shell .mvp-vehicle { display: flex; align-items: center; justify-content: space-between; gap: var(--rn-space-3); padding: var(--rn-space-3) var(--rn-space-4); border-radius: var(--rn-radius-card); background: var(--rn-paper); }
+.app-shell .mvp-vehicle-id { display: grid; justify-items: start; gap: var(--rn-space-2); min-inline-size: 0; }
+.app-shell .mvp-model { margin: 0; font-size: 26px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.app-shell .mvp-vehicle :is(.plate, .plate-text) { font-size: 19px; line-height: 1.6; border-radius: 8px; background: #fff; color: var(--rn-ink); }
+.app-shell .mvp-vehicle .plate-text { padding-inline: var(--rn-space-3); border: 2px solid currentColor; font-family: var(--rn-font); letter-spacing: .06em; }
+.app-shell .mvp-vehicle .car-call { background: #fff; color: var(--rn-ink); border: 1px solid var(--rn-ink); }
+.app-shell .mvp-vehicle .car-call:hover { background: var(--rn-soft); }
+.app-shell .mvp-services-head { display: flex; justify-content: space-between; gap: var(--rn-space-2); margin: var(--rn-space-1) 2px 0; font-size: var(--rn-type-small); font-weight: 700; }
+.app-shell .mvp-services-head > span + span { font-weight: 500; color: var(--rn-secondary); }
+.app-shell .mvp-car.is-reception .mvp-due { padding: var(--rn-space-3) var(--rn-space-4); border: 0; border-radius: var(--rn-radius-card); background: var(--rn-paper); }
+.app-shell .mvp-car.is-reception .mvp-items { padding-bottom: var(--rn-space-3); border-bottom: 1.5px dashed var(--rn-line-strong); font-size: var(--rn-type-body); }
+.app-shell .mvp-car.is-reception .mvp-due > span { font-size: var(--rn-type-body); color: var(--rn-ink); }
+.app-shell .mvp-car.is-reception .mvp-due strong { font-size: 20px; }
+.app-shell .mvp-car.is-reception .mvp-notes { padding: 0; background: none; }
+.app-shell .mvp-car.is-reception .mvp-notes > div { padding: var(--rn-space-2) var(--rn-space-4); border-radius: var(--rn-radius-card); }
+.app-shell .mvp-car.is-reception .mvp-notes dt { display: inline-flex; align-items: center; gap: var(--rn-space-2); }
+.app-shell .mvp-car.is-reception .mvp-notes dd { font-size: var(--rn-type-body); }
+.app-shell .mvp-car.is-reception .mvp-note-guest { background: var(--rn-lilac); }
+.app-shell .mvp-car.is-reception .mvp-note-guest dt { color: var(--rn-lilac-ink); }
+.app-shell .mvp-car.is-reception .mvp-note-staff { background: #fff; border: 1px solid var(--rn-line); }
+.app-shell .mvp-car.is-reception .mvp-note-staff dt { color: var(--color-danger-700); }
+.app-shell .mvp-car.is-reception .station-go > svg { color: var(--rn-yellow); }

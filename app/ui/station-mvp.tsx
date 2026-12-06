@@ -5,10 +5,12 @@
 import "./station-mode.css";
 import "./my-shift.css";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { CarFront, CheckCircle2, Clock3, Search, Undo2, X } from "lucide-react";
+import { CarFront, CheckCircle2, Clock3, MessageSquare, Play, Search, Ticket, TriangleAlert, Undo2, X } from "lucide-react";
 import QuickRegister, { type CarLookup, type GuestLookup } from "./quick-register";
 import { TrackingCard } from "./my-shift";
-import CarIdentity, { CarNumber, carRef } from "./car-identity";
+import CarIdentity, { CallCustomer, CarNumber, carRef } from "./car-identity";
+import { PlateNumber } from "./plate-number";
+import { vehicleName } from "../../lib/vehicle-catalog";
 import TrackingLink, { type TrackingSource } from "./tracking-dialog";
 import type { Command, Workspace } from "../../lib/model";
 import Elapsed from "./elapsed";
@@ -82,25 +84,42 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
     // Reception checks what was ordered, and any notes, before starting the wash.
     const ordered = c.at === RECEPTION ? g?.services : undefined;
     const notes = c.at === RECEPTION ? [
-      { id: "guest", label: t("Guest instructions", "تعليمات العميل"), text: ordered?.note },
-      { id: "staff", label: t("Staff notes", "ملاحظات الفريق"), text: g?.note },
+      { id: "guest", label: t("Guest instructions", "تعليمات العميل"), text: ordered?.note, icon: <MessageSquare size={16} aria-hidden /> },
+      { id: "staff", label: t("Staff notes", "ملاحظات الفريق"), text: g?.note, icon: <TriangleAlert size={16} aria-hidden /> },
     ].filter(note => note.text) : [];
     const money = (piastres: number) => <bdi>{servicePrice(piastres)} {t("EGP", "ج.م")}</bdi>;
     // Only reception shows the tracking QR again, as an icon beside the main button.
     const reception = c.at === RECEPTION;
     const qr = reception && g && source ? <TrackingLink t={t} guestId={g.id} car={car} source={source} /> : null;
     const go = <button type="button" className={`btn ${button.tone} station-go`} disabled={busy || !button.onClick} onClick={button.onClick}
-      aria-label={`${button.text} ${car}`}>{button.text}</button>;
-    return <li key={c.id} className={`mvp-car is-${ready ? "ready" : washing ? "wash" : "waiting"}`}>
-      <div className="mvp-top"><span className="mvp-status">{status}</span><CarNumber t={t} number={number} /></div>
-      <CarIdentity t={t} carModel={c.carModel} plate={c.plate} phone={c.phone} number={number} hideNumber />
+      aria-label={`${button.text} ${car}`}>{reception && <Play size={18} aria-hidden />}{button.text}</button>;
+    const model = vehicleName(c.carModel, t("en", "ar") === "ar");
+    const count = ordered?.items.length ?? 0;
+    return <li key={c.id} className={`mvp-car is-${ready ? "ready" : washing ? "wash" : "waiting"}${reception ? " is-reception" : ""}`}>
+      {reception
+        ? <>
+          {/* Reception recognises the car first: the model leads, the plate sits under it, the call button beside them. */}
+          <div className="mvp-top"><p className="car-number"><Ticket size={16} aria-hidden /> {t("Ticket", "تذكرة")} <bdi dir="ltr">{number}</bdi></p><span className="mvp-status">{status}</span></div>
+          <div className="mvp-vehicle">
+            <div className="mvp-vehicle-id">
+              {model && <p className="mvp-model" dir="auto">{model}</p>}
+              <PlateNumber plate={c.plate} />
+              {!model && !c.plate && <p className="mvp-model">{t("No car details", "من غير بيانات عربية")}</p>}
+            </div>
+            <CallCustomer t={t} phone={c.phone} car={car} />
+          </div>
+          {count > 0 && <p className="mvp-services-head"><span>{t("Selected services", "الخدمات المطلوبة")}</span>
+            <span>{count === 1 ? t("1 service", "خدمة واحدة") : count === 2 ? t("2 services", "خدمتان") : t(`${count} services`, count <= 10 ? `${count} خدمات` : `${count} خدمة`)}</span></p>}
+        </>
+        : <><div className="mvp-top"><span className="mvp-status">{status}</span><CarNumber t={t} number={number} /></div>
+          <CarIdentity t={t} carModel={c.carModel} plate={c.plate} phone={c.phone} number={number} hideNumber /></>}
       {Boolean(ordered?.items.length) && <div className="mvp-due">
         <ul className="mvp-items" aria-label={t("Selected services", "الخدمات المختارة")}>
           {ordered!.items.map(item => <li key={item.id}><span dir="auto">{item.title}</span>{ordered!.total > 0 && money(item.price)}</li>)}
         </ul>
         {ordered!.total > 0 && <><span>{t("Total", "الإجمالي")}</span><strong>{money(ordered!.total)}</strong></>}
       </div>}
-      {notes.length > 0 && <dl className="mvp-notes">{notes.map(note => <div key={note.id}><dt>{note.label}</dt><dd dir="auto">{note.text}</dd></div>)}</dl>}
+      {notes.length > 0 && <dl className="mvp-notes">{notes.map(note => <div key={note.id} className={`mvp-note-${note.id}`}><dt>{note.icon}{note.label}</dt><dd dir="auto">{note.text}</dd></div>)}</dl>}
       {quote && due !== undefined && <div className="mvp-due">
         {/* With an unknown amount, list the services without prices so the full price is never collected by mistake. */}
         <ul className="mvp-items" aria-label={t("Selected services", "الخدمات المختارة")}>
