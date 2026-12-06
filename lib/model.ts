@@ -636,15 +636,15 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if (cmd.expiresAt <= now || cmd.expiresAt > now + 31 * 86400000) throw new Error("Choose when this pairing ends. اختار ميعاد انتهاء الربط.");
     const kept = (s.stationDevices ?? []).filter(d => deviceLive(d, now));
     if (kept.length >= 30) throw new Error("Unpair some phones first. The limit is 30. افصل شوية موبايلات الأول.");
-    s.stationDevices = [...kept, { id: cmd.id, station: cmd.station, label: cmd.label, kind: cmd.kind, createdAt: now, expiresAt: cmd.expiresAt, codeHash: cmd.codeHash, codeExpiresAt: cmd.kind === "phone" ? cmd.codeExpiresAt ?? now + 600000 : undefined }];
+    s.stationDevices = [...kept, { id: cmd.id, station: cmd.station, label: cmd.label, kind: cmd.kind, createdAt: now, expiresAt: cmd.expiresAt, codeHash: cmd.codeHash, codeExpiresAt: cmd.codeExpiresAt ?? (cmd.kind === "phone" && !cmd.passwordHash ? now + 600000 : undefined), ...(cmd.passwordHash ? { passwordHash: cmd.passwordHash } : {}) }];
     record(`Station QR created: ${cmd.label}`, `اتعمل كود محطة: ${cmd.label}`);
   }
   if (cmd.action === "device.pair") {
     const device = s.stationDevices?.find(d => d.id === cmd.id);
     if (!deviceLive(device, now) || !device.codeHash || (device.codeExpiresAt !== undefined && device.codeExpiresAt <= now)) throw new Error("This QR has expired or was used. اطلب كود جديد من المدير.");
     device.pairedAt = now;
-    // A phone code works once; a printed code stays until it is unpaired.
-    if (device.kind === "phone") { device.codeHash = undefined; device.codeExpiresAt = undefined; }
+    // A phone code without a password works once; a password-protected or printed code stays until it expires or is unpaired.
+    if (device.kind === "phone" && !device.passwordHash) { device.codeHash = undefined; device.codeExpiresAt = undefined; }
   }
   if (cmd.action === "device.revoke") {
     const device = s.stationDevices?.find(d => d.id === cmd.id);

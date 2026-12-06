@@ -6,12 +6,12 @@ import { rateLimit } from "../../../lib/rate-limit";
 import { mutate } from "../../../lib/mutations";
 import { staffWorkspace } from "../../../lib/access";
 import { allStations, stationName } from "../../../lib/stations";
-import { PAIR_MINUTES, pairingEnd } from "../../../lib/station-phone";
-import { codeHash, newCode, pinHash } from "../../../lib/station-phone-server";
+import { pairingEnd } from "../../../lib/station-phone";
+import { codeHash, newCode, passwordHash, pinHash } from "../../../lib/station-phone-server";
 export const dynamic = "force-dynamic";
 
 const input = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("create"), station: z.string().max(40), kind: z.enum(["phone", "wall"]), until: z.enum(["shift", "7", "30"]), label: z.string().trim().max(40).optional() }),
+  z.strictObject({ action: z.literal("create"), station: z.string().max(40), kind: z.enum(["phone", "wall"]), until: z.enum(["shift", "7", "30"]), password: z.string().min(6).max(64), label: z.string().trim().max(40).optional() }),
   z.strictObject({ action: z.literal("pin"), employee: z.string().max(80), pin: z.string().regex(/^\d{4}$/).nullable() }),
 ]);
 
@@ -28,11 +28,10 @@ export async function POST(request: Request) {
     }
     const s = (await readWorkspace(ctx.workspaceId)).workspace;
     if (!allStations(s).some(x => x.id === data.station)) throw new HttpError(404, "Station not found. المحطة مش موجودة.");
-    const id = crypto.randomUUID(), code = newCode(), now = Date.now();
+    const id = crypto.randomUUID(), code = newCode(), now = Date.now(), expiresAt = pairingEnd(s, data.until, now);
     const label = data.label || stationName(s, data.station, "ar") + (data.kind === "wall" ? " · مطبوع" : "");
     const saved = await mutate(ctx.workspaceId, {
-      action: "device.create", id, station: data.station, label, kind: data.kind, expiresAt: pairingEnd(s, data.until, now), codeHash: codeHash(id, code),
-      ...(data.kind === "phone" ? { codeExpiresAt: now + PAIR_MINUTES * 60000 } : {}),
+      action: "device.create", id, station: data.station, label, kind: data.kind, expiresAt, codeHash: codeHash(id, code), codeExpiresAt: expiresAt, passwordHash: passwordHash(id, data.password),
     }, crypto.randomUUID(), ctx.user.id);
     const origin = process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin;
     return json({ url: `${origin}/station#pair=${ctx.workspaceId}.${id}.${code}`, id, workspace: staffWorkspace(saved.workspace, ctx.role), version: saved.version });

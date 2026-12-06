@@ -233,3 +233,14 @@ mvp("a combined Reception + Pickup phone registers, starts, sees wash and ready 
   assert.doesNotThrow(() => phoneCommand(s, both, { action: "station.advance", kind: "guest", id: waiting, from: RECEPTION }));
   assert.doesNotThrow(() => phoneCommand(s, both, { action: "station.advance", kind: "ticket", id: ready.id, from: PICKUP }));
 });
+
+test("a password-protected station QR stays reusable and keeps its hash server side", () => {
+  let s = emptyWorkspace("car_wash"); s.business.configured = true;
+  s = run(s, { action: "stations.configure", config: defaultStationConfig() });
+  const id = crypto.randomUUID(), end = now + 12 * 3600000;
+  s = run(s, { action: "device.create", id, station: "reception", label: "r", kind: "phone", expiresAt: end, codeExpiresAt: end, codeHash: hash, passwordHash: hash });
+  s = run(s, { action: "device.pair", id });
+  s = run(s, { action: "device.pair", id });
+  assert.equal(s.stationDevices![0].codeHash, hash, "code survives pairing");
+  assert.ok(!JSON.stringify(staffWorkspace(s, "owner")).includes(hash), "hashes never reach the browser");
+});

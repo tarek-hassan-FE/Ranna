@@ -11,12 +11,12 @@ import { signTicket } from "../../../lib/access";
 import { PICKUP, RECEPTION, worksAt } from "../../../lib/stations";
 import { commandSchema, type Workspace } from "../../../lib/model";
 import { liveDevice, phoneAmounts, phoneCommand, phoneTrackingGuest, phoneWorkers, phoneWorkspace, shiftEnd, type PhoneSession } from "../../../lib/station-phone";
-import { codeHash, pinHash, readSession, sameHash, splitPair, writeSession } from "../../../lib/station-phone-server";
+import { codeHash, passwordHash, pinHash, readSession, sameHash, splitPair, writeSession } from "../../../lib/station-phone-server";
 export const dynamic = "force-dynamic";
 
 const pin = z.string().regex(/^\d{4}$/);
 const input = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("pair"), pair: z.string().max(120), worker: z.string().max(80).optional(), pin: pin.optional() }),
+  z.strictObject({ action: z.literal("pair"), pair: z.string().max(120), worker: z.string().max(80).optional(), pin: pin.optional(), password: z.string().max(64).optional() }),
   z.strictObject({ action: z.literal("worker"), worker: z.string().max(80), pin: pin.optional() }),
   z.strictObject({ action: z.literal("signout") }),
   z.strictObject({ action: z.literal("lookup"), phone: z.string().max(40) }),
@@ -78,7 +78,13 @@ export async function POST(request: Request) {
       await rateLimit(request, "station-pair", id, 20);
       const s = (await readWorkspace(workspace)).workspace, device = liveDevice(s, id);
       if (!device || !sameHash(device.codeHash, codeHash(id, code)) || (device.codeExpiresAt !== undefined && device.codeExpiresAt <= Date.now()))
-        throw new HttpError(410, "This QR has expired or was already used. Ask the manager for a new one. الكود انتهى أو اتستخدم؛ اطلب كود جديد.");
+        throw new HttpError(410, "This QR has expired. Ask the manager for a new one. الكود انتهى؛ اطلب كود جديد.");
+      // The manager's QR password. Codes made before passwords existed have none.
+      if (device.passwordHash) {
+        await rateLimit(request, "station-pair-password", id, 10);
+        if (!data.password) return json({ needsPassword: true }, 428);
+        if (!sameHash(device.passwordHash, passwordHash(id, data.password))) throw new HttpError(403, "Wrong station password. Ask the manager. كلمة سر المحطة غلط؛ اسأل المدير.");
+      }
       let session: PhoneSession = { workspace, device: id, exp: device.expiresAt };
       // A printed QR hangs where customers can scan it too, so it pairs only with a worker PIN.
       if (device.kind === "wall") {

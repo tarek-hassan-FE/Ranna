@@ -30,6 +30,7 @@ export function verifySession(token: string | undefined, now = Date.now()): Phon
 /** Pairing codes and worker PINs are stored only as keyed hashes (43 base64url characters). */
 export const codeHash = (device: string, code: string) => mac("ranna-station-pair", device + ":" + code).toString("base64url");
 export const pinHash = (employee: string, pin: string) => mac("ranna-station-pin", employee + ":" + pin).toString("base64url");
+export const passwordHash = (device: string, password: string) => mac("ranna-station-password", device + ":" + password).toString("base64url");
 export const sameHash = (a: string | undefined, b: string) => Boolean(a) && a!.length === b.length && timingSafeEqual(Buffer.from(a!), Buffer.from(b));
 export const newCode = () => randomBytes(18).toString("base64url");
 

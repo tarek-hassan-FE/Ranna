@@ -117,6 +117,7 @@ function StationPhones({ state, t, run, busy, reload }: Props) {
   const ar = t("en", "ar") === "ar";
   const [qr, setQr] = useState<{ url: string; station: string; kind: "phone" | "wall" }>();
   const [until, setUntil] = useState<Until>("shift");
+  const [password, setPassword] = useState("");
   const [wallStation, setWallStation] = useState("pickup");
   const [wallUntil, setWallUntil] = useState<Until>("30");
   const [working, setWorking] = useState("");
@@ -143,13 +144,16 @@ function StationPhones({ state, t, run, busy, reload }: Props) {
     finally { setWorking(""); }
   };
   const showQr = (station: string, kind: "phone" | "wall", length: Until) => {
+    if (password.length < 6) { setError(t("Set a station password of at least 6 characters first.", "اكتب كلمة سر للمحطات الأول (6 حروف على الأقل).")); return; }
     opener.current = document.activeElement as HTMLElement | null;
-    void call(station + kind, { action: "create", station, kind, until: length }, data => data.url && setQr({ url: data.url, station, kind }));
+    void call(station + kind, { action: "create", station, kind, until: length, password }, data => data.url && setQr({ url: data.url, station, kind }));
   };
   const advancedChanged = until !== "shift" || live.some(d => d.kind === "wall") || workers.some(e => e.hasPin);
   return <section className="panel form-panel station-phones">
     <SettingsTitle title={t("Station phones", "موبايلات المحطات")} topic="stations" t={t} />
     <p>{t("Tap QR, then the worker scans it with their own phone. It opens that station only, with no account or app.", "اضغط QR وخلّي العامل يمسحه بموبايله. هيفتح المحطة دي بس، من غير حساب ولا تطبيق.")}</p>
+    <label className="station-password"><span>{t("Station password", "كلمة سر المحطة")}</span><input type="text" autoComplete="off" minLength={6} maxLength={64} value={password} onChange={e => setPassword(e.target.value)} placeholder={t("At least 6 characters", "6 حروف على الأقل")} aria-describedby="station-password-help" />
+      <small id="station-password-help">{t("Workers type it after scanning. Each QR stays valid for at least 12 hours.", "العامل بيكتبها بعد المسح. كل كود صالح 12 ساعة على الأقل.")}</small></label>
     <ul className="station-list-rows" role="list">{stations.map(x => {
       const paired = live.filter(d => d.station === x.id && d.pairedAt).length;
       return <li key={x.id}>
@@ -162,7 +166,7 @@ function StationPhones({ state, t, run, busy, reload }: Props) {
     {qr && <div className="station-qr" role="dialog" aria-modal="true" aria-label={t(`QR for ${name(qr.station)}`, `كود ${name(qr.station)}`)}>
       <button ref={closeQr} type="button" className="icon-button station-qr-close" onClick={() => setQr(undefined)} aria-label={t("Close", "اقفل")}><X size={20} aria-hidden /></button>
       <BrandedQR value={qr.url} label={name(qr.station)} caption={qr.kind === "wall" ? t("STATION · PIN", "محطة · رقم سري") : t("STATION · 10 MIN", "محطة · 10 دقايق")} loading={t("Making the QR…", "بنجهّز الكود…")} error={t("Could not draw the QR.", "الكود ماتعملش.")} />
-      <p className="field-help">{qr.kind === "wall" ? t("Print it and stick it at the station. Workers type their PIN after scanning.", "اطبعه والزقه عند المحطة. العامل بيكتب رقمه السري بعد المسح.") : t("Works once in the next 10 minutes.", "يشتغل مرة واحدة خلال 10 دقايق.")}</p>
+      <p className="field-help">{qr.kind === "wall" ? t("Print it and stick it at the station. Workers type their PIN after scanning.", "اطبعه والزقه عند المحطة. العامل بيكتب رقمه السري بعد المسح.") : t("Needs the station password. Valid for at least 12 hours.", "محتاج كلمة سر المحطة. صالح 12 ساعة على الأقل.")}</p>
       {qr.kind === "wall" && <button type="button" className="btn secondary" onClick={() => window.print()}>{t("Print", "اطبع")}</button>}
       <button type="button" className="btn primary station-qr-done" onClick={() => setQr(undefined)}>{t("Done", "تمام")}</button>
     </div>}

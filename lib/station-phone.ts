@@ -8,7 +8,8 @@ import { cairoBoundary, cairoDate, cairoMinutes } from "./cairo-time.ts";
 import { allStations, deviceLive, nextStation, previousStation, stationOf, stationsServedBy, MVP_STATIONS, PICKUP, worksAt, RECEPTION, WASH, type StationDevice } from "./stations.ts";
 
 export type PhoneSession = { workspace: string; device: string; exp: number; worker?: string; workerExp?: number };
-export const PAIR_MINUTES = 10;
+/** A station QR stays scannable (and its pairing alive) for at least this long. */
+export const PAIR_HOURS = 12;
 
 /** End of the active shift when there is one, otherwise the end of the Cairo day. */
 export function shiftEnd(s: Workspace, now = Date.now()) {
@@ -21,7 +22,7 @@ export function shiftEnd(s: Workspace, now = Date.now()) {
   return cairoBoundary(cairoDate(now), true);
 }
 export const pairingEnd = (s: Workspace, choice: "shift" | "7" | "30", now = Date.now()) =>
-  choice === "shift" ? shiftEnd(s, now) : now + Number(choice) * 86400000;
+  Math.max(choice === "shift" ? shiftEnd(s, now) : now + Number(choice) * 86400000, now + PAIR_HOURS * 3600000);
 
 export function liveDevice(s: Workspace, id: string, now = Date.now()) {
   const device = s.stationDevices?.find(d => d.id === id);

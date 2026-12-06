@@ -16,7 +16,7 @@ type Screen = { kind: "loading" } | { kind: "pair"; pair: string } | { kind: "pi
 
 const post = async (body: unknown) => {
   const response = await fetch("/api/station", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" });
-  return { status: response.status, data: await response.json() as View & { error?: string; workers?: Worker[]; issued?: { id: string; url: string }; url?: string } };
+  return { status: response.status, data: await response.json() as View & { error?: string; workers?: Worker[]; needsPassword?: boolean; issued?: { id: string; url: string }; url?: string } };
 };
 
 export default function StationPhone() {
@@ -24,6 +24,7 @@ export default function StationPhone() {
   const t = useCallback((en: string, arabic: string) => ar ? arabic : en, [ar]);
   const [screen, setScreen] = useState<Screen>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
+  const [password, setPassword] = useState("");
   const [notice, setNotice] = useState<{ text: string; error?: boolean }>();
   const [links, setLinks] = useState<Record<string, string>>({});
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -56,6 +57,7 @@ export default function StationPhone() {
     setBusy(true);
     try {
       const { status, data } = await post(body);
+      if (status === 428 && data.needsPassword) { say(t("Enter the station password.", "اكتب كلمة سر المحطة."), true); return null; }
       if (status === 428 && data.workers && screen.kind === "pair") { setScreen({ kind: "pin", pair: screen.pair, workers: data.workers }); return null; }
       if (status === 401) { setScreen({ kind: "unpaired", message: data.error ?? "" }); return null; }
       if (status >= 400) { say(data.error ?? t("Could not save. Try again.", "ماتحفظش. جرّب تاني."), true); if (screen.kind === "ready") void load(); return null; }
@@ -90,12 +92,13 @@ export default function StationPhone() {
     <QrCode size={44} aria-hidden />
     <h1>{t("Use this phone at a station?", "تستخدم الموبايل ده في محطة؟")}</h1>
     <p>{t("It will show only the cars at that station. No account or app needed. The manager can unpair it at any time.", "هيظهر عليه عربيات المحطة بس. مش محتاج حساب ولا تطبيق. المدير يقدر يفصله في أي وقت.")}</p>
-    <button type="button" className="btn primary station-go" disabled={busy} onClick={() => void send({ action: "pair", pair: screen.pair }, t("Phone paired", "الموبايل اتوصّل"))}>{busy && <Loader2 className="spin" size={20} aria-hidden />}{t("Pair this phone", "وصّل الموبايل")}</button>
+    <label className="station-password"><span>{t("Station password", "كلمة سر المحطة")}</span><input type="password" autoComplete="off" value={password} onChange={e => setPassword(e.target.value)} placeholder={t("From the manager", "من المدير")} /></label>
+    <button type="button" className="btn primary station-go" disabled={busy} onClick={() => void send({ action: "pair", pair: screen.pair, password }, t("Phone paired", "الموبايل اتوصّل"))}>{busy && <Loader2 className="spin" size={20} aria-hidden />}{t("Pair this phone", "وصّل الموبايل")}</button>
   </section>);
   if (screen.kind === "pin") return frame(<WorkerPicker t={t} busy={busy} workers={screen.workers.map(w => ({ ...w, hasPin: true }))} title={t("Who is pairing this phone?", "مين بيوصّل الموبايل ده؟")}
     note={t("This printed QR needs a worker PIN.", "الكود المطبوع محتاج رقم سري لعامل.")}
     empty={t("No worker has a PIN yet. Ask the manager to set one in Settings → Stations.", "مفيش عامل ليه رقم سري لسه. اطلب من المدير يعمله من الإعدادات ← المحطات.")}
-    choose={(worker, pin) => void send({ action: "pair", pair: screen.pair, worker, pin }, t("Phone paired", "الموبايل اتوصّل"))} />);
+    choose={(worker, pin) => void send({ action: "pair", pair: screen.pair, password, worker, pin }, t("Phone paired", "الموبايل اتوصّل"))} />);
 
   const { view } = screen, state = view.workspace;
   const station = stationName(state, view.device.station, ar ? "ar" : "en");
