@@ -18,6 +18,8 @@ test('in line: one figure for the cars ahead, no estimate, and the loyalty invit
  await expect(page.locator('.guest-status-hero h1')).toHaveText(t('Your car is in line','عربيتك في الدور'));
  await expect(page.locator('.guest-figure b')).toHaveText(/^[1-9]\d*$/);
  await expect(page.locator('.wait-estimate, .guest-stats')).toHaveCount(0);
+ // The hero already says the keys are with the team, so there is no second keys line.
+ await expect(page.locator('.guest-status-hero p')).toContainText(t('keys are with the team','المفتاح مع الفريق'));await expect(page.locator('.guest-keys')).toHaveCount(0);
  await expect(page.locator('.guest-ticket-code')).toHaveCount(0);
  await expect(page.locator('section.guest-services')).toContainText('270');
  await expect(page.locator('.guest-g-join')).toHaveCount(0);

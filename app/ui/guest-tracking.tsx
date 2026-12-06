@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Check, CheckCircle2, FileText, Gift, KeyRound, Loader2, LogOut, ReceiptText, ArrowLeft, ArrowRight } from "lucide-react";
+import { CheckCircle2, FileText, Gift, KeyRound, Loader2, LogOut, ReceiptText, ArrowLeft, ArrowRight } from "lucide-react";
 import type { Command, Guest, Ticket, Workspace } from "../../lib/model";
 import { paymentVisible } from "../../lib/payment";
 import { pickupPolicyText, type PickupPolicy } from "../../lib/pickup-policy";
@@ -126,7 +126,8 @@ function GuestPickupPolicy({ policy, t }: { policy?: PickupPolicy; t: T }) {
 }
 
 function KeysCard({ guest, returnEnabled, t, online, run, busy }: { guest: Guest; returnEnabled: boolean; t: T; online: boolean; run: Run; busy: boolean }) {
-  if (guest.keysHandedOver === true) return <section className="guest-keys guest-keys-saved"><p role="status"><Check size={16} aria-hidden="true"/>{t("Keys handed to the team", "المفتاح متسلّم للفريق")}</p></section>;
+  // Once the keys are with the team, the hero line already says so.
+  if (guest.keysHandedOver === true) return null;
   return <section className="guest-keys guest-g-card">
     <h2><span className="guest-g-card-icon" aria-hidden="true"><KeyRound size={18}/></span>{t("Handed over your keys?", "سلّمت المفتاح للفريق؟")}</h2>
     <p>{t("Confirm only after you hand them over.", "أكّد بعد التسليم الفعلي بس.")}</p>
