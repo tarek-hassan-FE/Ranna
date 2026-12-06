@@ -15,7 +15,7 @@ import Elapsed from "./elapsed";
 import { serviceSince } from "../../lib/operations";
 import { shiftVisits } from "../../lib/shift-board";
 import { pickupNumber, searchPickup, sortPickup, type PickupCar } from "../../lib/pickup-list";
-import { canStartVisit, telHref } from "../../lib/vehicle";
+import { telHref } from "../../lib/vehicle";
 import { savedCatalogVehicle, vehicleLogoSource, vehicleMakes, vehicleName, vehicleQuery } from "../../lib/vehicle-catalog";
 import { servicePrice } from "../../lib/service-packages";
 import { allStations, stationOf, PICKUP, RECEPTION, WASH } from "../../lib/stations";
@@ -95,8 +95,7 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
     } else if (g) {
       // Reception: cars that were not started at registration (a QR check-in, or a center policy still to confirm).
       const hint = g.keysHandedOver === false ? t("The customer still has the car and keys.", "العربية والمفتاح لسه مع العميل.")
-        : g.policyRequired && !g.policyReceipt ? t("The customer must confirm the center policy on their phone first.", "العميل لازم يأكّد سياسة المركز من موبايله الأول.")
-        : !canStartVisit(state, g.id) ? t("Start the car ahead first.", "ابدأ العربية اللي قبلها الأول.") : undefined;
+        : g.policyRequired && !g.policyReceipt ? t("The customer must confirm the center policy on their phone first.", "العميل لازم يأكّد سياسة المركز من موبايله الأول.") : undefined;
       button = { text: t("Start the wash", "ابدأ الغسيل"), tone: "primary", hint, onClick: hint ? undefined : () => void tap(c,
         { action: "station.advance", kind: "guest", id: g.id, from: RECEPTION }, t(`${car} is in the wash`, `${car} دخلت الغسيل`)) };
     } else return null;
