@@ -28,7 +28,7 @@ import PositiveInput from "./positive-input";
 import Pagination,{usePage} from "./pagination";
 import {rememberGuest} from "../../lib/guest-memory";
 import TicketSummary, { GuestCenterCard } from "./ticket-summary";
-import GuestTracking from "./guest-tracking";
+import GuestTracking, { GuestGate } from "./guest-tracking";
 import GuestInsights from "./guest-insights";
 import GuestDirectory from "./guest-directory";
 import MonthlyReports from "./monthly-reports";
@@ -438,6 +438,14 @@ function CustomerView({ state: s, washPass, id, kind, t, online, run, busy }: { 
   const showReminder=Boolean(reminder&&!seen&&entry&&["waiting","called","preparing"].includes(entry.status)&&!ticket?.intakePending&&!notificationSetup);
   function reminderDone(){markReminderSeen(kind,id);setSeen(true);window.scrollTo({top:0,behavior:"instant"});}
   const logoUrl=(s as Workspace & {logoUrl?:string}).logoUrl;
+  if(isVehicleBusiness(s)&&(needsPolicy&&s.business.placePolicy||showReminder&&reminder))return <><GuestCenterCard business={s.business} logoUrl={logoUrl} t={t}/>
+    <GuestGate reminder={showReminder&&reminder?reminder:undefined} policy={needsPolicy?s.business.placePolicy:undefined} t={t} busy={busy}
+      onAccept={acceptance=>{
+        // Mark the reminder seen first so it does not flash again after the policy clears.
+        if(showReminder){markReminderSeen(kind,id);setSeen(true);}
+        if(acceptance)void run({action:"policy.acknowledge",id,kind,source:"guest",acceptance});
+        else window.scrollTo({top:0,behavior:"instant"});
+      }}/></>;
   if(needsPolicy&&s.business.placePolicy)return <><GuestCenterCard business={s.business} logoUrl={logoUrl} t={t}/><section className="customer-ticket pickup-intake belongings-gate">
     {reminder&&showReminder&&<BelongingsCard reminder={reminder} t={t}/>}
     <PolicyPrompt policy={s.business.placePolicy} t={t} busy={busy}

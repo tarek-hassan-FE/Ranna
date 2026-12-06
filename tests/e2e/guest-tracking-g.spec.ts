@@ -87,7 +87,9 @@ test('before tracking: the belongings reminder and center policy share one scree
  await page.goto(ticket);
  await expect(page.getByRole('heading',{name:t('Take your belongings','خد حاجاتك المهمة')})).toBeVisible();
  await expect(page.getByRole('heading',{name:t('Center policy','سياسة المركز')})).toBeVisible();
- await expect(page.getByRole('button',{name:t('I’ve read the policy. Continue','قرأت سياسة المركز، كمّل')})).toBeInViewport();
+ await expect(page.locator('.guest-gate-policy li')).toHaveCount(2);
+ const accept=page.getByRole('button',{name:t('I’ve read the policy and taken my things','قريت السياسة وخدت حاجتي')});
+ await expect(accept).toBeInViewport();
  await noOverflow(page);await page.screenshot({path:shot('before-tracking',info.project.name)});
 });
 

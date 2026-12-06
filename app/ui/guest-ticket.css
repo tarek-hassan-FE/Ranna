@@ -634,3 +634,84 @@
 .customer-page .guest-center-logo { inline-size: 48px; block-size: 48px; border-radius: 12px; }
 .customer-page .guest-center-text { gap: 0; }
 .customer-page .guest-center-text > b { font-size: 16px; }
+
+/* Before tracking (G screen 0): belongings, then the policy as a numbered list, one accept at the bottom */
+.customer-page .customer-ticket.guest-gate {
+  display: grid;
+  gap: var(--rn-space-4);
+  inline-size: 100%;
+  max-inline-size: 460px;
+  margin-inline: auto;
+  margin-block-start: var(--rn-space-5);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.customer-page .guest-gate-bag {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 24px;
+  background: var(--rn-lilac);
+  color: var(--rn-ink);
+}
+.customer-page .guest-gate-bag-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 14px;
+  background: var(--rn-ink);
+  color: var(--rn-lilac);
+}
+.customer-page .guest-gate-bag h2 { margin: 0; font-size: 22px; font-weight: 800; line-height: 1.4; letter-spacing: 0; }
+.customer-page .guest-gate-bag p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--rn-ink); }
+.customer-page .guest-gate-policy {
+  overflow: hidden;
+  border-radius: 24px;
+  background: #fff;
+  color: var(--rn-ink);
+}
+.customer-page .guest-gate-policy header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 18px 12px;
+  border-block-end: 1px solid rgb(21 60 50 / 12%);
+}
+.customer-page .guest-gate-policy h2 { flex: 1; margin: 0; font-size: 20px; font-weight: 800; line-height: 1.4; letter-spacing: 0; }
+.customer-page .guest-gate-policy small { font-size: 12px; font-weight: 700; color: var(--rn-secondary); }
+.customer-page .guest-gate-policy ol {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 16px 18px;
+  list-style: none;
+}
+.customer-page .guest-gate-policy li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; }
+.customer-page .guest-gate-policy li > b {
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  margin-block-start: 2px;
+  border-radius: 999px;
+  background: var(--rn-paper);
+  font-family: "Figtree", sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+}
+.customer-page .guest-gate-policy li > span { font-size: 18px; font-weight: 600; line-height: 1.7; overflow-wrap: anywhere; }
+.customer-page .guest-gate-actions {
+  position: sticky;
+  inset-block-end: 0;
+  display: grid;
+  gap: 12px;
+  padding: 12px 0 calc(20px + env(safe-area-inset-bottom));
+  background: linear-gradient(rgb(250 247 239 / 0%), var(--rn-ground) 24px);
+}
+.customer-page .guest-gate-actions .btn { min-block-size: 58px; border-radius: 16px; font-size: 18px; font-weight: 800; gap: 10px; }
+.customer-page .guest-gate-actions p { margin: 0; text-align: center; font-size: 13px; color: var(--rn-secondary); }

@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { CheckCircle2, FileText, Gift, KeyRound, Loader2, LogOut, ReceiptText, ArrowLeft, ArrowRight } from "lucide-react";
+import { Briefcase, Check, CheckCircle2, FileText, Gift, KeyRound, Loader2, LogOut, ReceiptText, ArrowLeft, ArrowRight } from "lucide-react";
+import type { PlacePolicy, PolicyAcceptance } from "../../lib/place-policy";
 import type { Command, Guest, Ticket, Workspace } from "../../lib/model";
 import { paymentVisible } from "../../lib/payment";
 import { pickupPolicyText, type PickupPolicy } from "../../lib/pickup-policy";
@@ -134,6 +135,41 @@ function KeysCard({ guest, returnEnabled, t, online, run, busy }: { guest: Guest
     <div className="guest-keys-actions">
       <button className="btn primary" disabled={busy || !online} onClick={() => run({ action: "guest.keys", id: guest.id, handedOver: true }, t("Keys handover recorded", "اتسجّل تسليم المفتاح"))}>{t("Yes, handed over", "أيوه، سلّمته")}</button>
       {guest.keysHandedOver === undefined && returnEnabled && <button className="btn secondary" disabled={busy || !online} onClick={() => run({ action: "guest.keys", id: guest.id, handedOver: false })}>{t("Still with me", "لسه معايا")}</button>}
+    </div>
+  </section>;
+}
+
+/**
+ * Before tracking (G screen 0): the belongings reminder and the center policy on one screen, accepted
+ * once from the bottom. Either part shows only when the center has it switched on.
+ */
+export function GuestGate({ reminder, policy, t, busy, onAccept }: {
+  reminder?: { ar: string; en: string }; policy?: PlacePolicy; t: T; busy: boolean;
+  onAccept: (acceptance?: PolicyAcceptance) => void;
+}) {
+  const english = t("en", "ar") === "en";
+  const reminderText = reminder && (english && reminder.en ? reminder.en : reminder.ar);
+  const policyEnglish = Boolean(policy?.en) && english;
+  const lines = policy ? (policyEnglish ? policy.en! : policy.ar).split("\n").map(line => line.trim()).filter(Boolean) : [];
+  const label = policy && reminder ? t("I’ve read the policy and taken my things", "قريت السياسة وخدت حاجتي")
+    : policy ? t("I’ve read the policy. Continue", "قرأت سياسة المركز، كمّل") : t("Got it, follow my car", "تمام، تابع عربيتي");
+  return <section className="customer-ticket guest-gate">
+    {reminderText && <section className="guest-gate-bag" aria-labelledby="belongings-heading">
+      <span className="guest-gate-bag-icon" aria-hidden="true"><Briefcase size={24}/></span>
+      <div><h2 id="belongings-heading">{t("Take your belongings", "خد حاجاتك المهمة")}</h2>
+        <p lang={english && reminder?.en ? "en" : "ar"} dir={english && reminder?.en ? "ltr" : "rtl"}>{reminderText}</p></div>
+    </section>}
+    {policy && lines.length > 0 && <section className="guest-gate-policy" aria-labelledby="place-policy-heading">
+      <header><span className="guest-g-card-icon" aria-hidden="true"><FileText size={18}/></span>
+        <h2 id="place-policy-heading">{t("Center policy", "سياسة المركز")}</h2>
+        <small>{t("Read it before you confirm", "اقرأها قبل ما تأكّد")}</small></header>
+      <ol lang={policyEnglish ? "en" : "ar"} dir={policyEnglish ? "ltr" : "rtl"}>{lines.map((line, i) => <li key={i}><b>{i + 1}</b><span>{line}</span></li>)}</ol>
+    </section>}
+    <div className="guest-gate-actions">
+      <button type="button" className="btn primary full large" disabled={busy}
+        onClick={() => onAccept(policy ? { version: policy.version, language: policyEnglish ? "en" : "ar" } : undefined)}>
+        <Check size={20} aria-hidden="true"/>{label}</button>
+      <p>{t("Then follow your car on this same page.", "بعدها تتابع عربيتك من نفس الصفحة.")}</p>
     </div>
   </section>;
 }
