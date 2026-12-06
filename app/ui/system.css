@@ -584,3 +584,11 @@
 
 /* An empty dir="auto" field resolves left-to-right, which strands the Arabic placeholder on the wrong side. */
 [dir="rtl"] :is(input, textarea)[dir="auto"]:placeholder-shown { direction: rtl; }
+
+/* Settings home: white cards, row icons, larger type */
+.settings-index-group { background: #fff; border: 1px solid var(--rn-line); border-radius: var(--rn-radius-card); box-shadow: 0 1px 2px #0f172a0d; padding: var(--rn-space-3) var(--rn-space-4) var(--rn-space-2); }
+.settings-index-group h2 { margin: var(--rn-space-1) 0 var(--rn-space-2); color: var(--rn-ink); font-size: var(--rn-type-section); }
+.settings-index-link { font-size: 18px; font-weight: 600; min-block-size: 64px; padding-block: var(--rn-space-3); }
+.settings-index-group h2 + .settings-index-link, .settings-index-group h2 + a + .settings-index-link { border-block-start: 1px solid var(--rn-line); }
+.settings-row-label { display: flex; align-items: center; gap: var(--rn-space-3); min-inline-size: 0; }
+.row-icon { display: inline-grid; place-items: center; flex-shrink: 0; inline-size: 44px; block-size: 44px; border-radius: var(--rn-radius-control); background: var(--rn-soft); color: var(--rn-ink); }

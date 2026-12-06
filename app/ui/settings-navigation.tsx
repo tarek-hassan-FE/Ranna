@@ -1,11 +1,17 @@
 "use client";
 
 import { withBranch } from "./branch-navigation";
-import { ChevronRight, Settings2 } from "lucide-react";
+import { Building2, ChevronRight, ClipboardList, CreditCard, Gift, Gauge, Megaphone, MonitorSmartphone, ScrollText, Settings2, ShieldCheck, Timer, UserPlus, Users, Clock, type LucideIcon } from "lucide-react";
 import { permittedSettings, type SettingsView } from "../../lib/settings-pages";
 
 type Translate = (en: string, ar: string) => string;
 type Navigation = { role?: string; go: (view: SettingsView) => void; t: Translate; vehicle?: boolean };
+
+const pageIcons: Record<string, LucideIcon> = {
+  settings: Building2, "settings-waiting": ClipboardList, "settings-stations": MonitorSmartphone, "settings-timing": Timer,
+  "settings-policy": ScrollText, "settings-loyalty": Gift, "settings-promotions": Megaphone, "settings-payments": CreditCard,
+  "settings-team": Users, "settings-shifts": Clock, "settings-roles": ShieldCheck, "settings-plan": Gauge,
+};
 
 const groups = [
   { en: "Center and branches", ar: "المركز والفروع", views: ["settings"] },
@@ -36,10 +42,10 @@ export function SettingsIndex({ role, t, vehicle }: Omit<Navigation, "go">) {
           <h2>{t(group.en, group.ar)}</h2>
           {links.some(page => page.view === "settings-team") &&
             <a className="settings-index-link" href={withBranch(`/?view=settings-team&id=${teamSetupKey}`)}>
-              <span>{t("Set up your team", "جهّز فريقك")}</span><ChevronRight size={17} aria-hidden/>
+              <span className="settings-row-label"><span className="row-icon" aria-hidden="true"><UserPlus size={22}/></span>{t("Set up your team", "جهّز فريقك")}</span><ChevronRight size={17} aria-hidden/>
             </a>}
           {links.map(page => <a key={page.view} className="settings-index-link" href={withBranch(`/?view=${page.view}`)}>
-            <span>{t(page.en, page.ar)}</span><ChevronRight size={17} aria-hidden/>
+            <span className="settings-row-label"><span className="row-icon" aria-hidden="true">{(() => { const Icon = pageIcons[page.view] ?? Settings2; return <Icon size={22}/>; })()}</span>{t(page.en, page.ar)}</span><ChevronRight size={18} aria-hidden/>
           </a>)}
         </section>;
       })}
