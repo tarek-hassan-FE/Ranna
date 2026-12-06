@@ -61,7 +61,7 @@ test('station cards show vehicle and ticket details; paired phones keep the mask
  await noOverflow(page);await shot(page.locator('.mvp-car',{hasText:'KIA111'}),'stations-reception');
  await page.getByRole('button',{name:new RegExp(t('Pickup','التسليم'))}).first().click();
  const ready=page.locator('.mvp-car',{hasText:'RDY222'});
- await inOrder(ready,'RDY222','+201099988877','A-002');
+ await inOrder(ready,'A-002','RDY222','+201099988877');
  await expect(ready.locator('a[href="tel:+201099988877"]')).toBeVisible();
  await noOverflow(page);await shot(ready,'stations-pickup');
  const id=crypto.randomUUID();
@@ -70,7 +70,7 @@ test('station cards show vehicle and ticket details; paired phones keep the mask
  await phone.goto(`/station#pair=00000000-0000-4000-8000-000000000010.${id}.${'c'.repeat(24)}`);
  await phone.getByRole('button',{name:t('Pair this phone','وصّل الموبايل')}).click();
  await phone.getByRole('button',{name:'منى'}).click();
- await inOrder(phone.locator('.mvp-car',{hasText:'RDY222'}),'RDY222','•••877','A-002');
+ await inOrder(phone.locator('.mvp-car',{hasText:'RDY222'}),'A-002','RDY222','•••877');
  await expect(phone.locator('a[href^="tel:"]')).toHaveCount(0);
  await noOverflow(phone);await shot(phone.locator('.mvp-car',{hasText:'RDY222'}),'worker-phone');
 });
