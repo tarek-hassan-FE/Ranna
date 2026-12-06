@@ -83,7 +83,6 @@ export default function StationMode({ state, t, run, busy, role, go, phone, regi
     const g = c.guest, ticket = c.ticket, car = carRef(t, c);
     if (c.station === RECEPTION && g) {
       if (g.keysHandedOver !== true) return { text: t("Car received", "استلمت العربية"), command: { action: "guest.keysReceived", id: g.id }, done: t("Car received", "اتسجّل استلام العربية") };
-      if (g.policyRequired && !g.policyReceipt) return { text: t("Waiting for policy", "مستني تأكيد السياسة"), hint: t("Confirm the center policy from My shift first.", "أكّد سياسة المركز من ورديتي الأول.") };
       if (!canStartVisit(state, g.id)) return { text: t("Waiting for turn", "مستني دوره"), hint: t("Start the car ahead in this section first.", "ابدأ العربية اللي قبلها في القسم ده الأول.") };
       return { text: t("Start here", "ابدأ هنا"), command: { action: "station.advance", kind: "guest", id: g.id, from: RECEPTION, ...(by ? { by } : {}) }, done: t(`${car} started`, `${car} بدأت`) };
     }
@@ -92,7 +91,6 @@ export default function StationMode({ state, t, run, busy, role, go, phone, regi
     if (c.station === PICKUP) return { text: t("Hand over to customer", "سلّم العربية للعميل"), command: { action: "station.advance", ...kind, from: PICKUP, ...(by ? { by } : {}) }, done: t("Handed over", "العربية اتسلّمت") };
     if (!ticket.phone && !ticket.guestId) return { text: t("Waiting for car details", "مستنية بيانات العربية"), hint: t("The customer still needs to scan the QR.", "العميل لسه محتاج يسجّل من الكود.") };
     const to = nextStation(state, ticket, c.station);
-    if (to === PICKUP && ticket.policyRequired && !ticket.policyReceipt) return { text: t("Waiting for policy", "مستني تأكيد السياسة"), hint: t("Confirm the center policy from My shift first.", "أكّد سياسة المركز من ورديتي الأول.") };
     return {
       text: to === PICKUP ? t("Done → Ready for pickup", "خلصت ← جاهزة للتسليم") : t(`Done → ${label(to)}`, `خلصت ← ${label(to)}`),
       command: { action: "station.advance", ...kind, from: c.station, ...(by ? { by } : {}) },
