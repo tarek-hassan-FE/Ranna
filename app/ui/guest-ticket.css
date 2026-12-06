@@ -547,7 +547,7 @@
   border: 0;
   border-radius: 20px;
   background: #fff;
-  box-shadow: 0 1px 2px rgb(21 60 50 / 6%), 0 16px 32px -20px rgb(21 60 50 / 35%);
+  box-shadow: none;
 }
 .customer-page .guest-g-card { display: grid; gap: 12px; padding: 16px; }
 .customer-page .guest-g-card > h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 16px; font-weight: 800; }
@@ -632,7 +632,7 @@
 .customer-page .belongings-gate .belongings-card { gap: 12px; padding: 16px; border-radius: 24px; }
 .customer-page .belongings-gate .belongings-card h2 { font-size: 22px; font-weight: 800; line-height: 1.4; }
 .customer-page .belongings-gate .belongings-icons > svg { box-sizing: content-box; padding: 9px; border-radius: 12px; background: var(--rn-ink); color: var(--rn-lilac); }
-.customer-page .belongings-gate .place-policy-prompt { gap: 12px; padding: 16px 18px; border: 0; border-radius: 24px; background: #fff; box-shadow: 0 1px 2px rgb(21 60 50 / 6%), 0 16px 32px -20px rgb(21 60 50 / 35%); }
+.customer-page .belongings-gate .place-policy-prompt { gap: 12px; padding: 16px 18px; border: 0; border-radius: 24px; background: #fff; box-shadow: none; }
 .customer-page .belongings-gate .place-policy-prompt .place-policy-copy { white-space: pre-line; }
 .customer-page .belongings-gate > .btn,
 .customer-page .belongings-gate .place-policy-prompt > .btn { position: sticky; inset-block-end: calc(16px + env(safe-area-inset-bottom)); min-block-size: 58px; border-radius: 16px; font-size: 18px; box-shadow: 0 12px 24px -14px rgb(21 60 50 / 70%); }
