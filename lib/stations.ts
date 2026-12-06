@@ -7,6 +7,10 @@ import type { Guest, Ticket, Workspace } from "./model.ts";
 // Without a saved, enabled config the workspace behaves exactly as before.
 export const RECEPTION = "reception";
 export const PICKUP = "pickup";
+/** One paired phone that does both jobs: registers cars at reception and hands them over at pickup. */
+export const BOTH = "both";
+/** True when a phone set to `station` works the fixed end `end` (reception or pickup). */
+export const worksAt = (station: string | undefined, end: string) => station === end || station === BOTH;
 /** The one implicit step between reception and pickup while MVP_STATIONS is on: the car is in the wash. */
 export const WASH = "wash";
 /**
@@ -17,7 +21,7 @@ export const WASH = "wash";
 export let MVP_STATIONS = true;
 /** Tests only: exercises the hidden middle-station flow. */
 export function setMvpStations(on: boolean) { MVP_STATIONS = on; }
-const stationId = z.string().regex(/^[a-z0-9-]{1,40}$/).refine(id => id !== RECEPTION && id !== PICKUP && id !== WASH, "Reserved station id");
+const stationId = z.string().regex(/^[a-z0-9-]{1,40}$/).refine(id => id !== RECEPTION && id !== PICKUP && id !== WASH && id !== BOTH, "Reserved station id");
 const label = { ar: z.string().trim().min(1).max(30), en: z.string().trim().max(30) };
 const unique = (items: { id: string }[]) => new Set(items.map(i => i.id)).size === items.length;
 
@@ -47,10 +51,10 @@ export function leaveStation(ticket: Ticket, now: number, by?: string) {
 
 // A phone paired to one station by QR. Only hashes of pairing codes are stored.
 // "phone" codes work once within 10 minutes; "wall" codes are printed and need a worker PIN.
-export type StationDevice = { id: string; station: string; label: string; kind: "phone" | "wall"; createdAt: number; expiresAt: number; codeHash?: string; codeExpiresAt?: number; pairedAt?: number; revokedAt?: number };
+export type StationDevice = { id: string; station: string; label: string; kind: "phone" | "wall"; createdAt: number; expiresAt: number; codeHash?: string; codeExpiresAt?: number; passwordHash?: string; pairedAt?: number; revokedAt?: number };
 export const deviceLive = (d: StationDevice | undefined, now = Date.now()): d is StationDevice => Boolean(d && !d.revokedAt && d.expiresAt > now);
 const hash = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
-export const deviceCreateSchema = { id: z.string().uuid(), station: z.string().max(40), label: z.string().trim().min(1).max(40), kind: z.enum(["phone", "wall"]), expiresAt: z.number().int().positive(), codeHash: hash, codeExpiresAt: z.number().int().positive().optional() };
+export const deviceCreateSchema = { id: z.string().uuid(), station: z.string().max(40), label: z.string().trim().min(1).max(40), kind: z.enum(["phone", "wall"]), expiresAt: z.number().int().positive(), codeHash: hash, codeExpiresAt: z.number().int().positive().optional(), passwordHash: hash.optional() };
 export const pinHashSchema = hash;
 
 export const defaultStationConfig = (): StationConfig => ({
@@ -62,17 +66,17 @@ export const defaultStationConfig = (): StationConfig => ({
 
 export const stationsOn = (s: Workspace) => Boolean(s.business.stations?.enabled && isVehicle(s));
 const isVehicle = (s: Workspace) => s.business.type === "car_wash" || s.business.type === "car_detailing";
-export const fixedStations = { reception: { id: RECEPTION, ar: "الاستقبال", en: "Reception" }, wash: { id: WASH, ar: "في الغسيل", en: "In the wash" }, pickup: { id: PICKUP, ar: "التسليم", en: "Pickup" } };
+export const fixedStations = { reception: { id: RECEPTION, ar: "الاستقبال", en: "Reception" }, wash: { id: WASH, ar: "في الغسيل", en: "In the wash" }, pickup: { id: PICKUP, ar: "التسليم", en: "Pickup" }, both: { id: BOTH, ar: "الاستقبال والتسليم", en: "Reception + Pickup" } };
 
 /** Every station a phone can be set to, in walking order, including the fixed ends. With MVP_STATIONS, only the ends. */
 export function allStations(s: Workspace): StationLabel[] {
-  return [fixedStations.reception, ...(MVP_STATIONS ? [] : s.business.stations?.stations ?? []), fixedStations.pickup];
+  return [fixedStations.reception, ...(MVP_STATIONS ? [] : s.business.stations?.stations ?? []), fixedStations.pickup, ...(MVP_STATIONS ? [fixedStations.both] : [])];
 }
 /**
  * Where a phone set to `station` works. With MVP_STATIONS the Pickup phone also has the cars in
  * the wash (it marks them ready); every other phone works only its own station.
  */
-export const stationsServedBy = (station: string) => MVP_STATIONS && station === PICKUP ? [WASH, PICKUP] : [station];
+export const stationsServedBy = (station: string) => MVP_STATIONS && station === PICKUP ? [WASH, PICKUP] : MVP_STATIONS && station === BOTH ? [RECEPTION, WASH, PICKUP] : [station];
 // VIP is run as its own branch, so a VIP section (the old default) is never offered or shown.
 // Saved configs and visits keep it; visits in it simply count as the first section.
 const vipSection = (x: StationLabel) => x.id === "vip" || /\bvip\b/i.test(`${x.ar} ${x.en}`);

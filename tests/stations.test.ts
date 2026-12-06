@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { emptyWorkspace, canCommand } from "../lib/access.ts";
 import { applyCommand, type Command, type Workspace } from "../lib/model.ts";
-import { allStations, defaultStationConfig, routeOf, sectionName, sectionOf, sectionsOf, setMvpStations, stationConfigSchema, stationOf, stationSince, PICKUP, RECEPTION, WASH } from "../lib/stations.ts";
+import { allStations, defaultStationConfig, routeOf, sectionName, sectionOf, sectionsOf, setMvpStations, stationConfigSchema, stationOf, stationSince, PICKUP, RECEPTION, WASH, BOTH } from "../lib/stations.ts";
 import { canStartVisit } from "../lib/vehicle.ts";
 
 // Most tests here cover the middle-station flow, which MVP_STATIONS hides (not deletes).
@@ -147,7 +147,7 @@ const mvp = (name: string, fn: () => void) => test(`MVP: ${name}`, () => { setMv
 
 mvp("only Reception and Pickup are offered; saved middle stations are kept but ignored", () => {
   const s = workspace();
-  assert.deepEqual(allStations(s).map(x => x.id), [RECEPTION, PICKUP]);
+  assert.deepEqual(allStations(s).map(x => x.id), [RECEPTION, PICKUP, BOTH]);
   assert.deepEqual(routeOf(s, { services: undefined }), [WASH]);
   assert.deepEqual(s.business.stations!.stations.map(x => x.id), ["interior", "exterior"], "not deleted");
   assert.ok(stationConfigSchema.safeParse({ ...defaultStationConfig(), stations: [] }).success, "saving works with no middle stations");

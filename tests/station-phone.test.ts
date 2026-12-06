@@ -117,9 +117,9 @@ function mvpSetup() {
   s = run(s, { action: "station.advance", kind: "guest", id: ready, from: RECEPTION });
   const readyTicket = s.tickets.find(t => t.guestId === ready)!.id;
   s = run(s, { action: "station.advance", kind: "ticket", id: readyTicket, from: WASH });
-  for (const station of [RECEPTION, PICKUP]) s = run(s, { action: "device.create", id: crypto.randomUUID(), station, label: station, kind: "phone", expiresAt: now + 3600000, codeHash: hash });
-  const [reception, pickup] = s.stationDevices!;
-  return { s, reception, pickup, washing: s.tickets.find(t => t.guestId === washing)!, ready: s.tickets.find(t => t.id === readyTicket)!, waiting };
+  for (const station of [RECEPTION, PICKUP, "both"]) s = run(s, { action: "device.create", id: crypto.randomUUID(), station, label: station, kind: "phone", expiresAt: now + 3600000, codeHash: hash });
+  const [reception, pickup, both] = s.stationDevices!;
+  return { s, reception, pickup, both, washing: s.tickets.find(t => t.guestId === washing)!, ready: s.tickets.find(t => t.id === readyTicket)!, waiting };
 }
 
 mvp("the pickup phone sees cars in the wash and ready ones; reception sees its line and, read only, the wash", () => {
@@ -220,4 +220,38 @@ mvp("the signed-in reception phone sees the services, prices and notes of cars w
   for (const secret of ["Washing note", "Washing instructions", "22222"]) assert.ok(!other.includes(secret), secret);
   for (const view of [JSON.stringify(seen(false)), JSON.stringify(phoneWorkspace(s, pickup))])
     for (const secret of ["Scratch on door", "No perfume"]) assert.ok(!view.includes(secret), secret);
+});
+
+mvp("a combined Reception + Pickup phone registers, starts, sees wash and ready cars, and hands off", () => {
+  const { s, both, washing, ready, waiting } = mvpSetup();
+  const seen = phoneWorkspace(s, both);
+  assert.ok(seen.guests.some(g => g.id === waiting), "reception line");
+  assert.ok([washing.id, ready.id].every(id => seen.tickets.some(t => t.id === id)), "wash and ready cars");
+  assert.equal(seen.tickets.find(t => t.id === ready.id)!.phone, "+201012345672");
+  const create = { action: "guest.create", name: "", size: 1, phone: "01012345674", carModel: "Kia", plate: "1234", note: "", reference: "" } as const;
+  assert.deepEqual(phoneCommand(s, both, create), create);
+  assert.doesNotThrow(() => phoneCommand(s, both, { action: "station.advance", kind: "guest", id: waiting, from: RECEPTION }));
+  assert.doesNotThrow(() => phoneCommand(s, both, { action: "station.advance", kind: "ticket", id: ready.id, from: PICKUP }));
+});
+
+test("a password-protected station QR stays reusable and keeps its hash server side", () => {
+  let s = emptyWorkspace("car_wash"); s.business.configured = true;
+  s = run(s, { action: "stations.configure", config: defaultStationConfig() });
+  const id = crypto.randomUUID(), end = now + 12 * 3600000;
+  s = run(s, { action: "device.create", id, station: "reception", label: "r", kind: "phone", expiresAt: end, codeExpiresAt: end, codeHash: hash, passwordHash: hash });
+  s = run(s, { action: "device.pair", id });
+  s = run(s, { action: "device.pair", id });
+  assert.equal(s.stationDevices![0].codeHash, hash, "code survives pairing");
+  assert.ok(!JSON.stringify(staffWorkspace(s, "owner")).includes(hash), "hashes never reach the browser");
+});
+
+test("a station password is saved per station, replaced on change, and shown to managers only as set", () => {
+  let s = emptyWorkspace("car_wash"); s.business.configured = true;
+  s = run(s, { action: "stations.configure", config: defaultStationConfig() });
+  s = run(s, { action: "station.password", station: "reception", passwordHash: hash, sealed: "x" });
+  assert.equal(s.stationPasswords!.reception, hash);
+  assert.deepEqual(staffWorkspace(s, "owner").stationPasswords, { reception: "set" });
+  assert.equal(staffWorkspace(s, "counter").stationPasswords, undefined);
+  assert.throws(() => run(s, { action: "station.password", station: "nope", passwordHash: hash, sealed: "x" }), /Station not found/);
+  assert.equal(canCommand("owner", { action: "station.password", station: "reception", passwordHash: hash, sealed: "x" }), false, "only the server route may send it");
 });

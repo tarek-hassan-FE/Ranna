@@ -4,7 +4,7 @@
 import { useDialogs } from "./confirm-dialog";
 import "./station-settings.css";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Loader2, QrCode, Trash2, X } from "lucide-react";
+import { ArrowUp, Eye, EyeOff, Loader2, QrCode, Trash2, X } from "lucide-react";
 import type { Command, Workspace } from "../../lib/model";
 import { activeEmployees } from "../../lib/vehicle";
 import { allStations, defaultStationConfig, deviceLive, stationName, visibleSections, MVP_STATIONS, type StationConfig, type StationLabel } from "../../lib/stations";
@@ -25,7 +25,7 @@ const sameAsDefault = (c: StationConfig) => {
 };
 async function stationQr(body: unknown) {
   const response = await branchFetch("/api/station-qr", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const data = await response.json() as { url?: string; error?: string };
+  const data = await response.json() as { url?: string; error?: string; passwords?: Record<string, string> };
   if (!response.ok) throw new Error(data.error || "Could not save.");
   return data;
 }
@@ -117,6 +117,12 @@ function StationPhones({ state, t, run, busy, reload }: Props) {
   const ar = t("en", "ar") === "ar";
   const [qr, setQr] = useState<{ url: string; station: string; kind: "phone" | "wall" }>();
   const [until, setUntil] = useState<Until>("shift");
+  // Saved passwords (managers only), what is typed in each field, and which are shown in plain text.
+  const [saved, setSaved] = useState<Record<string, string>>({}), [draft, setDraft] = useState<Record<string, string>>({}), [shown, setShown] = useState<Record<string, boolean>>({});
+  // First QR for a station with no password: ask for one in a modal, then show the QR.
+  const [first, setFirst] = useState<{ station: string; kind: "phone" | "wall"; length: Until }>();
+  const [firstPw, setFirstPw] = useState("");
+  const passwordKey = Object.keys(state.stationPasswords ?? {}).sort().join();
   const [wallStation, setWallStation] = useState("pickup");
   const [wallUntil, setWallUntil] = useState<Until>("30");
   const [working, setWorking] = useState("");
@@ -136,33 +142,59 @@ function StationPhones({ state, t, run, busy, reload }: Props) {
   // Phones paired to a station that is hidden now (MVP) no longer work, so they are not listed.
   const live = (state.stationDevices ?? []).filter(d => deviceLive(d) && stations.some(x => x.id === d.station));
   const workers = activeEmployees(state);
-  const call = async (key: string, body: unknown, after?: (data: { url?: string }) => void) => {
+  const call = async (key: string, body: unknown, after?: (data: { url?: string; passwords?: Record<string, string> }) => void) => {
     setWorking(key); setError("");
     try { const data = await stationQr(body); after?.(data); reload(); }
     catch (e) { setError(e instanceof Error ? e.message : t("Could not save.", "ماتحفظش.")); }
     finally { setWorking(""); }
   };
-  const showQr = (station: string, kind: "phone" | "wall", length: Until) => {
+  useEffect(() => {
+    if (!passwordKey) return;
+    let live = true;
+    stationQr({ action: "reveal" }).then(data => { if (live && data.passwords) setSaved(data.passwords); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [passwordKey]);
+  const savePassword = (station: string, password: string, after?: () => void) =>
+    void call(station + "pw", { action: "password", station, password }, () => { setSaved(x => ({ ...x, [station]: password })); setDraft(x => { const { [station]: _gone, ...rest } = x; return rest; }); after?.(); });
+  const showQr = (station: string, kind: "phone" | "wall", length: Until, passwordSaved = false) => {
     opener.current = document.activeElement as HTMLElement | null;
+    if (!passwordSaved && !state.stationPasswords?.[station]) { setFirstPw(""); setError(""); setFirst({ station, kind, length }); return; }
     void call(station + kind, { action: "create", station, kind, until: length }, data => data.url && setQr({ url: data.url, station, kind }));
   };
   const advancedChanged = until !== "shift" || live.some(d => d.kind === "wall") || workers.some(e => e.hasPin);
   return <section className="panel form-panel station-phones">
     <SettingsTitle title={t("Station phones", "موبايلات المحطات")} topic="stations" t={t} />
     <p>{t("Tap QR, then the worker scans it with their own phone. It opens that station only, with no account or app.", "اضغط QR وخلّي العامل يمسحه بموبايله. هيفتح المحطة دي بس، من غير حساب ولا تطبيق.")}</p>
+    <p className="field-help">{t("Each station needs a password first. Workers type it after scanning, and every QR stays valid for at least 12 hours. Changing the password applies to all of that station's QR codes.", "كل محطة محتاجة كلمة سر الأول. العامل بيكتبها بعد المسح، وكل كود صالح 12 ساعة على الأقل. تغيير الكلمة بيسري على كل أكواد المحطة.")}</p>
     <ul className="station-list-rows" role="list">{stations.map(x => {
       const paired = live.filter(d => d.station === x.id && d.pairedAt).length;
+      const has = Boolean(state.stationPasswords?.[x.id]), value = draft[x.id] ?? saved[x.id] ?? "", changed = value !== (saved[x.id] ?? "") && value.length >= 6;
       return <li key={x.id}>
         <div><b>{name(x.id)}</b><small>{paired ? t(`${paired} phone${paired > 1 ? "s" : ""} paired`, `${paired} موبايل متوصّل`) : t("No phone yet", "مفيش موبايل لسه")}</small></div>
         <button type="button" className="btn secondary" disabled={busy || Boolean(working)} onClick={() => showQr(x.id, "phone", until)}>
           {working === x.id + "phone" ? <Loader2 className="spin" size={18} aria-hidden /> : <QrCode size={18} aria-hidden />} QR</button>
+        <form className="station-password" onSubmit={e => { e.preventDefault(); if (changed) savePassword(x.id, value); }}>
+          <label><span>{t("Station password", "كلمة سر المحطة")}</span>
+            <span className="station-password-field"><input type={shown[x.id] ? "text" : "password"} autoComplete="off" minLength={6} maxLength={64} value={value} placeholder={has && !saved[x.id] ? t("Saved. Type a new one to change it.", "محفوظة. اكتب واحدة جديدة لتغييرها.") : t("At least 6 characters", "6 حروف على الأقل")} onChange={e => setDraft(d => ({ ...d, [x.id]: e.target.value }))} />
+              <button type="button" className="icon-button" aria-pressed={Boolean(shown[x.id])} aria-label={shown[x.id] ? t("Hide password", "اخفي كلمة السر") : t("Show password", "اظهر كلمة السر")} onClick={() => setShown(v => ({ ...v, [x.id]: !v[x.id] }))}>{shown[x.id] ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}</button></span></label>
+          {changed && <button type="submit" className="btn primary" disabled={Boolean(working)}>{working === x.id + "pw" ? <Loader2 className="spin" size={18} aria-hidden /> : null}{t("Save", "احفظ")}</button>}
+        </form>
       </li>;
     })}</ul>
     {error && <p className="field-error" role="alert">{error}</p>}
+    {first && <div className="station-qr station-first-password" role="dialog" aria-modal="true" aria-label={t(`Set a password for ${name(first.station)}`, `كلمة سر ${name(first.station)}`)}>
+      <button type="button" className="icon-button station-qr-close" onClick={() => setFirst(undefined)} aria-label={t("Close", "اقفل")}><X size={20} aria-hidden /></button>
+      <form className="station-password" onSubmit={e => { e.preventDefault(); const f = first; savePassword(f.station, firstPw, () => { setFirst(undefined); showQr(f.station, f.kind, f.length, true); }); }}>
+        <h3>{t(`Set a password for ${name(first.station)}`, `اكتب كلمة سر ${name(first.station)}`)}</h3>
+        <p className="field-help">{t("Workers type it after scanning this station's QR. You can view or change it any time under the station.", "العامل بيكتبها بعد مسح كود المحطة. تقدر تشوفها أو تغيّرها في أي وقت تحت المحطة.")}</p>
+        <label><span>{t("Station password", "كلمة سر المحطة")}</span><input type="text" autoComplete="off" autoFocus required minLength={6} maxLength={64} value={firstPw} onChange={e => setFirstPw(e.target.value)} placeholder={t("At least 6 characters", "6 حروف على الأقل")} /></label>
+        <button type="submit" className="btn primary" disabled={firstPw.length < 6 || Boolean(working)}>{t("Save and show QR", "احفظ واظهر الكود")}</button>
+      </form>
+    </div>}
     {qr && <div className="station-qr" role="dialog" aria-modal="true" aria-label={t(`QR for ${name(qr.station)}`, `كود ${name(qr.station)}`)}>
       <button ref={closeQr} type="button" className="icon-button station-qr-close" onClick={() => setQr(undefined)} aria-label={t("Close", "اقفل")}><X size={20} aria-hidden /></button>
       <BrandedQR value={qr.url} label={name(qr.station)} caption={qr.kind === "wall" ? t("STATION · PIN", "محطة · رقم سري") : t("STATION · 10 MIN", "محطة · 10 دقايق")} loading={t("Making the QR…", "بنجهّز الكود…")} error={t("Could not draw the QR.", "الكود ماتعملش.")} />
-      <p className="field-help">{qr.kind === "wall" ? t("Print it and stick it at the station. Workers type their PIN after scanning.", "اطبعه والزقه عند المحطة. العامل بيكتب رقمه السري بعد المسح.") : t("Works once in the next 10 minutes.", "يشتغل مرة واحدة خلال 10 دقايق.")}</p>
+      <p className="field-help">{qr.kind === "wall" ? t("Print it and stick it at the station. Workers type their PIN after scanning.", "اطبعه والزقه عند المحطة. العامل بيكتب رقمه السري بعد المسح.") : t("Needs the station password. Valid for at least 12 hours.", "محتاج كلمة سر المحطة. صالح 12 ساعة على الأقل.")}</p>
       {qr.kind === "wall" && <button type="button" className="btn secondary" onClick={() => window.print()}>{t("Print", "اطبع")}</button>}
       <button type="button" className="btn primary station-qr-done" onClick={() => setQr(undefined)}>{t("Done", "تمام")}</button>
     </div>}

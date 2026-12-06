@@ -27,7 +27,7 @@ const onboardingSchema = z.strictObject({
   operations:z.strictObject({serviceMinutes:z.number().int().min(1).max(240),stalledMinutes:z.number().int().min(5).max(480),pickupMinutes:z.number().int().min(5).max(240)}).optional(),
 });
 
-export type Workspace = { stationDevices?: StationDevice[]; business: { stations?: StationConfig; placePolicy?: PlacePolicy; pickupPolicy?: PickupPolicy; belongingsReminder?: BelongingsReminder; servicesEnabled?:boolean; services?:ServiceCatalog; pickupEnabled?:boolean; assignmentEnabled?:boolean; returnEnabled?:boolean; onboarding?:z.infer<typeof onboardingSchema>; setupDraft?:SetupDraft; rotation?:{mode:"round_robin"|"manual";shiftId:string|null}; operations?:{serviceMinutes:number;stalledMinutes:number;pickupMinutes:number}; type?: BusinessType; waitPolicy?:WaitPolicy; program?:Program; promotions?:Promotion[]; promotionsEnabled?:boolean; promotion?:LegacyPromotion; payment?:PaymentInstructions; loyaltyEnrollmentEnabled?:boolean; joinEnabled?:boolean; joinVersion?:number; phone?:string; mapUrl?:string; name: string; nameAr: string; branch: string; pickup: string; waitlist: boolean; loyalty: boolean; target: number; configured: boolean }; shifts?:Shift[]; employees?:Employee[]; tickets: Ticket[]; guests: Guest[]; members: Member[]; activities: Activity[]; nextTicket: number; nextGuest: number; requests: string[] };
+export type Workspace = { stationDevices?: StationDevice[]; stationPasswords?: Record<string, string>; stationSealed?: Record<string, string>; business: { stations?: StationConfig; placePolicy?: PlacePolicy; pickupPolicy?: PickupPolicy; belongingsReminder?: BelongingsReminder; servicesEnabled?:boolean; services?:ServiceCatalog; pickupEnabled?:boolean; assignmentEnabled?:boolean; returnEnabled?:boolean; onboarding?:z.infer<typeof onboardingSchema>; setupDraft?:SetupDraft; rotation?:{mode:"round_robin"|"manual";shiftId:string|null}; operations?:{serviceMinutes:number;stalledMinutes:number;pickupMinutes:number}; type?: BusinessType; waitPolicy?:WaitPolicy; program?:Program; promotions?:Promotion[]; promotionsEnabled?:boolean; promotion?:LegacyPromotion; payment?:PaymentInstructions; loyaltyEnrollmentEnabled?:boolean; joinEnabled?:boolean; joinVersion?:number; phone?:string; mapUrl?:string; name: string; nameAr: string; branch: string; pickup: string; waitlist: boolean; loyalty: boolean; target: number; configured: boolean }; shifts?:Shift[]; employees?:Employee[]; tickets: Ticket[]; guests: Guest[]; members: Member[]; activities: Activity[]; nextTicket: number; nextGuest: number; requests: string[] };
 
 export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({action:z.literal("policy.acknowledge"),kind:z.enum(["guest","ticket"]),id:z.string().uuid(),acceptance:policyAcceptance,source:z.enum(["guest","staff"])}),
@@ -89,6 +89,7 @@ export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({action:z.literal("device.create"),...deviceCreateSchema}),
   z.strictObject({action:z.literal("device.pair"),id:z.string().uuid()}),
   z.strictObject({action:z.literal("device.revoke"),id:z.string().uuid()}),
+  z.strictObject({action:z.literal("station.password"),station:z.string().max(40),passwordHash:pinHashSchema,sealed:z.string().max(200)}),
   z.strictObject({action:z.literal("employee.pin"),id:z.string(),pinHash:pinHashSchema.nullable()}),
   z.strictObject({action:z.literal("station.back"),id:z.string(),from:z.string().max(40)}),
   z.strictObject({action:z.literal("visit.section"),kind:z.enum(["guest","ticket"]),id:z.string(),sectionId:z.string().max(40)}),
@@ -636,21 +637,27 @@ export function applyCommand(input: Workspace, raw: Command, requestId: string, 
     if (cmd.expiresAt <= now || cmd.expiresAt > now + 31 * 86400000) throw new Error("Choose when this pairing ends. اختار ميعاد انتهاء الربط.");
     const kept = (s.stationDevices ?? []).filter(d => deviceLive(d, now));
     if (kept.length >= 30) throw new Error("Unpair some phones first. The limit is 30. افصل شوية موبايلات الأول.");
-    s.stationDevices = [...kept, { id: cmd.id, station: cmd.station, label: cmd.label, kind: cmd.kind, createdAt: now, expiresAt: cmd.expiresAt, codeHash: cmd.codeHash, codeExpiresAt: cmd.kind === "phone" ? cmd.codeExpiresAt ?? now + 600000 : undefined }];
+    s.stationDevices = [...kept, { id: cmd.id, station: cmd.station, label: cmd.label, kind: cmd.kind, createdAt: now, expiresAt: cmd.expiresAt, codeHash: cmd.codeHash, codeExpiresAt: cmd.codeExpiresAt ?? (cmd.kind === "phone" && !cmd.passwordHash ? now + 600000 : undefined), ...(cmd.passwordHash ? { passwordHash: cmd.passwordHash } : {}) }];
     record(`Station QR created: ${cmd.label}`, `اتعمل كود محطة: ${cmd.label}`);
   }
   if (cmd.action === "device.pair") {
     const device = s.stationDevices?.find(d => d.id === cmd.id);
     if (!deviceLive(device, now) || !device.codeHash || (device.codeExpiresAt !== undefined && device.codeExpiresAt <= now)) throw new Error("This QR has expired or was used. اطلب كود جديد من المدير.");
     device.pairedAt = now;
-    // A phone code works once; a printed code stays until it is unpaired.
-    if (device.kind === "phone") { device.codeHash = undefined; device.codeExpiresAt = undefined; }
+    // A phone code without a password works once; a password-protected or printed code stays until it expires or is unpaired.
+    if (device.kind === "phone" && !device.passwordHash) { device.codeHash = undefined; device.codeExpiresAt = undefined; }
   }
   if (cmd.action === "device.revoke") {
     const device = s.stationDevices?.find(d => d.id === cmd.id);
     if (!device) throw new Error("Phone not found.");
     device.revokedAt = now; device.codeHash = undefined;
     record(`Station phone unpaired: ${device.label}`, `اتفصل موبايل المحطة: ${device.label}`);
+  }
+  if (cmd.action === "station.password") {
+    if (!allStations(s).some(x => x.id === cmd.station)) throw new Error("Station not found. المحطة مش موجودة.");
+    s.stationPasswords = { ...s.stationPasswords, [cmd.station]: cmd.passwordHash };
+    s.stationSealed = { ...s.stationSealed, [cmd.station]: cmd.sealed };
+    record(`Station password changed: ${cmd.station}`, `اتغيّرت كلمة سر المحطة: ${cmd.station}`);
   }
   if (cmd.action === "employee.pin") {
     const employee = s.employees?.find(e => e.id === cmd.id && !e.archivedAt);

@@ -19,7 +19,7 @@ import { shiftVisits } from "../../lib/shift-board";
 import { pickupNumber, searchPickup, sortPickup, type PickupCar } from "../../lib/pickup-list";
 import { canStartVisit } from "../../lib/vehicle";
 import { servicePrice } from "../../lib/service-packages";
-import { allStations, stationOf, PICKUP, RECEPTION, WASH } from "../../lib/stations";
+import { allStations, stationOf, BOTH, PICKUP, RECEPTION, WASH } from "../../lib/stations";
 
 type T = (en: string, ar: string) => string;
 type Run = (cmd: Command, success?: string) => Promise<Workspace | null>;
@@ -33,11 +33,11 @@ type Props = { state: Workspace;
 
 export default function MvpStations({ state, t, run, busy, role, phone, registration, amounts, tracking }: Props) {
   const [chosen, setChosen] = useState(RECEPTION);
-  const station = phone?.station ?? chosen;
+  const station = phone && phone.station !== BOTH ? phone.station : chosen;
   const [issued, setIssued] = useState<string>();
   const [undo, setUndo] = useState<Undo>();
   const [query, setQuery] = useState("");
-  useEffect(() => { if (phone) return; try { const saved = localStorage.getItem("ranna:station"); if (saved === PICKUP) setChosen(PICKUP); } catch { /* private mode */ } }, [phone]);
+  useEffect(() => { if (phone && phone.station !== BOTH) return; try { const saved = localStorage.getItem("ranna:station"); if (saved === PICKUP) setChosen(PICKUP); } catch { /* private mode */ } }, [phone?.station]);
   useEffect(() => { if (!undo) return; const id = window.setTimeout(() => setUndo(undefined), 10000); return () => window.clearTimeout(id); }, [undo]);
 
   const cars: PickupCar[] = useMemo(() => shiftVisits(state).flatMap(v => {
@@ -148,7 +148,7 @@ export default function MvpStations({ state, t, run, busy, role, phone, registra
         `${atPickup.filter(c => c.at === PICKUP).length} جاهزة · ${atPickup.filter(c => c.at === WASH).length} في الغسيل`)}</p>}
     </header>
     {phone?.top}
-    {!phone && <nav className="station-tabs" aria-label={t("Choose this phone's station", "اختار محطة الموبايل ده")}>
+    {(!phone || phone.station === BOTH) && <nav className="station-tabs" aria-label={t("Choose this phone's station", "اختار محطة الموبايل ده")}>
       {[RECEPTION, PICKUP].map(id => <button key={id} type="button" aria-pressed={id === station} onClick={() => choose(id)}>
         <span>{label(id)}</span><b>{id === RECEPTION ? atReception.length : atPickup.length}</b>
       </button>)}

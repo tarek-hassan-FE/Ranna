@@ -144,3 +144,10 @@
 .app-shell .mvp-car.is-reception .mvp-note-staff dt { color: var(--color-danger-700); }
 .app-shell .mvp-car.is-reception .station-go > svg { color: var(--rn-yellow); }
 .app-shell .mvp-car.is-reception .mvp-qr-icon > svg { color: var(--rn-forest); }
+.app-shell .station-password { display: grid; gap: var(--rn-space-2); text-align: start; }
+.app-shell .station-password input { min-height: 48px; padding: 0 var(--rn-space-3); border: 1px solid var(--rn-line); border-radius: var(--rn-radius-control); font: inherit; }
+.app-shell .station-password small { color: var(--rn-muted, inherit); }
+.app-shell .station-list-rows li:has(.station-password) { flex-wrap: wrap; }
+.app-shell .station-list-rows li > .station-password { flex-basis: 100%; grid-template-columns: 1fr auto; align-items: end; }
+.app-shell .station-password-field { display: flex; gap: var(--rn-space-2); align-items: center; }
+.app-shell .station-password-field input { flex: 1; min-width: 0; }
